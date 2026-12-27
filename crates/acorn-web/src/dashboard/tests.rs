@@ -368,6 +368,26 @@ fn test_tile_layout_resizes_a_packed_tile_and_lets_the_others_follow() {
     assert_eq!(hidden.resize(TileId::Activities, wide, false), hidden);
 }
 #[test]
+fn test_tile_layout_resizes_toward_the_pointer() {
+    let layout = TileLayout::default();
+    let size = |layout: &TileLayout, id: TileId| layout.tile(id).map(|tile| (tile.size.columns, tile.size.rows)).unwrap();
+    let toward = |columns: i32, rows: i32| size(&layout.resize_toward(TileId::TopTopics, columns, rows, false), TileId::TopTopics);
+    assert_eq!(size(&layout, TileId::TopTopics), (6, 6));
+    assert_eq!(toward(0, 0), (6, 6));
+    assert_eq!(toward(0, -1), (6, 6), "a tie keeps the current size");
+    assert_eq!(toward(0, -2), (6, 4));
+    assert_eq!(toward(-2, -2), (4, 4));
+    assert_eq!(toward(5, -2), (12, 4));
+    assert_eq!(toward(i32::MIN, i32::MIN), (4, 4));
+    let placed = layout.place_at(TileId::Activities, cell(12, 1));
+    let grown = placed.resize_toward(TileId::Organizations, 2, 0, true);
+    assert_eq!(
+        size(&grown, TileId::Organizations),
+        (4, 2),
+        "a freely placed tile takes only a size that fits"
+    );
+}
+#[test]
 fn test_tile_layout_restores_a_hidden_tile_without_moving_the_tile_in_its_place() {
     let target = cell(9, 1);
     let placed = TileLayout::default().place_at(TileId::Activities, target);

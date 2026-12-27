@@ -75,6 +75,21 @@ enum TileId {
     Coverage,
     RecentUpdates,
 }
+/// What a pointer does with a tile.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+enum PointerAction {
+    Move,
+    Resize,
+}
+/// How far a drag has come.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+enum PointerPhase {
+    Cancel,
+    Drop,
+    Preview,
+}
 /// The activities a source provides, with the number it leaves out and why.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 struct Counted {
@@ -107,6 +122,19 @@ struct Tile {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct TileLayout {
     tiles: Vec<Tile>,
+}
+/// A pointer that drags a tile, as `drag-dashboard-tiles.js` reports it.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct TilePointer {
+    phase: PointerPhase,
+    action: PointerAction,
+    tile: String,
+    /// The tile whose place the pointer is over.
+    over: String,
+    /// Columns of a 12-column grid, and rows, between the start of the drag and the pointer.
+    columns: i32,
+    rows: i32,
 }
 /// Size of a tile in columns of a 12-column grid and in rows.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -591,6 +619,23 @@ impl TileLayout {
             | None => self.clone(),
         }
     }
+    /// Give the tile the size nearest to its own with `columns` and `rows` added, among those it can take.
+    fn resize_toward(&self, id: TileId, columns: i32, rows: i32, free: bool) -> Self {
+        let nearest = self.tile(id).and_then(|tile| {
+            let width = i32::from(tile.size.columns).saturating_add(columns).clamp(1, i32::from(GRID_COLUMNS));
+            let height = i32::from(tile.size.rows).saturating_add(rows).clamp(1, i32::from(GRID_ROWS));
+            let away = |size: TileSize| {
+                let across = i32::from(size.columns).saturating_sub(width).saturating_pow(2);
+                across.saturating_add(i32::from(size.rows).saturating_sub(height).saturating_pow(2))
+            };
+            let sizes = id.sizes(tile.form).iter().copied();
+            let sizes = sizes.filter(|size| *size == tile.size || self.can_resize(id, *size, free));
+            sizes
+                .min_by_key(|size| (away(*size), *size != tile.size))
+                .filter(|size| *size != tile.size)
+        });
+        nearest.map_or_else(|| self.clone(), |size| self.resize(id, size, free))
+    }
     /// Show every tile of the default dashboard again.
     fn restore_hidden(&self) -> Self {
         let tiles = self.tiles.iter().map(|tile| Tile {
@@ -689,6 +734,10 @@ impl TileSize {
     }
     const fn new(columns: u8, rows: u8) -> Self {
         Self { columns, rows }
+    }
+    /// The size as a message names it.
+    fn spoken(self) -> String {
+        format!("{} columns by {} rows", self.columns, self.rows)
     }
 }
 

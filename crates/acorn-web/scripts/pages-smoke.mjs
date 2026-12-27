@@ -144,6 +144,104 @@ async function dashboardGeometry(page) {
         return { columns, covered: Math.round(covered * 1000) / 10, height: Math.round(grid.height), problems, sizes: Object.fromEntries(tiles.map(({ id, width }) => [id, Math.round(width)])) };
     });
 }
+/** Middle of an element in the window, after scrolling it into view. */
+async function middle(locator) {
+    await locator.evaluate((node) => node.scrollIntoView({ block: "center" }));
+    const { x, y, width, height } = await locator.boundingBox();
+    return { x: x + width / 2, y: y + height / 2 };
+}
+/** Tiles in the order the page lists them. */
+const shownOrder = (page) => page.locator(".portfolio-dashboard [data-tile-id]").evaluateAll((tiles) => tiles.map((tile) => tile.dataset.tileId));
+/** Drag packed tiles by handle and corner with a mouse: each step previews, Escape undoes it, and a release saves it. */
+async function checkMouseDragging(page) {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await showDashboardLayout(page, { order: originalTiles });
+    await settledDashboard(page);
+    await page.getByRole("button", { name: "Edit dashboard" }).click();
+    const handle = page.getByRole("button", { name: "Drag Activities to reorder" });
+    const slot = (id) => page.locator(`.dashboard-slot:has([data-tile-id="${id}"])`);
+    const start = await middle(handle);
+    const target = await slot("contributors").boundingBox();
+    const saved = () => page.evaluate((key) => localStorage.getItem(key), layoutKey);
+    const before = await saved();
+    const dragged = ["organizations", "contributors", "activities", ...originalTiles.slice(3)];
+    const over = async () => {
+        await page.mouse.move(start.x, start.y);
+        await page.mouse.down();
+        await page.mouse.move(target.x + 40, target.y + 40, { steps: 6 });
+        await page.waitForFunction((order) => [...document.querySelectorAll(".portfolio-dashboard [data-tile-id]")].map((tile) => tile.dataset.tileId).join() === order, dragged.join());
+    };
+    await over();
+    assert.equal(await saved(), before, "A preview is not saved");
+    // The place under the pointer does not change with the preview, so holding still or shaking never flips it back.
+    await page.mouse.move(target.x + 60, target.y + 60, { steps: 4 });
+    assert.deepEqual(await shownOrder(page), dragged);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction((order) => [...document.querySelectorAll(".portfolio-dashboard [data-tile-id]")].map((tile) => tile.dataset.tileId).join() === order, originalTiles.join());
+    await page.mouse.up();
+    assert.deepEqual([await shownOrder(page), await saved(), await page.locator(".is-dragging").count()], [originalTiles, before, 0], "Escape puts the tile back and saves nothing");
+    assert.equal(await page.getByRole("button", { name: "Done editing" }).count(), 1, "Escape ends the drag, not editing");
+    await over();
+    await page.mouse.up();
+    await waitForSavedLayout(page, (layout) => layout.order[2] === "activities");
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Drag Activities to reorder");
+    const corner = await middle(slot("statuses").locator(".dashboard-resize-handle"));
+    const { width, height } = await slot("statuses").boundingBox();
+    await page.mouse.move(corner.x, corner.y);
+    await page.mouse.down();
+    await page.mouse.move(corner.x - width / 3, corner.y + height / 3, { steps: 6 });
+    await page.waitForFunction((width) => document.querySelector('.dashboard-slot:has([data-tile-id="statuses"])').getBoundingClientRect().width < width * 0.75, width);
+    assert.equal(await page.getByRole("combobox", { name: "Size of Statuses, columns by rows" }).locator("option:checked").innerText(), "4 × 4", "The size list follows the preview");
+    await page.mouse.up();
+    await waitForSavedLayout(page, (layout) => layout.sizes.statuses?.columns === 4 && layout.sizes.statuses.rows === 4);
+    // A pointer held near the bottom of the window scrolls to tiles that were out of view.
+    await page.setViewportSize({ width: 1440, height: 620 });
+    await settledDashboard(page);
+    const high = await middle(page.getByRole("button", { name: "Drag Organizations to reorder" }));
+    const scrolled = await page.evaluate(() => scrollY);
+    await page.mouse.move(high.x, high.y);
+    await page.mouse.down();
+    await page.mouse.move(high.x, 600, { steps: 6 });
+    await page.waitForFunction((from) => scrollY > from + 200, scrolled);
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    const still = await page.evaluate(() => scrollY);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await page.evaluate(() => scrollY), still, "Scrolling stops with the drag");
+    await page.getByRole("button", { name: "Done editing" }).click();
+}
+/** Drag a packed tile with a finger on its handle, while a swipe elsewhere on the tile still scrolls the page. */
+async function checkTouchDragging(browser, address) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await context.newPage();
+    page.setDefaultTimeout(15000);
+    await page.goto(`${address}/`);
+    await page.getByRole("button", { name: "Try Sample Data" }).click();
+    await page.locator("[data-tile-id]").first().waitFor();
+    await page.getByRole("button", { name: "Edit dashboard" }).click();
+    await settledDashboard(page);
+    const session = await context.newCDPSession(page);
+    const touch = (type, x, y) => session.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    const swipe = async (from, to) => {
+        await touch("touchStart", from.x, from.y);
+        for (const step of [0.25, 0.5, 0.75, 1]) await touch("touchMove", from.x + (to.x - from.x) * step, from.y + (to.y - from.y) * step);
+    };
+    const title = await middle(page.locator('[data-tile-id="top-topics"] .dashboard-tile-title'));
+    const top = await page.evaluate(() => scrollY);
+    await swipe(title, { x: title.x, y: title.y - 200 });
+    await touch("touchEnd");
+    await page.waitForFunction((from) => scrollY > from + 50, top);
+    assert.deepEqual(await shownOrder(page), originalTiles, "A swipe outside a handle scrolls and moves no tile");
+    const handle = await middle(page.getByRole("button", { name: "Drag Activities to reorder" }));
+    const place = await page.locator('.dashboard-slot:has([data-tile-id="organizations"])').boundingBox();
+    const held = await page.evaluate(() => scrollY);
+    await swipe(handle, { x: place.x + place.width / 2, y: place.y + place.height / 2 });
+    await page.waitForFunction(() => document.querySelector(".portfolio-dashboard [data-tile-id]").dataset.tileId === "organizations");
+    assert.equal(await page.evaluate(() => scrollY), held, "A finger on a handle does not scroll the page");
+    await touch("touchEnd");
+    await waitForSavedLayout(page, (layout) => layout.order[0] === "organizations" && layout.order[1] === "activities");
+    await context.close();
+}
 const engine = process.env.ACORN_WEB_ENGINE ?? "chromium";
 const browserType = { chromium, firefox, webkit }[engine];
 assert.ok(browserType, `Unknown browser engine: ${engine}`);
@@ -751,6 +849,8 @@ try {
     await activitySearch.fill("");
     await counted.getByText(`${portfolioCounts.activities} activities`, { exact: true }).waitFor();
     assert.deepEqual(await tileCounts(), portfolioCounts, "Portfolio counts every matching activity again");
+    await checkMouseDragging(page);
+    if (engine === "chromium") await checkTouchDragging(browser, `${origin}${prefix}`);
     // The sample dates every JSON activity but one, and coverage counts filled fields.
     await showDashboardLayout(page, { order: ["logbook-entries", "coverage", ...originalTiles], hidden: originalTiles });
     const sampleEntries = page.locator('[data-tile-id="logbook-entries"]');

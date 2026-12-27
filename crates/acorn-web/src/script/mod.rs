@@ -393,6 +393,10 @@ pub(crate) fn download_workspace(workspace: &Workspace) {
         "const value = {workspace}; window.acornDownload(JSON.stringify(await (window.acornAssets?.inline(value) ?? value)), 'acorn-workspace.json')"
     ));
 }
+/// Drags of the dashboard's tiles, sent as [`TilePointer`](crate::dashboard::TilePointer) while a pointer moves one.
+pub(crate) fn drag_dashboard_tiles() -> document::Eval {
+    bound_channel("drag_dashboard_tiles", js_file!("drag-dashboard-tiles.js", ()))
+}
 /// Positions a reader drags projects between in the presentation dialog, as `(from, to)`; it also animates every change to
 /// the list.
 pub(crate) fn drag_presentation_sources() -> document::Eval {
@@ -447,6 +451,10 @@ pub(crate) fn focus_content_next_frame() {
     EventName::from(["focus", "content", "next", "frame"]).fire(js!(
         "requestAnimationFrame(() => (document.getElementById('content-editor') || document.getElementById('content'))?.focus())"
     ));
+}
+/// Focus the drag handle of the dashboard tile with ID `tile` once the page shows its new place.
+pub(crate) fn focus_dashboard_handle(tile: &str) {
+    EventName::from(["focus", "dashboard", "handle"]).fire(js!("requestAnimationFrame(() => document.querySelector('[data-tile-id=\"' + {tile} + '\"] .dashboard-drag-handle')?.focus({preventScroll:true}))"));
 }
 /// Focus the hide button of the dashboard tile with ID `tile`, or the button that restores hidden tiles when none is left.
 pub(crate) fn focus_dashboard_tile(tile: Option<&str>) {

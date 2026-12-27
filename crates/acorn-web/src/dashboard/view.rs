@@ -1,7 +1,7 @@
 //! Portfolio dashboard: its settings, its tiles and the controls that arrange them.
 use super::chart::{Bars, CoverageBars, Donut, Metric, Table, TrendLine};
 use super::data::{sentence_case, Content, Update};
-use super::{ChartForm, Counted, DataSource, GridCell, Tile, TileId, TileLayout, TileSize};
+use super::{ChartForm, Counted, DataSource, GridCell, PointerAction, PointerPhase, Tile, TileId, TileLayout, TilePointer, TileSize};
 use crate::details::{self, Detail};
 use crate::planning::bookmarks::ActivityBookmarks;
 use crate::script;
@@ -27,9 +27,10 @@ struct Arrangement {
     arranging: Signal<bool>,
     dragged: Signal<Option<TileId>>,
     drop_cell: Signal<Option<GridCell>>,
-    drop_tile: Signal<Option<TileId>>,
     editing: Signal<bool>,
     layout: Signal<TileLayout>,
+    /// What the layout becomes if the tile being dragged is dropped now.
+    preview: Signal<Option<TileLayout>>,
     ready: Signal<bool>,
 }
 impl Arrangement {
@@ -45,15 +46,54 @@ impl Arrangement {
             }
         });
     }
+    /// Preview what a dragging pointer asks for, and keep it once the tile is dropped.
+    fn follow(mut self, pointer: &TilePointer) {
+        if let Ok(id) = TileId::from_str(&pointer.tile) {
+            let layout = self.layout.peek().clone();
+            let next = match pointer.action {
+                | PointerAction::Move => TileId::from_str(&pointer.over).map_or(layout.clone(), |over| layout.move_to(id, over)),
+                | PointerAction::Resize => layout.resize_toward(id, pointer.columns, pointer.rows, self.free()),
+            };
+            let changed = next != layout;
+            match pointer.phase {
+                | PointerPhase::Preview => {
+                    self.dragged.set(Some(id));
+                    self.preview.set(changed.then_some(next));
+                }
+                | PointerPhase::Cancel | PointerPhase::Drop => {
+                    if changed && pointer.phase == PointerPhase::Drop {
+                        self.keep(id, pointer.action, next);
+                    }
+                    self.release();
+                    script::focus_dashboard_handle(id.as_ref());
+                }
+            }
+        }
+    }
     /// Whether tiles keep the places people gave them, so a change to one leaves the others where they are.
     fn free(self) -> bool {
         (self.arranging)() || self.layout.read().positioned()
+    }
+    /// Save the result of a drag.
+    fn keep(self, id: TileId, action: PointerAction, next: TileLayout) {
+        let label = id.label();
+        let place = next
+            .reading_order()
+            .iter()
+            .position(|tile| tile.id == id)
+            .unwrap_or_default()
+            .saturating_add(1);
+        let size = next.tile(id).map_or_else(String::new, |tile| tile.size.spoken());
+        match action {
+            | PointerAction::Move => self.apply(next, &format!("{label} moved to place {place}."), ORDER_NOT_SAVED),
+            | PointerAction::Resize => self.apply(next, &format!("{label} is {size}."), SIZE_NOT_SAVED),
+        }
     }
     /// End a drag and return the tile that was dragged.
     fn release(mut self) -> Option<TileId> {
         let source = *self.dragged.peek();
         self.dragged.set(None);
-        self.drop_tile.set(None);
+        self.preview.set(None);
         self.drop_cell.set(None);
         source
     }
@@ -91,8 +131,7 @@ impl Arrangement {
         let layout = (self.layout)();
         let next = layout.resize(id, size, self.free());
         if next != layout {
-            let TileSize { columns, rows } = size;
-            self.apply(next, &format!("{} is {columns} columns by {rows} rows.", id.label()), SIZE_NOT_SAVED);
+            self.apply(next, &format!("{} is {}.", id.label(), size.spoken()), SIZE_NOT_SAVED);
         }
     }
     /// Show or put away the editing controls, which also ends arranging and any drag.
@@ -130,16 +169,16 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
     let mut tile_ready = use_signal(|| false);
     let mut arrange_tiles = use_signal(|| false);
     let dragged = use_signal(|| None::<TileId>);
-    let drop_tile = use_signal(|| None::<TileId>);
+    let preview = use_signal(|| None::<TileLayout>);
     let mut drop_cell = use_signal(|| None::<GridCell>);
     let edit_tiles = use_signal(|| false);
     let arrangement = Arrangement {
         arranging: arrange_tiles,
         dragged,
         drop_cell,
-        drop_tile,
         editing: edit_tiles,
         layout: tile_layout,
+        preview,
         ready: tile_ready,
     };
     use_future(move || async move {
@@ -174,8 +213,8 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
         .collect::<Vec<_>>();
     let summary = counted.summary();
     let empty = validated.is_empty();
-    let layout = tile_layout();
-    let customized = layout != TileLayout::default();
+    let customized = tile_layout() != TileLayout::default();
+    let layout = preview().unwrap_or(tile_layout());
     let editing = edit_tiles() && !empty;
     let arranging = editing && arrange_tiles();
     let (edit_icon, edit_label) = if editing {
@@ -240,8 +279,14 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
             }
             if empty { div { class: "card empty dashboard-no-data", p { "{counted.advice()}" } } } else {
             div { class: "portfolio-dashboard", "data-dashboard-page": "portfolio", "data-positioned": arranging || layout.positioned(), "data-editing": editing, "data-arranging": arranging,
+                onmounted: move |_| async move {
+                    let mut pointers = script::drag_dashboard_tiles();
+                    while let Ok(pointer) = pointers.recv::<TilePointer>().await {
+                        arrangement.follow(&pointer);
+                    }
+                },
                 for (position, tile) in tiles.into_iter().enumerate() {
-                    TileFrame { key: "{tile.id.as_ref()}", arrangement, first: position == 0, last: position + 1 == tile_count, tile, content: Content::of(tile.id, &validated) }
+                    TileFrame { key: "{tile.id.as_ref()}", arrangement, first: position == 0, last: position + 1 == tile_count, tile, style: layout.style(&tile), content: Content::of(tile.id, &validated) }
                 }
                 if arranging && tile_count > 0 {
                     for cell in layout.empty_cells() {
@@ -278,7 +323,6 @@ fn TileControls(arrangement: Arrangement, tile: Tile, first: bool, last: bool) -
         arranging,
         mut dragged,
         mut drop_cell,
-        mut drop_tile,
         layout,
         ready,
         ..
@@ -296,13 +340,12 @@ fn TileControls(arrangement: Arrangement, tile: Tile, first: bool, last: bool) -
     let choices = choices.collect::<Vec<_>>();
     rsx! {
         div { class: "dashboard-tile-controls", role: "group", "aria-label": "{label} tile controls",
-            button { class: "dashboard-drag-handle", r#type: "button", disabled: !ready(), draggable: "true", "aria-label": if arranging() { "Drag {label} to place" } else { "Drag {label} to reorder" }, title: if arranging() { "Drag {label} to an empty grid cell" } else { "Drag {label} to reorder" },
+            button { class: "dashboard-drag-handle", r#type: "button", disabled: !ready(), draggable: arranging(), "aria-label": if arranging() { "Drag {label} to place" } else { "Drag {label} to reorder" }, title: if arranging() { "Drag {label} to an empty grid cell" } else { "Drag {label} to reorder" },
                 ondragstart: move |event| {
                     let transfer = event.data_transfer();
                     let _ = transfer.set_data("text/plain", id.as_ref());
                     transfer.set_effect_allowed("move");
                     dragged.set(Some(id));
-                    drop_tile.set(None);
                     drop_cell.set(None);
                 },
                 ondragend: move |_| { arrangement.release(); },
@@ -339,18 +382,10 @@ fn TileControls(arrangement: Arrangement, tile: Tile, first: bool, last: bool) -
 }
 /// One tile: its title, its content, and while editing the controls that move, resize and hide it.
 #[component]
-fn TileFrame(arrangement: Arrangement, tile: Tile, first: bool, last: bool, content: Content) -> Element {
-    let Arrangement {
-        arranging,
-        dragged,
-        mut drop_tile,
-        editing,
-        layout,
-        ..
-    } = arrangement;
+fn TileFrame(arrangement: Arrangement, tile: Tile, style: String, first: bool, last: bool, content: Content) -> Element {
+    let Arrangement { dragged, editing, .. } = arrangement;
     let id = tile.id;
     let name = id.as_ref();
-    let style = layout.read().style(&tile);
     let most_updates = if tile.size.rows > 4 { 8 } else { 4 };
     let detail = match &content {
         | Content::Updates(updates) if updates.len() > most_updates => Some(format!("latest {most_updates} of {}", updates.len())),
@@ -376,32 +411,11 @@ fn TileFrame(arrangement: Arrangement, tile: Tile, first: bool, last: bool, cont
     };
     let class = if dragged() == Some(id) {
         "dashboard-slot is-dragging"
-    } else if drop_tile() == Some(id) {
-        "dashboard-slot is-drop-target"
     } else {
         "dashboard-slot"
     };
     rsx! {
         div { class, style,
-            ondragover: move |event| {
-                if !arranging() && dragged().is_some_and(|source| source != id) {
-                    event.prevent_default();
-                    event.data_transfer().set_drop_effect("move");
-                    if drop_tile() != Some(id) {
-                        drop_tile.set(Some(id));
-                    }
-                }
-            },
-            ondrop: move |event| {
-                if !arranging() {
-                    event.prevent_default();
-                    let current = layout();
-                    let next = arrangement.release().map(|source| current.move_to(source, id));
-                    if let Some(next) = next.filter(|next| *next != current) {
-                        arrangement.apply(next, "Dashboard tiles reordered.", ORDER_NOT_SAVED);
-                    }
-                }
-            },
             article { class: "card dashboard-tile {kind}", "data-tile-id": name, "data-form": tile.form.map(|form| form.as_ref().to_owned()), "aria-labelledby": "dashboard-tile-{name}",
                 if editing() { TileControls { arrangement, tile, first, last } }
                 div { class: "dashboard-tile-heading",
@@ -420,6 +434,8 @@ fn TileFrame(arrangement: Arrangement, tile: Tile, first: bool, last: bool, cont
                         (Content::Updates(updates), _) => rsx! { Updates { updates: updates.into_iter().take(most_updates).collect::<Vec<_>>() } },
                     }
                 }
+                // Dragging the corner is a shortcut for the size list, which assistive technology uses.
+                if editing() && id.sizes(tile.form).len() > 1 { span { class: "dashboard-resize-handle", title: "Drag to resize {id.label()}", "aria-hidden": "true" } }
             }
         }
     }
