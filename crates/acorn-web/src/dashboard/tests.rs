@@ -228,7 +228,7 @@ fn test_tile_layout_ignores_text_it_cannot_read() {
 #[test]
 fn test_tile_layout_moves_free_tiles_by_columns_and_rows() {
     let layout = TileLayout::default();
-    let toward = |columns: i32, rows: i32| layout.cell_toward(TileId::Statuses, columns, rows).unwrap();
+    let toward = |columns: i32, rows: i32| layout.cell_from(TileId::Statuses, None, columns, rows).unwrap();
     assert_eq!(place(&layout, TileId::Statuses), Some(cell(3, 7)));
     assert_eq!(toward(0, 0), cell(3, 7));
     assert_eq!(toward(-1, 6), cell(9, 6));
@@ -242,7 +242,7 @@ fn test_tile_layout_moves_free_tiles_by_columns_and_rows() {
     );
     let below = layout.place_at(TileId::Statuses, toward(0, 6));
     assert_eq!(place(&below, TileId::Statuses), Some(cell(9, 7)));
-    let gap = below.cell_toward(TileId::Statuses, 0, -6).unwrap();
+    let gap = below.cell_from(TileId::Statuses, None, 0, -6).unwrap();
     assert_eq!(
         place(&below.place_at(TileId::Statuses, gap), TileId::Statuses),
         Some(cell(3, 7)),
@@ -474,6 +474,24 @@ fn test_tile_layout_steps_past_hidden_tiles() {
     );
     assert_eq!(hidden.move_by(TileId::TopTopics, -1), hidden);
     assert_eq!(hidden.set_visible(TileId::TopTopics, true), default);
+}
+#[test]
+fn test_tile_layout_steps_through_sizes() {
+    let layout = TileLayout::default();
+    let step = |layout: &TileLayout, id: TileId, columns: i32, rows: i32, free: bool| {
+        let step = layout.resize_step(id, columns, rows, free);
+        step.map(|(size, fits)| ((size.columns, size.rows), fits))
+    };
+    assert_eq!(step(&layout, TileId::Statuses, 0, 1, false), Some(((6, 4), true)));
+    assert_eq!(step(&layout, TileId::Statuses, -1, 0, false), Some(((4, 4), true)));
+    assert_eq!(step(&layout, TileId::Statuses, 1, 0, false), None);
+    assert_eq!(step(&layout, TileId::TopTopics, 0, -1, false), Some(((6, 4), true)));
+    assert_eq!(step(&layout, TileId::TopTopics, 1, 0, false), Some(((12, 4), true)));
+    assert_eq!(
+        step(&layout, TileId::Statuses, 0, 1, true),
+        Some(((6, 4), false)),
+        "a size without room is named but refused"
+    );
 }
 #[test]
 fn test_tile_layout_style_names_size_and_place() {

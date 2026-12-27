@@ -1291,7 +1291,7 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 .trend-hover:hover{fill:color-mix(in srgb,var(--text) 8%,transparent)}
 .trend-periods{position:relative;grid-column:2;height:1.3em;margin-right:4px}
 .trend-periods span{position:absolute;left:var(--at);white-space:nowrap;transform:translateX(calc(var(--at)*-1))}
-.trend-table{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+:is(.trend-table,.dashboard-spoken){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(forced-colors:active){.trend-plot path{stroke:CanvasText}.trend-plot .trend-area{fill:none;stroke:none}}
 /* Each entry is one button: its activity and date, then its health and one line of its summary. */
 .updates{display:grid;flex:1;grid-auto-rows:minmax(48px,1fr);margin:0 -8px -8px;padding:0;list-style:none}

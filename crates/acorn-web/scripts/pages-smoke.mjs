@@ -96,7 +96,8 @@ async function settledDashboard(page) {
     await page.waitForFunction((expected) => innerWidth === expected, width);
     await page.locator("main").evaluate(async (main) => {
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        await Promise.allSettled(main.getAnimations().map((animation) => animation.finished));
+        const tiles = [...main.querySelectorAll(".dashboard-slot")].flatMap((slot) => slot.getAnimations());
+        await Promise.allSettled([...main.getAnimations(), ...tiles].map((animation) => animation.finished));
     });
 }
 // How a number tile shows its value: below a readable title and inside the tile.
@@ -109,6 +110,7 @@ async function numberTile(page, id) {
 }
 // Left, top, width and height of every tile, relative to the dashboard.
 async function tilePlaces(page) {
+    await settledDashboard(page);
     return page.locator(".portfolio-dashboard").evaluate((dashboard) => {
         const grid = dashboard.getBoundingClientRect();
         return Object.fromEntries([...dashboard.querySelectorAll(".dashboard-slot")].map((slot) => {
@@ -119,6 +121,7 @@ async function tilePlaces(page) {
 }
 // Problems with where the tiles sit: overlaps, tiles outside the grid or below their smallest size, and visual order that differs from page order.
 async function dashboardGeometry(page) {
+    await settledDashboard(page);
     return page.locator(".portfolio-dashboard").evaluate((dashboard) => {
         const style = getComputedStyle(dashboard);
         const [gap, columns, grid] = [Number.parseFloat(style.rowGap), style.gridTemplateColumns.split(" ").length, dashboard.getBoundingClientRect()];
@@ -166,6 +169,7 @@ async function checkMouseDragging(page) {
     const before = await saved();
     const dragged = ["organizations", "contributors", "activities", ...originalTiles.slice(3)];
     const over = async () => {
+        await settledDashboard(page);
         await page.mouse.move(start.x, start.y);
         await page.mouse.down();
         await page.mouse.move(target.x + 40, target.y + 40, { steps: 6 });
@@ -185,6 +189,7 @@ async function checkMouseDragging(page) {
     await page.mouse.up();
     await waitForSavedLayout(page, (layout) => layout.order[2] === "activities");
     await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Drag Activities to reorder");
+    await settledDashboard(page);
     const corner = await middle(slot("statuses").locator(".dashboard-resize-handle"));
     const { width, height } = await slot("statuses").boundingBox();
     await page.mouse.move(corner.x, corner.y);
@@ -230,6 +235,7 @@ async function checkFreeDragging(page) {
         return { column: (grid.getBoundingClientRect().width + gap) / 12, row: Number.parseFloat(style.gridTemplateRows) + gap };
     });
     const drag = async (locator, columns, rows) => {
+        await settledDashboard(page);
         const { x, y, width, height } = await locator.boundingBox();
         await page.mouse.move(x + width / 2, y + height / 2);
         await page.mouse.down();
@@ -269,6 +275,98 @@ async function checkFreeDragging(page) {
     await page.setViewportSize({ width: 1440, height: 1200 });
     await settledDashboard(page);
     assert.deepEqual(await places(), { identifiers: moved, ...grown }, "Places return after a narrower width");
+}
+/** Edit with the keyboard alone: pick up, move, resize, drop, refuse and cancel, keeping focus and saying each step. */
+async function checkKeyboardEditing(page) {
+    await page.setViewportSize({ width: 1440, height: 1200 });
+    await showDashboardLayout(page, { order: originalTiles });
+    await settledDashboard(page);
+    await page.evaluate(() => {
+        const { animate } = Element.prototype;
+        window.tileMotions = 0;
+        Element.prototype.animate = function (...options) {
+            if (this.matches(".dashboard-slot")) window.tileMotions += 1;
+            return animate.apply(this, options);
+        };
+    });
+    const motions = () => page.evaluate(() => window.tileMotions);
+    const press = async (...keys) => { for (const key of keys) await page.keyboard.press(key); };
+    const spoken = (text) => page.waitForFunction((expected) => document.querySelector(".dashboard-steps")?.textContent === expected, text);
+    const focused = (name) => page.waitForFunction((expected) => document.activeElement?.getAttribute("aria-label") === expected, name);
+    const saved = () => page.evaluate((key) => localStorage.getItem(key), layoutKey);
+    const ordered = (order) => page.waitForFunction((expected) => [...document.querySelectorAll(".portfolio-dashboard [data-tile-id]")].map((tile) => tile.dataset.tileId).join() === expected, order.join());
+    await page.getByRole("button", { name: "Edit dashboard" }).focus();
+    await press("Enter");
+    const handle = page.getByRole("button", { name: "Drag Activities to reorder" });
+    await handle.focus();
+    const before = await saved();
+    await press("ArrowRight");
+    assert.deepEqual(await shownOrder(page), originalTiles, "Arrow keys do nothing until the tile is picked up");
+    await press("Enter");
+    await page.getByText("Activities picked up.", { exact: false }).waitFor();
+    assert.equal(await handle.getAttribute("aria-pressed"), "true");
+    await press("ArrowRight", "ArrowDown");
+    await spoken("Place 3 of 6.");
+    await ordered(["organizations", "contributors", "activities", ...originalTiles.slice(3)]);
+    await focused("Drag Activities to reorder");
+    assert.equal(await saved(), before, "Moving is a preview until the tile is dropped");
+    assert.ok(await motions() > 0, "Tiles slide to their new places");
+    await press("Enter");
+    await waitForSavedLayout(page, (layout) => layout.order[2] === "activities");
+    await focused("Drag Activities to reorder");
+    assert.equal(await handle.getAttribute("aria-pressed"), "false");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.waitForFunction(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
+    await settledDashboard(page);
+    const calm = await motions();
+    const dropped = await shownOrder(page);
+    await press("Enter", "ArrowLeft");
+    await spoken("Place 2 of 6.");
+    await press("Escape");
+    await ordered(dropped);
+    await page.getByText("Activities is back where it was.", { exact: true }).waitFor();
+    await focused("Drag Activities to reorder");
+    assert.equal(await motions(), calm, "Tiles move at once with reduced motion");
+    await page.emulateMedia({ reducedMotion: null });
+    await press("Space", "ArrowLeft", "Tab");
+    await ordered(dropped);
+    await focused("Size of Activities, columns by rows");
+    assert.equal(await page.locator(".dashboard-drag-handle[aria-pressed=true]").count(), 0, "Leaving the handle puts the tile back");
+    await page.getByRole("button", { name: "Drag Statuses to reorder" }).focus();
+    await press("Enter", "Shift+ArrowRight");
+    await spoken("No further size that way.");
+    await press("Shift+ArrowDown");
+    await spoken("6 columns by 4 rows.");
+    await press("Enter");
+    await waitForSavedLayout(page, (layout) => layout.sizes.statuses?.columns === 6 && layout.sizes.statuses.rows === 4);
+    await page.getByRole("button", { name: "Move Statuses up" }).focus();
+    await press("Enter");
+    await waitForSavedLayout(page, (layout) => layout.order[3] === "statuses");
+    await focused("Move Statuses up");
+    await page.getByRole("button", { name: "Reset dashboard" }).focus();
+    await press("Enter");
+    await ordered(originalTiles);
+    await page.getByRole("button", { name: "Place freely" }).focus();
+    await press("Enter");
+    const cell = () => page.locator('.dashboard-slot:has([data-tile-id="identifiers"])').evaluate((slot) => [getComputedStyle(slot).gridRowStart, getComputedStyle(slot).gridColumnStart].join());
+    await page.getByRole("button", { name: "Drag Identifiers to place" }).focus();
+    await press("Enter", "ArrowUp");
+    await spoken("Row 5, column 7. No room.");
+    await press("Enter");
+    await spoken("No room there. Move Identifiers on, or press Escape to put it back.");
+    assert.equal(await page.locator(".dashboard-no-room").count(), 1, "A refused drop keeps the tile picked up");
+    await press("ArrowDown", "ArrowDown");
+    await spoken("Row 7, column 7.");
+    await press("ArrowLeft");
+    await spoken("Row 7, column 6. No room.");
+    await press("ArrowRight", "Shift+ArrowLeft");
+    await spoken("4 columns by 4 rows.");
+    await focused("Drag Identifiers to place");
+    await press("Enter");
+    await waitForSavedLayout(page, (layout) => layout.cells.identifiers?.row === 7 && layout.cells.identifiers.column === 7 && layout.sizes.identifiers?.columns === 4);
+    assert.equal(await cell(), "7,7");
+    await page.getByRole("button", { name: "Done editing" }).focus();
+    await press("Enter");
 }
 /** Drag a packed tile with a finger on its handle, while a swipe elsewhere on the tile still scrolls the page. */
 async function checkTouchDragging(browser, address) {
@@ -911,6 +1009,7 @@ try {
     assert.deepEqual(await tileCounts(), portfolioCounts, "Portfolio counts every matching activity again");
     await checkMouseDragging(page);
     await checkFreeDragging(page);
+    await checkKeyboardEditing(page);
     if (engine === "chromium") await checkTouchDragging(browser, `${origin}${prefix}`);
     // The sample dates every JSON activity but one, and coverage counts filled fields.
     await showDashboardLayout(page, { order: ["logbook-entries", "coverage", ...originalTiles], hidden: originalTiles });

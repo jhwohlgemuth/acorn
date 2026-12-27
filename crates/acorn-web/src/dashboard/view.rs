@@ -1,7 +1,7 @@
 //! Portfolio dashboard: its settings, its tiles and the controls that arrange them.
 use super::chart::{Bars, CoverageBars, Donut, Metric, Table, TrendLine};
 use super::data::{sentence_case, Content, Update};
-use super::{ChartForm, Counted, DataSource, GridCell, PointerAction, PointerPhase, Tile, TileId, TileLayout, TilePointer, TileSize};
+use super::{ChartForm, Counted, DataSource, EditEvent, GridCell, PointerAction, PointerPhase, Tile, TileId, TileLayout, TilePointer, TileSize};
 use crate::details::{self, Detail};
 use crate::planning::bookmarks::ActivityBookmarks;
 use crate::script;
@@ -27,12 +27,18 @@ struct Arrangement {
     arranging: Signal<bool>,
     /// Where the tile being dragged would cover another.
     blocked: Signal<Option<(GridCell, TileSize)>>,
+    /// Columns the grid has at its current width.
+    columns: Signal<u8>,
     dragged: Signal<Option<TileId>>,
     editing: Signal<bool>,
+    /// The tile that a keyboard picked up.
+    held: Signal<Option<TileId>>,
     layout: Signal<TileLayout>,
     /// What the layout becomes if the tile being dragged is dropped now.
     preview: Signal<Option<TileLayout>>,
     ready: Signal<bool>,
+    /// The last step a keyboard took, for screen readers.
+    said: Signal<String>,
 }
 impl Arrangement {
     /// Show `next`, report `message`, then save; `failure` is reported when the browser refuses to save.
@@ -51,9 +57,8 @@ impl Arrangement {
     fn follow(mut self, pointer: &TilePointer) {
         if let Ok(id) = TileId::from_str(&pointer.tile) {
             let layout = self.layout.peek().clone();
-            let free = pointer.action == PointerAction::Move && pointer.wide && self.free();
-            let cell = if free {
-                layout.cell_toward(id, pointer.columns, pointer.rows)
+            let cell = if pointer.action == PointerAction::Move && self.places() {
+                layout.cell_from(id, None, pointer.columns, pointer.rows)
             } else {
                 None
             };
@@ -79,7 +84,6 @@ impl Arrangement {
                         self.keep(id, pointer.action, next);
                     }
                     self.release();
-                    script::focus_dashboard_handle(id.as_ref());
                 }
             }
         }
@@ -106,11 +110,75 @@ impl Arrangement {
             | (PointerAction::Resize, _) => self.apply(next, &format!("{label} is {size}."), SIZE_NOT_SAVED),
         }
     }
+    /// Act on a key pressed on the handle of the tile that was picked up.
+    fn press(self, id: TileId, event: &KeyboardEvent) {
+        let step = match event.key() {
+            | Key::ArrowDown => Some((0, 1)),
+            | Key::ArrowLeft => Some((-1, 0)),
+            | Key::ArrowRight => Some((1, 0)),
+            | Key::ArrowUp => Some((0, -1)),
+            | _ => None,
+        };
+        if (self.held)() == Some(id) {
+            if let Some((columns, rows)) = step {
+                event.prevent_default();
+                if event.modifiers().shift() {
+                    self.step_size(id, columns, rows);
+                } else {
+                    self.step(id, columns, rows);
+                }
+            } else if event.key() == Key::Escape {
+                event.prevent_default();
+                event.stop_propagation();
+                self.put_back();
+            }
+        }
+    }
+    /// Start moving a tile by keyboard, or drop the one that was picked up.
+    fn pick_up_or_drop(mut self, id: TileId) {
+        let label = id.label();
+        if (self.held)() != Some(id) {
+            self.release();
+            self.dragged.set(Some(id));
+            self.held.set(Some(id));
+            script::notify_dashboard(
+                &format!("{label} picked up. Arrow keys move it, Shift with an arrow key resizes it, Enter drops it and Escape puts it back."),
+                "info",
+            );
+        } else if (self.blocked)().is_some() {
+            self.said.set(format!("No room there. Move {label} on, or press Escape to put it back."));
+        } else {
+            let layout = (self.layout)();
+            let next = (self.preview)().unwrap_or_else(|| layout.clone());
+            let resized = next.tile(id).map(|tile| tile.size) != layout.tile(id).map(|tile| tile.size);
+            let moved = next.cell(id) != layout.cell(id);
+            let action = if resized && !moved { PointerAction::Resize } else { PointerAction::Move };
+            self.release();
+            if next == layout {
+                script::notify_dashboard(&format!("{label} dropped where it was."), "info");
+            } else {
+                self.keep(id, action, next);
+            }
+        }
+    }
+    /// Whether a tile moves by columns and rows rather than by order.
+    fn places(self) -> bool {
+        (self.columns)() == 12 && self.free()
+    }
+    /// End a keyboard move without keeping it.
+    fn put_back(self) {
+        if let Some(id) = (self.held)() {
+            self.release();
+            script::notify_dashboard(&format!("{} is back where it was.", id.label()), "info");
+        }
+    }
     /// End a drag, showing the layout as it is saved.
     fn release(mut self) {
         self.blocked.set(None);
         self.dragged.set(None);
+        self.held.set(None);
         self.preview.set(None);
+        self.said.set(String::new());
     }
     /// Draw a tile's counts in another form.
     fn reform(self, id: TileId, form: ChartForm) {
@@ -148,6 +216,46 @@ impl Arrangement {
         if next != layout {
             self.apply(next, &format!("{} is {}.", id.label(), size.spoken()), SIZE_NOT_SAVED);
         }
+    }
+    /// Move the tile that was picked up by one place, or by one column or row once tiles are placed freely.
+    fn step(mut self, id: TileId, columns: i32, rows: i32) {
+        let layout = (self.preview)().unwrap_or_else(|| (self.layout)());
+        let own = layout.tile(id).map(|tile| tile.size);
+        if self.places() {
+            let from = (self.blocked)().map(|(cell, _)| cell);
+            if let Some((GridCell { row, column }, size)) = layout.cell_from(id, from, columns, rows).zip(own) {
+                let cell = GridCell { row, column };
+                let fits = layout.can_place(id, cell);
+                self.blocked.set((!fits).then_some((cell, size)));
+                self.show(layout.place_at(id, cell));
+                self.said
+                    .set(format!("Row {row}, column {column}.{}", if fits { "" } else { " No room." }));
+            }
+        } else {
+            let next = layout.move_by(id, if columns.saturating_add(rows) < 0 { -1 } else { 1 });
+            let (place, count) = (next.place(id), next.shown().count());
+            self.show(next);
+            self.said.set(format!("Place {place} of {count}."));
+        }
+    }
+    /// Give the tile that was picked up its next size in a direction.
+    fn step_size(mut self, id: TileId, columns: i32, rows: i32) {
+        let layout = (self.preview)().unwrap_or_else(|| (self.layout)());
+        self.blocked.set(None);
+        let said = match layout.resize_step(id, columns, rows, self.free()) {
+            | Some((size, true)) => {
+                self.show(layout.resize(id, size, self.free()));
+                size.spoken()
+            }
+            | Some((size, false)) => format!("No room for {}", size.spoken()),
+            | None => "No further size that way".to_owned(),
+        };
+        self.said.set(format!("{said}."));
+    }
+    /// Preview a layout, which is nothing to preview when it is the saved one.
+    fn show(mut self, next: TileLayout) {
+        let changed = next != *self.layout.peek();
+        self.preview.set(changed.then_some(next));
     }
     /// Show or put away the editing controls, which also ends arranging and any drag.
     fn toggle_editing(mut self) {
@@ -187,14 +295,20 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
     let preview = use_signal(|| None::<TileLayout>);
     let blocked = use_signal(|| None::<(GridCell, TileSize)>);
     let edit_tiles = use_signal(|| false);
+    let mut columns = use_signal(|| 12_u8);
+    let held = use_signal(|| None::<TileId>);
+    let said = use_signal(String::new);
     let arrangement = Arrangement {
         arranging: arrange_tiles,
         blocked,
+        columns,
         dragged,
         editing: edit_tiles,
+        held,
         layout: tile_layout,
         preview,
         ready: tile_ready,
+        said,
     };
     use_future(move || async move {
         let saved = script::read_dashboard_layout().await.ok().flatten();
@@ -295,9 +409,13 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
             if empty { div { class: "card empty dashboard-no-data", p { "{counted.advice()}" } } } else {
             div { class: "portfolio-dashboard", "data-dashboard-page": "portfolio", "data-positioned": arranging || layout.positioned(), "data-editing": editing, "data-arranging": arranging,
                 onmounted: move |_| async move {
-                    let mut pointers = script::drag_dashboard_tiles();
-                    while let Ok(pointer) = pointers.recv::<TilePointer>().await {
-                        arrangement.follow(&pointer);
+                    let mut events = script::edit_dashboard_tiles();
+                    while let Ok(event) = events.recv::<EditEvent>().await {
+                        match event {
+                            | EditEvent::Columns { count } => columns.set(count),
+                            | EditEvent::Leave => arrangement.put_back(),
+                            | EditEvent::Pointer(pointer) => arrangement.follow(&pointer),
+                        }
                     }
                 },
                 for (position, tile) in tiles.into_iter().enumerate() {
@@ -312,13 +430,17 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
                 if tile_count == 0 { div { class: "card empty", p { "No dashboard tiles shown. Choose Edit dashboard, then Restore hidden tiles or Reset dashboard." } } }
             }
             }
+            if editing {
+                p { id: "dashboard-keys", class: "dashboard-spoken", "Press Enter to pick up the tile and move it with the arrow keys." }
+                p { class: "dashboard-spoken dashboard-steps", role: "status", "{said}" }
+            }
             {children}
         }
     }
 }
 #[component]
 fn TileControls(arrangement: Arrangement, tile: Tile, first: bool, last: bool) -> Element {
-    let Arrangement { layout, ready, .. } = arrangement;
+    let Arrangement { held, layout, ready, .. } = arrangement;
     let id = tile.id;
     let label = id.label();
     let free = arrangement.free();
@@ -332,7 +454,11 @@ fn TileControls(arrangement: Arrangement, tile: Tile, first: bool, last: bool) -
     let choices = choices.collect::<Vec<_>>();
     rsx! {
         div { class: "dashboard-tile-controls", role: "group", "aria-label": "{label} tile controls",
-            button { class: "dashboard-drag-handle", r#type: "button", disabled: !ready(), "aria-label": if free { "Drag {label} to place" } else { "Drag {label} to reorder" }, title: if free { "Drag {label} to where it fits" } else { "Drag {label} to reorder" }, "⋮⋮" }
+            button { class: "dashboard-drag-handle", r#type: "button", disabled: !ready(), "aria-pressed": held() == Some(id), "aria-describedby": "dashboard-keys", "aria-label": if free { "Drag {label} to place" } else { "Drag {label} to reorder" }, title: if free { "Drag {label} to where it fits, or press Enter and use the arrow keys" } else { "Drag {label} to reorder, or press Enter and use the arrow keys" },
+                onclick: move |_| arrangement.pick_up_or_drop(id),
+                onkeydown: move |event| arrangement.press(id, &event),
+                "⋮⋮"
+            }
             select { class: "dashboard-tile-size", disabled: !ready(), "aria-label": "Size of {label}, columns by rows", title: "Size of {label}, columns by rows",
                 onchange: move |event| {
                     let size = event.value().parse::<usize>().ok().and_then(|index| sizes.get(index).copied());

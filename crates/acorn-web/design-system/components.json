@@ -1671,6 +1671,19 @@
               "ArrowDown"
             ],
             "action": "While a dashboard is edited, reaches each tile's controls, activates its buttons and changes its size menu."
+          },
+          {
+            "keys": [
+              "Enter",
+              "Space",
+              "ArrowUp",
+              "ArrowDown",
+              "ArrowLeft",
+              "ArrowRight",
+              "Shift",
+              "Escape"
+            ],
+            "action": "On a drag handle, Enter or Space picks the tile up and drops it, arrow keys move it, Shift with an arrow key resizes it, and Escape puts it back. A status region says each step."
           }
         ]
       },
@@ -1681,7 +1694,7 @@
         ],
         "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
         "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
-        "reducedMotion": "No motion beyond short color transitions.",
+        "reducedMotion": "Tiles take their new places at once; otherwise they slide there in 180ms.",
         "minInlineSize": 280
       },
       "tokens": [

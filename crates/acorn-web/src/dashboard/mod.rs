@@ -75,6 +75,18 @@ enum TileId {
     Coverage,
     RecentUpdates,
 }
+/// What `edit-dashboard-tiles.js` reports while people edit.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "kebab-case", tag = "kind")]
+pub(crate) enum EditEvent {
+    /// The grid now has this many columns.
+    Columns {
+        count: u8,
+    },
+    /// People turned to something other than the tile they picked up.
+    Leave,
+    Pointer(TilePointer),
+}
 /// What a pointer does with a tile.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "kebab-case")]
@@ -123,9 +135,8 @@ struct Tile {
 pub(crate) struct TileLayout {
     tiles: Vec<Tile>,
 }
-/// A pointer that drags a tile, as `drag-dashboard-tiles.js` reports it.
+/// A pointer that drags a tile.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub(crate) struct TilePointer {
     phase: PointerPhase,
     action: PointerAction,
@@ -135,8 +146,6 @@ pub(crate) struct TilePointer {
     /// Columns of a 12-column grid, and rows, between the start of the drag and the pointer.
     columns: i32,
     rows: i32,
-    /// Whether the grid has 12 columns, which free places need.
-    wide: bool,
 }
 /// Size of a tile in columns of a 12-column grid and in rows.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -389,13 +398,13 @@ impl TileLayout {
     fn cell(&self, id: TileId) -> Option<GridCell> {
         self.placed().into_iter().find(|placed| placed.id == id).and_then(|placed| placed.cell)
     }
-    /// The place `columns` and `rows` away from the tile's own, held inside the grid.
-    fn cell_toward(&self, id: TileId, columns: i32, rows: i32) -> Option<GridCell> {
+    /// The place `columns` and `rows` away from `from` or else from the tile's own, held inside the grid.
+    fn cell_from(&self, id: TileId, from: Option<GridCell>, columns: i32, rows: i32) -> Option<GridCell> {
         let moved = |from: u8, by: i32, last: u8| {
             let to = i32::from(from).saturating_add(by).clamp(1, i32::from(last));
             u8::try_from(to).unwrap_or(from)
         };
-        self.cell(id).zip(self.tile(id)).map(|(cell, tile)| GridCell {
+        from.or_else(|| self.cell(id)).zip(self.tile(id)).map(|(cell, tile)| GridCell {
             row: moved(cell.row, rows, GRID_ROWS.saturating_sub(tile.size.rows).saturating_add(1)),
             column: moved(cell.column, columns, GRID_COLUMNS.saturating_sub(tile.size.columns).saturating_add(1)),
         })
@@ -545,6 +554,11 @@ impl TileLayout {
             shown.get(position.saturating_add(1)).or(before).map(|tile| tile.id)
         })
     }
+    /// Number of the tile in the order the page lists the shown ones, from 1.
+    fn place(&self, id: TileId) -> usize {
+        let place = self.reading_order().iter().position(|tile| tile.id == id);
+        place.map_or(0, |place| place.saturating_add(1))
+    }
     /// Put the tile at `cell` when it fits, fixing the place of every other shown tile. Its own place changes nothing.
     fn place_at(&self, id: TileId, cell: GridCell) -> Self {
         let tile = self
@@ -638,6 +652,26 @@ impl TileLayout {
             }
             | None => self.clone(),
         }
+    }
+    /// The next size the tile has in a direction, the nearest one first, and whether it can take it.
+    fn resize_step(&self, id: TileId, columns: i32, rows: i32, free: bool) -> Option<(TileSize, bool)> {
+        self.tile(id).and_then(|tile| {
+            let change = |size: TileSize| {
+                let across = i32::from(size.columns).saturating_sub(i32::from(tile.size.columns));
+                (across, i32::from(size.rows).saturating_sub(i32::from(tile.size.rows)))
+            };
+            let along = |size: TileSize| {
+                let (across, down) = change(size);
+                across.saturating_mul(columns).saturating_add(down.saturating_mul(rows))
+            };
+            let aside = |size: TileSize| {
+                let (across, down) = change(size);
+                across.saturating_mul(rows).saturating_add(down.saturating_mul(columns)).abs()
+            };
+            let sizes = id.sizes(tile.form).iter().copied().filter(|size| along(*size) > 0);
+            let sizes = sizes.map(|size| (size, self.can_resize(id, size, free)));
+            sizes.min_by_key(|(size, fits)| (!fits, along(*size), aside(*size)))
+        })
     }
     /// Give the tile the size nearest to its own with `columns` and `rows` added, among those it can take.
     fn resize_toward(&self, id: TileId, columns: i32, rows: i32, free: bool) -> Self {
