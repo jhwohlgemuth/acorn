@@ -16,6 +16,13 @@
       "modeling"
     ],
     "doi": "10.5072/acorn-sample-thousand-mile-wayfinder",
+    "typedDates": [
+      {
+        "dateType": "StartDate",
+        "date": "2025-02-10T09:00:00Z",
+        "information": "Fictional project start"
+      }
+    ],
     "ror": "https://ror.org/02qg15b79",
     "contributors": [
       {
@@ -85,5 +92,17 @@
     "motivity": "Inert",
     "autonomy": "Manual",
     "maturity": 1
+  },
+  "logbook": {
+    "entries": [
+      {
+        "identifier": "thousand-mile-wayfinder-1",
+        "projectId": "thousand-mile-wayfinder",
+        "timestamp": "2025-05-20T15:00:00Z",
+        "category": "research",
+        "state": "completed",
+        "summary": "Walked the first hundred miles of the route."
+      }
+    ]
   }
 }

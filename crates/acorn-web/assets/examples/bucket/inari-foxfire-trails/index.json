@@ -5,6 +5,13 @@
     "status": "active",
     "identifier": "inari-foxfire-trails",
     "doi": "10.5072/acorn-sample-inari-foxfire-trails",
+    "typedDates": [
+      {
+        "dateType": "StartDate",
+        "date": "2025-04-07T09:00:00Z",
+        "information": "Fictional project start"
+      }
+    ],
     "ror": "https://ror.org/04chrp450",
     "contributors": [
       {
@@ -116,5 +123,55 @@
     "motivity": "Reactive",
     "autonomy": "HumanPrimary",
     "maturity": 7
+  },
+  "logbook": {
+    "entries": [
+      {
+        "identifier": "inari-foxfire-trails-1",
+        "projectId": "inari-foxfire-trails",
+        "timestamp": "2025-07-22T15:00:00Z",
+        "category": "research",
+        "state": "completed",
+        "summary": "Mapped foxfire signals along the lower lantern trail."
+      },
+      {
+        "identifier": "inari-foxfire-trails-2",
+        "projectId": "inari-foxfire-trails",
+        "timestamp": "2025-10-28T15:00:00Z",
+        "category": "software",
+        "state": "completed",
+        "summary": "Published the signal atlas viewer."
+      },
+      {
+        "identifier": "inari-foxfire-trails-3",
+        "projectId": "inari-foxfire-trails",
+        "timestamp": "2026-02-17T15:00:00Z",
+        "category": "research",
+        "state": "completed",
+        "summary": "Added winter observations from the upper trail."
+      },
+      {
+        "identifier": "inari-foxfire-trails-4",
+        "projectId": "inari-foxfire-trails",
+        "timestamp": "2026-06-09T15:00:00Z",
+        "category": "research",
+        "state": "in-progress",
+        "summary": "Began a second season of trail sensors."
+      },
+      {
+        "identifier": "inari-foxfire-trails-5",
+        "projectId": "inari-foxfire-trails",
+        "timestamp": "2026-11-04T15:00:00Z",
+        "summary": "Finished the upper trail one month early.",
+        "significance": "Early results leave time for a second analysis.",
+        "health": {
+          "status": "ahead-of-plan"
+        },
+        "range": {
+          "left": "2026-06-09T15:00:00Z",
+          "right": "2026-11-04T15:00:00Z"
+        }
+      }
+    ]
   }
 }

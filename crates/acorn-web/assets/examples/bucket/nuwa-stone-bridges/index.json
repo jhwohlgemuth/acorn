@@ -5,6 +5,13 @@
     "status": "active",
     "identifier": "nuwa-stone-bridges",
     "doi": "10.5072/acorn-sample-nuwa-stone-bridges",
+    "typedDates": [
+      {
+        "dateType": "StartDate",
+        "date": "2025-08-18T09:00:00Z",
+        "information": "Fictional project start"
+      }
+    ],
     "ror": "https://ror.org/01703db54",
     "contributors": [
       {
@@ -98,5 +105,47 @@
     "motivity": "Adaptive",
     "autonomy": "HumanAware",
     "maturity": 6
+  },
+  "logbook": {
+    "entries": [
+      {
+        "identifier": "nuwa-stone-bridges-1",
+        "projectId": "nuwa-stone-bridges",
+        "timestamp": "2025-12-02T15:00:00Z",
+        "category": "research",
+        "state": "completed",
+        "summary": "Tested the five colored stones for load."
+      },
+      {
+        "identifier": "nuwa-stone-bridges-2",
+        "projectId": "nuwa-stone-bridges",
+        "timestamp": "2026-03-11T15:00:00Z",
+        "category": "software",
+        "state": "completed",
+        "summary": "Released the arch load calculator."
+      },
+      {
+        "identifier": "nuwa-stone-bridges-3",
+        "projectId": "nuwa-stone-bridges",
+        "timestamp": "2026-08-20T15:00:00Z",
+        "summary": "Completed load tests on the second bridge.",
+        "significance": "The measurements support the next field season.",
+        "health": {
+          "status": "on-track"
+        },
+        "range": {
+          "left": "2026-03-11T15:00:00Z",
+          "right": "2026-08-20T15:00:00Z"
+        }
+      },
+      {
+        "identifier": "nuwa-stone-bridges-4",
+        "projectId": "nuwa-stone-bridges",
+        "timestamp": "2027-02-15T15:00:00Z",
+        "category": "research",
+        "state": "upcoming",
+        "summary": "Test the third bridge with seasonal loads."
+      }
+    ]
   }
 }

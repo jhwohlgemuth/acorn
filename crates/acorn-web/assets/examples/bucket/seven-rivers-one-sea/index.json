@@ -5,6 +5,13 @@
     "status": "active",
     "identifier": "seven-rivers-one-sea",
     "doi": "10.5072/acorn-sample-seven-rivers-one-sea",
+    "typedDates": [
+      {
+        "dateType": "StartDate",
+        "date": "2025-07-14T09:00:00Z",
+        "information": "Fictional project start"
+      }
+    ],
     "ror": "https://ror.org/00p4k0j84",
     "contributors": [
       {
@@ -99,5 +106,47 @@
     "motivity": "Perceptive",
     "autonomy": "HumanPrimary",
     "maturity": 7
+  },
+  "logbook": {
+    "entries": [
+      {
+        "identifier": "seven-rivers-one-sea-1",
+        "projectId": "seven-rivers-one-sea",
+        "timestamp": "2025-10-07T15:00:00Z",
+        "category": "research",
+        "state": "completed",
+        "summary": "Collected water samples from the first four rivers."
+      },
+      {
+        "identifier": "seven-rivers-one-sea-2",
+        "projectId": "seven-rivers-one-sea",
+        "timestamp": "2026-03-27T15:00:00Z",
+        "category": "research",
+        "state": "completed",
+        "summary": "Collected water samples from the last three rivers."
+      },
+      {
+        "identifier": "seven-rivers-one-sea-3",
+        "projectId": "seven-rivers-one-sea",
+        "timestamp": "2026-07-21T15:00:00Z",
+        "category": "research",
+        "state": "completed",
+        "summary": "Traced sediment from all seven rivers to the sea."
+      },
+      {
+        "identifier": "seven-rivers-one-sea-4",
+        "projectId": "seven-rivers-one-sea",
+        "timestamp": "2026-10-30T15:00:00Z",
+        "summary": "Published the shared sampling protocol.",
+        "significance": "The measurements support the next field season.",
+        "health": {
+          "status": "on-track"
+        },
+        "range": {
+          "left": "2026-07-21T15:00:00Z",
+          "right": "2026-10-30T15:00:00Z"
+        }
+      }
+    ]
   }
 }

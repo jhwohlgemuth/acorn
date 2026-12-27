@@ -5,6 +5,13 @@
     "status": "active",
     "identifier": "jade-hare-observatory",
     "doi": "10.5072/acorn-sample-jade-hare-observatory",
+    "typedDates": [
+      {
+        "dateType": "StartDate",
+        "date": "2025-10-01T09:00:00Z",
+        "information": "Fictional project start"
+      }
+    ],
     "related": [
       "chang-e-moon-ledger",
       "kaguya-bamboo-signal"
@@ -109,5 +116,40 @@
     "motivity": "Adaptive",
     "autonomy": "MachineAssisted",
     "maturity": 5
+  },
+  "logbook": {
+    "entries": [
+      {
+        "identifier": "jade-hare-observatory-1",
+        "projectId": "jade-hare-observatory",
+        "timestamp": "2025-12-10T15:00:00Z",
+        "category": "research",
+        "state": "completed",
+        "summary": "Aligned the observatory instruments with the winter sky."
+      },
+      {
+        "identifier": "jade-hare-observatory-2",
+        "projectId": "jade-hare-observatory",
+        "timestamp": "2026-04-23T15:00:00Z",
+        "category": "research",
+        "state": "completed",
+        "summary": "Recorded the spring series of moonrise images."
+      },
+      {
+        "identifier": "jade-hare-observatory-3",
+        "projectId": "jade-hare-observatory",
+        "timestamp": "2026-09-26T15:00:00Z",
+        "summary": "Cloud cover delayed a third of the autumn images.",
+        "significance": "The autumn comparison needs at least ten clear nights.",
+        "health": {
+          "status": "at-risk",
+          "reason": "Fewer clear nights than planned."
+        },
+        "range": {
+          "left": "2026-04-23T15:00:00Z",
+          "right": "2026-09-26T15:00:00Z"
+        }
+      }
+    ]
   }
 }

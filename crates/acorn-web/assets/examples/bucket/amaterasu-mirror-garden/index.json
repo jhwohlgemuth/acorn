@@ -19,6 +19,13 @@
       "modeling"
     ],
     "doi": "10.5072/acorn-sample-amaterasu-mirror-garden",
+    "typedDates": [
+      {
+        "dateType": "StartDate",
+        "date": "2025-09-08T09:00:00Z",
+        "information": "Fictional project start"
+      }
+    ],
     "ror": "https://ror.org/02kpeqv85",
     "contributors": [
       {
@@ -95,5 +102,47 @@
     "motivity": "Perceptive",
     "autonomy": "MachineAssisted",
     "maturity": 4
+  },
+  "logbook": {
+    "entries": [
+      {
+        "identifier": "amaterasu-mirror-garden-1",
+        "projectId": "amaterasu-mirror-garden",
+        "timestamp": "2025-11-14T15:00:00Z",
+        "category": "research",
+        "state": "completed",
+        "summary": "Surveyed the light paths across the first three reflecting pools."
+      },
+      {
+        "identifier": "amaterasu-mirror-garden-2",
+        "projectId": "amaterasu-mirror-garden",
+        "timestamp": "2026-03-20T15:00:00Z",
+        "category": "research",
+        "state": "completed",
+        "summary": "Compared mirror angles measured at the spring equinox with the model."
+      },
+      {
+        "identifier": "amaterasu-mirror-garden-3",
+        "projectId": "amaterasu-mirror-garden",
+        "timestamp": "2026-07-02T15:00:00Z",
+        "category": "software",
+        "state": "completed",
+        "summary": "Released the first version of the light path model."
+      },
+      {
+        "identifier": "amaterasu-mirror-garden-4",
+        "projectId": "amaterasu-mirror-garden",
+        "timestamp": "2026-10-15T15:00:00Z",
+        "summary": "Matched nine of ten pool measurements to the model.",
+        "significance": "The measurements support the next field season.",
+        "health": {
+          "status": "on-track"
+        },
+        "range": {
+          "left": "2026-07-02T15:00:00Z",
+          "right": "2026-10-15T15:00:00Z"
+        }
+      }
+    ]
   }
 }

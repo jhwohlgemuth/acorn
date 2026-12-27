@@ -10,6 +10,13 @@
       "visualization"
     ],
     "doi": "10.5072/acorn-sample-jade-river-crossing",
+    "typedDates": [
+      {
+        "dateType": "StartDate",
+        "date": "2025-05-12T09:00:00Z",
+        "information": "Fictional project start"
+      }
+    ],
     "ror": "https://ror.org/02hw5fp67",
     "contributors": [
       {
@@ -87,5 +94,32 @@
     "motivity": "Perceptive",
     "autonomy": "Manual",
     "maturity": 3
+  },
+  "logbook": {
+    "entries": [
+      {
+        "identifier": "jade-river-crossing-1",
+        "projectId": "jade-river-crossing",
+        "timestamp": "2025-09-17T15:00:00Z",
+        "category": "research",
+        "state": "completed",
+        "summary": "Measured river depth at the five candidate crossings."
+      },
+      {
+        "identifier": "jade-river-crossing-2",
+        "projectId": "jade-river-crossing",
+        "timestamp": "2026-02-05T15:00:00Z",
+        "summary": "Paused field work until the spring floods pass.",
+        "significance": "Field crews can return safely after the floods.",
+        "health": {
+          "status": "paused",
+          "reason": "High water makes the crossings unsafe."
+        },
+        "range": {
+          "left": "2025-09-17T15:00:00Z",
+          "right": "2026-02-05T15:00:00Z"
+        }
+      }
+    ]
   }
 }
