@@ -28,7 +28,11 @@
           "action": "allowTauriWindow",
           "urls": [
             "tauri://localhost/*acorn-editor=*",
-            "http://tauri.localhost/*acorn-editor=*"
+            "http://tauri.localhost/*acorn-editor=*",
+            "tauri://localhost/dashboard",
+            "http://tauri.localhost/dashboard",
+            "tauri://localhost/dashboard[?]source=*",
+            "http://tauri.localhost/dashboard[?]source=*"
           ]
         }
       }
