@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { chromium, firefox, webkit } from "playwright";
-import { addTiles, checkDashboardAppearance, checkDashboardTab, checkEveryTile, checkFreeDragging, checkKeyboardEditing, checkMouseDragging, checkTilePicker, checkTouchDragging, dashboardGeometry, layoutKey, numberTile, originalTiles, savedLayout, settledDashboard, showDashboardLayout, shownOrder, tilePlaces, waitForSavedLayout } from "./dashboard-checks.mjs";
+import { addTiles, checkDashboardAppearance, checkDashboardTab, checkEveryTile, checkFreeDragging, checkKeyboardEditing, checkMouseDragging, checkRestyling, checkTilePicker, checkTouchDragging, dashboardGeometry, layoutKey, numberTile, originalTiles, savedLayout, settledDashboard, showDashboardLayout, shownOrder, tilePlaces, waitForSavedLayout } from "./dashboard-checks.mjs";
 import { keepRandomName, openSampleFolder } from "./source-name.mjs";
 
 const root = resolve(process.argv[2]);
@@ -666,6 +666,7 @@ try {
     await checkDashboardTab(page);
     await showDashboardLayout(page, { order: originalTiles });
     await page.evaluate(() => localStorage.removeItem("acorn.dashboard.layout.v1"));
+    if (engine === "chromium") await checkRestyling(page);
     if (engine === "chromium") await checkTouchDragging(browser, `${origin}${prefix}`);
     // The sample dates every JSON activity but one, and coverage counts filled fields.
     await showDashboardLayout(page, { order: ["logbook-entries", "coverage", ...originalTiles], hidden: originalTiles });

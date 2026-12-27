@@ -588,3 +588,25 @@ export async function checkDashboardTab(page) {
     await tab.locator('[data-tile-id="recent-updates"]').waitFor({ state: "detached" });
     await tab.close();
 }
+/** Adding an element restyles that element, not the activity rows beside it. Chromium only, because it reads a browser trace. */
+export async function checkRestyling(page) {
+    const session = await page.context().newCDPSession(page);
+    const events = [];
+    session.on("Tracing.dataCollected", ({ value }) => events.push(...value));
+    await session.send("Tracing.start", { categories: "devtools.timeline", transferMode: "ReportEvents" });
+    await page.evaluate(() => {
+        const added = document.createElement("div");
+        document.querySelector(".portfolio-dashboard").append(added);
+        added.getBoundingClientRect();
+        added.remove();
+        document.body.getBoundingClientRect();
+    });
+    const complete = new Promise((done) => { session.once("Tracing.tracingComplete", done); });
+    await session.send("Tracing.end");
+    await complete;
+    await session.detach();
+    const restyled = events.filter(({ name }) => name === "UpdateLayoutTree").map(({ args }) => args.elementCount).filter(Number.isFinite);
+    assert.ok(restyled.length > 0, "The trace records restyling");
+    assert.ok(Math.max(...restyled) < 100, `Adding an element restyles ${Math.max(...restyled)} elements; look for a :has() rule that ends in a bare element`);
+    return Math.max(...restyled);
+}

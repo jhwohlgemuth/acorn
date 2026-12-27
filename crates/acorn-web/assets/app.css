@@ -1751,7 +1751,8 @@ h2.section-card-title{margin:0}
 .presentation-option{display:grid;grid-template-columns:16px 20px minmax(0,1fr) auto;align-content:start;align-items:center;gap:4px 8px;padding:11px 12px;border:1px solid var(--border);border-radius:8px;color:var(--text);cursor:pointer;transition:border-color .12s,background-color .12s}
 .presentation-option:not([data-idle=true]):hover{border-color:var(--focus)}
 /* Most options start on, so their checkbox marks them and the card stays quiet. */
-.presentation-option:not(:has(:checked)) span{color:var(--muted)}
+/* Not `:not(:has(:checked)) span`: with a bare element after `:has()`, Chrome restyled every `span` on the page whenever an element was added anywhere. */
+.presentation-option input:not(:checked)~span{color:var(--muted)}
 .presentation-option:has(:focus-visible){outline:2px solid var(--focus);outline-offset:2px}
 .presentation-option[data-idle=true]{border-color:var(--border);border-style:dashed;background:none;cursor:default}
 .presentation-option input{width:16px;height:16px;min-height:0;margin:0;accent-color:light-dark(var(--link),color-mix(in srgb,var(--focus) 65%,var(--card)))}
