@@ -1549,7 +1549,7 @@ fn report_load(mut message: Signal<String>, mut tone: Signal<LoadTone>, text: St
 fn route_tool(route: &Route) -> Option<Tool> {
     match route {
         | Route::Page { page } => Tool::iter().find(|tool| tool.slug() == page),
-        | Route::Dashboard { .. } | Route::Home {} | Route::Graph { .. } | Route::Planning { .. } => None,
+        | Route::Dashboard { .. } | Route::Home {} | Route::Graph { .. } | Route::NotFound { .. } | Route::Planning { .. } => None,
     }
 }
 /// Comma- or newline-separated folder names, trimmed, deduplicated in order and limited to plain names.

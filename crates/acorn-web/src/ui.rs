@@ -60,6 +60,9 @@ pub(crate) enum Route {
     Planning { query: crate::planning::PlanningQuery },
     #[route("/:page")]
     Page { page: String },
+    /// Every address no other route matches. Without it the router cannot parse the address and draws nothing.
+    #[route("/:..segments")]
+    NotFound { segments: Vec<String> },
 }
 #[derive(Clone, Copy, EnumIs)]
 enum WindowType {
@@ -166,7 +169,7 @@ impl WindowType {
         }
         match route {
             | Route::Dashboard { .. } => Self::Dashboard,
-            | Route::Home {} | Route::Graph { .. } | Route::Page { .. } | Route::Planning { .. } => Self::Workspace,
+            | Route::Home {} | Route::Graph { .. } | Route::NotFound { .. } | Route::Page { .. } | Route::Planning { .. } => Self::Workspace,
         }
     }
 }
@@ -1106,6 +1109,11 @@ pub(crate) fn metadata_standard_choices(include_acre: bool) -> Vec<(String, Stri
         })
         .collect()
 }
+/// The "Page not found" page inside the workspace, for an address no other route matches.
+#[component]
+fn NotFound(segments: Vec<String>) -> Element {
+    rsx! { InfoPage { page: segments.join("/") } }
+}
 /// Render an editable number with touch-sized increment and decrement controls.
 #[component]
 pub(crate) fn NumberStepper(
@@ -1370,6 +1378,7 @@ fn Shell() -> Element {
         | Route::Home {} => "home".to_owned(),
         | Route::Dashboard { .. } => "dashboard".to_owned(),
         | Route::Graph { .. } => "graph".to_owned(),
+        | Route::NotFound { segments } => segments.join("/"),
         | Route::Page { page } if page == "skill" => "skills".to_owned(),
         | Route::Page { page } => page,
         | Route::Planning { .. } => "planning".to_owned(),

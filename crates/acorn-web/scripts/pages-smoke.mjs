@@ -1155,6 +1155,18 @@ try {
     await page.reload();
     await waitForServices(page);
     await page.getByRole("tab", { name: "Big-O", exact: true, selected: true }).waitFor();
+    // One segment matches the `/:page` route; the others match no named route.
+    for (const address of ["/portfolo", "/no/such/page", "/graph/not-a-view"]) {
+        await page.goto(`${origin}${prefix}${address}`);
+        await page.locator(".workspace").getByRole("heading", { name: "Page not found", exact: true }).waitFor();
+        await page.locator("#boot").waitFor({ state: "hidden" });
+        await waitForServices(page);
+        assert.equal(new URL(page.url()).pathname, `${prefix}${address}`, "An unknown address stays in the address bar");
+        assert.equal(await page.locator('#workspace-navigation [aria-current="page"]').count(), 0, `${address} is not marked as an open page`);
+        await page.getByRole("link", { name: "Return Home", exact: true }).click();
+        await page.getByRole("heading", { name: "Research Intelligence" }).waitFor();
+        assert.equal(new URL(page.url()).pathname, `${prefix}/`);
+    }
     await page.goto(`${origin}${prefix}/missing-page-fixture`);
     await page.getByRole("heading", { name: "Page not found", exact: true }).waitFor();
     const missingGif = page.locator(".missing-page-gif");
