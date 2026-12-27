@@ -78,6 +78,10 @@ fn test_data_source_reads_known_names_only() {
     assert_eq!(DataSource::default(), DataSource::Portfolio);
 }
 #[test]
+fn test_donut_sizes_are_bar_sizes() {
+    assert!(DONUT_SIZES.iter().all(|size| BAR_SIZES.contains(size)));
+}
+#[test]
 fn test_grid_cell_fits_inside_the_grid_and_clear_of_other_tiles() {
     let number = TileSize::new(3, 2);
     let chart = TileSize::new(6, 3);
@@ -96,6 +100,31 @@ fn test_grid_cell_fits_inside_the_grid_and_clear_of_other_tiles() {
     assert!(cell(1, 4).fits(number, &occupied));
     assert!(!cell(2, 4).fits(number, &occupied));
     assert!(cell(6, 4).fits(number, &occupied));
+}
+#[test]
+fn test_tile_layout_changes_chart_forms_without_needing_room() {
+    let default = TileLayout::default();
+    let form = |layout: &TileLayout, id: TileId| layout.tile(id).map(|tile| (tile.form, tile.size));
+    let bars = default.reform(TileId::Statuses, ChartForm::Bars);
+    assert_eq!(form(&bars, TileId::Statuses), Some((Some(ChartForm::Bars), TileSize::new(6, 3))));
+    assert_eq!(TileLayout::from_saved(&bars.to_saved()), Some(bars.clone()));
+    assert!(bars.to_saved().contains(r#""form":"bars""#) && !default.to_saved().contains("form"));
+    let wide = bars.resize(TileId::Statuses, TileSize::new(12, 4), false);
+    let donut = wide.reform(TileId::Statuses, ChartForm::Donut);
+    assert_eq!(form(&donut, TileId::Statuses), Some((Some(ChartForm::Donut), TileSize::new(6, 4))));
+    assert_eq!(
+        default.reform(TileId::TopTopics, ChartForm::Donut),
+        default,
+        "topics are not shares of a whole"
+    );
+    assert_eq!(default.reform(TileId::Activities, ChartForm::Table), default);
+    let layout = saved(
+        2,
+        json!({"tiles": [{"id": "top-topics", "form": "donut"}, {"id": "activities", "form": "bars"}, {"id": "statuses", "form": "pie"}]}),
+    );
+    assert_eq!(form(&layout, TileId::TopTopics), form(&default, TileId::TopTopics));
+    assert_eq!(form(&layout, TileId::Activities), form(&default, TileId::Activities));
+    assert_eq!(form(&layout, TileId::Statuses), form(&default, TileId::Statuses));
 }
 #[test]
 fn test_tile_layout_converts_version_1_layouts_without_positions() {
@@ -423,12 +452,15 @@ fn test_tile_layout_style_names_size_and_place() {
 #[test]
 fn test_tile_sizes_stay_within_the_grid_and_start_with_the_default() {
     TileId::iter().for_each(|id| {
-        let sizes = id.sizes();
-        assert_eq!(sizes.first(), Some(&Tile::new(id).size));
-        assert!(sizes.iter().all(|size| (3..=GRID_COLUMNS).contains(&size.columns) && size.rows >= 2));
-        assert!(sizes
-            .iter()
-            .enumerate()
-            .all(|(index, size)| !sizes.iter().skip(index + 1).any(|other| other == size)));
+        let forms = id.forms().iter().copied().map(Some);
+        let forms = if id.forms().is_empty() { vec![None] } else { forms.collect() };
+        assert_eq!(id.sizes(forms.first().copied().flatten()).first(), Some(&Tile::new(id).size));
+        forms.into_iter().map(|form| id.sizes(form)).for_each(|sizes| {
+            assert!(sizes.iter().all(|size| (3..=GRID_COLUMNS).contains(&size.columns) && size.rows >= 2));
+            assert!(sizes
+                .iter()
+                .enumerate()
+                .all(|(index, size)| !sizes.iter().skip(index + 1).any(|other| other == size)));
+        });
     });
 }

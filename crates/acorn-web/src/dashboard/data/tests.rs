@@ -39,6 +39,33 @@ fn test_figures_count_once_and_explain_themselves() {
     });
 }
 #[test]
+fn test_grouped_adds_up_what_is_left() {
+    let counts = [("a", 9), ("b", 5), ("c", 4), ("d", 3), ("e", 2), ("f", 1), ("g", 1)];
+    let tally = Tally {
+        categories: ranked(counts.map(|(label, count)| (label.to_owned(), count))),
+        ..Tally::default()
+    };
+    let grouped = tally.grouped(5);
+    assert_eq!(grouped.len(), 6);
+    assert_eq!(grouped.last().map(|category| (category.label.as_str(), category.count)), Some((OTHER, 2)));
+    assert_eq!(tally.grouped(7), tally.categories);
+    assert!(Tally::default().grouped(5).is_empty());
+}
+#[test]
+fn test_health_uses_the_latest_status_update() {
+    let update = |time: &str, status: &str| json!({"timestamp": time, "health": {"status": status}});
+    let activities = [
+        json!({"logbook": {"entries": [update("2026-03-01T01:00:00+09:00", "at-risk"), update("2026-02-28T20:00:00Z", "on-track"), {"timestamp": "2026-12-01T00:00:00Z", "state": "completed"}]}}),
+        json!({"logbook": {"entries": [update("2026-01-01T00:00:00Z", "ahead-of-plan"), update("not a date", "delayed")]}}),
+        json!({"logbook": {"entries": [{"timestamp": "2026-01-01T00:00:00Z", "state": "completed"}]}}),
+        json!({}),
+    ];
+    with_records(&activities, |records| {
+        assert_eq!(categories(&Tally::health(records)), [("Ahead of plan", 1), ("On track", 1)]);
+    });
+    with_records(&activities[2..], |records| assert!(Tally::health(records).categories.is_empty()));
+}
+#[test]
 fn test_leading_counts_what_it_leaves_out() {
     let categories = ranked((0..9).map(|index| (format!("topic {index}"), 1)));
     let tally = Tally {
@@ -79,7 +106,7 @@ fn test_statuses_and_identifiers_rank_by_count() {
     with_records(&activities, |records| {
         assert_eq!(
             categories(&Tally::statuses(records)),
-            [("completed", 2), ("active", 1), ("Not provided", 1)]
+            [("Completed", 2), ("Active", 1), ("Not provided", 1)]
         );
         assert_eq!(categories(&Tally::identifiers(records)), [("DOI", 2), ("ROR", 1)]);
     });

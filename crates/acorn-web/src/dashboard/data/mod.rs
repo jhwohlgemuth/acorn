@@ -1,10 +1,13 @@
 //! Numbers and category counts that dashboard tiles show, read from validated activities.
 use super::TileId;
+use acorn_schema::validation::rules;
 use acorn_web::session::{self, SuppliedFile};
 use alloc::collections::BTreeMap;
 use core::cmp::Reverse;
 use serde_json::Value;
 
+/// Label of the categories a chart adds up because it has no room for them.
+pub(super) const OTHER: &str = "Other";
 /// Validated activities with the files that hold them.
 pub(super) type Records<'a> = [(&'a SuppliedFile, &'a Value)];
 /// What a tile shows.
@@ -35,6 +38,8 @@ pub(super) struct Tally {
     pub(super) empty: &'static str,
     /// What the reader has to know about how categories are counted.
     pub(super) note: Option<&'static str>,
+    /// What the total of every category counts.
+    pub(super) unit: &'static str,
 }
 impl Content {
     /// The content of a tile for these activities.
@@ -42,6 +47,7 @@ impl Content {
         match id {
             | TileId::Activities => Self::Figure(Figure::activities(records)),
             | TileId::Contributors => Self::Figure(Figure::contributors(records)),
+            | TileId::Health => Self::Counts(Tally::health(records)),
             | TileId::Identifiers => Self::Counts(Tally::identifiers(records)),
             | TileId::OrganizationActivities => Self::Counts(Tally::organizations(records)),
             | TileId::Organizations => Self::Figure(Figure::organizations(records)),
@@ -98,12 +104,40 @@ impl Figure {
     }
 }
 impl Tally {
+    /// The `limit` largest categories, with every other one added up as [`OTHER`].
+    pub(super) fn grouped(&self, limit: usize) -> Vec<Category> {
+        let (shown, _) = self.leading(limit);
+        let rest = self.categories.iter().skip(limit).map(|category| category.count).sum::<usize>();
+        let other = (rest > 0).then(|| Category {
+            label: OTHER.to_owned(),
+            count: rest,
+        });
+        shown.iter().cloned().chain(other).collect()
+    }
+    /// Project health from the latest status update of each activity that has one.
+    pub(super) fn health(records: &Records<'_>) -> Self {
+        let latest = records.iter().filter_map(|(_, activity)| {
+            let updates = logbook(activity).into_iter().filter_map(|entry| {
+                let status = entry.pointer("/health/status").and_then(Value::as_str);
+                let time = entry["timestamp"].as_str().and_then(|time| rules::parse_timestamp(time).ok());
+                time.zip(status)
+            });
+            updates.max_by_key(|(time, _)| *time).map(|(_, status)| sentence_case(status))
+        });
+        Self {
+            categories: ranked(session::distribution(latest)),
+            empty: "No status updates in these activities",
+            note: Some("From the latest status update of each activity."),
+            unit: "activities",
+        }
+    }
     /// How often each identifier type occurs among the different identifiers.
     pub(super) fn identifiers(records: &Records<'_>) -> Self {
         Self {
             categories: ranked(session::distribution(session::identifier_labels(records))),
             empty: "No identifiers in these activities",
             note: Some("Unique values across these activities."),
+            unit: "unique IDs",
         }
     }
     /// The first `limit` categories with the number left out.
@@ -121,6 +155,7 @@ impl Tally {
             categories: per_activity(records, "organizations", name),
             empty: "No organizations in these activities",
             note: Some("Activities can name more than one organization."),
+            unit: "activities",
         }
     }
     /// Activities that name each partner.
@@ -129,14 +164,18 @@ impl Tally {
             categories: per_activity(records, "partners", text),
             empty: "No partners in these activities",
             note: Some("Activities can name more than one partner."),
+            unit: "activities",
         }
     }
     /// Activities with each status.
     pub(super) fn statuses(records: &Records<'_>) -> Self {
         Self {
-            categories: ranked(session::distribution(records.iter().map(|(_, value)| session::activity_status(value)))),
+            categories: ranked(session::distribution(
+                records.iter().map(|(_, value)| sentence_case(session::activity_status(value))),
+            )),
             empty: "No activities",
             note: None,
+            unit: "activities",
         }
     }
     /// Activities that name each technology.
@@ -145,6 +184,7 @@ impl Tally {
             categories: per_activity(records, "technology", text),
             empty: "No technology in these activities",
             note: Some("Activities can name more than one technology."),
+            unit: "activities",
         }
     }
     /// Activities with each keyword.
@@ -153,8 +193,13 @@ impl Tally {
             categories: per_activity(records, "keywords", text),
             empty: "No keywords in these activities",
             note: Some("Activities can appear under more than one topic."),
+            unit: "activities",
         }
     }
+}
+/// Entries of an activity's logbook, in the order recorded.
+fn logbook(activity: &Value) -> Vec<&Value> {
+    session::many(activity.pointer("/logbook/entries").unwrap_or(&Value::Null))
 }
 /// Every value of a metadata field, whether it holds one or many.
 fn many<'a>(activity: &'a Value, field: &str) -> Vec<&'a Value> {
@@ -184,6 +229,14 @@ fn ranked(counts: impl IntoIterator<Item = (String, usize)>) -> Vec<Category> {
     let mut categories = counts.into_iter().map(|(label, count)| Category { label, count }).collect::<Vec<_>>();
     categories.sort_by_cached_key(|category| (Reverse(category.count), category.label.to_lowercase(), category.label.clone()));
     categories
+}
+/// A stored name such as `on-track` as people read it: "On track".
+fn sentence_case(name: &str) -> String {
+    let words = name.replace('-', " ");
+    let mut letters = words.chars();
+    letters
+        .next()
+        .map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
 }
 fn text(value: &Value) -> Option<String> {
     value.as_str().map(str::to_owned)

@@ -366,10 +366,10 @@ try {
     const barWidths = await topics.locator(".count-bar").evaluateAll((bars) => bars.map((bar) => bar.getBoundingClientRect().width));
     assert.ok(Math.abs(barWidths[1] / barWidths[0] - 5 / 8) < 0.01, `Bars start at zero: ${barWidths}`);
     const topicTile = await topics.boundingBox();
-    const donutTiles = await Promise.all([page.locator(".status-donut").boundingBox(), page.locator(".identifier-donut").boundingBox()]);
+    const donutTiles = await Promise.all([page.locator('[data-tile-id="statuses"]').boundingBox(), page.locator('[data-tile-id="identifiers"]').boundingBox()]);
     assert.ok(topicTile && donutTiles.every(Boolean) && Math.abs(topicTile.height - (donutTiles[0].height + donutTiles[1].height + 16)) < 1, "Top topics matches the combined donut tile height");
-    assert.equal(await page.locator(".status-donut .donut-legend-row").count(), 4);
-    assert.match(await page.locator(".status-donut .donut-chart").evaluate((donut) => getComputedStyle(donut).backgroundImage), /^conic-gradient\(/);
+    assert.equal(await page.locator('[data-tile-id="statuses"] .donut-legend-row').count(), 4);
+    assert.match(await page.locator('[data-tile-id="statuses"] .donut-chart').evaluate((donut) => getComputedStyle(donut).backgroundImage), /^conic-gradient\(/);
     assert.equal(await page.locator(".portfolio-dashboard .metric").count(), 3);
     const wideMetric = await numberTile(page, "activities");
     assert.ok(wideMetric.readable && wideMetric.valueSize >= 60, `Number tiles show a large value below a readable title: ${JSON.stringify(wideMetric)}`);
@@ -645,6 +645,38 @@ try {
     const smallTiles = { "unique-identifiers": { columns: 3, rows: 2 }, outputs: { columns: 3, rows: 2 } };
     for (const id of ["technology", "partners", "organization-activities"]) smallTiles[id] = { columns: 4, rows: 4 };
     await showDashboardLayout(page, { order: [...Object.keys(smallTiles), ...originalTiles], hidden: originalTiles, sizes: smallTiles });
+    // Category colors stand out from the tile in every theme, and a gap separates each slice from the next.
+    const contrasts = await page.evaluate(() => {
+        const workspace = document.querySelector(".workspace");
+        const [theme, accent] = [workspace.getAttribute("data-theme"), workspace.getAttribute("data-grid-accent")];
+        const probe = document.createElement("div");
+        probe.className = "donut-content";
+        probe.style.transition = "none";
+        document.querySelector(".dashboard-tile-content").append(probe);
+        const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+        const luminance = (name) => {
+            probe.style.backgroundColor = `var(${name})`;
+            canvas.clearRect(0, 0, 1, 1);
+            canvas.fillStyle = getComputedStyle(probe).backgroundColor;
+            canvas.fillRect(0, 0, 1, 1);
+            const [red, green, blue] = [...canvas.getImageData(0, 0, 1, 1).data].slice(0, 3).map((part) => part / 255).map((part) => part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4);
+            return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+        };
+        const names = [...Array(8).keys()].map((index) => `--category-${index}`).concat("--status-active", "--status-canceled", "--status-completed", "--status-paused", "--muted");
+        const measured = ["dark", "light", "retro", "uswds", "grid"].flatMap((name) => {
+            workspace.setAttribute("data-theme", name);
+            const card = luminance("--card");
+            return names.map((color) => {
+                const own = luminance(color);
+                return [`${name} ${color}`, (Math.max(own, card) + 0.05) / (Math.min(own, card) + 0.05)];
+            });
+        });
+        probe.remove();
+        workspace.setAttribute("data-theme", theme);
+        if (accent) workspace.setAttribute("data-grid-accent", accent);
+        return measured;
+    });
+    assert.deepEqual(contrasts.filter(([, contrast]) => contrast < 3), [], "Chart colors have at least 3:1 contrast with the tile");
     const addedTile = (id) => page.locator(`[data-tile-id="${id}"]`);
     assert.equal(await addedTile("unique-identifiers").locator(".dashboard-tile-heading > .small").textContent(), "3 types");
     assert.equal(await addedTile("outputs").locator(".metric-value").textContent(), "0");
@@ -661,9 +693,30 @@ try {
     }));
     assert.deepEqual(overflowing, [], "Small tiles hold their content");
     await showDashboardLayout(page, { order: originalTiles });
+    const statuses = page.locator('[data-tile-id="statuses"]');
+    const statusForm = page.getByRole("combobox", { name: "Show Statuses as" });
+    if (await editDashboard.getAttribute("aria-expanded") === "false") await editDashboard.click();
+    assert.deepEqual(await statusForm.locator("option").allTextContents(), ["Donut", "Bars", "Table"]);
+    assert.deepEqual(await page.getByRole("combobox", { name: "Show Top topics as" }).locator("option").allTextContents(), ["Bars", "Table"]);
+    const statusCounts = await statuses.locator(".donut-legend-row").allInnerTexts();
+    const statusSize = await statuses.boundingBox();
+    await statusForm.selectOption("bars");
+    const oneLine = (texts) => texts.map((text) => text.trim().split(/\s+/).join(" "));
+    assert.deepEqual(oneLine(await statuses.locator(".count-bars > li").allInnerTexts()), oneLine(statusCounts));
+    await statusForm.selectOption("table");
+    assert.deepEqual(oneLine(await statuses.locator("tbody tr").allInnerTexts()), oneLine(statusCounts));
+    assert.equal(await statuses.getByRole("region", { name: "Statuses table" }).count(), 1);
+    assert.deepEqual(await statuses.boundingBox(), statusSize, "Another chart form keeps the tile's place and size");
+    await page.reload();
+    await waitForServices(page);
+    assert.equal(await statuses.getAttribute("data-form"), "table", "The chart form is saved");
+    await editDashboard.click();
+    await statusForm.selectOption("donut");
+    await statuses.locator(".donut-chart").waitFor();
+    assert.ok(!(await page.evaluate((key) => localStorage.getItem(key), layoutKey)).includes("form"), "The default form is not saved");
     const dataSource = page.getByRole("group", { name: "Dashboard data" });
     const counted = page.locator(".dashboard-counted");
-    const tileCounts = () => page.locator(".portfolio-dashboard").evaluate((dashboard) => ({ activities: dashboard.querySelector('[data-tile-id="activities"] .metric-value').textContent, statuses: dashboard.querySelector(".status-donut .donut-center strong").textContent }));
+    const tileCounts = () => page.locator(".portfolio-dashboard").evaluate((dashboard) => ({ activities: dashboard.querySelector('[data-tile-id="activities"] .metric-value').textContent, statuses: dashboard.querySelector('[data-tile-id="statuses"] .donut-center strong').textContent }));
     const portfolioCounts = await tileCounts();
     assert.equal(await counted.textContent(), `${portfolioCounts.activities} activities`);
     await dataSource.getByRole("button", { name: "Bookmarks" }).click();
@@ -741,7 +794,7 @@ try {
     await page.waitForFunction(() => getComputedStyle(document.querySelector("main")).marginLeft === "0px");
     assert.equal(await page.locator('.portfolio-dashboard [data-tile-id]').evaluateAll((tiles) => tiles.map((tile) => tile.dataset.tileId).join(",")), "activities,organizations,contributors,top-topics,statuses,identifiers");
     assert.ok((await numberTile(page, "activities")).readable, "Number tiles stay readable while editing on a phone");
-    const narrowDonut = await page.locator(".status-donut").evaluate((tile) => {
+    const narrowDonut = await page.locator('[data-tile-id="statuses"]').evaluate((tile) => {
         const content = tile.querySelector(".donut-content");
         const ring = tile.querySelector(".donut-chart").getBoundingClientRect();
         const legend = tile.querySelector(".donut-legend").getBoundingClientRect();
@@ -769,10 +822,10 @@ try {
     assert.equal(await page.locator(".workspace").getAttribute("data-theme"), "dark");
     assert.equal(await page.locator(".portfolio-dashboard [data-tile-id]").count(), 6);
     await page.evaluate(() => window.acornChrome.theme.choose("light"));
-    assert.deepEqual(await page.locator(".identifier-donut .donut-legend-label").allTextContents(), ["DOI", "ROR", "ORCID"]);
-    assert.match(await page.locator(".identifier-donut .donut-chart").evaluate((donut) => getComputedStyle(donut).backgroundImage), /^conic-gradient\(/);
-    assert.equal(Number(await page.locator(".identifier-donut .donut-center strong").textContent()),
-        (await page.locator(".identifier-donut .donut-legend-row strong").allTextContents()).map(Number).reduce((sum, count) => sum + count, 0));
+    assert.deepEqual(await page.locator('[data-tile-id="identifiers"] .donut-legend-label').allTextContents(), ["DOI", "ROR", "ORCID"]);
+    assert.match(await page.locator('[data-tile-id="identifiers"] .donut-chart').evaluate((donut) => getComputedStyle(donut).backgroundImage), /^conic-gradient\(/);
+    assert.equal(Number(await page.locator('[data-tile-id="identifiers"] .donut-center strong').textContent()),
+        (await page.locator('[data-tile-id="identifiers"] .donut-legend-row strong').allTextContents()).map(Number).reduce((sum, count) => sum + count, 0));
     await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").first().click();
     const drawer = page.getByRole("dialog");
     await drawer.waitFor();

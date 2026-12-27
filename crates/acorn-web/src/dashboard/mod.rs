@@ -14,13 +14,31 @@ mod view;
 
 pub(crate) use view::Dashboard;
 
+/// Sizes of bars and tables, which include every size of a donut.
+const BAR_SIZES: [TileSize; 5] = [
+    TileSize::new(6, 6),
+    TileSize::new(4, 4),
+    TileSize::new(6, 3),
+    TileSize::new(6, 4),
+    TileSize::new(12, 4),
+];
+const DONUT_SIZES: [TileSize; 3] = [TileSize::new(6, 3), TileSize::new(4, 4), TileSize::new(6, 4)];
 const GRID_COLUMNS: u8 = 12;
 /// Rows that free positions can use, more than every tile needs at its largest size.
 const GRID_ROWS: u8 = 96;
+const NUMBER_SIZES: [TileSize; 3] = [TileSize::new(4, 2), TileSize::new(3, 2), TileSize::new(6, 2)];
 /// Version of the saved layout this app writes.
 const SCHEMA: u64 = 2;
 /// Empty rows offered below the last tile while arranging.
 const SPARE_ROWS: u8 = 2;
+/// How a tile draws its category counts.
+#[derive(AsRefStr, Clone, Copy, Debug, EnumIter, EnumString, Eq, PartialEq)]
+#[strum(serialize_all = "kebab-case")]
+enum ChartForm {
+    Bars,
+    Donut,
+    Table,
+}
 /// Activities that every tile counts.
 #[derive(AsRefStr, Clone, Copy, Debug, Default, EnumIter, EnumString, Eq, PartialEq)]
 #[strum(serialize_all = "kebab-case")]
@@ -46,6 +64,7 @@ enum TileId {
     Technology,
     Partners,
     OrganizationActivities,
+    Health,
 }
 /// The activities a source provides, with the number it leaves out and why.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -66,10 +85,11 @@ pub(crate) struct GridCell {
     row: u8,
     column: u8,
 }
-/// One tile with its size, its free position when it has one, and whether it is shown.
+/// One tile with its chart form when it can have several, its size, its free position when it has one, and whether it is shown.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct Tile {
     id: TileId,
+    form: Option<ChartForm>,
     size: TileSize,
     cell: Option<GridCell>,
     hidden: bool,
@@ -84,6 +104,15 @@ pub(crate) struct TileLayout {
 struct TileSize {
     columns: u8,
     rows: u8,
+}
+impl ChartForm {
+    fn label(self) -> &'static str {
+        match self {
+            | Self::Bars => "Bars",
+            | Self::Donut => "Donut",
+            | Self::Table => "Table",
+        }
+    }
 }
 impl Counted {
     /// What to do when there is nothing to count.
@@ -168,11 +197,14 @@ impl Tile {
         let id = saved.get("id").and_then(Value::as_str).and_then(|id| TileId::from_str(id).ok());
         id.map(|id| {
             let default = Self::new(id);
+            let form = saved.get("form").and_then(Value::as_str).and_then(|form| ChartForm::from_str(form).ok());
+            let form = form.filter(|form| id.forms().contains(form)).or(default.form);
             let size = saved.get("size").and_then(|size| TileSize::deserialize(size).ok());
-            let size = size.filter(|size| id.sizes().contains(size)).unwrap_or(default.size);
+            let size = size.filter(|size| id.sizes(form).contains(size)).unwrap_or(default.size);
             let cell = saved.get("cell").and_then(|cell| GridCell::deserialize(cell).ok());
             Self {
                 id,
+                form,
                 size,
                 cell: cell.filter(|cell| cell.fits(size, &[])),
                 hidden: saved.get("hidden").and_then(Value::as_bool).unwrap_or(false),
@@ -185,10 +217,11 @@ impl Tile {
     }
     /// A tile at its default size, without a free position, shown when the default dashboard has it.
     fn new(id: TileId) -> Self {
-        let [size, ..] = id.sizes();
+        let form = id.forms().first().copied();
         Self {
             id,
-            size,
+            form,
+            size: id.sizes(form).first().copied().unwrap_or(TileSize::new(4, 2)),
             cell: None,
             hidden: !id.is_default(),
         }
@@ -196,33 +229,50 @@ impl Tile {
     /// The tile as an entry of a version 2 layout.
     fn saved(&self) -> Value {
         let known = [("id", json!(self.id.as_ref())), ("size", json!(self.size))].into_iter();
+        let form = self.form.filter(|form| self.id.forms().first() != Some(form));
+        let form = form.map(|form| ("form", json!(form.as_ref())));
         let cell = self.cell.map(|cell| ("cell", json!(cell)));
         let hidden = self.hidden.then_some(("hidden", json!(true)));
-        let entries = known.chain(cell).chain(hidden).map(|(name, value)| (name.to_owned(), value));
+        let entries = known.chain(form).chain(cell).chain(hidden).map(|(name, value)| (name.to_owned(), value));
         Value::Object(entries.collect())
     }
 }
 impl TileId {
-    /// Class the stylesheet uses for the tile's content.
-    const fn class(self) -> &'static str {
+    /// What one category of the tile's counts is, as a table heading.
+    const fn category(self) -> &'static str {
         match self {
-            | Self::Activities | Self::Contributors | Self::Organizations | Self::Outputs | Self::UniqueIdentifiers => "metric",
-            | Self::Identifiers => "identifier-donut",
-            | Self::OrganizationActivities | Self::Partners | Self::Technology | Self::TopTopics => "count-tile",
-            | Self::Statuses => "status-donut",
+            | Self::Activities | Self::Contributors | Self::Organizations | Self::Outputs | Self::UniqueIdentifiers => "",
+            | Self::Health => "Health",
+            | Self::Identifiers => "Type",
+            | Self::OrganizationActivities => "Organization",
+            | Self::Partners => "Partner",
+            | Self::Statuses => "Status",
+            | Self::Technology => "Technology",
+            | Self::TopTopics => "Topic",
+        }
+    }
+    /// Chart forms the tile can take, starting with its default; none for a tile that has only one look.
+    ///
+    /// A donut shows shares of a whole, so counts that list an activity more than once cannot use one.
+    const fn forms(self) -> &'static [ChartForm] {
+        match self {
+            | Self::Activities | Self::Contributors | Self::Organizations | Self::Outputs | Self::UniqueIdentifiers => &[],
+            | Self::Health | Self::Identifiers | Self::Statuses => &[ChartForm::Donut, ChartForm::Bars, ChartForm::Table],
+            | Self::OrganizationActivities | Self::Partners | Self::Technology | Self::TopTopics => &[ChartForm::Bars, ChartForm::Table],
         }
     }
     /// Whether the default dashboard shows the tile.
     const fn is_default(self) -> bool {
         match self {
             | Self::Activities | Self::Contributors | Self::Identifiers | Self::Organizations | Self::Statuses | Self::TopTopics => true,
-            | Self::OrganizationActivities | Self::Outputs | Self::Partners | Self::Technology | Self::UniqueIdentifiers => false,
+            | Self::Health | Self::OrganizationActivities | Self::Outputs | Self::Partners | Self::Technology | Self::UniqueIdentifiers => false,
         }
     }
     fn label(self) -> &'static str {
         match self {
             | Self::Activities => "Activities",
             | Self::Contributors => "Contributors",
+            | Self::Health => "Project health",
             | Self::Identifiers => "Identifiers",
             | Self::OrganizationActivities => "Activities by organization",
             | Self::Organizations => "Organizations",
@@ -234,16 +284,12 @@ impl TileId {
             | Self::UniqueIdentifiers => "Unique identifiers",
         }
     }
-    /// Sizes the tile can have, starting with its default.
-    const fn sizes(self) -> [TileSize; 3] {
-        match self {
-            | Self::Activities | Self::Contributors | Self::Organizations | Self::Outputs | Self::UniqueIdentifiers => {
-                [TileSize::new(4, 2), TileSize::new(3, 2), TileSize::new(6, 2)]
-            }
-            | Self::Identifiers | Self::Statuses => [TileSize::new(6, 3), TileSize::new(4, 4), TileSize::new(6, 4)],
-            | Self::OrganizationActivities | Self::Partners | Self::Technology | Self::TopTopics => {
-                [TileSize::new(6, 6), TileSize::new(4, 4), TileSize::new(12, 4)]
-            }
+    /// Sizes the tile can have in this form, starting with its default.
+    const fn sizes(self, form: Option<ChartForm>) -> &'static [TileSize] {
+        match form {
+            | None => &NUMBER_SIZES,
+            | Some(ChartForm::Bars | ChartForm::Table) => &BAR_SIZES,
+            | Some(ChartForm::Donut) => &DONUT_SIZES,
         }
     }
 }
@@ -264,7 +310,8 @@ impl TileLayout {
     fn can_resize(&self, id: TileId, size: TileSize, free: bool) -> bool {
         let occupied = self.occupied(Some(id));
         let fits = |cell: GridCell| cell.fits(size, &occupied);
-        id.sizes().contains(&size) && (!free || self.cell(id).is_some_and(fits))
+        let sizes = self.tile(id).map_or(&[][..], |tile| id.sizes(tile.form));
+        sizes.contains(&size) && (!free || self.cell(id).is_some_and(fits))
     }
     /// Where the page shows the tile on a 12-column grid.
     fn cell(&self, id: TileId) -> Option<GridCell> {
@@ -467,6 +514,27 @@ impl TileLayout {
             self.shown().copied().collect()
         }
     }
+    /// Draw the tile's counts in another form.
+    ///
+    /// The tile keeps its size when that form has it and otherwise takes the largest one inside it, so it never needs
+    /// more room.
+    fn reform(&self, id: TileId, form: ChartForm) -> Self {
+        let tiles = self.tiles.iter().map(|tile| {
+            if tile.id == id && id.forms().contains(&form) {
+                let sizes = id.sizes(Some(form)).iter();
+                let inside = sizes.filter(|size| size.columns <= tile.size.columns && size.rows <= tile.size.rows);
+                let size = inside.max_by_key(|size| (**size == tile.size, size.area()));
+                Tile {
+                    form: Some(form),
+                    size: size.copied().unwrap_or(tile.size),
+                    ..*tile
+                }
+            } else {
+                *tile
+            }
+        });
+        Self { tiles: tiles.collect() }
+    }
     /// Give the tile another of its sizes. With `free` places, no tile moves and a size that does not fit changes nothing.
     fn resize(&self, id: TileId, size: TileSize, free: bool) -> Self {
         match self.cell(id).filter(|_| self.can_resize(id, size, free)) {
@@ -573,6 +641,10 @@ impl fmt::Display for TileSize {
     }
 }
 impl TileSize {
+    /// Grid cells the size covers.
+    fn area(self) -> u16 {
+        u16::from(self.columns).saturating_mul(u16::from(self.rows))
+    }
     const fn new(columns: u8, rows: u8) -> Self {
         Self { columns, rows }
     }

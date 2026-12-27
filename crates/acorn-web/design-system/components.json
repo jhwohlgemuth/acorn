@@ -1705,7 +1705,9 @@
         ],
         "consumer": [
           "Tile sizes and order: set --tile-columns, --tile-columns-medium, --tile-columns-narrow and --tile-rows on each .dashboard-slot, and --value-length, the number of characters, on a .metric-value.",
-          "Bar tiles: list categories from the largest in ol.count-bars, set --share on each .count-bar to its percentage of the largest count, and give the number left out as +N more."
+          "Bar tiles: list categories from the largest in ol.count-bars, set --share on each .count-bar to its percentage of the largest count, and give the number left out as +N more.",
+          "Donut tiles: show at most five categories and add up the rest as Other, give each category one fixed color, and leave a gap in the card color between slices.",
+          "Table tiles: put the table in a focusable, labelled .count-table region, which scrolls inside its tile."
         ],
         "nonportable": [
           "Portfolio data, search and routing.",

@@ -1,7 +1,7 @@
 //! Portfolio dashboard: its settings, its tiles and the controls that arrange them.
-use super::chart::{Bars, ChartSegment, Donut, Metric};
-use super::data::{Category, Content, Tally};
-use super::{Counted, DataSource, GridCell, Tile, TileId, TileLayout, TileSize};
+use super::chart::{Bars, Donut, Metric, Table};
+use super::data::Content;
+use super::{ChartForm, Counted, DataSource, GridCell, Tile, TileId, TileLayout, TileSize};
 use crate::planning::bookmarks::ActivityBookmarks;
 use crate::script;
 use crate::ui::{Icon, Route, SegmentedChoice};
@@ -12,11 +12,7 @@ use core::str::FromStr;
 use dioxus::core::spawn_forever;
 use dioxus::prelude::*;
 
-/// Bars in a tile of four rows.
-const FEWEST_BARS: usize = 6;
-const IDENTIFIER_COLOR_COUNT: usize = 8;
-/// Bars in a taller tile.
-const MOST_BARS: usize = 8;
+const FORM_NOT_SAVED: &str = "Chart form changed, but could not be saved on this device.";
 const ORDER_NOT_SAVED: &str = "Tile order changed, but could not be saved on this device.";
 const PLACEMENT_NOT_SAVED: &str = "Tile placement changed, but could not be saved on this device.";
 const SIZE_NOT_SAVED: &str = "Tile size changed, but could not be saved on this device.";
@@ -58,6 +54,15 @@ impl Arrangement {
         self.drop_tile.set(None);
         self.drop_cell.set(None);
         source
+    }
+    /// Draw a tile's counts in another form.
+    fn reform(self, id: TileId, form: ChartForm) {
+        let next = (self.layout)().reform(id, form);
+        self.apply(
+            next,
+            &format!("{} is shown as {}.", id.label(), form.label().to_lowercase()),
+            FORM_NOT_SAVED,
+        );
     }
     /// Hide a tile and move focus to its neighbor.
     fn remove(self, id: TileId) {
@@ -266,42 +271,6 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
     }
 }
 #[component]
-fn IdentifierDonut(tally: Tally) -> Element {
-    let segments = tally
-        .categories
-        .into_iter()
-        .enumerate()
-        .map(|(index, Category { label, count })| ChartSegment {
-            color: format!("var(--identifier-{})", index % IDENTIFIER_COLOR_COUNT),
-            label,
-            count,
-        })
-        .collect();
-    rsx! { Donut { center_label: "unique IDs", empty_message: tally.empty, description: tally.note, segments } }
-}
-fn status_color(status: &str) -> &'static str {
-    match status {
-        | "active" => "var(--status-active)",
-        | "canceled" => "var(--status-canceled)",
-        | "completed" => "var(--status-completed)",
-        | "paused" => "var(--status-paused)",
-        | _ => "var(--muted)",
-    }
-}
-#[component]
-fn StatusDonut(tally: Tally) -> Element {
-    let segments = tally
-        .categories
-        .into_iter()
-        .map(|Category { label, count }| ChartSegment {
-            color: status_color(&label).into(),
-            label,
-            count,
-        })
-        .collect();
-    rsx! { Donut { center_label: "activities", empty_message: tally.empty, segments } }
-}
-#[component]
 fn TileControls(arrangement: Arrangement, tile: Tile, first: bool, last: bool) -> Element {
     let Arrangement {
         arranging,
@@ -315,13 +284,14 @@ fn TileControls(arrangement: Arrangement, tile: Tile, first: bool, last: bool) -
     let id = tile.id;
     let label = id.label();
     let free = arrangement.free();
-    let mut sizes = id.sizes();
+    let mut sizes = id.sizes(tile.form).to_vec();
     sizes.sort_by_key(|size| (size.columns, size.rows));
-    let choices = sizes.map(|size| {
-        let fits = size == tile.size || layout.read().can_resize(id, size, free);
+    let choices = sizes.iter().map(|size| {
+        let fits = *size == tile.size || layout.read().can_resize(id, *size, free);
         let text = if fits { size.to_string() } else { format!("{size} (no room)") };
-        (size, fits, text)
+        (*size, fits, text)
     });
+    let choices = choices.collect::<Vec<_>>();
     rsx! {
         div { class: "dashboard-tile-controls", role: "group", "aria-label": "{label} tile controls",
             button { class: "dashboard-drag-handle", r#type: "button", disabled: !ready(), draggable: "true", "aria-label": if arranging() { "Drag {label} to place" } else { "Drag {label} to reorder" }, title: if arranging() { "Drag {label} to an empty grid cell" } else { "Drag {label} to reorder" },
@@ -345,6 +315,18 @@ fn TileControls(arrangement: Arrangement, tile: Tile, first: bool, last: bool) -
                 },
                 for (index, (size, fits, text)) in choices.into_iter().enumerate() {
                     option { key: "{index}", value: "{index}", selected: size == tile.size, disabled: !fits, "{text}" }
+                }
+            }
+            if id.forms().len() > 1 {
+                select { class: "dashboard-tile-form", disabled: !ready(), "aria-label": "Show {label} as", title: "Show {label} as",
+                    onchange: move |event| {
+                        if let Ok(form) = ChartForm::from_str(&event.value()) {
+                            arrangement.reform(id, form);
+                        }
+                    },
+                    for form in id.forms().iter().copied() {
+                        option { key: "{form.as_ref()}", value: form.as_ref(), selected: tile.form == Some(form), "{form.label()}" }
+                    }
                 }
             }
             button { r#type: "button", disabled: !ready() || first, "aria-label": "Move {label} up", title: "Move {label} up", onclick: move |_| arrangement.apply(layout().move_by(id, -1), &format!("Moved {label} up."), ORDER_NOT_SAVED), "↑" }
@@ -371,7 +353,12 @@ fn TileFrame(arrangement: Arrangement, tile: Tile, first: bool, last: bool, cont
         | Content::Counts(_) => None,
         | Content::Figure(figure) => figure.detail.clone(),
     };
-    let bars = if tile.size.rows > 4 { MOST_BARS } else { FEWEST_BARS };
+    let bars = match tile.size.rows {
+        | 0..=3 => 4,
+        | 4 => 6,
+        | _ => 8,
+    };
+    let kind = if matches!(content, Content::Figure(_)) { "metric" } else { "count-tile" };
     let class = if dragged() == Some(id) {
         "dashboard-slot is-dragging"
     } else if drop_tile() == Some(id) {
@@ -400,17 +387,17 @@ fn TileFrame(arrangement: Arrangement, tile: Tile, first: bool, last: bool, cont
                     }
                 }
             },
-            article { class: "card dashboard-tile {id.class()}", "data-tile-id": name, "aria-labelledby": "dashboard-tile-{name}",
+            article { class: "card dashboard-tile {kind}", "data-tile-id": name, "data-form": tile.form.map(|form| form.as_ref().to_owned()), "aria-labelledby": "dashboard-tile-{name}",
                 if editing() { TileControls { arrangement, tile, first, last } }
                 div { class: "dashboard-tile-heading",
                     h3 { id: "dashboard-tile-{name}", class: "dashboard-tile-title", "{id.label()}" }
                     if let Some(detail) = detail { span { class: "small muted", "{detail}" } }
                 }
                 div { class: "dashboard-tile-content",
-                    match (content, id) {
+                    match (content, tile.form) {
                         (Content::Figure(figure), _) => rsx! { Metric { figure } },
-                        (Content::Counts(tally), TileId::Identifiers) => rsx! { IdentifierDonut { tally } },
-                        (Content::Counts(tally), TileId::Statuses) => rsx! { StatusDonut { tally } },
+                        (Content::Counts(tally), Some(ChartForm::Donut)) => rsx! { Donut { id, tally } },
+                        (Content::Counts(tally), Some(ChartForm::Table)) => rsx! { Table { tally, label: id.label(), category: id.category() } },
                         (Content::Counts(tally), _) => rsx! { Bars { tally, limit: bars } },
                     }
                 }
