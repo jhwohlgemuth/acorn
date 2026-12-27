@@ -365,6 +365,34 @@ Before RWB-02..06 the same workspace took 7.9 s to load (when the fixture still 
 
 ## Validation evidence
 
+### Dashboard acceptance
+
+December 26, `feat/dashboard-tiles` against `main` at `d3418312`. `scripts/dashboard-checks.mjs` holds the checks. `pages-smoke.mjs` runs them in Chromium and `cross-engine-smoke.mjs` in Firefox and WebKit, against release builds at `/` and `/acorn`:
+
+- editing by mouse and by keyboard, packed and freely placed, and the tile picker (emulated touch in Chromium only)
+- all 17 tiles at 390, 820, 1440 and 2000 px, with both sources, packed and freely placed: no tile overlaps another or loses content
+- text contrast in five themes, visible edges in forced colors, and room for 200% text at 390 and 1440 px
+- the dashboard tab, which keeps its own source; `tab-sync-smoke.mjs` checks in Chromium that layout, bookmark and file changes reach other tabs
+
+| Window | Default height | Grid covered by tiles | Lowest coverage of a rearranged layout |
+| --- | --- | --- | --- |
+| 390 px | 1,673 px | 95% | 85% |
+| 820 px | 1,264 px | 94% | 83% |
+| 1440 px | 703 px (851 px before) | 100% | 80% |
+| 2000 px | 880 px | 100% | 80% |
+
+The WASM payload grew by 169 KB (1.1%) to 14,949,906 bytes, which is 62 KB more with gzip and 49 KB with Brotli. `app.css` grew by 5 KB, or 1 KB with gzip.
+
+With 500 activities loaded, headless Chromium drew most frames of a drag in 17 ms, but the slowest 5% took 117 to 150 ms (17 ms with 10 activities). The tiles are not counted again while they move. Most of the remaining time is Chrome restyling the activity rows that share the page.
+
+Known limits:
+
+- No screen reader or physical touch device was used.
+- A bookmark that is not loaded is only counted as left out.
+- Playwright's Firefox 159 crashed when a check read every element inside the tile picker through its role and name. Lookups by ID and real mouse and keyboard use worked, and the cause is unknown.
+- Playwright's WebKit forgets loaded files on reload unless it has a persistent profile, so the checks use one.
+- The Desktop window has its own [record](../acorn-desktop/acceptance/capability-matrix.md).
+
 December 18 browser assistant acceptance (fixture provider): `scripts/assistant-smoke.mjs` passed all 14 checks in Chromium (Playwright 1.65.0) and WebKit 27.2 (build 2413 through `ACORN_WEBKIT_PATH`), against release builds at `/` and `/acorn` served under their base paths. The `/acorn` build predates `e0b5f624` by five minutes; the `/` build includes uncommitted `acorn-web` UI and CSS edits that were in progress in the working tree at the time. Covered:
 
 - consent over the exact projection, and no request before Connect

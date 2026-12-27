@@ -6,7 +6,7 @@ The same rows define the settings part of the [screenshot baseline](visual-regre
 
 ## Finding every control
 
-List routes from the `Route` enum in `src/ui.rs` and tools from `Tool` in `src/operations.rs`. Then inspect the rendered app, because some configuration controls do not sit under a heading called Settings. Source searches for `settings-section`, `tool-settings`, `result-settings`, `dashboard-settings`, `graph-settings`, `planning-settings`, `oakley-settings` and the shared field components support that inspection but do not prove coverage. Storybook specimens help design review and do not replace the production controls.
+List routes from the `Route` enum in `src/ui.rs` and tools from `Tool` in `src/operations.rs`. Then inspect the rendered app, because some configuration controls do not sit under a heading called Settings. Source searches for `settings-section`, `tool-settings`, `result-settings`, `graph-settings`, `planning-settings`, `oakley-settings` and the shared field components support that inspection but do not prove coverage. Storybook specimens help design review and do not replace the production controls.
 
 Paths are relative to `crates/acorn-web/`. Entries name components rather than lines so they survive edits.
 

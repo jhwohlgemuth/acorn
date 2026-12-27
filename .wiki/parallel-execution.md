@@ -38,7 +38,7 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 | Skill bundle and evaluation | skill catalogs/manifests, package scripts, release hashes, `.waza.yaml`, `tests/skills/`, skill CI | The skill catalog (`scripts/package-skills.py`) is frozen; Waza consumes its skill declaration, and browser, Desktop and release integration share one catalog owner. |
 | assistant service boundary | `crates/acorn-web/assistant/` contract, schema, decision records and conformance suite | Implemented and accepted on 2026-12-26; CPL-04 extends the agent list. |
 | assistant service crate | `crates/acorn-assistant/` config, server and provider modules | Implemented 2026-12-25; no open phase holds it. |
-| browser dashboard | `crates/acorn-web/src/dashboard/`, dashboard rules in `assets/app.css`, `assets/dashboard-layout.js`, and dashboard assertions in `pages-smoke.mjs` | DTL phases run one at a time, except DTL-20, which owns the Desktop window allowlist. Serialize `app.css` edits with MTH, and `workspace.rs` and `pages-smoke.mjs` edits with other browser work. Edits to `app.css` also own the files that `design-system/build.mjs` writes. |
+| browser dashboard | `crates/acorn-web/src/dashboard/`, dashboard rules in `assets/app.css`, `assets/dashboard-layout.js`, `assets/edit-dashboard-tiles.js`, and `scripts/dashboard-checks.mjs` | Accepted on 2026-12-26; no open phase holds it. Serialize `app.css` edits with MTH, and `workspace.rs` and `pages-smoke.mjs` edits with other browser work. Edits to `app.css` also own the files that `design-system/build.mjs` writes. |
 | map model staging | `crates/acorn-web/geospatial/vite.config.ts` model copying and `Assets/Models/runtime.json` | Stages 35 drone GLBs and their renders (accepted 2026-12-22); serialize `vite.config.ts` edits with BWP-08 and FBQ build work. |
 | geospatial CZML overlay | `crates/acorn-web/geospatial/src/czml.tsx`, its tests and CZML smoke fixtures | Catalog models and GPX conversion accepted 2026-12-22; serialize with BWA-03 route acceptance. |
 | RADS template catalog | `crates/acorn-web/assets/templates/` catalog, template files and illustrations | Serializes with TPL-06 acceptance. |
@@ -48,7 +48,7 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 
 ## SDK and dashboard parallel run
 
-The owner plans to have two agents carry out [SDK](features/acorn-sdk.md) and [DTL](features/dashboard-tiles.md) at the same time on separate machines. One branch, probably the dashboard, lands on `main` first; the other then merges `main` and lands second (2026-12-26). The plans' write sets were compared on 2026-12-26. They share only five wiki pages, which each branch updates when its turn to land comes.
+The owner planned to have two agents carry out [SDK](features/acorn-sdk.md) and the dashboard plan (DTL) at the same time on separate machines. The dashboard work is complete on `feat/dashboard-tiles`, from baseline `d3418312`, and waits to land on `main`. The SDK branch then merges `main` and lands second (2026-12-26). The plans' write sets were compared on 2026-12-26. They share only five wiki pages, which each branch updates when its turn to land comes.
 
 ### Start from one commit
 
@@ -69,9 +69,9 @@ Each agent records the baseline commit in its first handoff. Until the first bra
 | `crates/acorn-sdk/`, `crates/acorn-cli/`, `crates/acorn-export/`, `docs/`, `tests/` | Owns | Does not edit |
 | `crates/acorn-web/` | Only `assets/NOTICE.md` and `src/util/constants/skills.rs` | Owns the rest |
 | `crates/acorn-web/design-system/`, including generated files | Does not edit | Owns |
-| `crates/acorn-desktop/` | Does not edit | Owns the files in DTL-20 |
+| `crates/acorn-desktop/` | Does not edit | Owns `tauri.conf.json`, `src/commands/tests.rs` and `acceptance/capability-matrix.md` |
 | Its own plan file | Edits | Edits |
-| `.wiki/index.md`, `.wiki/features/index.md`, `.wiki/plan-network.md`, `.wiki/progress.md` and this guide | Edits only in SDK-10 and after | Edits only just before landing, in DTL-16 or DTL-20 |
+| `.wiki/index.md`, `.wiki/features/index.md`, `.wiki/plan-network.md`, `.wiki/progress.md` and this guide | Edits only in SDK-10 and after | Edited on 2026-12-26, just before landing |
 
 - Each phase's exact write set still applies; this table only settles which branch a file belongs to. An agent that needs a file from the other side stops and asks the owner.
 - For this run, keep handoffs in a `# Handoff` section of the plan itself, above `# Execution phases`, instead of in `.wiki/progress.md`. Status changes and pruning also stay in the plan until its branch updates the shared pages.
@@ -97,17 +97,16 @@ The first branch needs no merge phase. It finishes its own acceptance, updates t
 5. Update the shared wiki pages for the second plan, move lasting handoff notes to their usual places, and run the wiki validator.
 6. Land the second branch. Delete this section once both plans are retired.
 
-If the SDK lands first instead, move SDK-10 to the dashboard plan as a new phase before DTL-16, and make SDK-09 depend only on SDK-03, SDK-06, SDK-08 and owner approval. The file ownership rules stay the same.
+If the SDK lands first instead, the dashboard branch follows these steps before it lands, and SDK-10 is removed. Make SDK-09 depend only on SDK-03, SDK-06, SDK-08 and owner approval. The file ownership rules stay the same.
 
 ## Ready phase inventory
 
-DTL has first priority (owner, 2026-12-25); DTL-01 holds the browser dashboard lock. SDK is second, so SDK-01 claims the Workspace graph lock before MUD-01. The two run at the same time under the [parallel run rules](#sdk-and-dashboard-parallel-run). DCK is third; DCK-18 holds the OCI artifact contract and can run beside it. RDO is fourth. The [offline experiment](features/rads-ontology-reasoning.md#offline-discovery-evaluation) adds no runtime or CI dependency. Its reference suite runs in GitLab CI. ORN-02 has landed the shared types that RDO-03 and RDO-06 consume. Coordinate secondary shared files and check each plan's prerequisites, exact files and focused validation. Eligibility grants no assignment or permission for external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
+SDK has first priority, so SDK-01 claims the Workspace graph lock before MUD-01, under the [parallel run rules](#sdk-and-dashboard-parallel-run). DCK is second; DCK-18 holds the OCI artifact contract and can run beside it. RDO is third. The [offline experiment](features/rads-ontology-reasoning.md#offline-discovery-evaluation) adds no runtime or CI dependency. Its reference suite runs in GitLab CI. ORN-02 has landed the shared types that RDO-03 and RDO-06 consume. Coordinate secondary shared files and check each plan's prerequisites, exact files and focused validation. Eligibility grants no assignment or permission for external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
 
 The December 14 inventory had 45 ready phases and no active implementation locks. MUD-01 must serialize dependency/lockfile writes with PR 5 (AUD).
 
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
-| DTL-01 | [Dashboard tile layout and chart tiles](features/dashboard-tiles.md) | browser dashboard |
 | SDK-01 | [Create an SDK with one copy of each ACORN image](features/acorn-sdk.md) | Workspace graph |
 | DCK-18 | [Create RevealJS presentations from projects, plans and Epics](features/revealjs-presentations.md) | OCI artifact contract |
 | BWP-05 | [Browser workspace runtime performance](refactors/browser-performance.md) | CI/build |
