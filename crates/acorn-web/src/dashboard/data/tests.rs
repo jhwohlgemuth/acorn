@@ -8,6 +8,9 @@ fn categories(tally: &Tally) -> Vec<(&str, usize)> {
         .map(|category| (category.label.as_str(), category.count))
         .collect()
 }
+fn points(trend: &Trend) -> Vec<(&str, usize)> {
+    trend.points.iter().map(|point| (point.label.as_str(), point.count)).collect()
+}
 fn with_records<T>(activities: &[Value], read: impl FnOnce(&Records<'_>) -> T) -> T {
     let files = (0..activities.len()).map(|index| SuppliedFile {
         path: format!("{index}/index.json"),
@@ -129,4 +132,66 @@ fn test_topics_count_activities_once_and_break_ties_by_name() {
         assert_eq!(categories(&Tally::topics(records)), [("mapping", 1)])
     });
     with_records(&[], |records| assert!(Tally::topics(records).categories.is_empty()));
+}
+#[test]
+fn test_trend_counts_entries_that_happened_in_their_own_time_zone() {
+    let entry = |time: &str, state: &str| json!({"timestamp": time, "state": state});
+    let activities = [
+        json!({"logbook": {"entries": [entry("2026-01-31T23:30:00-04:00", "completed"), entry("2026-04-01T00:30:00+09:00", "in-progress"), entry("2026-09-01T00:00:00Z", "upcoming")]}}),
+        json!({"logbook": {"entries": [{"timestamp": "2026-04-30T12:00:00Z", "health": {"status": "on-track"}}, entry("not a date", "completed")]}}),
+        json!({"logbook": {"entries": [entry("2026-09-01T00:00:00Z", "upcoming")]}}),
+    ];
+    with_records(&activities, |records| {
+        let trend = Trend::entries(records);
+        assert_eq!(points(&trend), [("Jan 2026", 1), ("Feb 2026", 0), ("Mar 2026", 0), ("Apr 2026", 2)]);
+        assert_eq!(trend.note.as_deref(), Some("1 of 3 activities has no logbook entry."));
+    });
+    with_records(&activities[2..], |records| {
+        let trend = Trend::entries(records);
+        assert!(trend.points.is_empty() && !trend.empty.is_empty());
+    });
+}
+#[test]
+fn test_trend_counts_outputs_by_year() {
+    let activities = [
+        json!({"meta": {"outputs": [{"publicationYear": 2022}, {"publicationYear": 2024}, {"publicationYear": 2024}, {"title": "Undated"}]}}),
+        json!({"meta": {"outputs": {"publicationYear": 2022}}}),
+    ];
+    with_records(&activities, |records| {
+        let trend = Trend::outputs(records);
+        assert_eq!(points(&trend), [("2022", 2), ("2023", 0), ("2024", 2)]);
+        assert_eq!((trend.period, trend.note), (Period::Year, None));
+    });
+}
+#[test]
+fn test_trend_groups_long_spans_by_quarter_and_year() {
+    let period = |first: u32, last: u32| {
+        let trend = Trend::new(vec![vec![first, last]], None, "", "");
+        (
+            trend.period,
+            trend.points.len(),
+            trend.points.last().map(|point| point.label.clone()).unwrap_or_default(),
+        )
+    };
+    let january = 2020 * 12;
+    assert_eq!(period(january, january), (Period::Month, 1, "Jan 2020".into()));
+    assert_eq!(period(january, january + 35), (Period::Month, 36, "Dec 2022".into()));
+    assert_eq!(period(january, january + 36), (Period::Quarter, 13, "Q1 2023".into()));
+    assert_eq!(period(january + 5, january + 124), (Period::Quarter, 41, "Q2 2030".into()));
+    assert_eq!(period(january, january + 120), (Period::Year, 11, "2030".into()));
+}
+#[test]
+fn test_trend_reads_start_dates_under_both_names() {
+    let start = |date: &str| json!({"dateType": "StartDate", "date": date});
+    let activities = [
+        json!({"meta": {"typedDates": [start("2025-03-01T00:00:00Z"), start("2025-02-01T00:00:00Z"), {"dateType": "EndDate", "date": "2024-01-01T00:00:00Z"}]}}),
+        json!({"meta": {"dates": start("2025-04-15T10:00:00Z")}}),
+        json!({"meta": {"dates": {"dateType": "EndDate", "date": "2024-01-01T00:00:00Z"}}}),
+        json!({"meta": {}}),
+    ];
+    with_records(&activities, |records| {
+        let trend = Trend::starts(records);
+        assert_eq!(points(&trend), [("Feb 2025", 1), ("Mar 2025", 0), ("Apr 2025", 1)]);
+        assert_eq!(trend.note.as_deref(), Some("2 of 4 activities have no start date."));
+    });
 }

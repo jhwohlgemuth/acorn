@@ -26,6 +26,7 @@ const DONUT_SIZES: [TileSize; 3] = [TileSize::new(6, 3), TileSize::new(4, 4), Ti
 const GRID_COLUMNS: u8 = 12;
 /// Rows that free positions can use, more than every tile needs at its largest size.
 const GRID_ROWS: u8 = 96;
+const LINE_SIZES: [TileSize; 3] = [TileSize::new(6, 3), TileSize::new(6, 4), TileSize::new(12, 4)];
 const NUMBER_SIZES: [TileSize; 3] = [TileSize::new(4, 2), TileSize::new(3, 2), TileSize::new(6, 2)];
 /// Version of the saved layout this app writes.
 const SCHEMA: u64 = 2;
@@ -37,6 +38,7 @@ const SPARE_ROWS: u8 = 2;
 enum ChartForm {
     Bars,
     Donut,
+    Line,
     Table,
 }
 /// Activities that every tile counts.
@@ -65,6 +67,9 @@ enum TileId {
     Partners,
     OrganizationActivities,
     Health,
+    LogbookEntries,
+    ActivityStarts,
+    OutputYears,
 }
 /// The activities a source provides, with the number it leaves out and why.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -110,6 +115,7 @@ impl ChartForm {
         match self {
             | Self::Bars => "Bars",
             | Self::Donut => "Donut",
+            | Self::Line => "Line",
             | Self::Table => "Table",
         }
     }
@@ -242,6 +248,7 @@ impl TileId {
     const fn category(self) -> &'static str {
         match self {
             | Self::Activities | Self::Contributors | Self::Organizations | Self::Outputs | Self::UniqueIdentifiers => "",
+            | Self::ActivityStarts | Self::LogbookEntries | Self::OutputYears => "Period",
             | Self::Health => "Health",
             | Self::Identifiers => "Type",
             | Self::OrganizationActivities => "Organization",
@@ -257,6 +264,7 @@ impl TileId {
     const fn forms(self) -> &'static [ChartForm] {
         match self {
             | Self::Activities | Self::Contributors | Self::Organizations | Self::Outputs | Self::UniqueIdentifiers => &[],
+            | Self::ActivityStarts | Self::LogbookEntries | Self::OutputYears => &[ChartForm::Line, ChartForm::Table],
             | Self::Health | Self::Identifiers | Self::Statuses => &[ChartForm::Donut, ChartForm::Bars, ChartForm::Table],
             | Self::OrganizationActivities | Self::Partners | Self::Technology | Self::TopTopics => &[ChartForm::Bars, ChartForm::Table],
         }
@@ -265,17 +273,28 @@ impl TileId {
     const fn is_default(self) -> bool {
         match self {
             | Self::Activities | Self::Contributors | Self::Identifiers | Self::Organizations | Self::Statuses | Self::TopTopics => true,
-            | Self::Health | Self::OrganizationActivities | Self::Outputs | Self::Partners | Self::Technology | Self::UniqueIdentifiers => false,
+            | Self::ActivityStarts
+            | Self::Health
+            | Self::LogbookEntries
+            | Self::OrganizationActivities
+            | Self::OutputYears
+            | Self::Outputs
+            | Self::Partners
+            | Self::Technology
+            | Self::UniqueIdentifiers => false,
         }
     }
     fn label(self) -> &'static str {
         match self {
             | Self::Activities => "Activities",
+            | Self::ActivityStarts => "Activities started",
             | Self::Contributors => "Contributors",
             | Self::Health => "Project health",
             | Self::Identifiers => "Identifiers",
+            | Self::LogbookEntries => "Logbook entries",
             | Self::OrganizationActivities => "Activities by organization",
             | Self::Organizations => "Organizations",
+            | Self::OutputYears => "Outputs by year",
             | Self::Outputs => "Outputs",
             | Self::Partners => "Partners",
             | Self::Statuses => "Statuses",
@@ -286,10 +305,11 @@ impl TileId {
     }
     /// Sizes the tile can have in this form, starting with its default.
     const fn sizes(self, form: Option<ChartForm>) -> &'static [TileSize] {
-        match form {
-            | None => &NUMBER_SIZES,
-            | Some(ChartForm::Bars | ChartForm::Table) => &BAR_SIZES,
-            | Some(ChartForm::Donut) => &DONUT_SIZES,
+        match (self, form) {
+            | (Self::ActivityStarts | Self::LogbookEntries | Self::OutputYears, _) | (_, Some(ChartForm::Line)) => &LINE_SIZES,
+            | (_, None) => &NUMBER_SIZES,
+            | (_, Some(ChartForm::Bars | ChartForm::Table)) => &BAR_SIZES,
+            | (_, Some(ChartForm::Donut)) => &DONUT_SIZES,
         }
     }
 }

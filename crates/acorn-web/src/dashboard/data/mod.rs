@@ -6,6 +6,10 @@ use alloc::collections::BTreeMap;
 use core::cmp::Reverse;
 use serde_json::Value;
 
+/// Longest span drawn by month, in months, before a trend is drawn by quarter.
+const MOST_MONTHS: u32 = 36;
+/// Longest span drawn by quarter, in months, before a trend is drawn by year.
+const MOST_QUARTER_MONTHS: u32 = 120;
 /// Label of the categories a chart adds up because it has no room for them.
 pub(super) const OTHER: &str = "Other";
 /// Validated activities with the files that hold them.
@@ -17,6 +21,16 @@ pub(super) enum Content {
     Counts(Tally),
     /// A single number.
     Figure(Figure),
+    /// Counts over time.
+    Trend(Trend),
+}
+/// Length of time that one point of a trend covers.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(super) enum Period {
+    #[default]
+    Month,
+    Quarter,
+    Year,
 }
 /// One category with the number of times it was counted.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -41,16 +55,29 @@ pub(super) struct Tally {
     /// What the total of every category counts.
     pub(super) unit: &'static str,
 }
+/// Counts for every period from the first recorded date to the last, including periods with none.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(super) struct Trend {
+    pub(super) points: Vec<Category>,
+    pub(super) period: Period,
+    /// Shown instead of a chart when nothing has a date.
+    pub(super) empty: &'static str,
+    /// How many activities the trend leaves out, and why.
+    pub(super) note: Option<String>,
+}
 impl Content {
     /// The content of a tile for these activities.
     pub(super) fn of(id: TileId, records: &Records<'_>) -> Self {
         match id {
             | TileId::Activities => Self::Figure(Figure::activities(records)),
+            | TileId::ActivityStarts => Self::Trend(Trend::starts(records)),
             | TileId::Contributors => Self::Figure(Figure::contributors(records)),
             | TileId::Health => Self::Counts(Tally::health(records)),
             | TileId::Identifiers => Self::Counts(Tally::identifiers(records)),
+            | TileId::LogbookEntries => Self::Trend(Trend::entries(records)),
             | TileId::OrganizationActivities => Self::Counts(Tally::organizations(records)),
             | TileId::Organizations => Self::Figure(Figure::organizations(records)),
+            | TileId::OutputYears => Self::Trend(Trend::outputs(records)),
             | TileId::Outputs => Self::Figure(Figure::outputs(records)),
             | TileId::Partners => Self::Counts(Tally::partners(records)),
             | TileId::Statuses => Self::Counts(Tally::statuses(records)),
@@ -100,6 +127,46 @@ impl Figure {
         Self {
             value: listed.iter().sum(),
             detail: (sources > 0).then(|| format!("{sources} {noun}")),
+        }
+    }
+}
+impl Period {
+    /// Label of the period that holds this month, counted from the start of year zero.
+    fn label(self, month: u32) -> String {
+        const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        let (year, month) = (month / 12, month % 12);
+        let name = usize::try_from(month)
+            .ok()
+            .and_then(|month| MONTHS.get(month))
+            .copied()
+            .unwrap_or_default();
+        match self {
+            | Self::Month => format!("{name} {year}"),
+            | Self::Quarter => format!("Q{} {year}", (month / 3).saturating_add(1)),
+            | Self::Year => year.to_string(),
+        }
+    }
+    const fn months(self) -> u32 {
+        match self {
+            | Self::Month => 1,
+            | Self::Quarter => 3,
+            | Self::Year => 12,
+        }
+    }
+    /// Table heading and the end of "by month".
+    pub(super) const fn name(self) -> &'static str {
+        match self {
+            | Self::Month => "Month",
+            | Self::Quarter => "Quarter",
+            | Self::Year => "Year",
+        }
+    }
+    /// The shortest period that keeps a span of this many months readable.
+    const fn spanning(months: u32) -> Self {
+        match months {
+            | 0..=MOST_MONTHS => Self::Month,
+            | 0..=MOST_QUARTER_MONTHS => Self::Quarter,
+            | _ => Self::Year,
         }
     }
 }
@@ -197,6 +264,69 @@ impl Tally {
         }
     }
 }
+impl Trend {
+    /// Logbook entries that already happened, by the month they were recorded for.
+    pub(super) fn entries(records: &Records<'_>) -> Self {
+        let dates = records.iter().map(|(_, activity)| {
+            let entries = logbook(activity).into_iter().filter(|entry| entry["state"] != "upcoming");
+            entries.filter_map(|entry| month(&entry["timestamp"])).collect()
+        });
+        Self::new(dates.collect(), None, "No logbook entries in these activities", "no logbook entry")
+    }
+    /// Count dates given per activity as months, in periods of `period` or of a length that suits their span.
+    fn new(dates: Vec<Vec<u32>>, period: Option<Period>, empty: &'static str, missing: &str) -> Self {
+        let undated = dates.iter().filter(|dates| dates.is_empty()).count();
+        let total = dates.len();
+        let months = dates.into_iter().flatten().collect::<Vec<_>>();
+        let first = months.iter().min().copied().unwrap_or_default();
+        let last = months.iter().max().copied().unwrap_or_default();
+        let period = period.unwrap_or(Period::spanning(last.saturating_sub(first).saturating_add(1)));
+        let index = |month: u32| month.checked_div(period.months()).unwrap_or_default();
+        let counts = months.iter().fold(BTreeMap::new(), |mut counts, month| {
+            let count = counts.entry(index(*month)).or_insert(0_usize);
+            *count = count.saturating_add(1);
+            counts
+        });
+        let points = (index(first)..=index(last)).map(|index| Category {
+            label: period.label(index.saturating_mul(period.months())),
+            count: counts.get(&index).copied().unwrap_or_default(),
+        });
+        let verb = if undated == 1 { "has" } else { "have" };
+        Self {
+            points: if months.is_empty() { Vec::new() } else { points.collect() },
+            period,
+            empty,
+            note: (undated > 0).then(|| format!("{undated} of {total} activities {verb} {missing}.")),
+        }
+    }
+    /// Outputs by publication year.
+    pub(super) fn outputs(records: &Records<'_>) -> Self {
+        let dates = records.iter().map(|(_, activity)| {
+            let years = many(activity, "outputs")
+                .into_iter()
+                .filter_map(|output| output["publicationYear"].as_u64());
+            let years = years.filter_map(|year| u32::try_from(year).ok()).filter(|year| *year <= 9999);
+            years.map(|year| year.saturating_mul(12)).collect()
+        });
+        Self::new(
+            dates.collect(),
+            Some(Period::Year),
+            "No outputs with a publication year in these activities",
+            "no output with a year",
+        )
+    }
+    /// Activities by the first start date recorded for each.
+    pub(super) fn starts(records: &Records<'_>) -> Self {
+        let dates = records.iter().map(|(_, activity)| {
+            let dates = ["typedDates", "dates"].into_iter().flat_map(|field| many(activity, field));
+            let starts = dates
+                .filter(|date| date["dateType"] == "StartDate")
+                .filter_map(|date| month(&date["date"]));
+            starts.min().into_iter().collect()
+        });
+        Self::new(dates.collect(), None, "No start dates in these activities", "no start date")
+    }
+}
 /// Entries of an activity's logbook, in the order recorded.
 fn logbook(activity: &Value) -> Vec<&Value> {
     session::many(activity.pointer("/logbook/entries").unwrap_or(&Value::Null))
@@ -205,6 +335,16 @@ fn logbook(activity: &Value) -> Vec<&Value> {
 fn many<'a>(activity: &'a Value, field: &str) -> Vec<&'a Value> {
     let value = activity.get("meta").and_then(|meta| meta.get(field));
     session::many(value.unwrap_or(&Value::Null))
+}
+/// Month of a complete timestamp, counted from the start of year zero, as its own time zone names it.
+///
+/// An entry recorded late on the last day of a month stays in that month wherever it is read.
+fn month(value: &Value) -> Option<u32> {
+    let text = value.as_str().filter(|text| rules::parse_timestamp(text).is_ok());
+    let part = |range: core::ops::Range<usize>| text.and_then(|text| text.get(range)).and_then(|part| part.parse::<u32>().ok());
+    part(0..4)
+        .zip(part(5..7))
+        .map(|(year, month)| year.saturating_mul(12).saturating_add(month.saturating_sub(1)))
 }
 /// Activities per value of a metadata field, counting an activity once for each and ignoring letter case.
 fn per_activity(records: &Records<'_>, field: &str, label: impl Fn(&Value) -> Option<String>) -> Vec<Category> {

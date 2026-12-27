@@ -1,5 +1,5 @@
 //! Dashboard charts drawn with HTML and CSS, whose every value is also text.
-use super::data::{Category, Figure, Tally, OTHER};
+use super::data::{Category, Figure, Tally, Trend, OTHER};
 use super::TileId;
 use dioxus::prelude::*;
 
@@ -62,16 +62,63 @@ pub(super) fn Metric(figure: Figure) -> Element {
 }
 /// Every category with its count, scrolling inside a tile too small for them.
 #[component]
-pub(super) fn Table(tally: Tally, label: &'static str, category: &'static str) -> Element {
+pub(super) fn Table(rows: Vec<Category>, note: Option<String>, empty: &'static str, label: &'static str, category: &'static str) -> Element {
     rsx! {
-        if tally.categories.is_empty() { p { class: "muted", "{tally.empty}" } }
+        if rows.is_empty() { p { class: "muted", "{empty}" } }
         else {
-            if let Some(note) = tally.note { p { class: "small muted", "{note}" } }
-            div { class: "count-table", role: "region", "aria-label": "{label} table", tabindex: "0",
-                table {
-                    thead { tr { th { scope: "col", "{category}" } th { scope: "col", "Count" } } }
-                    tbody { for Category { label, count } in tally.categories { tr { key: "{label}", th { scope: "row", "{label}" } td { "{count}" } } } }
+            if let Some(note) = note { p { class: "small muted", "{note}" } }
+            div { class: "count-table", role: "region", "aria-label": "{label} table", tabindex: "0", TableRows { rows, category } }
+        }
+    }
+}
+#[component]
+fn TableRows(rows: Vec<Category>, category: &'static str) -> Element {
+    rsx! {
+        table {
+            thead { tr { th { scope: "col", "{category}" } th { scope: "col", "Count" } } }
+            tbody { for Category { label, count } in rows { tr { key: "{label}", th { scope: "row", "{label}" } td { "{count}" } } } }
+        }
+    }
+}
+/// Line through the count of each period, with a table of the same counts for people who do not see it.
+#[component]
+pub(super) fn TrendLine(trend: Trend, label: &'static str) -> Element {
+    let category = trend.period.name();
+    let points = trend.points;
+    let top = scale_top(points.iter().map(|point| point.count).max().unwrap_or_default());
+    let places = places(&points, top);
+    let line = path(&places);
+    let halved = top.is_multiple_of(2);
+    let steps = points.len().saturating_sub(1);
+    let middle = (steps >= 4).then_some(steps / 2);
+    let ends = [Some(0), middle, Some(steps).filter(|last| *last > 0)];
+    let periods = ends.into_iter().flatten().filter_map(|index| {
+        let place = places.get(index).map(|(x, _)| *x);
+        place.zip(points.get(index)).map(|(x, point)| (x, point.label.clone()))
+    });
+    let periods = periods.collect::<Vec<_>>();
+    let width = 100.0 / steps.max(1) as f64;
+    rsx! {
+        if points.is_empty() { p { class: "muted", "{trend.empty}" } }
+        else {
+            if let Some(note) = trend.note { p { class: "small muted", "{note}" } }
+            div { class: "trend", role: "group", "aria-label": "{label} by {category.to_lowercase()}",
+                div { class: "trend-scale", "aria-hidden": "true", span { "{top}" } if halved { span { "{top / 2}" } } span { "0" } }
+                div { class: "trend-plot", "aria-hidden": "true",
+                    svg { view_box: "0 0 100 100", preserve_aspect_ratio: "none",
+                        path { class: "trend-grid", d: if halved { "M0,0H100M0,50H100M0,100H100" } else { "M0,0H100M0,100H100" } }
+                        if places.len() > 1 {
+                            path { class: "trend-area", d: "{line}V100H0Z" }
+                            path { class: "trend-line", d: "{line}" }
+                        }
+                        for (index, (x, y)) in places.iter().enumerate() { path { key: "{index}", class: "trend-point", d: "M{x:.2},{y:.2}h0" } }
+                        for (index, ((x, _), point)) in places.iter().zip(&points).enumerate() {
+                            rect { key: "hover-{index}", class: "trend-hover", x: "{x - width / 2.0:.2}", y: "0", width: "{width:.2}", height: "100", title { "{point.label}: {point.count}" } }
+                        }
+                    }
                 }
+                div { class: "trend-periods", "aria-hidden": "true", for (x, period) in periods { span { key: "{period}", style: "--at:{x:.2}%", "{period}" } } }
+                div { class: "trend-table", TableRows { rows: points, category } }
             }
         }
     }
@@ -119,6 +166,32 @@ fn gradient(slices: &[(&str, usize)]) -> String {
         Some(format!("{color} {start:.2}% {edge:.2}%, var(--card) {edge:.2}% {end:.2}%"))
     });
     stops.collect::<Vec<_>>().join(", ")
+}
+/// Drawing commands for a line through these places.
+fn path(places: &[(f64, f64)]) -> String {
+    let places = places.iter().map(|(x, y)| format!("{x:.2},{y:.2}")).collect::<Vec<_>>();
+    if places.is_empty() {
+        String::new()
+    } else {
+        format!("M{}", places.join("L"))
+    }
+}
+/// Where each count sits in a square of 100 units, from left to right and down from `top`; a single one is centered.
+fn places(points: &[Category], top: usize) -> Vec<(f64, f64)> {
+    let steps = points.len().saturating_sub(1);
+    let across = |index: usize| if steps == 0 { 50.0 } else { index as f64 * 100.0 / steps as f64 };
+    let down = |count: usize| 100.0 - count as f64 * 100.0 / top.max(1) as f64;
+    points
+        .iter()
+        .enumerate()
+        .map(|(index, point)| (across(index), down(point.count)))
+        .collect()
+}
+/// Highest number on the scale: the largest count rounded up to 1, 2, 4, 6 or 10 times a power of ten.
+fn scale_top(largest: usize) -> usize {
+    let power = 10_usize.saturating_pow(largest.max(1).ilog10());
+    let steps = [1, 2, 4, 6, 10].into_iter().map(|step| power.saturating_mul(step));
+    steps.into_iter().find(|top| *top >= largest).unwrap_or(largest)
 }
 /// Length of a bar as a CSS percentage of the longest one.
 fn share(count: usize, largest: usize) -> String {

@@ -336,7 +336,7 @@
           "kind": "css",
           "path": "crates/acorn-web/assets/app.css",
           "selector": ".workspace[data-theme=retro]",
-          "line": 3222
+          "line": 3239
         }
       ]
     },
@@ -499,7 +499,7 @@
           "kind": "css",
           "path": "crates/acorn-web/assets/app.css",
           "selector": ".workspace[data-theme=uswds]",
-          "line": 2653
+          "line": 2670
         }
       ]
     },

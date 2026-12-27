@@ -1,5 +1,5 @@
 //! Portfolio dashboard: its settings, its tiles and the controls that arrange them.
-use super::chart::{Bars, Donut, Metric, Table};
+use super::chart::{Bars, Donut, Metric, Table, TrendLine};
 use super::data::Content;
 use super::{ChartForm, Counted, DataSource, GridCell, Tile, TileId, TileLayout, TileSize};
 use crate::planning::bookmarks::ActivityBookmarks;
@@ -352,13 +352,18 @@ fn TileFrame(arrangement: Arrangement, tile: Tile, first: bool, last: bool, cont
     let detail = match &content {
         | Content::Counts(_) => None,
         | Content::Figure(figure) => figure.detail.clone(),
+        | Content::Trend(trend) => (!trend.points.is_empty()).then(|| format!("by {}", trend.period.name().to_lowercase())),
     };
     let bars = match tile.size.rows {
         | 0..=3 => 4,
         | 4 => 6,
         | _ => 8,
     };
-    let kind = if matches!(content, Content::Figure(_)) { "metric" } else { "count-tile" };
+    let kind = match &content {
+        | Content::Counts(_) => "count-tile",
+        | Content::Figure(_) => "metric",
+        | Content::Trend(_) => "trend-tile",
+    };
     let class = if dragged() == Some(id) {
         "dashboard-slot is-dragging"
     } else if drop_tile() == Some(id) {
@@ -397,8 +402,10 @@ fn TileFrame(arrangement: Arrangement, tile: Tile, first: bool, last: bool, cont
                     match (content, tile.form) {
                         (Content::Figure(figure), _) => rsx! { Metric { figure } },
                         (Content::Counts(tally), Some(ChartForm::Donut)) => rsx! { Donut { id, tally } },
-                        (Content::Counts(tally), Some(ChartForm::Table)) => rsx! { Table { tally, label: id.label(), category: id.category() } },
+                        (Content::Counts(tally), Some(ChartForm::Table)) => rsx! { Table { rows: tally.categories, note: tally.note.map(str::to_owned), empty: tally.empty, label: id.label(), category: id.category() } },
                         (Content::Counts(tally), _) => rsx! { Bars { tally, limit: bars } },
+                        (Content::Trend(trend), Some(ChartForm::Table)) => rsx! { Table { category: trend.period.name(), rows: trend.points, note: trend.note, empty: trend.empty, label: id.label() } },
+                        (Content::Trend(trend), _) => rsx! { TrendLine { trend, label: id.label() } },
                     }
                 }
             }

@@ -747,6 +747,34 @@ try {
     await activitySearch.fill("");
     await counted.getByText(`${portfolioCounts.activities} activities`, { exact: true }).waitFor();
     assert.deepEqual(await tileCounts(), portfolioCounts, "Portfolio counts every matching activity again");
+    // Trends from an activity with a logbook, a start date and outputs.
+    const datedPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    datedPage.setDefaultTimeout(15000);
+    await datedPage.goto(`${origin}${prefix}/`);
+    const chooser = datedPage.waitForEvent("filechooser");
+    await datedPage.locator('[data-workspace-drop="true"] button').click();
+    await (await chooser).setFiles({ name: "computing.json", mimeType: "application/json", buffer: await readFile(new URL("../assets/examples/computing.json", import.meta.url)) });
+    await keepRandomName(datedPage);
+    await datedPage.locator('nav a[title="Portfolio"]').click();
+    await datedPage.locator(".portfolio-dashboard [data-tile-id]").first().waitFor();
+    const trendTiles = ["logbook-entries", "activity-starts", "output-years"];
+    await showDashboardLayout(datedPage, { order: [...trendTiles, ...originalTiles], hidden: originalTiles });
+    const entries = datedPage.locator('[data-tile-id="logbook-entries"]');
+    const months = await entries.locator("tbody tr").evaluateAll((rows) => rows.map((row) => [row.cells[0].textContent, row.cells[1].textContent]));
+    assert.deepEqual([months.length, months[0], months.at(-1)], [32, ["Feb 2024", "1"], ["Sep 2026", "1"]], "Every month between the first and last entry is listed");
+    assert.equal(months.filter(([, count]) => count === "0").length, 29, "Months without entries count as zero");
+    assert.equal(await entries.locator(".trend-point").count(), 32);
+    assert.deepEqual(await entries.locator(".trend-periods span").allTextContents(), ["Feb 2024", "May 2025", "Sep 2026"]);
+    const plot = await entries.locator(".trend-plot").evaluate((node) => {
+        const [area, line] = [node, node.querySelector(".trend-line")].map((shape) => shape.getBoundingClientRect());
+        return { width: line.width / area.width, height: line.height / area.height, high: area.height };
+    });
+    assert.ok(Math.abs(plot.width - 1) < 0.02 && Math.abs(plot.height - 1) < 0.02 && plot.high > 90, `The line fills its plot: ${JSON.stringify(plot)}`);
+    assert.deepEqual(await datedPage.locator('[data-tile-id="output-years"] tbody tr').allInnerTexts().then((rows) => rows.map((row) => row.split(/\s+/))), [["2026", "4"]]);
+    await datedPage.getByRole("button", { name: "Edit dashboard" }).click();
+    await datedPage.getByRole("combobox", { name: "Show Logbook entries as" }).selectOption("table");
+    assert.equal(await entries.getByRole("region", { name: "Logbook entries table" }).locator("tbody tr").count(), 32);
+    await datedPage.close();
     await page.evaluate(() => localStorage.setItem("acorn.portfolio.bookmarks.v1", "[]"));
     await page.reload();
     await waitForServices(page);

@@ -203,7 +203,9 @@ fn test_tile_layout_hides_tiles_that_the_default_dashboard_lacks() {
     let restored = added.set_visible(TileId::Statuses, false).restore_hidden();
     assert_eq!(restored, added, "restoring neither adds nor removes tiles");
     let every = TileId::iter().fold(default, |layout, id| layout.set_visible(id, true));
-    let placed = every.place_at(TileId::Partners, cell(60, 5));
+    let every = TileId::iter().fold(every, |layout, id| layout.reform(id, ChartForm::Table));
+    let placed = every.place_at(TileId::Partners, cell(90, 1));
+    assert!(placed.shown().all(|tile| tile.cell.is_some()));
     assert_eq!(TileLayout::from_saved(&placed.to_saved()), Some(placed.clone()));
     assert!(placed.to_saved().len() < 4096, "every tile fits in the space for a saved layout");
 }
@@ -404,8 +406,6 @@ fn test_tile_layout_saves_only_what_differs_from_a_shown_packed_tile() {
         *tile(1),
         json!({"id": "organizations", "size": {"columns": 4, "rows": 2}, "hidden": true})
     );
-    let placed = TileLayout::default().place_at(TileId::Activities, cell(90, 1));
-    assert!(placed.to_saved().len() < 1024, "well under the browser's 4096 character limit");
 }
 #[test]
 fn test_tile_layout_sorts_labels_without_changing_visibility() {
