@@ -13,7 +13,6 @@
 //! browser APIs or prove that they are available at runtime.
 // This module is the sole owner of browser evaluation; all callers use named scripts.
 #![allow(clippy::disallowed_methods)]
-use crate::dashboard::TileLayout;
 use crate::local_source::{LocalSource, RefreshedFolder};
 use crate::workspace::BucketHistory;
 use acorn_macros::{js, js_file};
@@ -141,6 +140,12 @@ pub(crate) fn clear_template_link() {
 }
 pub(crate) async fn clear_workspace_credential(url: &str) -> Result<bool, String> {
     query("clear_workspace_credential", js!("const removed = window.acornRemote?.clearCredential({url}) ?? false; const field = document.getElementById('repository-token'); if (field) field.value = ''; return removed;")).await
+}
+/// Close the list of dashboard tiles and return focus to the button that opened it.
+pub(crate) fn close_dashboard_catalog() {
+    EventName::from(["close", "dashboard", "catalog"]).fire(js!(
+        "document.getElementById('dashboard-catalog')?.close(); document.getElementById('dashboard-add')?.focus()"
+    ));
 }
 pub(crate) fn close_details(restore_focus: bool) {
     EventName::from(["close", "details"]).fire(js!("window.acornDetails?.close({restore_focus})"));
@@ -406,6 +411,10 @@ pub(crate) async fn draw_diagram(language: &str, source: &str) -> Result<String,
         .await
         .and_then(identity)
 }
+/// What people do to the dashboard's tiles while they edit, sent as [`EditEvent`](crate::dashboard::EditEvent).
+pub(crate) fn edit_dashboard_tiles() -> document::Eval {
+    bound_channel("edit_dashboard_tiles", js_file!("edit-dashboard-tiles.js", ()))
+}
 /// Saved workspace paths of repository buckets that differ from their upstream body or have none (edits and local additions).
 pub(crate) async fn edited_workspace_paths() -> Result<BTreeSet<String>, String> {
     query("edited_workspace_paths", js!("if (!window.acornWorkspaceStorage) await new Promise(resolve => window.addEventListener('acorn-workspace-storage-ready', resolve, {once:true})); return await window.acornWorkspaceStorage.edited()")).await
@@ -449,8 +458,9 @@ pub(crate) fn focus_content_next_frame() {
         "requestAnimationFrame(() => (document.getElementById('content-editor') || document.getElementById('content'))?.focus())"
     ));
 }
-pub(crate) fn focus_dashboard_settings() {
-    EventName::from(["focus", "dashboard", "settings"]).fire(js!("document.querySelector('.dashboard-settings > summary')?.focus()"));
+/// Focus the remove button of the dashboard tile with ID `tile`, or the button that adds one when none is left.
+pub(crate) fn focus_dashboard_tile(tile: Option<&str>) {
+    EventName::from(["focus", "dashboard", "tile"]).fire(js!("requestAnimationFrame(() => (document.querySelector('[data-tile-id=\"' + {tile} + '\"] .dashboard-tile-remove') ?? document.querySelector('.dashboard-add'))?.focus())"));
 }
 pub(crate) fn focus_desktop_chat(open: bool) {
     EventName::from(["focus", "desktop", "chat"]).fire(js!(
@@ -564,9 +574,6 @@ pub(crate) async fn inline_deck_images(images: &DeckImages) -> Result<DeckImages
         js!("const images = {images}; return await (window.acornAssets?.inline(images) ?? images)"),
     )
     .await
-}
-pub(crate) async fn load_dashboard_layout() -> Result<Option<TileLayout>, String> {
-    query("load_dashboard_layout", js!("if (!window.acornDashboardLayout) await new Promise(resolve => window.addEventListener('acorn-dashboard-layout-ready', resolve, {once:true})); return window.acornDashboardLayout.load('portfolio')")).await
 }
 /// Fetch staged RevealJS files by name, in the order given.
 pub(crate) async fn load_deck_runtime(base: &str, names: &[String]) -> Result<Vec<String>, String> {
@@ -687,6 +694,12 @@ pub(crate) async fn open_desktop_extension() -> Result<Option<serde_json::Value>
     .await
     .and_then(identity)
 }
+/// Show the list of dashboard tiles as a modal dialog.
+pub(crate) fn open_dashboard_catalog() {
+    EventName::from(["open", "dashboard", "catalog"]).fire(js!(
+        "const dialog = document.getElementById('dashboard-catalog'); if (dialog && !dialog.open) dialog.showModal()"
+    ));
+}
 /// Open the details drawer once its script is ready; the script waits until the drawer's content is drawn.
 pub(crate) fn open_details() {
     EventName::from(["open", "details"]).fire( js!("if (!window.acornDetails) await new Promise(resolve => window.addEventListener('acorn-details-ready', resolve, {once:true})); window.acornDetails.request()"));
@@ -795,6 +808,10 @@ pub(crate) fn query<T: DeserializeOwned>(name: &'static str, source: Result<Stri
         }
     }
 }
+/// Read the dashboard layout text saved in this browser, waiting for the script that guards it.
+pub(crate) async fn read_dashboard_layout() -> Result<Option<String>, String> {
+    query("read_dashboard_layout", js!("if (!window.acornDashboardLayout) await new Promise(resolve => window.addEventListener('acorn-dashboard-layout-ready', resolve, {once:true})); return window.acornDashboardLayout.read()")).await
+}
 pub(crate) async fn read_remote_history() -> Result<BucketHistory, String> {
     query("read_remote_history", js!("if (!window.acornRemote) await new Promise(resolve => window.addEventListener('acorn-remote-ready', resolve, {once:true})); return window.acornRemote.history.read();")).await
 }
@@ -812,9 +829,6 @@ pub(crate) async fn refresh_local_source(root: &str) -> Result<RefreshedFolder, 
 }
 pub(crate) async fn refresh_storage_status() -> Result<serde_json::Value, String> {
     query("refresh_storage_status", js!("return await window.acornWorkspaceStorage.status()")).await
-}
-pub(crate) async fn reload_dashboard_layout() -> Result<Option<TileLayout>, String> {
-    query("reload_dashboard_layout", js!("return window.acornDashboardLayout.load('portfolio')")).await
 }
 pub(crate) fn remember_details_focus() {
     EventName::from(["remember", "details", "focus"]).fire(js!("window.acornDetails?.rememberFocus()"));
@@ -848,11 +862,7 @@ pub(crate) fn request_editor_state(topic: &str, after: u64) {
     ));
 }
 pub(crate) async fn reset_dashboard_layout() -> Result<bool, String> {
-    query(
-        "reset_dashboard_layout",
-        js!("return window.acornDashboardLayout?.reset('portfolio') ?? false"),
-    )
-    .await
+    query("reset_dashboard_layout", js!("return window.acornDashboardLayout?.reset() ?? false")).await
 }
 pub(crate) async fn restore_saved_workspace() -> Result<serde_json::Value, String> {
     query("restore_saved_workspace", js!("return await window.acornWorkspaceStorage.restore()")).await
@@ -935,13 +945,6 @@ pub(crate) async fn run_desktop_snapshot_checks(request: &serde_json::Value, sna
 }
 pub(crate) fn run_editor_tool() {
     EventName::from(["run", "editor", "tool"]).fire(js!("document.getElementById('tool-run')?.click()"));
-}
-pub(crate) async fn save_dashboard_layout(layout: &TileLayout) -> Result<bool, String> {
-    query(
-        "save_dashboard_layout",
-        js!("return window.acornDashboardLayout?.save('portfolio', {layout}) ?? false"),
-    )
-    .await
 }
 pub(crate) async fn save_desktop_credential(request: &serde_json::Value) -> Result<serde_json::Value, String> {
     let eval = bound_channel("save_desktop_credential", js_file!("desktop-credential-save.js", ()));
@@ -1125,6 +1128,14 @@ pub(crate) fn warm_operations() {
 }
 pub(crate) fn workspace_picker_channel() -> document::Eval {
     bound_channel("workspace_picker_channel", js!("if (!window.acornWorkspace) await new Promise(resolve => window.addEventListener('acorn-effects-ready', resolve, {once:true})); window.acornWorkspace.connect(batch => dioxus.send(batch)); await dioxus.recv();"))
+}
+/// Save the dashboard layout text; `false` when it is too long, a newer version saved the current one, or storage is refused.
+pub(crate) async fn write_dashboard_layout(text: &str) -> Result<bool, String> {
+    query(
+        "write_dashboard_layout",
+        js!("return window.acornDashboardLayout?.write({text}) ?? false"),
+    )
+    .await
 }
 pub(crate) async fn yield_main_thread() -> Result<serde_json::Value, String> {
     query(

@@ -1592,17 +1592,20 @@
       "id": "portfolio",
       "name": "Portfolio tiles and list",
       "category": "workspace",
-      "summary": "Research activity tiles and list rows.",
+      "summary": "Research activity tiles and list rows, plan rows, and dashboard tiles on a packed grid.",
       "selectors": [
         ".catalog-activity-card",
         ".catalog-activity-row",
-        ".planning-plans[data-layout=list]"
+        ".planning-plans[data-layout=list]",
+        ".portfolio-dashboard",
+        ".dashboard-tile"
       ],
       "semantics": {
         "role": "list of buttons or links",
         "accessibleName": "Activity title.",
         "elements": [
-          "ul > li > button"
+          "ul > li > button",
+          "article[aria-labelledby] > h3 + content (dashboard tile)"
         ]
       },
       "states": [
@@ -1632,6 +1635,21 @@
           "communication": "Explanatory text."
         },
         {
+          "id": "dashboard-tiles",
+          "name": "Dashboard tiles",
+          "communication": "One frame for every tile: a title, then its content. A tile's size is set in columns and rows, and rows grow instead of clipping text."
+        },
+        {
+          "id": "dashboard-editing",
+          "name": "Dashboard tiles while editing",
+          "communication": "A labelled group above the title holds the drag handle, size menu, move buttons and remove button. Sizes with no room are disabled and say so. Tiles keep their size and place. A corner grip resizes by pointer and is hidden from assistive technology, which has the size menu. While a tile is dragged, the grid shows the result and the tile has a dashed outline. A place without room is outlined and labelled No room."
+        },
+        {
+          "id": "dashboard-catalog",
+          "name": "Dashboard tile picker",
+          "communication": "A modal dialog lists every tile by purpose with a line on what it shows. One button per tile says Add or Remove and names the tile, a tile without data says so, and a status region reports each change."
+        },
+        {
           "id": "focus",
           "name": "Focus",
           "communication": "2px outline in --focus offset by 2px; never removed.",
@@ -1648,16 +1666,40 @@
               "Enter"
             ],
             "action": "Moves to and opens an activity."
+          },
+          {
+            "keys": [
+              "Tab",
+              "Enter",
+              "Space",
+              "ArrowUp",
+              "ArrowDown"
+            ],
+            "action": "While a dashboard is edited, reaches each tile's controls, activates its buttons and changes its size menu."
+          },
+          {
+            "keys": [
+              "Enter",
+              "Space",
+              "ArrowUp",
+              "ArrowDown",
+              "ArrowLeft",
+              "ArrowRight",
+              "Shift",
+              "Escape"
+            ],
+            "action": "On a drag handle, Enter or Space picks the tile up and drops it, arrow keys move it, Shift with an arrow key resizes it, and Escape puts it back. A status region says each step."
           }
         ]
       },
       "responsive": {
         "constraints": [
-          "Tiles reflow from four columns to one."
+          "Tiles reflow from four columns to one.",
+          "The dashboard has 12 columns from 960px of its own width, 6 from 600px and 2 below that; tiles keep their listed order at every width. With 12 columns, rows match the column width up to 96px, so equal spans are square."
         ],
         "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
         "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
-        "reducedMotion": "No motion beyond short color transitions.",
+        "reducedMotion": "Tiles take their new places at once; otherwise they slide there in 180ms.",
         "minInlineSize": 280
       },
       "tokens": [
@@ -1672,15 +1714,25 @@
       ],
       "assets": [],
       "accessibility": [
-        "Status shown with text, not only color."
+        "Status shown with text, not only color.",
+        "Removing a dashboard tile moves focus to the next tile's remove button, then to Add tile when none is left. Closing the tile picker returns focus to Add tile."
       ],
       "behavior": {
         "native": [
           "Button activation."
         ],
-        "consumer": [],
+        "consumer": [
+          "Tile sizes and order: set --tile-columns, --tile-columns-medium, --tile-columns-narrow and --tile-rows on each .dashboard-slot, and --value-length, the number of characters, on a .metric-value.",
+          "Bar tiles: list categories from the largest in ol.count-bars, set --share on each .count-bar to its percentage of the largest count, and give the number left out as +N more.",
+          "Donut tiles: show at most five categories and add up the rest as Other, give each category one fixed color, and leave a gap in the card color between slices.",
+          "Table tiles: put the table in a focusable, labelled .count-table region, which scrolls inside its tile.",
+          "Trend tiles: draw the line in a stretched SVG that assistive technology skips, start the scale at zero, show periods without values as zero, and repeat every value in a visually hidden table.",
+          "Coverage tiles: draw each share on a full-width track, give the count and percentage as text, and say that a filled field is not a validated one.",
+          "Update tiles: make each entry one button that opens its activity, write health as text, and say how many entries are left out."
+        ],
         "nonportable": [
-          "Portfolio data, search and routing."
+          "Portfolio data, search and routing.",
+          "Dragging, free placement and the saved dashboard layout."
         ]
       },
       "source": [
@@ -1698,6 +1750,16 @@
           "kind": "css",
           "path": "crates/acorn-web/assets/app.css",
           "selector": ".planning-plans[data-layout=list]"
+        },
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".dashboard-tile"
+        },
+        {
+          "kind": "dioxus",
+          "path": "crates/acorn-web/src/dashboard/view.rs",
+          "symbol": "TileFrame"
         }
       ],
       "recipe": {

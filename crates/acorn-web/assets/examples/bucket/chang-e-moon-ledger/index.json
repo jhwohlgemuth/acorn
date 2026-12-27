@@ -5,6 +5,13 @@
     "status": "active",
     "identifier": "chang-e-moon-ledger",
     "doi": "10.5072/acorn-sample-chang-e-moon-ledger",
+    "typedDates": [
+      {
+        "dateType": "StartDate",
+        "date": "2025-06-16T09:00:00Z",
+        "information": "Fictional project start"
+      }
+    ],
     "ror": "https://ror.org/059yhyy33",
     "contributors": [
       {
@@ -92,5 +99,33 @@
     "motivity": "Computational",
     "autonomy": "Manual",
     "maturity": 2
+  },
+  "logbook": {
+    "entries": [
+      {
+        "identifier": "chang-e-moon-ledger-1",
+        "projectId": "chang-e-moon-ledger",
+        "timestamp": "2025-08-19T15:00:00Z",
+        "category": "research",
+        "state": "completed",
+        "summary": "Digitized the first lunar phase ledger."
+      },
+      {
+        "identifier": "chang-e-moon-ledger-2",
+        "projectId": "chang-e-moon-ledger",
+        "timestamp": "2026-01-13T15:00:00Z",
+        "category": "research",
+        "state": "completed",
+        "summary": "Checked the ledger against a year of night survey markers."
+      },
+      {
+        "identifier": "chang-e-moon-ledger-3",
+        "projectId": "chang-e-moon-ledger",
+        "timestamp": "2026-05-31T15:00:00Z",
+        "category": "research",
+        "state": "completed",
+        "summary": "Added the blue moon of May to the night survey."
+      }
+    ]
   }
 }

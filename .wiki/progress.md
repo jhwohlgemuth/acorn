@@ -1,3 +1,10 @@
+## Implementation — Dashboard tile layout and chart tiles (DTL)
+- Plan: retired 2026-12-26 (DTL-01 to DTL-20 complete). One commit or more per phase on local branch `feat/dashboard-tiles`, from `main` at `d3418312`. Nothing is pushed or merged.
+- Records: the [browser README](../crates/acorn-web/README.md#dashboard-acceptance) and the [Desktop record](../crates/acorn-desktop/acceptance/capability-matrix.md).
+- Where things are: `src/dashboard/` holds the layout (`mod.rs`), the page (`view.rs`), the counts (`data/`) and the charts (`chart/`). `assets/edit-dashboard-tiles.js` reports pointer and key input, and `scripts/dashboard-checks.mjs` holds the browser checks. A new tile is a `TileId`, a `Content::of` arm and its label, forms and sizes.
+- Not verified: a screen reader, a physical touch device, and the Desktop window on macOS, Linux or in a packaged build.
+- Learned: view transitions swallow clicks while they run, so tiles slide with the Web Animations API. A style rule that ends in a bare element after `:has()` makes Chrome restyle every such element on the page when anything is added; `checkRestyling` guards against it.
+- Next action: the owner lands the branch on `main`; SDK-10 then merges it into the SDK branch.
 ## Implementation — Assistant service hosting and Desktop chat (ASV, ACK)
 - Plans: both retired 2026-12-26. All of the work is uncommitted on `be73679e`; nothing may be committed or pushed without a request.
 - Records: the [hosting decision](../crates/acorn-web/assistant/hosting-decision.md), the [service acceptance](../crates/acorn-web/assistant/acceptance.md) and the [Desktop acceptance](../crates/acorn-desktop/acceptance/assistant.md).

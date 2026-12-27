@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, resolve, sep } from "node:path";
 import { firefox, webkit } from "playwright";
+import { checkDashboardAppearance, checkDashboardTab, checkEveryTile, checkFreeDragging, checkKeyboardEditing, checkMouseDragging, checkTilePicker } from "./dashboard-checks.mjs";
 import { keepRandomName } from "./source-name.mjs";
 
 const engine = process.argv[2];
@@ -28,6 +29,30 @@ const temporary = await mkdtemp(resolve(tmpdir(), `acorn-${engine}-effects-`));
 // Playwright WebKit on Windows often cannot read a picked file whose modified time is a whole second, as in a checkout.
 const publications = resolve(temporary, "publications.json");
 await writeFile(publications, await readFile("crates/acorn-web/assets/examples/publications.json"));
+/** Arrange the sample dashboard. A normal profile is used, because WebKit forgets loaded files in a private one when the page reloads. */
+async function checkDashboard() {
+    const context = await browserType.launchPersistentContext(resolve(temporary, "profile"), { viewport: { width: 1440, height: 1000 } });
+    try {
+        const page = await context.newPage();
+        page.setDefaultTimeout(20000);
+        const errors = [];
+        page.on("pageerror", (error) => errors.push(error.message));
+        await page.goto(`${origin}${prefix}/`);
+        await page.getByRole("button", { name: "Try Sample Data" }).click();
+        await page.locator("[data-tile-id]").first().waitFor();
+        await checkMouseDragging(page);
+        await checkFreeDragging(page);
+        await checkKeyboardEditing(page);
+        await checkTilePicker(page);
+        const layouts = await checkEveryTile(page);
+        const forced = await checkDashboardAppearance(page);
+        await checkDashboardTab(page);
+        assert.deepEqual(errors, []);
+        return `dashboard editing by mouse and keyboard, ${layouts} layouts of every tile, five themes, 200% text${forced ? ", forced colors" : ""} and the dashboard tab`;
+    } finally {
+        await context.close();
+    }
+}
 const browser = await browserType.launch();
 try {
     const context = await browser.newContext({ acceptDownloads: true });
@@ -277,7 +302,8 @@ try {
     await cancelPage.waitForFunction(() => !document.querySelector('input[type="file"]'));
     assert.equal(await cancelPage.locator(".sidebar-session").innerText(), beforeCancel, "Cancelling the picker preserves the prior session");
     await cancelPage.close();
-    console.log(`${engine} ${browser.version()}: ${engine === "firefox" ? "synthetic chooser cancellation and file selection" : "native chooser cancellation and file selection"}, ${folderResult}, ${maximumSession}, copy feedback, JSON/diff/Patch downloads, denied-download feedback, URL cleanup, USWDS persistence and flag label, and no external requests passed; native clipboard API ${nativeClipboard ? "present" : "unavailable"}.`);
+    const dashboard = await checkDashboard();
+    console.log(`${engine} ${browser.version()}: ${engine === "firefox" ? "synthetic chooser cancellation and file selection" : "native chooser cancellation and file selection"}, ${folderResult}, ${maximumSession}, copy feedback, JSON/diff/Patch downloads, denied-download feedback, URL cleanup, USWDS persistence and flag label, ${dashboard}, and no external requests passed; native clipboard API ${nativeClipboard ? "present" : "unavailable"}.`);
 } finally {
     await browser.close();
     await new Promise((closed) => server.close(closed));

@@ -1,4 +1,4 @@
-use crate::dashboard::{ChartSegment, DashboardTile, DonutTile, GridCell, MetricTile, TileLayout, PORTFOLIO_TILES};
+use crate::dashboard::Dashboard;
 use crate::details::{self, Detail};
 use crate::label::{Label, TagLabel};
 use crate::planning::bookmarks::{ActivityBookmark, ActivityBookmarks, BookmarkToggle};
@@ -9,7 +9,6 @@ use crate::script;
 use crate::source_naming::{name_new_sources, rename_id, rename_source, SourceNaming};
 use crate::ui::{execute, validate_files, ChoiceField, EmptyPage, FileInput, Icon, Route, SegmentedChoice, TemplatePicker, UrlFileInput};
 use crate::view_memory;
-use crate::window_sync;
 use acorn_core::util::MimeType;
 use acorn_schema::planning::{wiki_root, Source, SourceMode};
 use acorn_schema::util::constants::app::PLANNING_ROOT;
@@ -45,7 +44,6 @@ const FILE_KIND_FILTERS: [(Option<MimeType>, &str, &str, &str); 7] = [
     (None, "image", "Images", "Image files"),
     (None, "other", "Other", "Other files"),
 ];
-const IDENTIFIER_COLOR_COUNT: usize = 8;
 /// Storage mode the load dialog offers first: the default until a person chooses another, then that choice for the rest of the session.
 static LOAD_STORAGE: GlobalSignal<BucketStorage> = Signal::global(BucketStorage::default);
 pub(crate) const TAG_COLOR_COUNT: usize = 8;
@@ -568,19 +566,6 @@ fn folder_title(wiki: bool, mode: Option<SourceMode>) -> String {
     let role = wiki.then_some("Planning wiki: plans relate to the research they link to");
     let mode = mode.map(|mode| ModeLabel(mode).to_string());
     [role.map(String::from), mode].into_iter().flatten().collect::<Vec<_>>().join(" · ")
-}
-#[component]
-fn IdentifierDonut(counts: BTreeMap<String, usize>) -> Element {
-    let segments = counts
-        .into_iter()
-        .enumerate()
-        .map(|(index, (label, count))| ChartSegment {
-            color: format!("var(--identifier-{})", index % IDENTIFIER_COLOR_COUNT),
-            label,
-            count,
-        })
-        .collect();
-    rsx! { DonutTile { tile_id: "identifiers", class: "identifier-donut", title: "Identifiers", center_label: "unique IDs", empty_message: "No identifiers in matching activities", description: Some("Unique values across matching activities."), segments } }
 }
 /// Tags to list in the Portfolio tag filter, narrowed by selection state and an optional pattern, then sorted.
 ///
@@ -1132,9 +1117,6 @@ pub(crate) fn matches_tags(keywords: &BTreeSet<&str>, selected: &BTreeSet<String
     let matched = if match_all { selected.iter().all(has) } else { selected.iter().any(has) };
     selected.is_empty() || matched
 }
-fn notify_dashboard_kind(message: &str, kind: &'static str) {
-    script::notify_dashboard(message, kind);
-}
 /// Whether a tree folder name is a planning wiki root: exactly `.wiki`, never a lookalike such as `.wiki-backup`.
 pub(crate) fn planning_folder(name: &str) -> bool {
     name == PLANNING_ROOT
@@ -1151,7 +1133,11 @@ pub(crate) fn planning_summary(sources: &[Source]) -> Option<String> {
     (wikis > 0).then(|| parts.join(" · "))
 }
 #[component]
-pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
+pub(crate) fn Portfolio(
+    /// Source named by the address of a tab that shows only the dashboard.
+    source: Option<String>,
+) -> Element {
+    let dashboard_only = source.is_some();
     let mut workspace = use_context::<Signal<Workspace>>();
     // Read instead of the workspace while rendering, so picking an activity does not rerun this page.
     let content = use_context::<crate::WorkspaceContent>().0;
@@ -1170,12 +1156,6 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
     let mut batch = use_signal(|| None::<&'static str>);
     let mut batch_message = use_signal(String::new);
     let mut discovered = use_signal(Vec::<(String, Value)>::new);
-    let mut tile_layout = use_signal(TileLayout::default);
-    let mut tile_ready = use_signal(|| false);
-    let mut arrange_tiles = use_signal(|| false);
-    let mut dragged_tile = use_signal(|| None::<String>);
-    let mut drop_tile = use_signal(|| None::<String>);
-    let mut drop_cell = use_signal(|| None::<GridCell>);
     use_effect(move || {
         let settings = [
             ("descending", if descending() { "true" } else { "false" }),
@@ -1188,25 +1168,6 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
         settings
             .into_iter()
             .for_each(|(setting, value)| view_memory::remember_portfolio(setting, value));
-    });
-    use_future(move || async move {
-        let restored = script::load_dashboard_layout().await;
-        if let Ok(Some(saved)) = restored {
-            tile_layout.set(saved.normalized());
-        }
-        tile_ready.set(true);
-    });
-    use_future(move || async move {
-        let mut changes = window_sync::subscribe_storage("acorn.dashboard.layout.v1");
-        // The storage event carries the new value; the layout is read back from storage instead.
-        while changes.recv::<serde_json::Value>().await.is_ok() {
-            let layout = script::reload_dashboard_layout().await;
-            match layout {
-                | Ok(Some(saved)) => tile_layout.set(saved.normalized()),
-                | Ok(None) => tile_layout.set(TileLayout::default()),
-                | Err(_) => break,
-            }
-        }
     });
     let mut activity_bookmarks = use_context::<Signal<ActivityBookmarks>>();
     // Re-read on each visit so bookmarks saved in another tab appear.
@@ -1287,10 +1248,10 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
         .iter()
         .filter(|project| project.paths.iter().any(|path| filtered.iter().any(|(file, _, _)| &file.path == path)))
         .count();
-    let validated = filtered
+    let dashboard_paths = filtered
         .iter()
         .filter(|(_, _, dirty)| !dirty)
-        .map(|(file, value, _)| (*file, *value))
+        .map(|(file, _, _)| file.path.clone())
         .collect::<Vec<_>>();
     let dirty_count = unvalidated.len();
     let dirty_noun = if dirty_count == 1 { "activity" } else { "activities" };
@@ -1305,28 +1266,6 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
     // Each batch action needs files of its own: Validate also reads known YAML activities, the others only JSON.
     let nothing_to_read = !batch_files(&snapshot.files).iter().any(outside_wiki);
     let nothing_to_validate = !snapshot.activity_files().iter().any(outside_wiki);
-    let current_tile_layout = tile_layout();
-    // Sort option the tile order matches; empty for a custom or freely placed layout, so no option is highlighted.
-    let dashboard_sort = if !current_tile_layout.positions.is_empty() {
-        ""
-    } else if current_tile_layout.order == TileLayout::default().order {
-        "original"
-    } else if current_tile_layout.order == current_tile_layout.sort_by_label(false).order {
-        "az"
-    } else if current_tile_layout.order == current_tile_layout.sort_by_label(true).order {
-        "za"
-    } else {
-        ""
-    };
-    let visible_tile_count = current_tile_layout.order.iter().filter(|id| current_tile_layout.visible(id)).count();
-    let visible_metrics = current_tile_layout
-        .order
-        .iter()
-        .filter(|id| current_tile_layout.visible(id) && matches!(id.as_str(), "activities" | "organizations" | "contributors"))
-        .cloned()
-        .collect::<Vec<_>>();
-    let visible_metric_count = visible_metrics.len();
-    let first_metric = visible_metrics.first().cloned();
     // One activity as a list row or card, with its bookmark button beside the button that opens it.
     let activity_item = |file: &SuppliedFile, value: &Value, dirty: bool| {
         let path = file.path.clone();
@@ -1518,75 +1457,7 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
                 } }
             }
             }
-            details { class: "card section-card portfolio-section portfolio-dashboard-section", "aria-label": "Dashboard", open: dashboard_only || !empty_portfolio,
-            summary { class: "section-card-summary", title: "Show or hide the dashboard",
-                span { class: "section-card-mark", "aria-hidden": "true", Icon { name: "chart" } }
-                h2 { class: "section-card-title", "Dashboard" }
-                span { class: "section-card-meta", if visible_tile_count == PORTFOLIO_TILES.len() { "{visible_tile_count} tiles" } else { "{visible_tile_count} of {PORTFOLIO_TILES.len()} tiles" } }
-            }
-            div { class: "dashboard-actions",
-                details { class: "dashboard-settings",
-                    summary { Icon { name: "settings" } "Settings" }
-                    div { class: "dashboard-settings-content",
-                    div { class: "dashboard-sort",
-                    span { class: "small muted", "Sort" }
-                    SegmentedChoice { label: "Sort dashboard tiles", class: "vocabulary-choices dashboard-sort-choices", value: dashboard_sort.to_owned(), disabled: !tile_ready(),
-                        choices: vec![("original".into(), "Original".into(), "Original tile order".into()), ("az".into(), "A–Z".into(), "Sort tiles A–Z".into()), ("za".into(), "Z–A".into(), "Sort tiles Z–A".into())],
-                        onchange: move |value: String| {
-                            let current = tile_layout();
-                            let (next, message) = match value.as_str() {
-                                | "az" => (current.sort_by_label(false), "Dashboard sorted A–Z."),
-                                | "za" => (current.sort_by_label(true), "Dashboard sorted Z–A."),
-                                | _ => (current.restore_order(), "Original tile order restored."),
-                            };
-                            tile_layout.set(next.clone());
-                            notify_dashboard_kind(message, "success");
-                            spawn(async move { if !save_tile_layout(&next).await { notify_dashboard_kind("Tile order changed, but could not be saved on this device.", "warning"); } });
-                        }
-                    }
-                    }
-                    div { class: "dashboard-other-controls",
-                        button { class: "dashboard-arrange", r#type: "button", disabled: !tile_ready(), "aria-pressed": arrange_tiles(), title: "Show empty grid cells for placing tiles", onclick: move |_| { arrange_tiles.toggle(); dragged_tile.set(None); drop_tile.set(None); drop_cell.set(None); }, "Place freely" }
-                        button { class: "dashboard-restore", r#type: "button", disabled: !tile_ready() || tile_layout().hidden.is_empty(), onclick: move |_| { let next = tile_layout().restore_hidden(); tile_layout.set(next.clone()); notify_dashboard_kind("Hidden dashboard tiles restored.", "success"); spawn(async move { if !save_tile_layout(&next).await { notify_dashboard_kind("Tile visibility changed, but could not be saved on this device.", "warning"); } }); }, "Restore hidden tiles" }
-                        button { class: "dashboard-reset", r#type: "button", disabled: !tile_ready() || tile_layout() == TileLayout::default(), onclick: move |_| { tile_layout.set(TileLayout::default()); arrange_tiles.set(false); notify_dashboard_kind("Dashboard layout reset.", "success"); spawn(async move { if !reset_tile_layout().await { notify_dashboard_kind("Dashboard layout reset for this session, but saved settings could not be cleared.", "warning"); } }); }, "Reset dashboard" }
-                        if !dashboard_only { a { class: "dashboard-open", href: "dashboard", target: "_blank", rel: "noopener noreferrer", "Open dashboard in new tab ↗" } }
-                    }
-                    }
-                }
-            }
-            div { class: "portfolio-dashboard", "data-dashboard-page": "portfolio", "data-layout": if tile_layout() == TileLayout::default() && !arrange_tiles() { "default" } else { "custom" }, "data-positioned": arrange_tiles() || !tile_layout().positions.is_empty(), "data-arranging": arrange_tiles(), "data-metric-count": "{visible_metric_count}",
-                for (position, tile_id) in tile_layout().order.iter().filter(|id| tile_layout().visible(id)).enumerate() {
-                    { let tile_id = tile_id.clone(); let up_id = tile_id.clone(); let down_id = tile_id.clone(); let hide_id = tile_id.clone(); let drag_id = tile_id.clone(); let over_id = tile_id.clone(); let drop_id = tile_id.clone(); let label = tile_label(&tile_id); let cell = tile_layout().placement(&tile_id).unwrap_or(GridCell { row: 1, column: 1 }); let span = if matches!(tile_id.as_str(), "activities" | "organizations" | "contributors") { 1 } else { 2 }; let first_metric_tile = first_metric.as_deref() == Some(tile_id.as_str()); rsx! { div { key: "{tile_id}", class: if dragged_tile().as_deref() == Some(tile_id.as_str()) { "dashboard-slot is-dragging" } else if drop_tile().as_deref() == Some(tile_id.as_str()) { "dashboard-slot is-drop-target" } else { "dashboard-slot" }, "data-first-metric": if first_metric_tile { "true" } else { "false" }, style: "--tile-row:{cell.row};--tile-column:{cell.column};--tile-span:{span}",
-                        ondragover: move |event| { if !arrange_tiles() && dragged_tile().as_deref().is_some_and(|source| source != over_id.as_str()) { event.prevent_default(); event.data_transfer().set_drop_effect("move"); if drop_tile().as_deref() != Some(over_id.as_str()) { drop_tile.set(Some(over_id.clone())); } } },
-                        ondrop: move |event| { if !arrange_tiles() { event.prevent_default(); let source = dragged_tile(); dragged_tile.set(None); drop_tile.set(None); if let Some(source) = source { let next = tile_layout().move_to(&source, &drop_id); if next != tile_layout() { tile_layout.set(next.clone()); notify_dashboard_kind("Dashboard tiles reordered.", "success"); spawn(async move { if !save_tile_layout(&next).await { notify_dashboard_kind("Tile order changed, but could not be saved on this device.", "warning"); } }); } } } },
-                        div { class: "dashboard-tile-controls", role: "group", "aria-label": "{label} tile controls",
-                            button { class: "dashboard-drag-handle", r#type: "button", disabled: !tile_ready(), draggable: "true", "aria-label": if arrange_tiles() { "Drag {label} to place" } else { "Drag {label} to reorder" }, title: if arrange_tiles() { "Drag {label} to an empty grid cell" } else { "Drag {label} to reorder" }, ondragstart: move |event| { let transfer = event.data_transfer(); let _ = transfer.set_data("text/plain", &drag_id); transfer.set_effect_allowed("move"); dragged_tile.set(Some(drag_id.clone())); drop_tile.set(None); drop_cell.set(None); }, ondragend: move |_| { dragged_tile.set(None); drop_tile.set(None); drop_cell.set(None); }, "⋮⋮" }
-                            button { r#type: "button", disabled: !tile_ready() || position == 0, "aria-label": "Move {label} up", title: "Move {label} up", onclick: move |_| { let next = tile_layout().move_by(&up_id, -1); tile_layout.set(next.clone()); notify_dashboard_kind(&format!("Moved {label} up."), "success"); spawn(async move { if !save_tile_layout(&next).await { notify_dashboard_kind("Tile order changed, but could not be saved on this device.", "warning"); } }); }, "↑" }
-                            button { r#type: "button", disabled: !tile_ready() || position + 1 == visible_tile_count, "aria-label": "Move {label} down", title: "Move {label} down", onclick: move |_| { let next = tile_layout().move_by(&down_id, 1); tile_layout.set(next.clone()); notify_dashboard_kind(&format!("Moved {label} down."), "success"); spawn(async move { if !save_tile_layout(&next).await { notify_dashboard_kind("Tile order changed, but could not be saved on this device.", "warning"); } }); }, "↓" }
-                            button { r#type: "button", disabled: !tile_ready(), "aria-label": "Hide {label}", title: "Hide {label}", onclick: move |_| { let next = tile_layout().set_visible(&hide_id, false); tile_layout.set(next.clone()); notify_dashboard_kind(&format!("{label} hidden."), "success"); script::focus_dashboard_settings(); spawn(async move { if !save_tile_layout(&next).await { notify_dashboard_kind("Tile visibility changed, but could not be saved on this device.", "warning"); } }); }, "×" }
-                        }
-                        match tile_id.as_str() {
-                            "activities" => rsx! { MetricTile { tile_id: "activities", label: "Activities", count: validated.len() } },
-                            "organizations" => rsx! { MetricTile { tile_id: "organizations", label: "Organizations", count: session::entities(&validated, "organizations").len() } },
-                            "contributors" => rsx! { MetricTile { tile_id: "contributors", label: "Contributors", count: session::entities(&validated, "contributors").len() } },
-                            "top-topics" => rsx! { TopicBars { counts: top_topics(&validated), total: validated.len() } },
-                            "statuses" => rsx! { StatusDonut { counts: session::distribution(validated.iter().map(|(_, value)| session::activity_status(value))) } },
-                            "identifiers" => rsx! { IdentifierDonut { counts: session::distribution(session::identifier_labels(&validated)) } },
-                            _ => rsx! {},
-                        }
-                    } } }
-                }
-                if arrange_tiles() && visible_tile_count > 0 {
-                    for cell in tile_layout().empty_cells() {
-                        { let row = cell.row; let column = cell.column; rsx! { div { key: "empty-{row}-{column}", class: if drop_cell() == Some(cell) { "dashboard-empty-cell is-drop-target" } else { "dashboard-empty-cell" }, "data-grid-cell": "{row}-{column}", style: "--tile-row:{row};--tile-column:{column}", "aria-label": "Empty dashboard position, row {row}, column {column}",
-                            ondragover: move |event| { if let Some(source) = dragged_tile() { if tile_layout().can_place(&source, cell) { event.prevent_default(); event.data_transfer().set_drop_effect("move"); drop_cell.set(Some(cell)); } } },
-                            ondragleave: move |_| { if drop_cell() == Some(cell) { drop_cell.set(None); } },
-                            ondrop: move |event| { event.prevent_default(); let source = dragged_tile(); dragged_tile.set(None); drop_cell.set(None); if let Some(source) = source { let next = tile_layout().place_at(&source, cell); if next != tile_layout() { tile_layout.set(next.clone()); notify_dashboard_kind(&format!("Tile placed at row {row}, column {column}."), "success"); spawn(async move { if !save_tile_layout(&next).await { notify_dashboard_kind("Tile placement changed, but could not be saved on this device.", "warning"); } }); } } },
-                        } } }
-                    }
-                }
-                if tile_layout().hidden.len() == PORTFOLIO_TILES.len() { div { class: "card empty", p { "No dashboard tiles shown. Open the dashboard's Settings to restore hidden tiles or reset the layout." } } }
-            }
+            Dashboard { paths: dashboard_paths, address: source, open: dashboard_only || !empty_portfolio,
             if filtered.is_empty() && !listed.is_empty() { div { class: "card empty", h2 { "No matching activities" } p { "Try another search or reset the filters." } button { onclick: move |_| { search.set(String::new()); status.set(String::new()); tags.set(BTreeSet::new()); }, "Reset filters" } } }
             }
 
@@ -1675,17 +1546,11 @@ fn report_load(mut message: Signal<String>, mut tone: Signal<LoadTone>, text: St
     tone.set(outcome);
     message.set(text);
 }
-async fn reset_tile_layout() -> bool {
-    script::reset_dashboard_layout().await.unwrap_or(false)
-}
 fn route_tool(route: &Route) -> Option<Tool> {
     match route {
         | Route::Page { page } => Tool::iter().find(|tool| tool.slug() == page),
-        | Route::Home {} | Route::Graph { .. } | Route::Planning { .. } => None,
+        | Route::Dashboard { .. } | Route::Home {} | Route::Graph { .. } | Route::NotFound { .. } | Route::Planning { .. } => None,
     }
-}
-async fn save_tile_layout(layout: &TileLayout) -> bool {
-    script::save_dashboard_layout(layout).await.unwrap_or(false)
 }
 /// Comma- or newline-separated folder names, trimmed, deduplicated in order and limited to plain names.
 pub(crate) fn skipped_folder_names(input: &str) -> Vec<String> {
@@ -1702,27 +1567,6 @@ pub(crate) fn skipped_folder_names(input: &str) -> Vec<String> {
         .into_iter()
         .take(SKIPPED_FOLDER_LIMIT)
         .collect()
-}
-fn status_color(status: &str) -> &'static str {
-    match status {
-        | "active" => "var(--status-active)",
-        | "canceled" => "var(--status-canceled)",
-        | "completed" => "var(--status-completed)",
-        | "paused" => "var(--status-paused)",
-        | _ => "var(--muted)",
-    }
-}
-#[component]
-fn StatusDonut(counts: BTreeMap<String, usize>) -> Element {
-    let segments = counts
-        .into_iter()
-        .map(|(label, count)| ChartSegment {
-            color: status_color(&label).into(),
-            label,
-            count,
-        })
-        .collect();
-    rsx! { DonutTile { tile_id: "statuses", class: "status-donut", title: "Statuses", center_label: "activities", empty_message: "No matching activities", segments } }
 }
 pub(crate) fn tag_colors(projects: &[Project]) -> BTreeMap<&str, usize> {
     projects
@@ -1816,44 +1660,6 @@ pub(crate) fn TagFilter(
             }
         }
     }
-}
-fn tile_label(id: &str) -> &'static str {
-    PORTFOLIO_TILES.iter().find(|(tile, _)| *tile == id).map_or("Tile", |(_, label)| *label)
-}
-pub(crate) fn top_topics(records: &[(&SuppliedFile, &Value)]) -> Vec<(String, usize)> {
-    let counts = records.iter().fold(BTreeMap::new(), |mut counts, (_, value)| {
-        session::many(value.pointer("/meta/keywords").unwrap_or(&Value::Null))
-            .into_iter()
-            .filter_map(Value::as_str)
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .for_each(|keyword| {
-                counts
-                    .entry(keyword.to_owned())
-                    .and_modify(|count: &mut usize| *count = count.saturating_add(1))
-                    .or_insert(1);
-            });
-        counts
-    });
-    let mut topics = counts.into_iter().collect::<Vec<_>>();
-    topics.sort_by(|(left, left_count), (right, right_count)| {
-        right_count
-            .cmp(left_count)
-            .then_with(|| left.to_lowercase().cmp(&right.to_lowercase()))
-            .then_with(|| left.cmp(right))
-    });
-    topics.truncate(6);
-    topics
-}
-#[component]
-fn TopicBars(counts: Vec<(String, usize)>, total: usize) -> Element {
-    rsx! { DashboardTile { tile_id: "top-topics", class: "topic-bars", h2 { "Top topics" }
-        if counts.is_empty() { p { class: "muted", "No keywords in matching activities" } }
-        else {
-            p { class: "small muted", "Activities can appear under more than one topic." }
-            for (label, count) in counts { div { class: "proportion", p { span { "{label}" } span { "{count}" } } progress { value: "{count}", max: "{total}", "aria-label": "{label}: {count} of {total} matching activities" } } }
-        }
-    } }
 }
 pub(crate) fn tree_children(paths: &[String], prefix: &str, descending: bool) -> Vec<(bool, String)> {
     let mut children = paths

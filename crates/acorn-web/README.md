@@ -139,11 +139,56 @@ Prerequisites: rustup-managed Rust/Cargo, Python 3, Node.js 22.22.2+ and `wasm-p
 
 The November 19 Dioxus startup repair aligns the project-managed CLI and `acorn-web` crate at 0.7.10. The previous 0.7.3 development CLI called the WebAssembly entrypoint twice on a fresh page, leaving two app roots, duplicate application scripts, and a dropped-closure panic. With 0.7.10, a fresh Chromium context shows one `main`, one effects script, and no page errors; `cargo test -p acorn-web`, `make web-pages`, and `make web-test-pages` pass. The local `dev-smoke.mjs` now passes map TSX/CSS Fast Refresh and Dioxus RSX/CSS/static-asset updates with temporary source edits restored; the sample Portfolio survives the RSX update. The earlier map probe relied on Resium container props and was replaced by a direct React DOM probe. Both isolated development ports refuse connections after coordinator shutdown, and the release bundle has no development client.
 
-Portfolio dashboard tiles expose stable IDs under the `portfolio` page scope: activities, organizations, contributors, top-topics, statuses, and identifiers. Each visible tile has a drag handle and compact move up, move down, and hide controls in its top right corner. Dropping a tile on another tile saves the new order; the move buttons provide keyboard reordering. On Portfolio, the **Activities** and **Dashboard** sections each collapse from their headings. The dashboard's collapsible **Settings** section holds compact sort, restore, reset, and new-tab controls. Original restores the initial tile order without changing which tiles are shown; A–Z and Z–A sort by tile name. Restore hidden tiles brings back closed tiles without changing their order. **Reset dashboard** restores the default order and visibility in one click. **Open dashboard in new tab** launches the dashboard-only `/dashboard` route using the saved local workspace and layout. Dashboard notifications stack at the bottom right and expire independently. The move, visibility, sort, and reset buttons support pointer activation and keyboard Enter. `assets/dashboard-layout.js` keeps a bounded versioned preference record separate from loaded RAD and credentials; it normalizes saved IDs, ignores duplicates and unknown entries, rejects unsupported versions, and restores defaults after corrupt or cleared storage. The default visual arrangement is unchanged, and hiding every tile leaves an explicit empty state while the activity table and source data remain available. **Clear saved settings** clears the layout preference; **Delete all data** preserves it. Storage tests, 42 Rust library and 23 binary tests, and the root Pages smokes passed in Chromium, Firefox, and WebKit with sort, drag, move, reload, hide/restore, reset, 390 px, and dark-theme checks.
+The dashboard starts with six tiles and offers eleven more, listed [below](#dashboard-tiles). On Portfolio, the **Activities** and **Dashboard** sections each collapse from their headings. Tiles share one frame: a title, then the content. **Edit dashboard** shows the layout controls, and **Done editing** or a reload puts them away; tiles keep their size and place either way. While editing, each tile has a drag handle, a size menu in columns by rows, move up and move down buttons, and a remove button, and a toolbar holds the sort, **Place freely**, **Add tile** and reset controls. Drag a tile by its handle to move it, or by its bottom right corner to give it another of its sizes, with a mouse, pen or finger. The grid shows the result before you let go, scrolls when the pointer nears the top or bottom of the window, and saves on release; Escape puts the tile back. The move buttons and size menu do the same without dragging. Removing a tile moves focus to the next one. Original restores the initial tile order without changing which tiles are shown; A–Z and Z–A sort by tile name. **Add tile** lists every tile by purpose, with a button that adds it or removes it and a note on those with nothing to show for the current activities. A tile that is added again returns to its place in the order. In a freely placed layout it returns to its own cells when they are free, and otherwise takes the first space with room for it; no other tile moves. **Reset dashboard** restores the default order, sizes and visibility in one click. **Open dashboard in new tab** is always shown and launches the dashboard-only `/dashboard` route using the saved local workspace and layout. Dashboard notifications stack at the bottom right and expire independently. The move, visibility, sort, and reset buttons support pointer activation and keyboard Enter. The layout is saved under `acorn.dashboard.layout.v1`, separate from loaded RAD and credentials, as version 2: `{"schema":2,"pages":{"portfolio":{"tiles":[{"id":"statuses","size":{"columns":6,"rows":3},"cell":{"row":9,"column":4},"hidden":true}]}}}`. Tiles are listed in order; `cell` appears only on a freely placed tile and `hidden` only on a hidden one. `assets/scripts/edit-dashboard-tiles.js` reports which tile a pointer is over and how many columns and rows it has moved, keeps focus on a control whose tile moves, and slides tiles to their new places unless reduced motion is set. `src/dashboard/mod.rs` decides every result. `assets/dashboard-layout.js` reads, writes and clears this text, limits it to 4096 characters both ways, and refuses to overwrite a layout saved by a newer version. `src/dashboard/mod.rs` checks the contents: it skips duplicate and unknown tiles, gives a tile its default size when the saved one is not offered, drops a place outside the grid, adds missing tiles, and returns to the default layout after corrupt or cleared storage. Version 1 layouts are converted when read, keeping order, hidden tiles, columns, rows and gaps, and are saved as version 2 at the next change. Removing every tile leaves an explicit empty state while the activity table and source data remain available. **Clear saved settings** clears the layout preference; **Delete all data** preserves it.
 
-**Place freely** shows empty cells in the four-column dashboard grid at desktop widths. Drag a tile handle into an empty cell to save its position. Charts occupy two columns and can be dropped only where both cells are free. The setting controls whether the empty cells are shown; saved positions remain in effect after it is turned off and after reload. At narrower widths, the dashboard uses its responsive flow. Sorting, move up/down, or resetting the dashboard returns tiles to flow order.
+The **Portfolio** / **Bookmarks** control above the tiles chooses what every tile counts, and both choices share one layout. **Portfolio** counts the validated activities that match the search and filters. **Bookmarks** counts every bookmark that is loaded and validated, and ignores the search and filters, like the **Bookmarks** section. The line beside the control gives the number of activities counted and says how many bookmarks are left out because they are not loaded or not validated. When there is nothing to count, the dashboard explains what to do instead of showing tiles of zeros. The last choice is saved as the default for the next visit. **Open dashboard in new tab** puts the current source in the address, such as `/dashboard?source=bookmarks`, so each dashboard tab keeps its own source, also after a reload; an unknown source means **Portfolio**. In ACORN Desktop the link opens a second window that has no native commands and closes with the main one. Bookmarks, tile layout and loaded files are shared, and a change in one tab shows in every other tab.
 
-In flow order, visible number tiles expand to use the row as other number tiles are hidden. Explicit free placement keeps each tile in its selected grid cell.
+The dashboard is one CSS grid whose width, not the window's, sets its columns: 12 from 960 px, 6 from 600 px and 2 below that. With 12 columns, rows are as tall as columns are wide, up to 96 px, so a 6 × 6 tile is square; numbers, bars and rings grow with their tile. Every tile has a fixed size in columns and rows, so removing or moving one never resizes another, and tiles always read in the order they are listed.
+
+<a id="dashboard-tiles"></a>
+
+These are the tiles, with the ID each has in a saved layout. The first form and size are the ones a tile starts with.
+
+| Purpose | Tile | ID | Forms | Sizes (columns × rows) | Shown at first |
+| --- | --- | --- | --- | --- | --- |
+| Totals | Activities | `activities` | Number | 4 × 2, 3 × 2, 6 × 2 | Yes |
+| Totals | Organizations | `organizations` | Number | 4 × 2, 3 × 2, 6 × 2 | Yes |
+| Totals | Contributors | `contributors` | Number | 4 × 2, 3 × 2, 6 × 2 | Yes |
+| Totals | Unique identifiers | `unique-identifiers` | Number | 4 × 2, 3 × 2, 6 × 2 | No |
+| Totals | Outputs | `outputs` | Number | 4 × 2, 3 × 2, 6 × 2 | No |
+| Breakdowns | Top topics | `top-topics` | Bars, table | 6 × 6, 4 × 4, 6 × 3, 6 × 4, 12 × 4 | Yes |
+| Breakdowns | Statuses | `statuses` | Donut, bars, table | 6 × 3, 4 × 4, 6 × 4; bars and tables also 6 × 6, 12 × 4 | Yes |
+| Breakdowns | Identifiers | `identifiers` | Donut, bars, table | 6 × 3, 4 × 4, 6 × 4; bars and tables also 6 × 6, 12 × 4 | Yes |
+| Breakdowns | Technology | `technology` | Bars, table | 6 × 6, 4 × 4, 6 × 3, 6 × 4, 12 × 4 | No |
+| Breakdowns | Partners | `partners` | Bars, table | 6 × 6, 4 × 4, 6 × 3, 6 × 4, 12 × 4 | No |
+| Breakdowns | Activities by organization | `organization-activities` | Bars, table | 6 × 6, 4 × 4, 6 × 3, 6 × 4, 12 × 4 | No |
+| Breakdowns | Project health | `health` | Donut, bars, table | 6 × 3, 4 × 4, 6 × 4; bars and tables also 6 × 6, 12 × 4 | No |
+| Over time | Logbook entries | `logbook-entries` | Line, table | 6 × 3, 6 × 4, 12 × 4 | No |
+| Over time | Activities started | `activity-starts` | Line, table | 6 × 3, 6 × 4, 12 × 4 | No |
+| Over time | Outputs by year | `output-years` | Line, table | 6 × 3, 6 × 4, 12 × 4 | No |
+| Portfolio review | Metadata coverage | `coverage` | Bars | 4 × 4, 6 × 4 | No |
+| Portfolio review | Recent updates | `recent-updates` | List | 4 × 4, 6 × 6 | No |
+
+Counts can be shown as bars, a table and, when each item counts once, a donut; choose the form beside the size while editing. A donut shows at most five categories and adds up the rest as **Other**. A category keeps its color wherever it appears: colors are assigned by name in `src/dashboard/chart/mod.rs`, never by position, and each has at least 3:1 contrast with the tile in every theme.
+
+Trend tiles count logbook entries, activities started and outputs by year. They use recorded dates only: `StartDate` under `typedDates` or its older name `dates`, logbook timestamps other than upcoming ones, and `publicationYear`. A date belongs to the month written in it, in its own time zone. Up to 36 months are drawn by month, up to 120 months by quarter and longer spans by year; outputs are always by year. Periods without a date count as zero, and the tile says how many activities have none.
+
+The metadata coverage tile shows how many activities have a DOI, a contributor with an ORCID, a funder, dates, outputs and an image, under any field name ACORN accepts. It reports which fields are filled in, not whether they are valid; use Review for that.
+
+The recent updates tile lists the newest logbook entries that have already happened: four at 4 × 4 and eight at 6 × 6. Each shows its activity, the date as recorded, and the project health when the entry reports one. Selecting an entry opens its activity beside the page.
+
+To move a tile by keyboard, choose **Edit dashboard**, focus the tile's drag handle and use these keys. Each step is announced.
+
+| Key | Result |
+| --- | --- |
+| Enter or Space | Picks up the tile, or drops and saves it |
+| Arrow keys | Move the tile one place, or one column or row once tiles are placed freely |
+| Shift with an arrow key | Gives the tile its next size in that direction |
+| Escape, or moving to another control | Puts the tile back |
+
+A tile cannot be dropped where there is no room; it stays picked up until it is moved on or put back.
+
+**Place freely** starts from the places the grid already shows and marks every empty cell when the grid has 12 columns. Drag a tile by its handle and it moves in steps of one column and one row, staying inside the grid. Where all of it fits, the grid shows it there; where it would cover another tile, a **No room** outline marks the place and dropping it changes nothing. The gaps you leave stay open. A corner drag offers only sizes that fit. Once tiles are placed freely, a size that would cover another tile is marked **(no room)** and cannot be chosen; otherwise the tiles after a resized one move along. The setting controls whether the empty cells are shown; saved positions remain in effect after it is turned off and after reload. At narrower widths, tiles return to automatic placement in the same reading order. Sorting, move up/down, dragging at a narrower width, or resetting the dashboard returns tiles to flow order.
 
 Portfolio **Batch Actions** run **Validate**, **Format** and **Discover** across every loaded JSON file. Format saves changed files to the workspace and revalidates them; Discover lists the persistent identifiers found per file. An action is disabled while no loaded file suits it, for example when only a planning wiki is open (even one that holds JSON files), and the **Dashboard** section starts collapsed until the Portfolio has an activity. Filter activities with the single-choice **Status** slide control and the collapsible **Tags** section, where each keyword is a toggle; an activity matches when it has any selected keyword. Its own **Settings** panel narrows the keyword list with a filter field (plain text or regex), shows all, selected or unselected keywords, and sorts them with **Name**/**Count** and **A–Z**/**Z–A** slide controls; these settings change only which keywords are listed, not which activities match.
 
@@ -319,6 +364,34 @@ The budgets this workspace is held to: an edit or selection change has no main-t
 Before RWB-02..06 the same workspace took 7.9 s to load (when the fixture still served base64 API JSON), 607 ms and a 70.9 MB update per edit save, 2,199 ms per second-window sync and 2,750 ms per reload, with 782 MiB of WASM memory once loaded. An edit save resent all 1,140 files whenever another window had opened. Planning open is still about 0.6 s of Rust building the portfolio on first view, and a selection change still sends about 190 KB of validation results.
 
 ## Validation evidence
+
+### Dashboard acceptance
+
+December 26, `feat/dashboard-tiles` against `main` at `d3418312`. `scripts/dashboard-checks.mjs` holds the checks. `pages-smoke.mjs` runs them in Chromium and `cross-engine-smoke.mjs` in Firefox and WebKit, against release builds at `/` and `/acorn`:
+
+- editing by mouse and by keyboard, packed and freely placed, and the tile picker (emulated touch in Chromium only)
+- all 17 tiles at 390, 820, 1440 and 2000 px, with both sources, packed and freely placed: no tile overlaps another or loses content
+- text contrast in five themes, visible edges in forced colors, and room for 200% text at 390 and 1440 px
+- the dashboard tab, which keeps its own source; `tab-sync-smoke.mjs` checks in Chromium that layout, bookmark and file changes reach other tabs
+
+| Window | Default height | Grid covered by tiles | Lowest coverage of a rearranged layout |
+| --- | --- | --- | --- |
+| 390 px | 1,673 px | 95% | 85% |
+| 820 px | 1,264 px | 94% | 83% |
+| 1440 px | 703 px (851 px before) | 100% | 80% |
+| 2000 px | 880 px | 100% | 80% |
+
+The WASM payload grew by 169 KB (1.1%) to 14,949,906 bytes, which is 62 KB more with gzip and 49 KB with Brotli. `app.css` grew by 5 KB, or 1 KB with gzip.
+
+With 500 activities loaded, headless Chromium drew 95% of the frames of a drag within 17 ms with six tiles and 33 ms with all 17; the longest took 167 ms. Two changes made this possible. Tiles are not counted again while they move, and adding an element no longer restyles every activity row, which had put the same figures at 50 to 67 ms and 183 to 317 ms. `checkRestyling` in `dashboard-checks.mjs` guards the second. The cause was a style rule with a bare `span` after `:has()`: Chrome combines what follows `:has()` in all rules, so such a rule makes every other `:has()` rule restyle all `span` elements under it.
+
+Known limits:
+
+- No screen reader or physical touch device was used.
+- A bookmark that is not loaded is only counted as left out.
+- Playwright's Firefox 159 crashed when a check read every element inside the tile picker through its role and name. Lookups by ID and real mouse and keyboard use worked, and the cause is unknown.
+- Playwright's WebKit forgets loaded files on reload unless it has a persistent profile, so the checks use one.
+- The Desktop window has its own [record](../acorn-desktop/acceptance/capability-matrix.md).
 
 December 18 browser assistant acceptance (fixture provider): `scripts/assistant-smoke.mjs` passed all 14 checks in Chromium (Playwright 1.65.0) and WebKit 27.2 (build 2413 through `ACORN_WEBKIT_PATH`), against release builds at `/` and `/acorn` served under their base paths. The `/acorn` build predates `e0b5f624` by five minutes; the `/` build includes uncommitted `acorn-web` UI and CSS edits that were in progress in the working tree at the time. Covered:
 
