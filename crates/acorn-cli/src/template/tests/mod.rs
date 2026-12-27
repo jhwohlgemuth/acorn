@@ -87,9 +87,6 @@ fn test_required_embedded_assets_exist() {
         "fact-sheet/nssd/header.jpg",
         "fact-sheet/wpp/footer.jpg",
         "fact-sheet/wpp/header.jpg",
-        "logo_doe_white.png",
-        "logo_leaf.svg",
-        "logo_ornl_white.svg",
     ];
     assert!(assets.into_iter().all(|asset| DataUri::from_asset(asset).is_ok()));
     assert!(Style::to_string("project.css".to_string()).is_ok());

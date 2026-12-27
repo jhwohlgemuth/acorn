@@ -7,8 +7,8 @@ import tempfile
 import unittest
 
 
-CARGO = "clap acorn-host unsafe_code unwrap_used missing_docs"
-MAIN = "use tracing::error;\nfn main() { error!(\"{}\", Label::fail()); exit(exitcode::OK) }\n"
+CARGO = "clap acorn-sdk unsafe_code unwrap_used missing_docs"
+MAIN = "use tracing::info;\nfn main() -> ExitCode { logging::run(LEVEL, level, || Ok(info!(\"{}\", Label::pass()))) }\n"
 PAGE = '<link rel="stylesheet" href="vendor/leaf/package/tokens/tokens.css"><div class="workspace"><main></main></div>'
 
 
@@ -30,7 +30,13 @@ class StateTests(unittest.TestCase):
         self.assertEqual(self.grade("new-cli", files=files), 0)
 
     def test_new_cli_rejects_missing_lints(self):
-        self.assertNotEqual(self.grade("new-cli", files={"Cargo.toml": "clap acorn-host", "src/main.rs": MAIN}), 0)
+        self.assertNotEqual(self.grade("new-cli", files={"Cargo.toml": "clap acorn-sdk", "src/main.rs": MAIN}), 0)
+
+    def test_new_cli_rejects_app_without_sdk(self):
+        self.assertEqual(self.grade("new-cli", files={"Cargo.toml": CARGO, "src/main.rs": MAIN}), 0)
+        self.assertNotEqual(self.grade("new-cli", files={"Cargo.toml": CARGO.replace("acorn-sdk", "acorn-host"), "src/main.rs": MAIN}), 0)
+        source = MAIN.replace("logging::run", "tracing_subscriber::fmt")
+        self.assertNotEqual(self.grade("new-cli", files={"Cargo.toml": CARGO, "src/main.rs": source}), 0)
 
     def test_new_cli_rejects_question_mark(self):
         source = MAIN + "fn load() -> Void { read()?; Ok(()) }\n"

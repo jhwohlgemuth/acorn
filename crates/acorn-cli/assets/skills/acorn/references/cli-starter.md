@@ -14,21 +14,17 @@ description = "Example CLI built to ACORN conventions"
 license = "MIT"
 
 [dependencies]
-acorn-host = { version = "0.9.0", features = ["terminal"] }
-clap = { version = "4.4.2", features = ["derive", "env", "unstable-doc"] }
-clap-verbosity-flag = "3.0.2"
-clap_complete = "4.6"
+acorn-sdk = { version = "0.9.0", features = ["args", "logging", "terminal"] }
+clap = { version = "4.4.2", features = ["derive", "env"] }
 color-eyre = "0.6.5"
 eserde = { version = "0.1", features = ["derive", "json"] }
-exitcode = "1.1.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tracing = "0.1.40"
-tracing-log = "0.2.0"
-tracing-subscriber = { version = "0.3.23", features = ["ansi", "env-filter", "fmt"] }
 
 [dev-dependencies]
 assert_cmd = "2.0.16"
+exitcode = "1.1.2"
 
 [lints.clippy]
 arithmetic_side_effects = "warn"
@@ -67,47 +63,23 @@ max_width = 150
 
 ```rust
 //! Example CLI built to ACORN conventions.
-use acorn_host::terminal::Label;
-use clap::{CommandFactory, Parser};
-use std::{env, io, process::exit};
-use tracing::error;
-use tracing_log::AsTrace;
-use tracing_subscriber::EnvFilter;
+use acorn_sdk::{logging, terminal::write_stdout};
+use clap::Parser;
+use std::process::ExitCode;
 
 mod cli;
 mod commands;
-use cli::{Arguments, Void};
+use cli::Arguments;
 
-const LOG_LEVEL: &str = "SPROUT_LOG_LEVEL";
-fn init_tracing(args: &Arguments) {
-    let default_level = args.verbose.log_level_filter().as_trace().to_string();
-    let level = env::var(LOG_LEVEL).ok().filter(|value| !value.is_empty()).unwrap_or(default_level);
-    tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::new(level))
-        .with_target(false)
-        .without_time()
-        .compact()
-        .with_writer(io::stderr)
-        .init();
-}
-fn main() -> Void {
-    color_eyre::install().map(|()| {
-        let args = Arguments::parse();
-        init_tracing(&args);
-        let result = match args.show_completions {
-            | Some(shell) => {
-                clap_complete::generate(shell, &mut Arguments::command(), "sprout", &mut io::stdout().lock());
-                Ok(())
-            }
-            | None => commands::run(&args),
-        };
-        match result {
-            | Ok(()) => exit(exitcode::OK),
-            | Err(report) => {
-                error!("=> {} {report:#}", Label::fail());
-                exit(exitcode::SOFTWARE)
-            }
+fn main() -> ExitCode {
+    let args = Arguments::parse();
+    let level = args.verbose.tracing_level_filter();
+    logging::run("SPROUT_LOG_LEVEL", level, || match args.completions.script::<Arguments>() {
+        | Some(script) => {
+            write_stdout(script);
+            Ok(())
         }
+        | None => commands::run(&args),
     })
 }
 ```
@@ -116,19 +88,13 @@ fn main() -> Void {
 
 ```rust
 //! Command-line arguments.
-use clap::builder::styling::{Ansi256Color, AnsiColor, Styles};
-use clap::{Args, Parser, Subcommand, ValueEnum, ValueHint};
-use clap_verbosity_flag::Verbosity;
+use acorn_sdk::args::{styles, Completions, Format, Verbosity};
+use clap::{Args, Parser, Subcommand, ValueHint};
 use color_eyre::eyre;
 use std::path::PathBuf;
 
 const PRIMARY_COLOR: u8 = 135;
-const STYLES: Styles = Styles::styled()
-    .header(Ansi256Color(PRIMARY_COLOR).on_default().bold())
-    .usage(Ansi256Color(PRIMARY_COLOR).on_default().bold())
-    .literal(AnsiColor::White.on_default())
-    .placeholder(Ansi256Color(183).on_default());
-/// Return type of the entry point and every command.
+/// Return type of every command.
 pub type Void = eyre::Result<()>;
 /// Subcommands.
 #[derive(Debug, Subcommand)]
@@ -143,22 +109,13 @@ pub enum Commands {
     #[clap(verbatim_doc_comment)]
     Check(Check),
 }
-/// Result formats.
-#[derive(Clone, Copy, Debug, Default, ValueEnum)]
-pub enum OutputFormat {
-    /// Machine-readable JSON.
-    Json,
-    /// Human-readable text.
-    #[default]
-    Text,
-}
 /// Top-level arguments.
 #[derive(Debug, Parser)]
-#[command(version, about, styles = STYLES, arg_required_else_help = true)]
+#[command(version, about, styles = styles(PRIMARY_COLOR), arg_required_else_help = true)]
 pub struct Arguments {
-    /// Write a shell completion script to standard output
-    #[arg(long, value_enum, value_name = "SHELL", help_heading = "OPTIONS")]
-    pub show_completions: Option<clap_complete::Shell>,
+    /// Shell completions.
+    #[command(flatten)]
+    pub completions: Completions,
     /// Log verbosity.
     #[command(flatten)]
     pub verbose: Verbosity,
@@ -172,9 +129,9 @@ pub struct Check {
     /// JSON file to check
     #[arg(value_name = "PATH", value_hint = ValueHint::FilePath, help_heading = "ARGS")]
     pub path: PathBuf,
-    /// Result format
-    #[arg(short, long, value_enum, default_value_t, value_name = "FORMAT", help_heading = "OPTIONS")]
-    pub format: OutputFormat,
+    /// Result format.
+    #[command(flatten)]
+    pub format: Format,
 }
 ```
 
@@ -199,14 +156,14 @@ pub fn run(args: &Arguments) -> Void {
 
 ```rust
 //! Check that a note is complete.
-use crate::cli::{Check, OutputFormat, Void};
-use acorn_host::terminal::Label;
-use color_eyre::eyre::{eyre, Report, Result, WrapErr};
-use serde::Serialize;
-use std::{
-    fs,
-    io::{self, Write},
+use crate::cli::{Check, Void};
+use acorn_sdk::{
+    args::OutputFormat,
+    terminal::{write_stdout, Label},
 };
+use color_eyre::eyre::{eyre, Result, WrapErr};
+use serde::Serialize;
+use std::fs;
 use tracing::info;
 
 /// Findings for one note.
@@ -259,8 +216,11 @@ pub fn run(options: &Check) -> Void {
         .wrap_err_with(|| format!("Read {path}"))
         .and_then(|content| Note::parse(&content))
         .map(|note| note.check())
-        .and_then(|findings| findings.render(options.format).map(|output| (findings, output)))
-        .and_then(|(findings, output)| writeln!(io::stdout().lock(), "{output}").map(|()| findings).map_err(Report::from))
+        .and_then(|findings| findings.render(options.format.format).map(|output| (findings, output)))
+        .map(|(findings, output)| {
+            write_stdout(format!("{output}\n"));
+            findings
+        })
         .and_then(|findings| {
             if findings.problems.is_empty() {
                 info!("=> {} {path}", Label::pass());
@@ -325,5 +285,14 @@ fn test_check_keeps_stdout_parseable() {
 #[test]
 fn test_check_fails_on_findings() {
     check("empty", r#"{"title": "", "body": "b"}"#).failure().code(exitcode::SOFTWARE);
+}
+#[test]
+fn test_completions_need_no_command() {
+    let output = Command::cargo_bin("sprout")
+        .unwrap()
+        .args(["--show-completions", "bash"])
+        .assert()
+        .success();
+    assert!(String::from_utf8_lossy(&output.get_output().stdout).contains("sprout"));
 }
 ```

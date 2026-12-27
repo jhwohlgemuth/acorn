@@ -9,6 +9,7 @@ use acorn::{
 use acorn_core::util::MimeType;
 use acorn_host::terminal::Label;
 use acorn_schema::standard::rads::ResearchActivity;
+use acorn_sdk::assets::{Color, Drawing, Raster, DOE_LOGO, LEAF, ORNL_LOGO};
 use color_eyre::eyre::eyre;
 use core::str::from_utf8;
 use data_encoding::BASE64;
@@ -22,9 +23,6 @@ use quick_xml::escape::escape;
 use rust_embed::{Embed, EmbeddedFile};
 use tracing::error;
 
-pub(crate) const ORNL_COLOR_LOGO: &str = "logo_ornl_color.svg";
-pub(crate) const ORNL_LEAF_LOGO: &str = "logo_leaf.svg";
-pub(crate) const ORNL_WHITE_LOGO: &str = "logo_ornl_white.svg";
 pub trait Converter {
     fn to_html(&self, aspect_chart: Option<&[u8]>) -> ApiResult<VirtualNode>;
 }
@@ -95,6 +93,12 @@ impl DataUri {
             | _ => Err(eyre!("Unsupported embedded asset MIME type: {value}")),
         }
     }
+    pub(crate) fn from_drawing(drawing: Drawing, fill: Color) -> String {
+        DataUri::from_bytes(drawing.to_svg(fill, drawing.alt()).as_bytes(), drawing.mime())
+    }
+    fn from_raster(raster: &Raster) -> String {
+        DataUri::from_bytes(raster.bytes(), raster.mime())
+    }
 }
 impl<'a> Renderer<'a> for ExportContext<ResearchActivity> {
     fn render(&self, aspect_chart: Option<&'a [u8]>) -> ApiResult<VirtualNode> {
@@ -145,8 +149,8 @@ impl<'a> Renderer<'a> for ExportContext<ResearchActivity> {
             .and_then(|head| graphic.map(|graphic| (head, graphic)))
             .and_then(|(head, graphic)| footer.render().map(|footer| (head, graphic, footer)))
             .and_then(|(head, graphic, footer)| DataUri::from_asset(&path).map(|header| (head, graphic, footer, header)))
-            .and_then(|(head, graphic, footer, header)| DataUri::from_asset(ORNL_LEAF_LOGO).map(|logo| (head, graphic, footer, header, logo)))
-            .map(|(head, graphic, footer, header, logo)| {
+            .map(|(head, graphic, footer, header)| {
+                let logo = DataUri::from_drawing(LEAF, Color::WHITE);
                 let header_style = format!("background-image: url({header});");
                 html! {
                     <html>
@@ -209,24 +213,23 @@ impl<'a> Renderer<'a> for ExportContext<ResearchActivity> {
 impl HtmlFooter {
     fn render(&self) -> ApiResult<VirtualNode> {
         let path = format!("fact-sheet/{}/footer.jpg", self.label.folder());
-        DataUri::from_asset(&path)
-            .and_then(|footer| DataUri::from_asset(ORNL_WHITE_LOGO).map(|ornl| (footer, ornl)))
-            .and_then(|(footer, ornl)| DataUri::from_asset("logo_doe_white.png").map(|doe| (footer, ornl, doe)))
-            .map(|(footer, ornl, doe)| {
-                let style = format!("background-image: url({footer});");
-                html! {
-                    <footer style={ style }>
-                        <div class="wrapper">
-                            <div id="disclaimer">{ DISCLAIMER }</div>
-                            <div class="logo-wrapper">
-                                <div><img src={ ornl } id="logo-ornl"/></div>
-                                <div><img src={ doe } id="logo-doe"/></div>
-                                <div id="organization">{ &self.label.to_string() }</div>
-                            </div>
+        DataUri::from_asset(&path).map(|footer| {
+            let ornl = DataUri::from_drawing(ORNL_LOGO, Color::WHITE);
+            let doe = DataUri::from_raster(&DOE_LOGO);
+            let style = format!("background-image: url({footer});");
+            html! {
+                <footer style={ style }>
+                    <div class="wrapper">
+                        <div id="disclaimer">{ DISCLAIMER }</div>
+                        <div class="logo-wrapper">
+                            <div><img src={ ornl } id="logo-ornl"/></div>
+                            <div><img src={ doe } id="logo-doe"/></div>
+                            <div id="organization">{ &self.label.to_string() }</div>
                         </div>
-                    </footer>
-                }
-            })
+                    </div>
+                </footer>
+            }
+        })
     }
 }
 impl HtmlHead<'_> {

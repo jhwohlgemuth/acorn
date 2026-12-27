@@ -1,5 +1,6 @@
 //! Limits, names and embedded assets of presentation decks.
 use crate::deck::planning::Headings;
+use acorn_sdk::assets::Color;
 
 /// Plan headings read as acceptance criteria.
 pub(crate) const ACCEPTANCE_HEADINGS: Headings = Headings(&["acceptance", "validation and acceptance", "portfolio acceptance"]);
@@ -32,8 +33,6 @@ pub(crate) const COORDINATION_HEADINGS: Headings = Headings(&[
     "dependencies and coordination",
     "cross-plan decisions",
 ]);
-/// White U.S. Department of Energy logo for the footer band.
-pub(crate) const DOE_LOGO: &[u8] = include_bytes!("../../../assets/brands/doe/logo.png");
 /// Root attribute that marks a file as a generated drawing and records the hash of its source.
 pub const DRAWING_MARKER: &str = "data-acorn-diagram";
 /// RevealJS settings that fix how slides are laid out, so plugin files cannot change them.
@@ -128,13 +127,7 @@ pub(crate) const MEDIA_ROOM: usize = 97;
 /// Fewest projects whose numbers are worth a chart.
 pub(crate) const MIN_CHARTED_PROJECTS: usize = 3;
 /// ORNL Green, the brand colour of the leaf on white slides.
-pub(crate) const ORNL_GREEN: &str = "#00662C";
-/// ORNL leaf, drawn in white; [`ORNL_LEAF_FILL`] is the colour to replace.
-pub(crate) const ORNL_LEAF: &str = include_str!("../../../assets/brands/ornl/leaf.svg");
-/// Fill of [`ORNL_LEAF`].
-pub(crate) const ORNL_LEAF_FILL: &str = "#FFFFFF";
-/// White two-line ORNL logo for the footer band.
-pub(crate) const ORNL_LOGO: &str = include_str!("../../../assets/brands/ornl/logo.svg");
+pub(crate) const ORNL_GREEN: Color = Color::new(0x00, 0x66, 0x2C);
 /// Plan headings read as the outcome.
 pub(crate) const OUTCOME_HEADINGS: Headings = Headings(&["outcome", "goal", "purpose"]);
 /// Space between stacked regions of a slide, in tenths of a line.

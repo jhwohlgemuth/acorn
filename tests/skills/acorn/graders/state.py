@@ -29,11 +29,11 @@ def leaf():
 
 
 def new_cli():
-    """A crate with ACORN's lints, labeled status output and none of the forbidden error shortcuts."""
+    """A crate on acorn-sdk with ACORN's lints, labeled status output and none of the forbidden error shortcuts."""
     manifest, source = read("Cargo.toml"), read("src/**/*.rs")
-    settings = all(term in manifest for term in ("acorn-host", "clap", "unsafe_code", "unwrap_used", "missing_docs"))
+    settings = all(term in manifest for term in ("acorn-sdk", "clap", "unsafe_code", "unwrap_used", "missing_docs"))
     shortcuts = re.search(r"\)\?\s*[;.,)\n]", source)
-    return settings and "Label::" in source and "tracing" in source and "exitcode::" in source and not shortcuts
+    return settings and "Label::" in source and "tracing" in source and "logging::run(" in source and not shortcuts
 
 
 artifacts = {"leaf": leaf, "new-cli": new_cli}

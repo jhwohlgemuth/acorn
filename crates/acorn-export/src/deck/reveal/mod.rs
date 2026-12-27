@@ -10,13 +10,14 @@ use super::{
     Reference, Run, Slide, Step, Style,
 };
 use crate::util::constants::{
-    BASE_THEME_CSS, BRAND, BRAND_NAMED, DOE_LOGO, HIGHLIGHT_CSS, MATH_SCRIPT, MAX_DECK_BYTES, ORNL_GREEN, ORNL_LEAF, ORNL_LEAF_FILL, ORNL_LOGO,
-    PLUGINS_CSS, PREVIEW_CSS, PREVIEW_POLICY, REFERENCES_SCRIPT, REVEAL_VERSION, SPEAKER_WINDOW,
+    BASE_THEME_CSS, BRAND, BRAND_NAMED, HIGHLIGHT_CSS, MATH_SCRIPT, MAX_DECK_BYTES, ORNL_GREEN, PLUGINS_CSS, PREVIEW_CSS, PREVIEW_POLICY,
+    REFERENCES_SCRIPT, REVEAL_VERSION, SPEAKER_WINDOW,
 };
 use acorn_core::prelude::alloc::{format, String, ToString, Vec};
-use acorn_core::util::StringExt;
+use acorn_core::util::{MimeType, StringExt};
 use acorn_core::Diagnostic;
 use acorn_schema::standard::rads::aspect::AspectAttribute;
+use acorn_sdk::assets::{DOE_LOGO_SMALL, LEAF, ORNL_LOGO};
 use alloc::collections::{BTreeMap, BTreeSet};
 use core::cmp::Reverse;
 use core::iter::{once, repeat};
@@ -431,10 +432,10 @@ impl Theme {
     /// Brand artwork as CSS variables, for a branded theme.
     fn artwork(self) -> Option<String> {
         self.is_branded().then(|| {
-            let image = |kind: &str, bytes: &[u8]| format!("url(\"data:image/{kind};base64,{}\")", BASE64.encode(bytes));
-            let leaf = image("svg+xml", ORNL_LEAF.replace(ORNL_LEAF_FILL, ORNL_GREEN).as_bytes());
-            let ornl = image("svg+xml", ORNL_LOGO.as_bytes());
-            let doe = image("png", DOE_LOGO);
+            let image = |mime: MimeType, bytes: &[u8]| format!("url(\"data:{mime};base64,{}\")", BASE64.encode(bytes));
+            let leaf = image(LEAF.mime(), LEAF.to_svg(ORNL_GREEN, LEAF.alt()).as_bytes());
+            let ornl = image(ORNL_LOGO.mime(), ORNL_LOGO.bytes());
+            let doe = image(DOE_LOGO_SMALL.mime(), DOE_LOGO_SMALL.bytes());
             format!(":root {{ --deck-leaf: {leaf}; --deck-logo-ornl: {ornl}; --deck-logo-doe: {doe}; }}\n")
         })
     }

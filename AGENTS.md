@@ -28,7 +28,8 @@ ACORN (Accessible Content Optimization for Research Needs) is a Rust CLI and lib
 ## Banner assets
 
 - Before creating or editing an ACORN banner, read the [banner asset guide](./docs/src/_assets/README.md).
-- Treat `docs/src/_assets/` as the source of truth; do not hand-edit staged files under `crates/acorn-web/assets/generated/`.
+- Treat `docs/src/_assets/` as the source of truth, except for `acorn.svg` and `leaf.svg`; do not hand-edit staged files under `crates/acorn-web/assets/generated/`.
+- Shared images (acorn, leaf, ORNL and DOE logos) have one source, `crates/acorn-sdk/assets/`. Rust code reads them from `acorn_sdk::assets`; never add another copy. After changing one, run `make brand-images`; `make brand-images-check` rejects changed copies and duplicates.
 - Keep one shared `acorn.svg` and one shared `leaf.svg`. Compose them into every banner with relative references, keep `a`, `c`, the complete `r`, and `n` independently addressable, and keep the USWDS flag isolated in its theme folder.
 - Preserve each banner's canvas, relative references, source-order layering, and pixel alignment unless the requested design change requires otherwise. Update the focused acceptance assertions whenever an intentional placement or composition change alters their contract.
 
@@ -91,7 +92,7 @@ Stop and ask when requirements are ambiguous, a change would restructure command
 
 ## Workspace
 
-Crates live in `crates/`: `acorn-cli`, `acorn-cmd`, `acorn-core`, `acorn-host`, `acorn-lib`, `acorn-analysis`, `acorn-assistant`, `acorn-diff`, `acorn-export`, `acorn-macros`, `acorn-schema`, `acorn-service`, `acorn-server`, `acorn-daemon`, `acorn-desktop`, `acorn-tui`, `acorn-wasm`, and `acorn-web`. Each crate's `Cargo.toml` `description` states its purpose; [ARCHITECTURE.md](ARCHITECTURE.md) explains boundaries.
+Crates live in `crates/`: `acorn-cli`, `acorn-cmd`, `acorn-core`, `acorn-host`, `acorn-lib`, `acorn-analysis`, `acorn-assistant`, `acorn-diff`, `acorn-export`, `acorn-macros`, `acorn-schema`, `acorn-sdk`, `acorn-service`, `acorn-server`, `acorn-daemon`, `acorn-desktop`, `acorn-tui`, `acorn-wasm`, and `acorn-web`. Each crate's `Cargo.toml` `description` states its purpose; [ARCHITECTURE.md](ARCHITECTURE.md) explains boundaries.
 
 - Repository: https://code.ornl.gov/research-enablement/acorn
 - Documentation: https://acorn.ornl.gov

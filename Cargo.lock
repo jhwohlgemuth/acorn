@@ -90,6 +90,7 @@ dependencies = [
  "acorn-host",
  "acorn-lib",
  "acorn-schema",
+ "acorn-sdk",
  "acorn-server",
  "acorn-service",
  "acorn-tui",
@@ -289,6 +290,7 @@ dependencies = [
  "acorn-core",
  "acorn-macros",
  "acorn-schema",
+ "acorn-sdk",
  "data-encoding",
  "derive_more",
  "eserde",
@@ -509,6 +511,22 @@ dependencies = [
  "tokio",
  "tracing",
  "urlencoding",
+]
+
+[[package]]
+name = "acorn-sdk"
+version = "0.9.0"
+dependencies = [
+ "acorn-core",
+ "acorn-host",
+ "anstream",
+ "clap",
+ "clap-verbosity-flag",
+ "clap_complete",
+ "color-eyre",
+ "exitcode",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
@@ -2369,6 +2387,7 @@ checksum = "9d92b1fab272fe943881b77cc6e920d6543e5b1bfadbd5ed81c7c5a755742394"
 dependencies = [
  "clap",
  "log",
+ "tracing-core",
 ]
 
 [[package]]

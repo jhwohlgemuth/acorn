@@ -140,7 +140,7 @@ pub const ACORN_GUIDE: Guide = Guide {
         },
         Workflow {
             category: "Build",
-            description: "Start a Rust command-line app with ACORN's design decisions, lints and tests in place.",
+            description: "Start a Rust command-line app on acorn-sdk, with ACORN's design decisions, lints and tests in place.",
             icon: "code",
             prompt: "Use $acorn to start a new Rust command-line app that follows ACORN's design decisions and passes its quality gates.",
             slug: "new-cli",

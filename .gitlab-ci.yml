@@ -99,6 +99,7 @@ prepare-environment:
         - crates/acorn-lib/src/io/sidecar/needle/**/*
         - crates/acorn-macros/Cargo.toml
         - crates/acorn-schema/Cargo.toml
+        - crates/acorn-sdk/Cargo.toml
         - crates/acorn-server/Cargo.toml
         - crates/acorn-service/Cargo.toml
         - crates/acorn-store/Cargo.toml
@@ -181,6 +182,35 @@ test:
     - bash scripts/publish-crates.sh --check
     - make check-release-apps
     - cargo package --workspace --exclude acorn-downstream-host-fixture --exclude acorn-web --exclude acorn-desktop --exclude xtask --no-verify --allow-dirty --locked --offline
+
+# The shared images have one source, and the app that the skill's starter guide shows passes the guide's own checks.
+test-cli-starter:
+  extends: .rust-test
+  stage: test
+  before_script:
+    - command -v python3 >/dev/null || (apt-get update && apt-get install --no-install-recommends --yes python3)
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes:
+        - .gitlab-ci.yml
+        - Cargo.lock
+        - Cargo.toml
+        - Makefile
+        - "**/*.{gif,ico,jpeg,jpg,png,svg,webp}"
+        - crates/acorn-cli/assets/skills/acorn/references/cli-starter.md
+        - crates/acorn-core/**/*
+        - crates/acorn-host/**/*
+        - crates/acorn-sdk/**/*
+        - scripts/build-cli-starter.py
+        - scripts/sync-brand-images.py
+        - scripts/tests/test_build_cli_starter.py
+        - scripts/tests/test_sync_brand_images.py
+        - tests/cli-starter/**/*
+  script:
+    - make brand-images-check
+    - make cli-starter-check
 
 test-docs:
   extends: .rust-test
@@ -478,6 +508,7 @@ test-portability:
         - crates/acorn-host/**/*
         - crates/acorn-lib/**/*
         - crates/acorn-schema/**/*
+        - crates/acorn-sdk/**/*
         - crates/acorn-service/**/*
         - crates/acorn-wasm/**/*
         - scripts/check-portable-dependencies.sh

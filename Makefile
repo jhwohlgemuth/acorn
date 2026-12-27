@@ -192,6 +192,13 @@ bucket-push-savannah: ## Push bucket images to the Savannah registry.
 	@docker --context $(IMAGE_ARM64_CONTEXT) push $(BUCKET_IMAGE_ARM64)
 	@docker buildx imagetools create --tag $(REGISTRY)/bucket/runner:$(VERSION) --tag $(REGISTRY)/bucket/runner:latest $(BUCKET_IMAGE_AMD64) $(BUCKET_IMAGE_ARM64)
 
+brand-images: ## Write the copies of shared images that the docs need from crates/acorn-sdk/assets.
+	@python3 scripts/sync-brand-images.py
+
+brand-images-check: ## Check that every shared image has one source in crates/acorn-sdk/assets.
+	@python3 -m unittest discover -s scripts/tests -p 'test_sync_brand_images.py'
+	@python3 scripts/sync-brand-images.py --check
+
 build: ## Build release binaries for the CLI.
 ifeq ($(OS),Windows_NT)
 	@$(CLEAN_BIN_CMD)
@@ -308,6 +315,8 @@ check-portable: ## Validate portable/core feature builds and compatibility check
 	@cargo test -p acorn-schema --no-default-features --features alloc --test portable_semantics
 	@cargo check -p acorn-export
 	@cargo check -p acorn-export --no-default-features --features alloc
+	@cargo check -p acorn-sdk
+	@cargo check -p acorn-sdk --features assets
 	@cargo check -p acorn-analysis
 	@cargo check -p acorn-analysis --no-default-features --features alloc
 	@cargo check -p acorn-service
@@ -341,6 +350,7 @@ check-wasm: ## Validate the WebAssembly target compatibility of the workspace.
 	@cargo check -p acorn-acre --no-default-features --features alloc,ron --target wasm32-unknown-unknown
 	@cargo check -p acorn-assistant --no-default-features --features alloc --target wasm32-unknown-unknown
 	@cargo check -p acorn-export --no-default-features --features alloc --target wasm32-unknown-unknown
+	@cargo check -p acorn-sdk --features assets --target wasm32-unknown-unknown
 	@cargo check -p acorn-analysis --no-default-features --features alloc --target wasm32-unknown-unknown
 	@cargo check -p acorn-service --no-default-features --features alloc --target wasm32-unknown-unknown
 	@cargo check -p acorn-lib --no-default-features --features wasm --target wasm32-unknown-unknown
@@ -355,6 +365,17 @@ ci-watch: ## Watch the latest GitLab CI pipeline for CI_REF or the current branc
 clean: ## Remove build artifacts and generated binaries.
 	@cargo clean
 	@$(CLEAN_BIN_CMD)
+
+cli-starter: ## Write the skill's CLI starter guide from tests/cli-starter.
+	@python3 scripts/build-cli-starter.py
+
+cli-starter-check: ## Check that the CLI starter guide matches its app, and that the app passes the guide's quality gates.
+	@python3 -m unittest discover -s scripts/tests -p 'test_build_cli_starter.py'
+	@python3 scripts/build-cli-starter.py --check
+	@cp Cargo.lock tests/cli-starter/Cargo.lock
+	@cd tests/cli-starter && cargo fmt --check
+	@cd tests/cli-starter && cargo clippy --all-targets -- -D warnings
+	@cd tests/cli-starter && cargo test
 
 completions: ## Regenerate checked-in ACORN shell completion files.
 	@mkdir -p completions
@@ -616,6 +637,7 @@ release-retry: ## Retry a job in the latest RELEASE_REF pipeline.
 
 release-version: check-release-apps ## Check application coverage, bump the shared release version and verify it.
 	@cargo xtask release-version $(VERSION)
+	@$(MAKE) cli-starter
 	@$(MAKE) check-release-crates check-version
 
 release-view: ## Show the GitLab release and assets for TAG.
@@ -1018,10 +1040,10 @@ PDF_PYTHON ?= python3
 TASKS = abw-checklist abw-checklist-render abw-plan-check acorn-build-in-image acorn-clean acorn-image \
 	acorn-push acorn-push-docker acorn-push-ghcr acornd-build-linux-amd64 acornd-build-linux-arm64 acornd-build-windows-amd64 \
 	acornd-bundle-linux-amd64 acornd-bundle-linux-arm64 audit bench bench-baseline bench-compare \
-	bench-report book bucket-clean bucket-image bucket-push bucket-push-docker \
+	bench-report book brand-images brand-images-check bucket-clean bucket-image bucket-push bucket-push-docker \
 	bucket-push-ghcr build build-linux-amd64 build-linux-arm64 build-wasm build-windows-amd64 \
 	changelog changelog-release check-completions check-dependencies check-release-apps check-release-crates \
-	check-version check-wasm ci-retry ci-watch clean completions \
+	check-version check-wasm ci-retry ci-watch clean cli-starter cli-starter-check completions \
 	cover cover-all cover-clean deck-design deck-design-once deck-test design-preview desktop-bot-test desktop-build \
 	desktop-check desktop-companion desktop-dev desktop-dev-test desktop-package-dev desktop-package-manual \
 	desktop-preview-brew-check desktop-preview-cask desktop-preview-cask-check desktop-publish-manual desktop-publish-preview-cask desktop-release-candidate \
