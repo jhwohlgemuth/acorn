@@ -1,5 +1,5 @@
 //! Dashboard charts drawn with HTML and CSS, whose every value is also text.
-use super::data::{Category, Figure, Tally, Trend, OTHER};
+use super::data::{Category, Coverage, Figure, Tally, Trend, OTHER};
 use super::TileId;
 use dioxus::prelude::*;
 
@@ -24,6 +24,22 @@ pub(super) fn Bars(tally: Tally, limit: usize) -> Element {
                 } }
             }
             if more > 0 { p { class: "small muted count-more", "+{more} more" } }
+        }
+    }
+}
+/// A bar for each field, as long as the share of activities that have it.
+#[component]
+pub(super) fn CoverageBars(coverage: Coverage) -> Element {
+    let rows = coverage.fields.iter().map(|field| (field.clone(), coverage.percent(field.count)));
+    let rows = rows.collect::<Vec<_>>();
+    rsx! {
+        p { class: "small muted", "Shows which fields are filled in, not whether they are valid." }
+        ol { class: "count-bars coverage-bars",
+            for (Category { label, count }, percent) in rows { li { key: "{label}",
+                span { class: "count-label", "{label}" }
+                span { class: "coverage-track", "aria-hidden": "true", span { class: "count-bar", style: "--share:{share(count, coverage.total)}" } }
+                span { class: "coverage-value", strong { "{count}" } " " span { class: "small muted", "{percent}%" } }
+            } }
         }
     }
 }

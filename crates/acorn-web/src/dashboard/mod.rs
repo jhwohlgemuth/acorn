@@ -22,6 +22,7 @@ const BAR_SIZES: [TileSize; 5] = [
     TileSize::new(6, 4),
     TileSize::new(12, 4),
 ];
+const COVERAGE_SIZES: [TileSize; 2] = [TileSize::new(4, 4), TileSize::new(6, 4)];
 const DONUT_SIZES: [TileSize; 3] = [TileSize::new(6, 3), TileSize::new(4, 4), TileSize::new(6, 4)];
 const GRID_COLUMNS: u8 = 12;
 /// Rows that free positions can use, more than every tile needs at its largest size.
@@ -70,6 +71,7 @@ enum TileId {
     LogbookEntries,
     ActivityStarts,
     OutputYears,
+    Coverage,
 }
 /// The activities a source provides, with the number it leaves out and why.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -247,7 +249,7 @@ impl TileId {
     /// What one category of the tile's counts is, as a table heading.
     const fn category(self) -> &'static str {
         match self {
-            | Self::Activities | Self::Contributors | Self::Organizations | Self::Outputs | Self::UniqueIdentifiers => "",
+            | Self::Activities | Self::Contributors | Self::Coverage | Self::Organizations | Self::Outputs | Self::UniqueIdentifiers => "",
             | Self::ActivityStarts | Self::LogbookEntries | Self::OutputYears => "Period",
             | Self::Health => "Health",
             | Self::Identifiers => "Type",
@@ -263,7 +265,7 @@ impl TileId {
     /// A donut shows shares of a whole, so counts that list an activity more than once cannot use one.
     const fn forms(self) -> &'static [ChartForm] {
         match self {
-            | Self::Activities | Self::Contributors | Self::Organizations | Self::Outputs | Self::UniqueIdentifiers => &[],
+            | Self::Activities | Self::Contributors | Self::Coverage | Self::Organizations | Self::Outputs | Self::UniqueIdentifiers => &[],
             | Self::ActivityStarts | Self::LogbookEntries | Self::OutputYears => &[ChartForm::Line, ChartForm::Table],
             | Self::Health | Self::Identifiers | Self::Statuses => &[ChartForm::Donut, ChartForm::Bars, ChartForm::Table],
             | Self::OrganizationActivities | Self::Partners | Self::Technology | Self::TopTopics => &[ChartForm::Bars, ChartForm::Table],
@@ -274,6 +276,7 @@ impl TileId {
         match self {
             | Self::Activities | Self::Contributors | Self::Identifiers | Self::Organizations | Self::Statuses | Self::TopTopics => true,
             | Self::ActivityStarts
+            | Self::Coverage
             | Self::Health
             | Self::LogbookEntries
             | Self::OrganizationActivities
@@ -289,6 +292,7 @@ impl TileId {
             | Self::Activities => "Activities",
             | Self::ActivityStarts => "Activities started",
             | Self::Contributors => "Contributors",
+            | Self::Coverage => "Metadata coverage",
             | Self::Health => "Project health",
             | Self::Identifiers => "Identifiers",
             | Self::LogbookEntries => "Logbook entries",
@@ -307,6 +311,7 @@ impl TileId {
     const fn sizes(self, form: Option<ChartForm>) -> &'static [TileSize] {
         match (self, form) {
             | (Self::ActivityStarts | Self::LogbookEntries | Self::OutputYears, _) | (_, Some(ChartForm::Line)) => &LINE_SIZES,
+            | (Self::Coverage, _) => &COVERAGE_SIZES,
             | (_, None) => &NUMBER_SIZES,
             | (_, Some(ChartForm::Bars | ChartForm::Table)) => &BAR_SIZES,
             | (_, Some(ChartForm::Donut)) => &DONUT_SIZES,

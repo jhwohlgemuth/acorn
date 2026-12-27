@@ -149,6 +149,8 @@ Counts can be shown as bars, a table and, when each item counts once, a donut; c
 
 Trend tiles count logbook entries, activities started and outputs by year. They use recorded dates only: `StartDate` under `typedDates` or its older name `dates`, logbook timestamps other than upcoming ones, and `publicationYear`. A date belongs to the month written in it, in its own time zone. Up to 36 months are drawn by month, up to 120 months by quarter and longer spans by year; outputs are always by year. Periods without a date count as zero, and the tile says how many activities have none.
 
+The metadata coverage tile shows how many activities have a DOI, a contributor with an ORCID, a funder, dates, outputs and an image, under any field name ACORN accepts. It reports which fields are filled in, not whether they are valid; use Review for that.
+
 **Place freely** starts from the places the grid already shows and marks every empty cell when the grid has 12 columns. Drag a tile handle to the cell where the tile's top left corner should go. A tile can be dropped only where all of it fits, and the gaps you leave stay open. Once tiles are placed freely, a size that would cover another tile is marked **(no room)** and cannot be chosen; otherwise the tiles after a resized one move along. The setting controls whether the empty cells are shown; saved positions remain in effect after it is turned off and after reload. At narrower widths, tiles return to automatic placement in the same reading order. Sorting, move up/down, or resetting the dashboard returns tiles to flow order.
 
 In flow order, visible number tiles expand to use the row as other number tiles are hidden. Explicit free placement keeps each tile in its selected grid cell.

@@ -127,10 +127,14 @@ async function dashboardGeometry(page) {
         const tiles = [...dashboard.querySelectorAll(".dashboard-slot")].map((slot) => {
             const { left, right, top, bottom, width, height } = slot.getBoundingClientRect();
             const tile = slot.querySelector(".dashboard-tile");
-            return { id: tile.dataset.tileId, left, right, top, bottom, width, height, least: smallest[tile.matches(".metric") ? "number" : "chart"] * column - gap };
+            const text = document.createRange();
+            text.selectNodeContents(tile.querySelector(".dashboard-tile-title"));
+            const broken = new Set([...text.getClientRects()].map((line) => Math.round(line.top))).size > text.toString().split(" ").length;
+            return { id: tile.dataset.tileId, broken, left, right, top, bottom, width, height, least: smallest[tile.matches(".metric") ? "number" : "chart"] * column - gap };
         });
         const before = (one, other) => one.top < other.top - 1 || (Math.abs(one.top - other.top) <= 1 && one.left < other.left);
         const problems = tiles.flatMap((tile, index) => [
+            ...(tile.broken ? [`${tile.id} breaks a word of its title`] : []),
             ...(tile.width < tile.least - 1 ? [`${tile.id} is ${tile.width}px wide, less than ${tile.least}px`] : []),
             ...(tile.left < grid.left - 1 || tile.right > grid.right + 1 || tile.bottom > grid.bottom + 1 ? [`${tile.id} leaves the grid`] : []),
             ...(index > 0 && !before(tiles[index - 1], tile) ? [`${tile.id} appears before ${tiles[index - 1].id}`] : []),
@@ -747,6 +751,15 @@ try {
     await activitySearch.fill("");
     await counted.getByText(`${portfolioCounts.activities} activities`, { exact: true }).waitFor();
     assert.deepEqual(await tileCounts(), portfolioCounts, "Portfolio counts every matching activity again");
+    // The sample dates every JSON activity but one, and coverage counts filled fields.
+    await showDashboardLayout(page, { order: ["logbook-entries", "coverage", ...originalTiles], hidden: originalTiles });
+    const sampleEntries = page.locator('[data-tile-id="logbook-entries"]');
+    assert.ok(await sampleEntries.locator(".trend-point").count() > 12, "The sample has more than a year of logbook entries");
+    const coverage = page.locator('[data-tile-id="coverage"]');
+    const fields = await coverage.locator("li").evaluateAll((rows) => rows.map((row) => [row.querySelector(".count-label").textContent, row.querySelector(".coverage-value").textContent]));
+    assert.deepEqual(fields.map(([label]) => label), ["DOI", "Contributor ORCID", "Funder", "Dates", "Outputs", "Image"]);
+    assert.equal(await sampleEntries.locator(".dashboard-tile-content > p").innerText(), "1 of 11 activities has no logbook entry.");
+    assert.deepEqual(fields.map(([, value]) => value), ["11 100%", "11 100%", "0 0%", "10 91%", "0 0%", "10 91%"], "Coverage gives each count and share");
     // Trends from an activity with a logbook, a start date and outputs.
     const datedPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     datedPage.setDefaultTimeout(15000);

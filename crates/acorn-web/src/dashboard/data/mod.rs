@@ -1,6 +1,8 @@
 //! Numbers and category counts that dashboard tiles show, read from validated activities.
 use super::TileId;
+use acorn_schema::pid::{PersistentIdentifierParse, ORCID};
 use acorn_schema::validation::rules;
+use acorn_schema::MediaObject;
 use acorn_web::session::{self, SuppliedFile};
 use alloc::collections::BTreeMap;
 use core::cmp::Reverse;
@@ -19,6 +21,8 @@ pub(super) type Records<'a> = [(&'a SuppliedFile, &'a Value)];
 pub(super) enum Content {
     /// Category counts drawn as a chart.
     Counts(Tally),
+    /// How many activities fill in each field.
+    Coverage(Coverage),
     /// A single number.
     Figure(Figure),
     /// Counts over time.
@@ -37,6 +41,13 @@ pub(super) enum Period {
 pub(super) struct Category {
     pub(super) label: String,
     pub(super) count: usize,
+}
+/// Activities that have a value in each important field, in a fixed order.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(super) struct Coverage {
+    pub(super) fields: Vec<Category>,
+    /// Activities counted.
+    pub(super) total: usize,
 }
 /// A single number with a line of context when it has one.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -72,6 +83,7 @@ impl Content {
             | TileId::Activities => Self::Figure(Figure::activities(records)),
             | TileId::ActivityStarts => Self::Trend(Trend::starts(records)),
             | TileId::Contributors => Self::Figure(Figure::contributors(records)),
+            | TileId::Coverage => Self::Coverage(Coverage::of(records)),
             | TileId::Health => Self::Counts(Tally::health(records)),
             | TileId::Identifiers => Self::Counts(Tally::identifiers(records)),
             | TileId::LogbookEntries => Self::Trend(Trend::entries(records)),
@@ -84,6 +96,43 @@ impl Content {
             | TileId::Technology => Self::Counts(Tally::technology(records)),
             | TileId::TopTopics => Self::Counts(Tally::topics(records)),
             | TileId::UniqueIdentifiers => Self::Figure(Figure::identifiers(records)),
+        }
+    }
+}
+impl Coverage {
+    /// Count activities by the fields they fill in, whichever accepted name a field was written under.
+    pub(super) fn of(records: &Records<'_>) -> Self {
+        let field = |label: &str, present: &dyn Fn(&Value) -> bool| Category {
+            label: label.to_owned(),
+            count: records.iter().filter(|(_, activity)| present(activity)).count(),
+        };
+        let any = |names: &'static [&'static str]| move |activity: &Value| names.iter().any(|name| many(activity, name).into_iter().any(is_filled));
+        let orcid = |activity: &Value| {
+            let contributors = many(activity, "contributors");
+            contributors.iter().any(|person| !ORCID::find_all(person.to_string()).is_empty())
+        };
+        let image = |activity: &Value| ["media", "graphics"].into_iter().flat_map(|name| many(activity, name)).any(is_image);
+        Self {
+            fields: vec![
+                field("DOI", &any(&["doi"])),
+                field("Contributor ORCID", &orcid),
+                field("Funder", &any(&["funders", "sponsors"])),
+                field("Dates", &any(&["typedDates", "dates"])),
+                field("Outputs", &any(&["outputs"])),
+                field("Image", &image),
+            ],
+            total: records.len(),
+        }
+    }
+    /// Rounded percentage of activities, which is 0 or 100 only when none or all of them have the field.
+    pub(super) fn percent(&self, count: usize) -> usize {
+        let total = self.total.max(1);
+        let halves = count.saturating_mul(200).saturating_add(total);
+        let rounded = halves.checked_div(total.saturating_mul(2)).unwrap_or_default();
+        match count {
+            | 0 => 0,
+            | count if count >= self.total => 100,
+            | _ => rounded.clamp(1, 99),
         }
     }
 }
@@ -325,6 +374,23 @@ impl Trend {
             starts.min().into_iter().collect()
         });
         Self::new(dates.collect(), None, "No start dates in these activities", "no start date")
+    }
+}
+/// Whether a value says anything: text that is not blank, a number, or a list or object that holds either.
+fn is_filled(value: &Value) -> bool {
+    match value {
+        | Value::Array(values) => values.iter().any(is_filled),
+        | Value::Null => false,
+        | Value::Object(fields) => fields.values().any(is_filled),
+        | Value::String(text) => !text.trim().is_empty(),
+        | Value::Bool(_) | Value::Number(_) => true,
+    }
+}
+/// Whether a media entry names an image file, leaving out videos and drawings that ACORN saved.
+fn is_image(value: &Value) -> bool {
+    match serde_json::from_value::<MediaObject>(value.clone()) {
+        | Ok(MediaObject::Image(image)) if !image.is_saved_drawing() => image.content_url.is_some_and(|url| !url.trim().is_empty()),
+        | Ok(_) | Err(_) => false,
     }
 }
 /// Entries of an activity's logbook, in the order recorded.

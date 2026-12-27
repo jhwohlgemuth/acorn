@@ -1,5 +1,5 @@
 //! Portfolio dashboard: its settings, its tiles and the controls that arrange them.
-use super::chart::{Bars, Donut, Metric, Table, TrendLine};
+use super::chart::{Bars, CoverageBars, Donut, Metric, Table, TrendLine};
 use super::data::Content;
 use super::{ChartForm, Counted, DataSource, GridCell, Tile, TileId, TileLayout, TileSize};
 use crate::planning::bookmarks::ActivityBookmarks;
@@ -351,6 +351,10 @@ fn TileFrame(arrangement: Arrangement, tile: Tile, first: bool, last: bool, cont
     let style = layout.read().style(&tile);
     let detail = match &content {
         | Content::Counts(_) => None,
+        | Content::Coverage(coverage) => {
+            let noun = if coverage.total == 1 { "activity" } else { "activities" };
+            Some(format!("of {} {noun}", coverage.total))
+        }
         | Content::Figure(figure) => figure.detail.clone(),
         | Content::Trend(trend) => (!trend.points.is_empty()).then(|| format!("by {}", trend.period.name().to_lowercase())),
     };
@@ -361,6 +365,7 @@ fn TileFrame(arrangement: Arrangement, tile: Tile, first: bool, last: bool, cont
     };
     let kind = match &content {
         | Content::Counts(_) => "count-tile",
+        | Content::Coverage(_) => "coverage-tile",
         | Content::Figure(_) => "metric",
         | Content::Trend(_) => "trend-tile",
     };
@@ -401,6 +406,7 @@ fn TileFrame(arrangement: Arrangement, tile: Tile, first: bool, last: bool, cont
                 div { class: "dashboard-tile-content",
                     match (content, tile.form) {
                         (Content::Figure(figure), _) => rsx! { Metric { figure } },
+                        (Content::Coverage(coverage), _) => rsx! { CoverageBars { coverage } },
                         (Content::Counts(tally), Some(ChartForm::Donut)) => rsx! { Donut { id, tally } },
                         (Content::Counts(tally), Some(ChartForm::Table)) => rsx! { Table { rows: tally.categories, note: tally.note.map(str::to_owned), empty: tally.empty, label: id.label(), category: id.category() } },
                         (Content::Counts(tally), _) => rsx! { Bars { tally, limit: bars } },

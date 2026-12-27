@@ -21,6 +21,47 @@ fn with_records<T>(activities: &[Value], read: impl FnOnce(&Records<'_>) -> T) -
 }
 
 #[test]
+fn test_coverage_counts_filled_fields_under_every_accepted_name() {
+    let activities = [
+        json!({"meta": {
+            "doi": "10.5072/a", "sponsors": ["Example Funder"], "dates": {"dateType": "StartDate", "date": "2025-01-01T00:00:00Z"},
+            "contributors": [{"name": "Ada"}, {"name": "Lin", "identifiers": [{"value": "https://orcid.org/0000-0002-1825-0097", "scheme": "ORCID"}]}],
+            "outputs": {"title": "Dataset"}, "graphics": [{"caption": "Map", "href": "map.svg"}],
+        }}),
+        json!({"meta": {
+            "doi": ["10.5072/b"], "funders": [{"name": "Example Funder"}], "typedDates": [{"dateType": "EndDate", "date": "2025-01-01T00:00:00Z"}],
+            "contributors": "Ada", "outputs": [], "media": [{"caption": "No file"}],
+        }}),
+        json!({"meta": {"doi": " ", "funders": [""], "typedDates": [], "contributors": [], "outputs": null, "media": [{"description": "Talk", "contentUrl": "talk.mp4"}]}}),
+        json!({"title": "No metadata"}),
+    ];
+    with_records(&activities, |records| {
+        let coverage = Coverage::of(records);
+        let fields = coverage
+            .fields
+            .iter()
+            .map(|field| (field.label.as_str(), field.count))
+            .collect::<Vec<_>>();
+        let expected = [
+            ("DOI", 2),
+            ("Contributor ORCID", 1),
+            ("Funder", 2),
+            ("Dates", 2),
+            ("Outputs", 1),
+            ("Image", 1),
+        ];
+        assert_eq!((fields, coverage.total), (expected.to_vec(), 4));
+    });
+}
+#[test]
+fn test_coverage_percent_is_whole_only_when_every_activity_counts() {
+    let coverage = |total| Coverage { fields: Vec::new(), total };
+    assert_eq!([0, 1, 199, 200].map(|count| coverage(200).percent(count)), [0, 1, 99, 100]);
+    assert_eq!(coverage(3).percent(1), 33);
+    assert_eq!(coverage(0).percent(0), 0);
+    with_records(&[], |records| assert!(Coverage::of(records).fields.iter().all(|field| field.count == 0)));
+}
+#[test]
 fn test_figures_count_once_and_explain_themselves() {
     let activities = [
         json!({"meta": {"status": "active", "outputs": [{"title": "Data"}, {"title": "Paper"}], "organizations": [{"name": "ORNL"}], "doi": "10.5072/one"}}),
