@@ -1,6 +1,6 @@
 use crate::workspace::{
-    activity_keywords, batch_files, file_loadable, folder_modes, planning_folder, planning_summary, skipped_folder_names, tag_colors, top_topics,
-    tree_children, visible_file_paths, ModeLabel, TAG_COLOR_COUNT,
+    activity_keywords, batch_files, file_loadable, folder_modes, planning_folder, planning_summary, skipped_folder_names, tag_colors, tree_children,
+    visible_file_paths, ModeLabel, TAG_COLOR_COUNT,
 };
 use acorn_core::util::MimeType;
 use acorn_schema::planning::SourceMode;
@@ -599,27 +599,6 @@ fn test_tag_colors_repeat_after_palette_and_ignore_project_order() {
     assert_eq!(colors.values().copied().collect::<BTreeSet<_>>().len(), TAG_COLOR_COUNT);
     assert_eq!(colors.get(first.as_str()), colors.get(wrapped.as_str()));
     assert_eq!(colors, tag_colors(&[projects[1].clone(), projects[0].clone()]));
-}
-#[test]
-fn test_top_topics_counts_activities_once_and_sorts_by_frequency() {
-    let files = (0..4)
-        .map(|index| SuppliedFile {
-            path: format!("{index}.json"),
-            content: "".into(),
-        })
-        .collect::<Vec<_>>();
-    let values = [
-        json!({"meta":{"keywords":["mapping","mapping","visualization"]}}),
-        json!({"meta":{"keywords":["mapping","geospatial"]}}),
-        json!({"meta":{"keywords":["geospatial","visualization"]}}),
-        json!({"meta":{"keywords":["mapping"]}}),
-    ];
-    let records = files.iter().zip(values.iter()).collect::<Vec<_>>();
-    assert_eq!(
-        top_topics(&records),
-        [("mapping".into(), 3), ("geospatial".into(), 2), ("visualization".into(), 2)]
-    );
-    assert!(top_topics(&[]).is_empty());
 }
 #[test]
 fn test_tree_children_keep_folders_first_in_both_directions() {

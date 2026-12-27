@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { chromium, firefox, webkit } from "playwright";
+import { addTiles, checkDashboardAppearance, checkDashboardTab, checkEveryTile, checkFreeDragging, checkKeyboardEditing, checkMouseDragging, checkRestyling, checkTilePicker, checkTouchDragging, dashboardGeometry, layoutKey, numberTile, originalTiles, savedLayout, settledDashboard, showDashboardLayout, shownOrder, tilePlaces, waitForSavedLayout } from "./dashboard-checks.mjs";
 import { keepRandomName, openSampleFolder } from "./source-name.mjs";
 
 const root = resolve(process.argv[2]);
@@ -272,58 +273,60 @@ try {
     })), "List labels use one line and a fade mask");
     assert.equal(await page.getByRole("heading", { name: "Activity types" }).count(), 0);
     assert.equal(await page.getByRole("heading", { name: "Top topics" }).count(), 1);
-    assert.equal(await page.locator(".topic-bars .proportion").count(), 6);
-    const topicTile = await page.locator(".topic-bars").boundingBox();
-    const donutTiles = await Promise.all([page.locator(".status-donut").boundingBox(), page.locator(".identifier-donut").boundingBox()]);
+    const topics = page.locator('[data-tile-id="top-topics"]');
+    assert.deepEqual(await topics.locator(".count-bars > li").allInnerTexts().then((rows) => rows.slice(0, 3).map((row) => row.split(/\s+/).join(" "))), ["visualization 8", "geospatial 5", "modeling 5"]);
+    assert.equal(await topics.locator(".count-bars > li").count(), 8);
+    assert.equal(await topics.locator(".count-more").textContent(), "+6 more", "Categories without room are counted");
+    const barWidths = await topics.locator(".count-bar").evaluateAll((bars) => bars.map((bar) => bar.getBoundingClientRect().width));
+    assert.ok(Math.abs(barWidths[1] / barWidths[0] - 5 / 8) < 0.01, `Bars start at zero: ${barWidths}`);
+    const topicTile = await topics.boundingBox();
+    const donutTiles = await Promise.all([page.locator('[data-tile-id="statuses"]').boundingBox(), page.locator('[data-tile-id="identifiers"]').boundingBox()]);
     assert.ok(topicTile && donutTiles.every(Boolean) && Math.abs(topicTile.height - (donutTiles[0].height + donutTiles[1].height + 16)) < 1, "Top topics matches the combined donut tile height");
-    assert.equal(await page.locator(".status-donut .donut-legend-row").count(), 4);
-    assert.match(await page.locator(".status-donut .donut-chart").evaluate((donut) => getComputedStyle(donut).backgroundImage), /^conic-gradient\(/);
+    assert.equal(await page.locator('[data-tile-id="statuses"] .donut-legend-row').count(), 4);
+    assert.match(await page.locator('[data-tile-id="statuses"] .donut-chart').evaluate((donut) => getComputedStyle(donut).backgroundImage), /^conic-gradient\(/);
     assert.equal(await page.locator(".portfolio-dashboard .metric").count(), 3);
-    const wideMetric = await page.locator(".portfolio-dashboard .metric").first().evaluate((tile) => ({
-        width: tile.getBoundingClientRect().width,
-        direction: getComputedStyle(tile).flexDirection,
-        valueSize: Number.parseFloat(getComputedStyle(tile.querySelector("strong")).fontSize),
-        labelSize: Number.parseFloat(getComputedStyle(tile.querySelector("small")).fontSize),
-    }));
-    assert.equal(wideMetric.direction, wideMetric.width >= 280 ? "row" : "column", "Number tiles use side-by-side content only when wide enough");
-    assert.ok(wideMetric.valueSize >= 44 && wideMetric.labelSize >= 14, "Metric values and labels remain readable in both tile shapes");
+    const wideMetric = await numberTile(page, "activities");
+    assert.ok(wideMetric.readable && wideMetric.valueSize >= 60, `Number tiles show a large value below a readable title: ${JSON.stringify(wideMetric)}`);
     assert.deepEqual(await page.locator('.portfolio-dashboard [data-tile-id]').evaluateAll((tiles) => tiles.map((tile) => tile.dataset.tileId)),
         ["activities", "organizations", "contributors", "top-topics", "statuses", "identifiers"]);
-    assert.deepEqual(await page.evaluate(() => window.acornDashboardLayout.load("portfolio")),
-        { order: ["activities", "organizations", "contributors", "top-topics", "statuses", "identifiers"], hidden: [] });
-    const dashboardSettings = page.locator(".dashboard-settings");
-    const dashboardSettingsSummary = dashboardSettings.locator("summary");
-    const dashboardOpen = dashboardSettings.locator(".dashboard-open");
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), layoutKey), null, "An unchanged dashboard saves nothing");
+    const dashboardToolbar = page.locator("#dashboard-toolbar");
+    const editDashboard = page.locator(".dashboard-edit");
+    const dashboardOpen = page.locator(".dashboard-open");
     const measureDashboardSpacing = () => page.locator(".dashboard-actions").evaluate((actions) => {
-        const settings = actions.querySelector(".dashboard-settings").getBoundingClientRect();
         const dashboard = document.querySelector(".portfolio-dashboard");
-        return { settingsBottom: settings.bottom, actionsBottom: actions.getBoundingClientRect().bottom, tileTop: dashboard.querySelector(".dashboard-slot").getBoundingClientRect().top, tileGap: Number.parseFloat(getComputedStyle(dashboard).rowGap) };
+        return { actionsBottom: actions.getBoundingClientRect().bottom, tileTop: dashboard.querySelector(".dashboard-slot").getBoundingClientRect().top, tileGap: Number.parseFloat(getComputedStyle(dashboard).rowGap) };
     });
     const dashboardSpacing = await measureDashboardSpacing();
-    assert.ok(Math.abs(dashboardSpacing.tileTop - dashboardSpacing.settingsBottom - dashboardSpacing.tileGap) < 1, `Dashboard controls match tile spacing: ${JSON.stringify(dashboardSpacing)}`);
-    assert.equal(await dashboardSettings.getAttribute("open"), null, "Dashboard settings start collapsed");
-    assert.equal(await dashboardSettingsSummary.isVisible(), true);
-    assert.equal(await dashboardOpen.isVisible(), false, "The new-tab control is inside Dashboard settings");
+    assert.ok(Math.abs(dashboardSpacing.tileTop - dashboardSpacing.actionsBottom - dashboardSpacing.tileGap) < 1, `Dashboard controls match tile spacing: ${JSON.stringify(dashboardSpacing)}`);
+    assert.equal((await editDashboard.innerText()).trim(), "Edit dashboard");
+    assert.equal(await editDashboard.getAttribute("aria-expanded"), "false");
+    assert.equal(await dashboardToolbar.isVisible(), false, "Layout controls appear only while editing");
+    assert.equal(await page.locator(".dashboard-tile-controls").count(), 0, "Tiles show their content alone until people edit");
+    assert.equal(await dashboardOpen.isVisible(), true, "The new-tab link is always available");
+    const viewedPlaces = await tilePlaces(page);
     const dashboardSort = page.getByRole("group", { name: "Sort dashboard tiles" });
-    const restoreHidden = page.getByRole("button", { name: "Restore hidden tiles" });
-    await dashboardSettingsSummary.click();
-    await dashboardOpen.waitFor();
-    assert.notEqual(await dashboardSettings.getAttribute("open"), null);
-    const expandedDashboardSpacing = await measureDashboardSpacing();
-    assert.ok(Math.abs(expandedDashboardSpacing.tileTop - expandedDashboardSpacing.settingsBottom - expandedDashboardSpacing.tileGap) < 1, `Expanded dashboard controls match tile spacing: ${JSON.stringify(expandedDashboardSpacing)}`);
-    assert.equal(await dashboardOpen.isVisible(), true);
+    const addTile = page.getByRole("button", { name: "Add tile", exact: true });
+    await editDashboard.focus();
+    await page.keyboard.press("Enter");
+    await dashboardToolbar.waitFor();
+    assert.equal((await editDashboard.innerText()).trim(), "Done editing");
+    assert.equal(await editDashboard.evaluate((button) => button === document.activeElement && button.getAttribute("aria-expanded")), "true", "Editing starts from the keyboard and keeps focus");
+    assert.deepEqual(await tilePlaces(page), viewedPlaces, "Tiles keep their place and size while editing");
+    const editingSpacing = await measureDashboardSpacing();
+    assert.ok(Math.abs(editingSpacing.tileTop - editingSpacing.actionsBottom - editingSpacing.tileGap) < 1, `Editing controls match tile spacing: ${JSON.stringify(editingSpacing)}`);
     const newTabStyle = await dashboardOpen.evaluate((link) => ({ color: getComputedStyle(link).color, shadow: getComputedStyle(link).boxShadow, weight: getComputedStyle(link).fontWeight }));
     // The sort is a segmented control with its own muted segments, so the plain "Place freely" button is the reference.
-    const unselectedButtonStyle = await dashboardSettings.locator(".dashboard-arrange").evaluate((button) => ({ color: getComputedStyle(button).color, shadow: getComputedStyle(button).boxShadow, weight: getComputedStyle(button).fontWeight }));
+    const unselectedButtonStyle = await dashboardToolbar.locator(".dashboard-arrange").evaluate((button) => ({ color: getComputedStyle(button).color, shadow: getComputedStyle(button).boxShadow, weight: getComputedStyle(button).fontWeight }));
     assert.deepEqual(newTabStyle, unselectedButtonStyle, "The dashboard new-tab link uses the normal button color, weight, and shadow");
     const selectedWeights = await page.locator('.workspace button[aria-pressed="true"]:not(:disabled)').evaluateAll((buttons) => buttons.map((button) => Number(getComputedStyle(button).fontWeight)));
     assert.ok(selectedWeights.length > 0 && selectedWeights.every((weight) => weight <= 500), "Selected buttons use normal-weight labels");
     assert.equal(await page.getByRole("group", { name: "Show dashboard tiles" }).count(), 0, "Dashboard Show toggles are removed");
-    assert.equal(await restoreHidden.isDisabled(), true, "Restore starts disabled when every tile is visible");
-    const dashboardControlBounds = await dashboardSettings.evaluate((settings) => {
+    assert.equal(await addTile.isEnabled(), true, "Tiles beyond the default ones can be added at once");
+    const dashboardControlBounds = await dashboardToolbar.evaluate((settings) => {
         const sort = settings.querySelector(".dashboard-sort").getBoundingClientRect();
         const other = settings.querySelector(".dashboard-other-controls").getBoundingClientRect();
-        const content = settings.querySelector(".dashboard-settings-content").getBoundingClientRect();
+        const content = settings.getBoundingClientRect();
         return { sortRight: sort.right, sortMiddle: (sort.top + sort.bottom) / 2, otherLeft: other.left, otherRight: other.right, otherMiddle: (other.top + other.bottom) / 2, contentRight: content.right };
     });
     assert.ok(dashboardControlBounds.otherLeft >= dashboardControlBounds.sortRight && Math.abs(dashboardControlBounds.otherMiddle - dashboardControlBounds.sortMiddle) < 1 && dashboardControlBounds.contentRight - dashboardControlBounds.otherRight <= 13, `Non-sort dashboard controls align on the right of the Sort controls: ${JSON.stringify(dashboardControlBounds)}`);
@@ -331,105 +334,157 @@ try {
         const shadow = await page.locator(`${selector} button[aria-pressed="true"]`).first().evaluate((button) => getComputedStyle(button).boxShadow);
         assert.match(shadow, /inset/, `${selector} selected buttons have an inner shadow`);
     }
-    const dashboardSettingsHeight = await dashboardSettings.evaluate((settings) => settings.getBoundingClientRect().height);
-    assert.ok(dashboardSettingsHeight < 128, `Padded Dashboard settings fit in two rows on desktop (${dashboardSettingsHeight}px)`);
+    const toolbarHeight = await dashboardToolbar.evaluate((toolbar) => toolbar.getBoundingClientRect().height);
+    assert.ok(toolbarHeight < 64, `Editing controls fit in one row on desktop (${toolbarHeight}px)`);
     assert.equal(await dashboardSort.getByRole("button", { name: "Original" }).getAttribute("aria-pressed"), "true");
     await dashboardSort.getByRole("button", { name: "A–Z" }).click();
     assert.deepEqual(await page.locator('.portfolio-dashboard [data-tile-id]').evaluateAll((tiles) => tiles.map((tile) => tile.dataset.tileId)),
         ["activities", "contributors", "identifiers", "organizations", "statuses", "top-topics"]);
-    await page.waitForFunction(() => window.acornDashboardLayout.load("portfolio").order[1] === "contributors");
+    await waitForSavedLayout(page, (layout) => layout.order[1] === "contributors");
     await dashboardSort.getByRole("button", { name: "Z–A" }).click();
     assert.deepEqual(await page.locator('.portfolio-dashboard [data-tile-id]').evaluateAll((tiles) => tiles.map((tile) => tile.dataset.tileId)),
         ["top-topics", "statuses", "organizations", "identifiers", "contributors", "activities"]);
-    await page.waitForFunction(() => window.acornDashboardLayout.load("portfolio").order[0] === "top-topics");
+    await waitForSavedLayout(page, (layout) => layout.order[0] === "top-topics");
     await dashboardSort.getByRole("button", { name: "Original" }).click();
     assert.deepEqual(await page.locator('.portfolio-dashboard [data-tile-id]').evaluateAll((tiles) => tiles.map((tile) => tile.dataset.tileId)),
         ["activities", "organizations", "contributors", "top-topics", "statuses", "identifiers"]);
-    await page.waitForFunction(() => window.acornDashboardLayout.load("portfolio").order[1] === "organizations");
-    await page.getByRole("button", { name: "Hide Organizations" }).click();
+    await waitForSavedLayout(page, (layout) => layout.order[1] === "organizations");
+    await page.getByRole("button", { name: "Remove Organizations" }).click();
     assert.equal(await page.locator('.portfolio-dashboard [data-tile-id="organizations"]').count(), 0);
-    await page.waitForFunction(() => window.acornDashboardLayout.load("portfolio").hidden.includes("organizations"));
-    const halfRowMetric = await page.locator('.metric[data-tile-id="activities"]').evaluate((tile) => ({ width: tile.getBoundingClientRect().width, valueSize: Number.parseFloat(getComputedStyle(tile.querySelector("strong")).fontSize), labelSize: Number.parseFloat(getComputedStyle(tile.querySelector("small")).fontSize) }));
-    assert.ok(halfRowMetric.width > wideMetric.width && halfRowMetric.valueSize > wideMetric.valueSize && halfRowMetric.labelSize > wideMetric.labelSize, "Two visible metrics expand to half-row tiles with larger content");
-    await page.getByRole("button", { name: "Hide Contributors" }).click();
-    const fullRowMetric = await page.locator('.metric[data-tile-id="activities"]').evaluate((tile) => ({ width: tile.getBoundingClientRect().width, valueSize: Number.parseFloat(getComputedStyle(tile.querySelector("strong")).fontSize), labelSize: Number.parseFloat(getComputedStyle(tile.querySelector("small")).fontSize) }));
-    assert.ok(fullRowMetric.width > halfRowMetric.width && fullRowMetric.valueSize >= halfRowMetric.valueSize && fullRowMetric.labelSize > halfRowMetric.labelSize, "One visible metric fills its row with a larger label");
-    assert.equal(await restoreHidden.isEnabled(), true);
-    await restoreHidden.click();
+    await waitForSavedLayout(page, (layout) => layout.hidden.includes("organizations"));
+    const metricWidth = () => page.locator('.metric[data-tile-id="activities"]').evaluate((tile) => tile.getBoundingClientRect().width);
+    assert.ok(Math.abs(await metricWidth() - wideMetric.width) < 1, "Hiding a number tile leaves the others at their size");
+    await page.getByRole("button", { name: "Remove Contributors" }).click();
+    assert.ok(Math.abs(await metricWidth() - wideMetric.width) < 1, "The last number tile keeps its size");
+    await addTiles(page, "Organizations", "Contributors");
     assert.equal(await page.locator(".portfolio-dashboard [data-tile-id]").count(), 6);
-    await page.waitForFunction(() => window.acornDashboardLayout.load("portfolio").hidden.length === 0);
-    assert.equal(await restoreHidden.isDisabled(), true);
-    await page.getByRole("button", { name: "Hide Organizations" }).click();
-    await page.waitForFunction(() => window.acornDashboardLayout.load("portfolio").hidden.includes("organizations"));
+    await waitForSavedLayout(page, (layout) => layout.hidden.length === 0);
+    await page.getByRole("button", { name: "Remove Organizations" }).click();
+    await waitForSavedLayout(page, (layout) => layout.hidden.includes("organizations"));
     await dashboardSort.getByRole("button", { name: "A–Z" }).click();
-    await page.waitForFunction(() => window.acornDashboardLayout.load("portfolio").order[1] === "contributors");
+    await waitForSavedLayout(page, (layout) => layout.order[1] === "contributors");
     await dashboardSort.getByRole("button", { name: "Original" }).click();
     assert.equal(await page.locator('.portfolio-dashboard [data-tile-id="organizations"]').count(), 0, "Restoring order preserves tile visibility");
-    await page.waitForFunction(() => window.acornDashboardLayout.load("portfolio").order[1] === "organizations");
-    await restoreHidden.click();
+    await waitForSavedLayout(page, (layout) => layout.order[1] === "organizations");
+    await addTiles(page, "Organizations");
     assert.equal(await page.locator('.portfolio-dashboard [data-tile-id="organizations"]').count(), 1);
-    await page.waitForFunction(() => !window.acornDashboardLayout.load("portfolio").hidden.includes("organizations"));
+    await waitForSavedLayout(page, (layout) => !layout.hidden.includes("organizations"));
     const projectListing = await page.locator(".catalog-activity-section").boundingBox();
-    const dashboardSettingsBounds = await dashboardSettings.boundingBox();
-    assert.ok(projectListing && dashboardSettingsBounds && dashboardSettingsBounds.y - (projectListing.y + projectListing.height) >= 24, "Dashboard controls have space above the project listing");
+    const dashboardActionsBounds = await page.locator(".dashboard-actions").boundingBox();
+    assert.ok(projectListing && dashboardActionsBounds && dashboardActionsBounds.y - (projectListing.y + projectListing.height) >= 24, "Dashboard controls have space above the project listing");
     assert.equal(await page.locator(".dashboard-tile-controls").count(), 6);
     const tileBounds = await page.locator('.dashboard-slot:has([data-tile-id="activities"])').evaluate((slot) => {
         const tile = slot.querySelector(".dashboard-tile").getBoundingClientRect();
         const controls = slot.querySelector(".dashboard-tile-controls").getBoundingClientRect();
-        return { inside: controls.top >= tile.top && controls.left >= tile.left && controls.right <= tile.right, top: controls.top - tile.top, right: tile.right - controls.right };
+        const title = slot.querySelector(".dashboard-tile-title").getBoundingClientRect();
+        return { inside: controls.top >= tile.top && controls.left >= tile.left && controls.right <= tile.right, above: controls.bottom <= title.top, top: controls.top - tile.top, right: tile.right - controls.right };
     });
-    assert.ok(tileBounds.inside && tileBounds.top <= 12 && tileBounds.right <= 12, "Tile controls sit in the top right corner");
+    assert.ok(tileBounds.inside && tileBounds.above && tileBounds.top <= 12 && tileBounds.right <= 12, `Tile controls sit in the top right corner, above the title: ${JSON.stringify(tileBounds)}`);
     await page.evaluate(() => window.acornChrome.notifications.dismiss());
     // Centred, so the drop tile is on screen as well as the handle now that the dashboard sits lower on the page.
     await page.locator('.dashboard-slot:has([data-tile-id="contributors"])').evaluate((slot) => slot.scrollIntoView({ block: "center" }));
     await page.getByRole("button", { name: "Drag Activities to reorder" }).dragTo(page.locator('.dashboard-slot:has([data-tile-id="contributors"])'));
     assert.deepEqual(await page.locator('.portfolio-dashboard [data-tile-id]').evaluateAll((tiles) => tiles.map((tile) => tile.dataset.tileId)),
         ["organizations", "contributors", "activities", "top-topics", "statuses", "identifiers"]);
-    await page.waitForFunction(() => window.acornDashboardLayout.load("portfolio").order[2] === "activities");
+    await waitForSavedLayout(page, (layout) => layout.order[2] === "activities");
     const newDashboardPage = page.context().waitForEvent("page");
     await page.getByRole("link", { name: "Open dashboard in new tab" }).click();
     const dashboardPage = await newDashboardPage;
     await dashboardPage.getByRole("heading", { name: "Dashboard", exact: true }).waitFor();
     assert.equal(new URL(dashboardPage.url()).pathname, `${prefix}/dashboard`);
+    assert.equal(new URL(dashboardPage.url()).search, "?source=portfolio", "The new tab names the current source");
     await dashboardPage.waitForFunction(() => document.querySelectorAll('.portfolio-dashboard [data-tile-id]').length === 6 && document.querySelector('.portfolio-dashboard [data-tile-id]')?.dataset.tileId === "organizations");
-    assert.equal(await dashboardPage.locator(".catalog-activity-section,.dashboard-open").count(), 0, "The new tab shows the dashboard without the project listing");
+    assert.equal(await dashboardPage.locator(".catalog-activity-section,.dashboard-open,.dashboard-tile-controls").count(), 0, "The new tab shows the dashboard without the project listing");
     const activityCount = await page.locator('.metric[data-tile-id="activities"] strong').textContent();
     await dashboardPage.waitForFunction((count) => document.querySelector('.metric[data-tile-id="activities"] strong')?.textContent === count, activityCount);
-    await page.getByRole("button", { name: "Hide Organizations" }).click();
+    await page.getByRole("button", { name: "Remove Organizations" }).click();
     await dashboardPage.locator('.portfolio-dashboard [data-tile-id="organizations"]').waitFor({ state: "detached" });
-    await dashboardPage.locator(".dashboard-settings > summary").click();
-    await dashboardPage.getByRole("button", { name: "Restore hidden tiles" }).click();
+    await dashboardPage.getByRole("button", { name: "Edit dashboard" }).click();
+    await addTiles(dashboardPage, "Organizations");
     await page.locator('.portfolio-dashboard [data-tile-id="organizations"]').waitFor();
     await dashboardPage.close();
     await page.setViewportSize({ width: 800, height: 720 });
     assert.equal(await page.locator(".portfolio-dashboard").evaluate((dashboard) => getComputedStyle(dashboard).gridTemplateColumns.split(" ").length), 2, "The customized dashboard gives drag controls room on a mid-size screen");
-    const mediumMetric = await page.locator(".portfolio-dashboard .metric").first().evaluate((tile) => ({ width: tile.getBoundingClientRect().width, direction: getComputedStyle(tile).flexDirection }));
-    assert.equal(mediumMetric.direction, mediumMetric.width >= 280 ? "row" : "column", "Number tiles adapt to available width on mid-size screens");
+    assert.ok((await numberTile(page, "activities")).readable, "Number tiles stay readable while editing on mid-size screens");
     assert.ok(await page.locator(".dashboard-slot").evaluateAll((slots) => slots.every((slot) => {
         const tile = slot.querySelector(".dashboard-tile").getBoundingClientRect();
         const controls = slot.querySelector(".dashboard-tile-controls").getBoundingClientRect();
         return controls.left >= tile.left && controls.right <= tile.right;
     })), "Drag controls stay inside tiles on a mid-size screen");
-    await page.setViewportSize({ width: 1280, height: 720 });
+    // Tall enough to show a tile and the empty rows below the last one together.
+    await page.setViewportSize({ width: 1280, height: 1400 });
+    await settledDashboard(page);
     const arrange = page.getByRole("button", { name: "Place freely" });
     await arrange.click();
     assert.equal(await arrange.getAttribute("aria-pressed"), "true");
-    const emptyCell = page.locator('.dashboard-empty-cell[data-grid-cell="1-4"]');
+    const activitiesCell = async () => page.locator('.dashboard-slot:has([data-tile-id="activities"])').evaluate((slot) => { const style = getComputedStyle(slot); return [style.gridRowStart, style.gridColumnStart].join(); });
+    const emptyCell = page.locator('.dashboard-empty-cell[data-grid-cell="9-5"]');
     await emptyCell.waitFor({ state: "visible" });
+    const organizationsPlace = await tilePlaces(page).then((places) => places.organizations);
     await page.getByRole("button", { name: "Drag Activities to place" }).dragTo(emptyCell);
-    assert.equal(await page.locator('.dashboard-slot:has([data-tile-id="activities"])').evaluate((slot) => getComputedStyle(slot).gridColumnStart), "4");
-    const narrowPlacedMetric = await page.locator('.metric[data-tile-id="activities"]').evaluate((tile) => ({ direction: getComputedStyle(tile).flexDirection, valueSize: Number.parseFloat(getComputedStyle(tile.querySelector("strong")).fontSize), labelSize: Number.parseFloat(getComputedStyle(tile.querySelector("small")).fontSize), valueBottom: tile.querySelector("strong").getBoundingClientRect().bottom, labelTop: tile.querySelector("small").getBoundingClientRect().top }));
-    assert.ok(narrowPlacedMetric.direction === "column" && narrowPlacedMetric.valueSize >= 52 && narrowPlacedMetric.labelSize >= 14 && narrowPlacedMetric.labelTop > narrowPlacedMetric.valueBottom, "Single-column metric tiles show a large value above a readable label");
-    await page.waitForFunction(() => window.acornDashboardLayout.load("portfolio").positions?.activities?.column === 4);
+    assert.equal(await activitiesCell(), "9,5", "A tile drops into one column of the grid");
+    await waitForSavedLayout(page, (layout) => layout.cells.activities?.row === 9 && layout.cells.activities.column === 5);
+    assert.equal(await page.locator('.dashboard-empty-cell[data-grid-cell="1-9"]').count(), 1, "The place a tile leaves stays empty");
+    assert.deepEqual((await tilePlaces(page)).organizations, organizationsPlace, "Placing one tile leaves the others where they are");
     await arrange.click();
     assert.equal(await arrange.getAttribute("aria-pressed"), "false");
-    assert.equal(await page.locator('.dashboard-slot:has([data-tile-id="activities"])').evaluate((slot) => getComputedStyle(slot).gridColumnStart), "4", "Free placement remains after exiting arrange mode");
+    assert.equal(await activitiesCell(), "9,5", "Free placement remains after exiting arrange mode");
+    const placedFreely = await tilePlaces(page);
+    await page.setViewportSize({ width: 800, height: 720 });
+    await settledDashboard(page);
+    assert.equal(await activitiesCell(), "span 2,span 1", "Narrow dashboards use automatic placement");
+    await page.setViewportSize({ width: 1280, height: 1400 });
+    await settledDashboard(page);
+    assert.deepEqual(await tilePlaces(page), placedFreely, "Free placement returns after visiting a narrower width");
+    await page.reload();
+    await waitForServices(page);
+    await page.locator('.portfolio-dashboard[data-positioned=true] [data-tile-id="activities"]').waitFor();
+    await settledDashboard(page);
+    assert.deepEqual(await tilePlaces(page), placedFreely, "Free placement survives a reload");
+    assert.equal(await dashboardToolbar.isVisible(), false, "Editing ends with a reload");
+    await editDashboard.click();
+    await showDashboardLayout(page, { order: originalTiles, cells: { activities: { row: 1, column: 10 }, identifiers: { row: 9, column: 7 } }, sizes: { activities: { columns: 3, rows: 2 } } });
+    assert.ok((await numberTile(page, "activities")).readable, "Three-column number tiles stay readable while editing");
+    const sizeOf = (tile) => page.getByRole("combobox", { name: `Size of ${tile}, columns by rows` });
+    assert.deepEqual(await sizeOf("Activities").locator("option").evaluateAll((options) => options.map(({ text, disabled }) => [text, disabled])), [["3 × 2", false], ["4 × 2 (no room)", true], ["6 × 2 (no room)", true]], "A size that does not fit beside other tiles is not offered");
+    const beforeResize = await tilePlaces(page);
+    await sizeOf("Statuses").selectOption({ label: "4 × 4" });
+    await waitForSavedLayout(page, (layout) => layout.sizes.statuses?.columns === 4 && layout.sizes.statuses.rows === 4);
+    const { statuses: smaller, ...unchanged } = await tilePlaces(page);
+    const { statuses: larger, ...others } = beforeResize;
+    assert.ok(smaller[2] < larger[2] && smaller[3] > larger[3] && smaller[0] === larger[0] && smaller[1] === larger[1], "A freely placed tile resizes from its own corner");
+    assert.deepEqual(unchanged, others, "Resizing a freely placed tile moves no other tile");
+    await page.evaluate((key) => {
+        const position = (row, column) => ({ row, column });
+        const positions = { activities: position(1, 4), organizations: position(1, 1), contributors: position(1, 2), "top-topics": position(2, 1), statuses: position(3, 3), identifiers: position(5, 1) };
+        const text = JSON.stringify({ schema: 1, pages: { portfolio: { order: Object.keys(positions), hidden: ["contributors"], positions } } });
+        localStorage.setItem(key, text);
+        window.dispatchEvent(new StorageEvent("storage", { key, newValue: text, storageArea: localStorage }));
+    }, layoutKey);
+    await page.locator('.portfolio-dashboard [data-tile-id="contributors"]').waitFor({ state: "detached" });
+    const upgraded = await page.locator(".dashboard-slot").evaluateAll((slots) => Object.fromEntries(slots.map((slot) => { const style = getComputedStyle(slot); return [slot.querySelector(".dashboard-tile").dataset.tileId, `${style.gridRow} ${style.gridColumn}`]; })));
+    assert.deepEqual(upgraded, { organizations: "1 / span 2 1 / span 3", activities: "1 / span 2 10 / span 3", "top-topics": "3 / span 6 1 / span 6", statuses: "9 / span 3 7 / span 6", identifiers: "14 / span 3 1 / span 6" }, "A version 1 layout keeps its columns, rows, gaps and hidden tiles");
     await dashboardSort.getByRole("button", { name: "Original" }).click();
-    await page.waitForFunction(() => window.acornDashboardLayout.load("portfolio").order[0] === "activities");
-    assert.equal(await page.evaluate(() => window.acornDashboardLayout.load("portfolio").positions), undefined, "Original clears free positions");
+    await waitForSavedLayout(page, (layout) => layout.order[0] === "activities" && layout.hidden.join() === "contributors");
+    assert.deepEqual((await savedLayout(page)).cells, {}, "Original clears free positions");
+    await addTiles(page, "Contributors");
+    await page.locator('.portfolio-dashboard [data-tile-id="contributors"]').waitFor();
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await settledDashboard(page);
+    await page.getByRole("button", { name: "Reset dashboard" }).click();
+    await page.waitForFunction((key) => !localStorage.getItem(key), layoutKey);
+    const defaultPlaces = await tilePlaces(page);
+    await sizeOf("Contributors").selectOption({ label: "6 × 2" });
+    await waitForSavedLayout(page, (layout) => layout.sizes.contributors.columns === 6);
+    const packedResize = await tilePlaces(page);
+    assert.ok(packedResize.contributors[1] > packedResize.organizations[1] && packedResize.contributors[2] > defaultPlaces.contributors[2], "A packed tile grows onto the next row and the rest follow");
+    assert.deepEqual(originalTiles.filter((id) => id !== "contributors").filter((id) => packedResize[id][2] !== defaultPlaces[id][2]), [], "Resizing one tile leaves the width of the others alone");
+    await sizeOf("Contributors").selectOption({ label: "4 × 2" });
+    await waitForSavedLayout(page, (layout) => layout.sizes.contributors.columns === 4);
+    assert.deepEqual(await tilePlaces(page), defaultPlaces);
     await page.getByRole("button", { name: "Move Statuses up" }).click();
     assert.deepEqual(await page.locator('.portfolio-dashboard [data-tile-id]').evaluateAll((tiles) => tiles.map((tile) => tile.dataset.tileId)).then((ids) => ids.slice(3, 5)), ["statuses", "top-topics"]);
-    assert.equal(await page.locator(".portfolio-dashboard").evaluate((dashboard) => getComputedStyle(dashboard).gridTemplateColumns.split(" ").length), 4, "Customized dashboard has four columns");
+    assert.equal(await page.locator(".portfolio-dashboard").evaluate((dashboard) => getComputedStyle(dashboard).gridTemplateColumns.split(" ").length), 12, "A desktop has twelve columns");
     const metricRows = await page.locator('.portfolio-dashboard .dashboard-slot:has(.metric)').evaluateAll((slots) => slots.map((slot) => {
         const bounds = slot.getBoundingClientRect();
         return { top: bounds.top, left: bounds.left };
@@ -455,53 +510,264 @@ try {
     await page.locator(".notifications .notification").first().waitFor({ state: "hidden", timeout: 8000 });
     await page.getByRole("button", { name: "Move Statuses down" }).focus();
     await page.keyboard.press("Enter");
-    await page.waitForFunction(() => window.acornDashboardLayout.load("portfolio").order[4] === "statuses");
-    await page.getByRole("button", { name: "Hide Top topics" }).click();
+    await waitForSavedLayout(page, (layout) => layout.order[4] === "statuses");
+    await page.getByRole("button", { name: "Remove Top topics" }).click();
     assert.equal(await page.locator('.portfolio-dashboard [data-tile-id="top-topics"]').count(), 0);
-    assert.equal(await dashboardSettingsSummary.evaluate((summary) => summary === document.activeElement), true, "Hiding a tile moves focus to Dashboard settings");
-    await page.waitForFunction(() => window.acornDashboardLayout.load("portfolio").hidden.includes("top-topics"));
+    const focused = (name) => page.waitForFunction((label) => (document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent) === label, name);
+    await focused("Remove Statuses");
+    await waitForSavedLayout(page, (layout) => layout.hidden.includes("top-topics"));
     await waitForServices(page);
     const layoutAsset = /\/dashboard-layout(?:-dxh[^/]+)?\.js$/;
     await page.route(layoutAsset, async (route) => { await setTimeout(1000); await route.continue(); });
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.getByRole("heading", { name: "Portfolio", exact: true }).waitFor();
     // Read in one step: once the layout loads, it removes this hidden tile and its button.
-    const enabledEarly = await page.evaluate(() => !window.acornDashboardLayout && document.querySelector('button[aria-label="Hide Top topics"]')?.disabled === false);
+    const enabledEarly = await page.evaluate(() => !window.acornDashboardLayout && document.querySelector('button[aria-label="Remove Top topics"]')?.disabled === false);
     assert.equal(enabledEarly, false, "Tile controls wait for saved layout restoration");
     await page.waitForFunction(() => Boolean(window.acornDashboardLayout));
     await page.unroute(layoutAsset);
     await waitForServices(page);
     await page.locator('.portfolio-dashboard [data-tile-id="top-topics"]').waitFor({ state: "detached" });
-    assert.equal(await dashboardSettings.getAttribute("open"), null, "Dashboard settings collapse after reload");
-    await dashboardSettingsSummary.click();
-    await restoreHidden.click();
+    await editDashboard.click();
+    await addTiles(page, "Top topics");
     assert.equal(await page.locator('.portfolio-dashboard [data-tile-id="top-topics"]').count(), 1);
     assert.equal(await page.locator(".dashboard-tile-controls").count(), 6);
-    for (const tile of ["Activities", "Organizations", "Contributors", "Top topics", "Statuses", "Identifiers"]) await page.getByRole("button", { name: `Hide ${tile}` }).click();
+    for (const tile of ["Activities", "Organizations", "Contributors", "Top topics", "Statuses", "Identifiers"]) await page.getByRole("button", { name: `Remove ${tile}` }).click();
     assert.match(await page.locator(".portfolio-dashboard .empty").textContent(), /No dashboard tiles shown/);
-    assert.equal(await restoreHidden.isEnabled(), true);
+    await focused("Add tile");
     const emptyDashboard = await page.locator(".portfolio-dashboard").boundingBox();
     const emptyState = await page.locator(".portfolio-dashboard .empty").boundingBox();
     assert.ok(emptyDashboard && emptyState && Math.abs(emptyDashboard.width - emptyState.width) < 1, "The empty dashboard message spans the grid");
-    assert.ok(await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").count() > 0, "Hiding tiles preserves source data");
-    await page.waitForFunction(() => window.acornDashboardLayout.load("portfolio").hidden.length === 6);
-    await restoreHidden.click();
-    assert.equal(await page.locator(".portfolio-dashboard [data-tile-id]").count(), 6);
-    assert.equal(await restoreHidden.isDisabled(), true);
-    await page.waitForFunction(() => window.acornDashboardLayout.load("portfolio").hidden.length === 0);
-    await page.getByRole("button", { name: "Hide Activities" }).click();
-    await page.waitForFunction(() => window.acornDashboardLayout.load("portfolio").hidden.length === 1);
+    assert.ok(await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").count() > 0, "Removing tiles preserves source data");
+    await waitForSavedLayout(page, (layout) => layout.hidden.length === 6);
+    await addTiles(page, "Activities", "Organizations", "Contributors", "Top topics", "Statuses", "Identifiers");
+    assert.deepEqual(await shownOrder(page), originalTiles, "Tiles that are added again return to their places");
+    await waitForSavedLayout(page, (layout) => layout.hidden.length === 0);
+    await page.getByRole("button", { name: "Remove Activities" }).click();
+    await waitForSavedLayout(page, (layout) => layout.hidden.length === 1);
     await page.getByRole("button", { name: "Reset dashboard" }).click();
     assert.equal(await page.locator(".portfolio-dashboard [data-tile-id]").count(), 6);
-    assert.equal(await page.locator(".portfolio-dashboard").getAttribute("data-layout"), "default");
+    assert.equal(await dashboardSort.getByRole("button", { name: "Original" }).getAttribute("aria-pressed"), "true");
     assert.match(await page.locator(".notifications .notification").last().locator(".notification-text").textContent(), /Dashboard layout reset/);
     assert.equal(await page.getByRole("button", { name: "Reset dashboard" }).isDisabled(), true);
+    await page.waitForFunction(() => !localStorage.getItem("acorn.dashboard.layout.v1"));
+    // Tiles beyond the default ones, in their smallest sizes.
+    const smallTiles = { "unique-identifiers": { columns: 3, rows: 2 }, outputs: { columns: 3, rows: 2 } };
+    for (const id of ["technology", "partners", "organization-activities"]) smallTiles[id] = { columns: 4, rows: 4 };
+    await showDashboardLayout(page, { order: [...Object.keys(smallTiles), ...originalTiles], hidden: originalTiles, sizes: smallTiles });
+    // Category colors stand out from the tile in every theme, and a gap separates each slice from the next.
+    const contrasts = await page.evaluate(() => {
+        const workspace = document.querySelector(".workspace");
+        const [theme, accent] = [workspace.getAttribute("data-theme"), workspace.getAttribute("data-grid-accent")];
+        const probe = document.createElement("div");
+        probe.className = "donut-content";
+        probe.style.transition = "none";
+        document.querySelector(".dashboard-tile-content").append(probe);
+        const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+        const luminance = (name) => {
+            probe.style.backgroundColor = `var(${name})`;
+            canvas.clearRect(0, 0, 1, 1);
+            canvas.fillStyle = getComputedStyle(probe).backgroundColor;
+            canvas.fillRect(0, 0, 1, 1);
+            const [red, green, blue] = [...canvas.getImageData(0, 0, 1, 1).data].slice(0, 3).map((part) => part / 255).map((part) => part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4);
+            return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+        };
+        const names = [...Array(8).keys()].map((index) => `--category-${index}`).concat("--status-active", "--status-canceled", "--status-completed", "--status-paused", "--muted");
+        const measured = ["dark", "light", "retro", "uswds", "grid"].flatMap((name) => {
+            workspace.setAttribute("data-theme", name);
+            const card = luminance("--card");
+            return names.map((color) => {
+                const own = luminance(color);
+                return [`${name} ${color}`, (Math.max(own, card) + 0.05) / (Math.min(own, card) + 0.05)];
+            });
+        });
+        probe.remove();
+        workspace.setAttribute("data-theme", theme);
+        if (accent) workspace.setAttribute("data-grid-accent", accent);
+        return measured;
+    });
+    assert.deepEqual(contrasts.filter(([, contrast]) => contrast < 3), [], "Chart colors have at least 3:1 contrast with the tile");
+    const addedTile = (id) => page.locator(`[data-tile-id="${id}"]`);
+    assert.equal(await addedTile("unique-identifiers").locator(".dashboard-tile-heading > .small").textContent(), "3 types");
+    assert.equal(await addedTile("outputs").locator(".metric-value").textContent(), "0");
+    await addedTile("technology").getByText("No technology in these activities").waitFor();
+    assert.equal(await addedTile("organization-activities").locator(".count-bars > li").count(), 6);
+    // Element boxes, because the scrollable size counts a font's line height, which is larger than the digits.
+    const overflowing = await page.locator(".dashboard-tile-content").evaluateAll((contents) => contents.flatMap((content) => {
+        const tile = content.getBoundingClientRect();
+        const outside = [...content.querySelectorAll("*")].filter((node) => {
+            const box = node.getBoundingClientRect();
+            return box.bottom > tile.bottom + 1 || box.right > tile.right + 1;
+        });
+        return outside.map((node) => `${content.closest("[data-tile-id]").dataset.tileId} ${node.className || node.tagName}`);
+    }));
+    assert.deepEqual(overflowing, [], "Small tiles hold their content");
+    await showDashboardLayout(page, { order: originalTiles });
+    const statuses = page.locator('[data-tile-id="statuses"]');
+    const statusForm = page.getByRole("combobox", { name: "Show Statuses as" });
+    if (await editDashboard.getAttribute("aria-expanded") === "false") await editDashboard.click();
+    assert.deepEqual(await statusForm.locator("option").allTextContents(), ["Donut", "Bars", "Table"]);
+    assert.deepEqual(await page.getByRole("combobox", { name: "Show Top topics as" }).locator("option").allTextContents(), ["Bars", "Table"]);
+    const statusCounts = await statuses.locator(".donut-legend-row").allInnerTexts();
+    const statusSize = await statuses.boundingBox();
+    await statusForm.selectOption("bars");
+    const oneLine = (texts) => texts.map((text) => text.trim().split(/\s+/).join(" "));
+    assert.deepEqual(oneLine(await statuses.locator(".count-bars > li").allInnerTexts()), oneLine(statusCounts));
+    await statusForm.selectOption("table");
+    assert.deepEqual(oneLine(await statuses.locator("tbody tr").allInnerTexts()), oneLine(statusCounts));
+    assert.equal(await statuses.getByRole("region", { name: "Statuses table" }).count(), 1);
+    assert.deepEqual(await statuses.boundingBox(), statusSize, "Another chart form keeps the tile's place and size");
+    await page.reload();
+    await waitForServices(page);
+    assert.equal(await statuses.getAttribute("data-form"), "table", "The chart form is saved");
+    await editDashboard.click();
+    await statusForm.selectOption("donut");
+    await statuses.locator(".donut-chart").waitFor();
+    assert.ok(!(await page.evaluate((key) => localStorage.getItem(key), layoutKey)).includes("form"), "The default form is not saved");
+    const dataSource = page.getByRole("group", { name: "Dashboard data" });
+    const counted = page.locator(".dashboard-counted");
+    const tileCounts = () => page.locator(".portfolio-dashboard").evaluate((dashboard) => ({ activities: dashboard.querySelector('[data-tile-id="activities"] .metric-value').textContent, statuses: dashboard.querySelector('[data-tile-id="statuses"] .donut-center strong').textContent }));
+    const portfolioCounts = await tileCounts();
+    assert.equal(await counted.textContent(), `${portfolioCounts.activities} activities`);
+    await dataSource.getByRole("button", { name: "Bookmarks" }).click();
+    await page.getByText(/^No bookmarks yet/).waitFor();
+    assert.equal(await page.locator(".portfolio-dashboard").count(), 0, "An empty source shows advice instead of tiles of zeros");
+    assert.equal(await editDashboard.isDisabled(), true);
+    const bookmarkToggles = page.locator(".catalog-activity-section .planning-bookmark-toggle");
+    await bookmarkToggles.nth(0).click();
+    await bookmarkToggles.nth(1).click();
+    await counted.getByText("2 bookmarked activities", { exact: true }).waitFor();
+    assert.deepEqual(await tileCounts(), { activities: "2", statuses: "2" }, "Every tile counts the bookmarks");
+    await page.evaluate(() => {
+        const key = "acorn.portfolio.bookmarks.v1";
+        localStorage.setItem(key, JSON.stringify([{ activity: "missing/index.json" }, ...JSON.parse(localStorage.getItem(key))]));
+    });
+    await page.reload();
+    await waitForServices(page);
+    await counted.getByText("2 bookmarked activities · 1 not loaded", { exact: true }).waitFor();
+    assert.equal(await dataSource.getByRole("button", { name: "Bookmarks" }).getAttribute("aria-pressed"), "true", "The last source is the default for the next visit");
+    const activitySearch = page.getByRole("searchbox", { name: "Search activities" });
+    await activitySearch.fill("zzqqxx");
+    await page.locator(".catalog-activity-section").waitFor({ state: "detached" });
+    assert.deepEqual(await tileCounts(), { activities: "2", statuses: "2" }, "Bookmarks ignore the search");
+    await dataSource.getByRole("button", { name: "Portfolio" }).focus();
+    await page.keyboard.press("Enter");
+    await page.getByText("No validated activities match the search and filters.").waitFor();
+    assert.equal(await counted.textContent(), `0 of ${portfolioCounts.activities} activities`);
+    await activitySearch.fill("");
+    await counted.getByText(`${portfolioCounts.activities} activities`, { exact: true }).waitFor();
+    assert.deepEqual(await tileCounts(), portfolioCounts, "Portfolio counts every matching activity again");
+    await checkMouseDragging(page);
+    await checkFreeDragging(page);
+    await checkKeyboardEditing(page);
+    await checkTilePicker(page);
+    await checkEveryTile(page);
+    await checkDashboardAppearance(page);
+    await checkDashboardTab(page);
+    await showDashboardLayout(page, { order: originalTiles });
+    await page.evaluate(() => localStorage.removeItem("acorn.dashboard.layout.v1"));
+    if (engine === "chromium") await checkRestyling(page);
+    if (engine === "chromium") await checkTouchDragging(browser, `${origin}${prefix}`);
+    // The sample dates every JSON activity but one, and coverage counts filled fields.
+    await showDashboardLayout(page, { order: ["logbook-entries", "coverage", ...originalTiles], hidden: originalTiles });
+    const sampleEntries = page.locator('[data-tile-id="logbook-entries"]');
+    assert.ok(await sampleEntries.locator(".trend-point").count() > 12, "The sample has more than a year of logbook entries");
+    const coverage = page.locator('[data-tile-id="coverage"]');
+    const fields = await coverage.locator("li").evaluateAll((rows) => rows.map((row) => [row.querySelector(".count-label").textContent, row.querySelector(".coverage-value").textContent]));
+    assert.deepEqual(fields.map(([label]) => label), ["DOI", "Contributor ORCID", "Funder", "Dates", "Outputs", "Image"]);
+    assert.equal(await sampleEntries.locator(".dashboard-tile-content > p").innerText(), "1 of 11 activities has no logbook entry.");
+    assert.deepEqual(fields.map(([, value]) => value), ["11 100%", "11 100%", "0 0%", "10 91%", "0 0%", "10 91%"], "Coverage gives each count and share");
+    // Recent updates open their activity, and closing it returns to the entry.
+    await showDashboardLayout(page, { order: ["recent-updates", ...originalTiles], hidden: originalTiles });
+    const updates = page.locator('[data-tile-id="recent-updates"]');
+    const dates = await updates.locator("time").evaluateAll((times) => times.map((time) => Date.parse(time.dateTime)));
+    assert.ok(dates.length === 4 && dates.every((date, index) => index === 0 || date <= dates[index - 1]), `The four newest entries come first: ${dates}`);
+    assert.equal(await updates.locator(".dashboard-tile-heading .muted").innerText(), "latest 4 of 30");
+    const update = updates.locator(".update").nth(1);
+    const updated = await update.locator(".update-title").innerText();
+    await update.focus();
+    await page.keyboard.press("Enter");
+    const opened = page.locator(".details-drawer");
+    await opened.getByText(updated, { exact: true }).first().waitFor();
+    await page.keyboard.press("Escape");
+    await opened.waitFor({ state: "hidden" });
+    await page.waitForFunction((button) => document.activeElement === button, await update.elementHandle());
+    // Trends from an activity with a logbook, a start date and outputs.
+    const datedPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    datedPage.setDefaultTimeout(15000);
+    await datedPage.goto(`${origin}${prefix}/`);
+    const chooser = datedPage.waitForEvent("filechooser");
+    await datedPage.locator('[data-workspace-drop="true"] button').click();
+    await (await chooser).setFiles({ name: "computing.json", mimeType: "application/json", buffer: await readFile(new URL("../assets/examples/computing.json", import.meta.url)) });
+    await keepRandomName(datedPage);
+    await datedPage.locator('nav a[title="Portfolio"]').click();
+    await datedPage.locator(".portfolio-dashboard [data-tile-id]").first().waitFor();
+    const trendTiles = ["logbook-entries", "activity-starts", "output-years"];
+    await showDashboardLayout(datedPage, { order: [...trendTiles, ...originalTiles], hidden: originalTiles });
+    const entries = datedPage.locator('[data-tile-id="logbook-entries"]');
+    const months = await entries.locator("tbody tr").evaluateAll((rows) => rows.map((row) => [row.cells[0].textContent, row.cells[1].textContent]));
+    assert.deepEqual([months.length, months[0], months.at(-1)], [32, ["Feb 2024", "1"], ["Sep 2026", "1"]], "Every month between the first and last entry is listed");
+    assert.equal(months.filter(([, count]) => count === "0").length, 29, "Months without entries count as zero");
+    assert.equal(await entries.locator(".trend-point").count(), 32);
+    assert.deepEqual(await entries.locator(".trend-periods span").allTextContents(), ["Feb 2024", "May 2025", "Sep 2026"]);
+    const plot = await entries.locator(".trend-plot").evaluate((node) => {
+        const [area, line] = [node, node.querySelector(".trend-line")].map((shape) => shape.getBoundingClientRect());
+        return { width: line.width / area.width, height: line.height / area.height, high: area.height };
+    });
+    assert.ok(Math.abs(plot.width - 1) < 0.02 && Math.abs(plot.height - 1) < 0.02 && plot.high > 90, `The line fills its plot: ${JSON.stringify(plot)}`);
+    assert.deepEqual(await datedPage.locator('[data-tile-id="output-years"] tbody tr').allInnerTexts().then((rows) => rows.map((row) => row.split(/\s+/))), [["2026", "4"]]);
+    await datedPage.getByRole("button", { name: "Edit dashboard" }).click();
+    await datedPage.getByRole("combobox", { name: "Show Logbook entries as" }).selectOption("table");
+    assert.equal(await entries.getByRole("region", { name: "Logbook entries table" }).locator("tbody tr").count(), 32);
+    await datedPage.close();
+    await page.evaluate(() => localStorage.setItem("acorn.portfolio.bookmarks.v1", "[]"));
+    await page.reload();
+    await waitForServices(page);
+    await page.locator(".portfolio-dashboard [data-tile-id]").first().waitFor();
+    await editDashboard.click();
+    const numberTiles = originalTiles.slice(0, 3);
+    const dashboardLayouts = [
+        { name: "default", least: 90, layout: { order: originalTiles, hidden: [] } },
+        { name: "reordered", least: 75, layout: { order: ["statuses", "activities", "top-topics", "organizations", "identifiers", "contributors"], hidden: [] } },
+        ...originalTiles.map((id) => ({ name: `without ${id}`, least: numberTiles.includes(id) ? 90 : 75, layout: { order: originalTiles, hidden: [id] } })),
+    ];
+    for (const width of [390, 820, 1440, 2000]) {
+        await page.setViewportSize({ width, height: 900 });
+        await settledDashboard(page);
+        const measured = {};
+        for (const { name, least, layout } of dashboardLayouts) {
+            await showDashboardLayout(page, layout);
+            const geometry = await dashboardGeometry(page);
+            measured[name] = geometry;
+            assert.deepEqual(geometry.problems, [], `Dashboard tiles stay in place at ${width}px, ${name}`);
+            assert.ok(geometry.covered >= (width >= 820 ? least : 75), `The ${name} dashboard covers its grid at ${width}px: ${JSON.stringify(geometry)}`);
+            const resized = Object.entries(geometry.sizes).filter(([id, size]) => Math.abs(size - measured.default.sizes[id]) > 1).map(([id, size]) => `${id}: ${measured.default.sizes[id]}px to ${size}px`);
+            assert.deepEqual(resized, [], `No tile changes width at ${width}px, ${name}`);
+            if (name === "default" && width === 1440) {
+                const [, , topicsWidth, topicsHeight] = (await tilePlaces(page))["top-topics"];
+                assert.ok(Math.abs(topicsWidth - topicsHeight) <= 2, `Tiles with as many rows as columns are square on a desktop: ${topicsWidth} by ${topicsHeight}`);
+                const unused = await topics.evaluate((tile) => tile.getBoundingClientRect().bottom - tile.querySelector(".count-more").getBoundingClientRect().bottom);
+                assert.ok(unused <= 24, `Bars use the full height of their tile (${unused}px left)`);
+                const filled = await page.locator(".metric").first().evaluate((tile) => tile.querySelector(".metric-value").getBoundingClientRect().height / tile.querySelector(".dashboard-tile-content").getBoundingClientRect().height);
+                assert.ok(filled >= 0.8 && filled <= 1.01, `A number fills the space below its title (${Math.round(filled * 100)}%)`);
+            }
+            if (width === 1440) {
+                const packed = await tilePlaces(page);
+                await arrange.click();
+                assert.equal(await page.locator(".portfolio-dashboard").getAttribute("data-positioned"), "true");
+                assert.deepEqual(await tilePlaces(page), packed, `Place freely starts where the grid already shows each tile, ${name}`);
+                await arrange.click();
+            }
+        }
+        if (process.env.ACORN_DASHBOARD_GEOMETRY) console.log(width, JSON.stringify(Object.fromEntries(Object.entries(measured).map(([name, { columns, covered, height }]) => [name, [columns, covered, height]]))));
+    }
+    await page.getByRole("button", { name: "Reset dashboard" }).click();
     await page.waitForFunction(() => !localStorage.getItem("acorn.dashboard.layout.v1"));
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForFunction(() => getComputedStyle(document.querySelector("main")).marginLeft === "0px");
     assert.equal(await page.locator('.portfolio-dashboard [data-tile-id]').evaluateAll((tiles) => tiles.map((tile) => tile.dataset.tileId).join(",")), "activities,organizations,contributors,top-topics,statuses,identifiers");
-    assert.equal(await page.locator(".portfolio-dashboard .metric").first().evaluate((tile) => getComputedStyle(tile).flexDirection), "column", "Narrow number tiles stack value and label");
-    const narrowDonut = await page.locator(".status-donut").evaluate((tile) => {
+    assert.ok((await numberTile(page, "activities")).readable, "Number tiles stay readable while editing on a phone");
+    const narrowDonut = await page.locator('[data-tile-id="statuses"]').evaluate((tile) => {
         const content = tile.querySelector(".donut-content");
         const ring = tile.querySelector(".donut-chart").getBoundingClientRect();
         const legend = tile.querySelector(".donut-legend").getBoundingClientRect();
@@ -519,17 +785,20 @@ try {
         group.style.removeProperty("width");
         return clipped;
     }), "Overflowing list labels are clipped beneath the fade");
-    assert.ok(await dashboardSettings.evaluate((settings) => settings.getBoundingClientRect().width <= innerWidth), "Expanded dashboard settings fit a 390px viewport");
+    assert.ok(await page.locator(".dashboard-tile-controls,.dashboard-toolbar").evaluateAll((controls) => controls.every((control) => control.scrollWidth <= control.clientWidth && control.getBoundingClientRect().right <= innerWidth)), "Editing controls fit a 390px viewport");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "The dashboard fits a 390px viewport");
+    await editDashboard.click();
+    assert.equal(await page.locator(".dashboard-tile-controls").count(), 0, "Done editing puts the controls away");
+    assert.equal(await dashboardToolbar.isVisible(), false);
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.evaluate(() => window.acornChrome.theme.choose("dark"));
     assert.equal(await page.locator(".workspace").getAttribute("data-theme"), "dark");
     assert.equal(await page.locator(".portfolio-dashboard [data-tile-id]").count(), 6);
     await page.evaluate(() => window.acornChrome.theme.choose("light"));
-    assert.deepEqual(await page.locator(".identifier-donut .donut-legend-label").allTextContents(), ["DOI", "ORCID", "ROR"]);
-    assert.match(await page.locator(".identifier-donut .donut-chart").evaluate((donut) => getComputedStyle(donut).backgroundImage), /^conic-gradient\(/);
-    assert.equal(Number(await page.locator(".identifier-donut .donut-center strong").textContent()),
-        (await page.locator(".identifier-donut .donut-legend-row strong").allTextContents()).map(Number).reduce((sum, count) => sum + count, 0));
+    assert.deepEqual(await page.locator('[data-tile-id="identifiers"] .donut-legend-label').allTextContents(), ["DOI", "ROR", "ORCID"]);
+    assert.match(await page.locator('[data-tile-id="identifiers"] .donut-chart').evaluate((donut) => getComputedStyle(donut).backgroundImage), /^conic-gradient\(/);
+    assert.equal(Number(await page.locator('[data-tile-id="identifiers"] .donut-center strong').textContent()),
+        (await page.locator('[data-tile-id="identifiers"] .donut-legend-row strong').allTextContents()).map(Number).reduce((sum, count) => sum + count, 0));
     await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").first().click();
     const drawer = page.getByRole("dialog");
     await drawer.waitFor();
@@ -886,6 +1155,18 @@ try {
     await page.reload();
     await waitForServices(page);
     await page.getByRole("tab", { name: "Big-O", exact: true, selected: true }).waitFor();
+    // One segment matches the `/:page` route; the others match no named route.
+    for (const address of ["/portfolo", "/no/such/page", "/graph/not-a-view"]) {
+        await page.goto(`${origin}${prefix}${address}`);
+        await page.locator(".workspace").getByRole("heading", { name: "Page not found", exact: true }).waitFor();
+        await page.locator("#boot").waitFor({ state: "hidden" });
+        await waitForServices(page);
+        assert.equal(new URL(page.url()).pathname, `${prefix}${address}`, "An unknown address stays in the address bar");
+        assert.equal(await page.locator('#workspace-navigation [aria-current="page"]').count(), 0, `${address} is not marked as an open page`);
+        await page.getByRole("link", { name: "Return Home", exact: true }).click();
+        await page.getByRole("heading", { name: "Research Intelligence" }).waitFor();
+        assert.equal(new URL(page.url()).pathname, `${prefix}/`);
+    }
     await page.goto(`${origin}${prefix}/missing-page-fixture`);
     await page.getByRole("heading", { name: "Page not found", exact: true }).waitFor();
     const missingGif = page.locator(".missing-page-gif");
@@ -1302,7 +1583,7 @@ try {
     assert.equal(await themePage.locator("[data-syntax-theme-choice=vscode]").getAttribute("aria-pressed"), "true", "The syntax theme survives reload");
     await themePage.getByRole("button", { name: "Collapse sidebar" }).click();
     await themePage.evaluate(() => {
-        window.acornDashboardLayout.save("portfolio", { order: ["statuses"], hidden: [] });
+        localStorage.setItem("acorn.dashboard.layout.v1", JSON.stringify({ schema: 2, pages: { portfolio: { tiles: [{ id: "statuses" }] } } }));
         localStorage.setItem("acorn.tour.completed.v1", "true");
         localStorage.setItem("acorn-saved-note-hidden", "true");
         localStorage.setItem("acorn.geospatial.v1", JSON.stringify({ layer: "black-marble" }));

@@ -19,6 +19,13 @@
       "visualization"
     ],
     "doi": "10.5072/acorn-sample-moonlit-bamboo-grove",
+    "typedDates": [
+      {
+        "dateType": "StartDate",
+        "date": "2025-03-03T09:00:00Z",
+        "information": "Fictional project start"
+      }
+    ],
     "ror": "https://ror.org/01sjwvz98",
     "contributors": [
       {
@@ -93,5 +100,39 @@
     "motivity": "Projective",
     "autonomy": "MachineAssisted",
     "maturity": 9
+  },
+  "logbook": {
+    "entries": [
+      {
+        "identifier": "moonlit-bamboo-grove-1",
+        "projectId": "moonlit-bamboo-grove",
+        "timestamp": "2025-06-24T15:00:00Z",
+        "category": "research",
+        "state": "completed",
+        "summary": "Counted new culms in the moonlit plots."
+      },
+      {
+        "identifier": "moonlit-bamboo-grove-2",
+        "projectId": "moonlit-bamboo-grove",
+        "timestamp": "2025-11-05T15:00:00Z",
+        "category": "research",
+        "state": "completed",
+        "summary": "Compared growth under full and new moons."
+      },
+      {
+        "identifier": "moonlit-bamboo-grove-3",
+        "projectId": "moonlit-bamboo-grove",
+        "timestamp": "2026-04-14T15:00:00Z",
+        "summary": "Finished the growth study and shared its data.",
+        "significance": "Other growth studies can reuse the data and methods.",
+        "health": {
+          "status": "complete"
+        },
+        "range": {
+          "left": "2025-11-05T15:00:00Z",
+          "right": "2026-04-14T15:00:00Z"
+        }
+      }
+    ]
   }
 }

@@ -5,6 +5,13 @@
     "status": "active",
     "identifier": "torii-wind-compass",
     "doi": "10.5072/acorn-sample-torii-wind-compass",
+    "typedDates": [
+      {
+        "dateType": "StartDate",
+        "date": "2026-01-19T09:00:00Z",
+        "information": "Fictional project start"
+      }
+    ],
     "related": "amaterasu-mirror-garden",
     "ror": "https://ror.org/035t8zc32",
     "contributors": [
@@ -93,5 +100,25 @@
     "motivity": "Reactive",
     "autonomy": "MachineAssisted",
     "maturity": 5
+  },
+  "logbook": {
+    "entries": [
+      {
+        "identifier": "torii-wind-compass-1",
+        "projectId": "torii-wind-compass",
+        "timestamp": "2026-04-08T15:00:00Z",
+        "category": "research",
+        "state": "completed",
+        "summary": "Installed wind vanes at the first gate."
+      },
+      {
+        "identifier": "torii-wind-compass-2",
+        "projectId": "torii-wind-compass",
+        "timestamp": "2026-08-12T15:00:00Z",
+        "category": "research",
+        "state": "in-progress",
+        "summary": "Started comparing gate winds with the regional forecast."
+      }
+    ]
   }
 }

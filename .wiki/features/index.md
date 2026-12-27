@@ -1,12 +1,11 @@
 # Feature plans
 
-DTL is the highest-priority plan as of 2026-12-25, followed by SDK, DCK and RDO. See the [portfolio review](../index.md#portfolio-review) for scope, checks and blockers.
+SDK is the highest-priority plan, followed by DCK and RDO. See the [portfolio review](../index.md#portfolio-review) for scope, checks and blockers.
 
 > Retained external acceptance assets are sanitized; see [privacy and reuse limits](../privacy.md).
 
 ## Implementation and design
 
-- [Dashboard tile layout and chart tiles](dashboard-tiles.md) — **Top priority.** DTL-01 is ready: fix number tiles that collapse on phones. A portfolio or bookmarks switch, one resizable grid, packed by default with **Place freely** kept, and value, bar, donut, trend, coverage and update tiles follow.
 - [Create an SDK with one copy of each ACORN image](acorn-sdk.md) — **High priority.** SDK-01 is ready: create `acorn-sdk` with the shared images; removing the duplicate SVGs, utilities for new CLI apps, a compiled starter and the ACORN skill follow.
 - [Create RevealJS presentations from projects, plans and Epics](revealjs-presentations.md) — **High priority.** Implemented in the browser and CLI (2026-12-23). DCK-11 waits for one observed Desktop save; DCK-18 is ready: publish RevealJS as an OCI artifact on GitLab that ACORN can load, then DCK-19 for Savannah.
 - [RADS v1 reasoning across docs, CLI and the workspace graph](rads-ontology-reasoning.md) — The [v1 guide](../../docs/src/concepts/rads-ontology.md) is published and GitLab CI runs the reference suite. The [discovery evaluation](rads-ontology-reasoning.md#offline-discovery-evaluation) informs the planned shared evaluator for default local reasoning with `--skip ontology`, reviewed enrichment and evidence in Graph. The [assertion lifecycle](rads-ontology-reasoning.md#assertion-lifecycle) separates evidence from authority to save a reviewed field.
