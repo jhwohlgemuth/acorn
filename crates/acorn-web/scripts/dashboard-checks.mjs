@@ -287,7 +287,9 @@ export async function checkTilePicker(page) {
         await page.setViewportSize({ width, height });
         await open.click();
         await picker.waitFor();
-        const fits = await picker.evaluate((dialog) => {
+        const fits = await picker.evaluate(async (dialog) => {
+            // WebKit reports a place below the window until it draws the opened dialog for the first time.
+            await new Promise((drawn) => { requestAnimationFrame(() => requestAnimationFrame(drawn)); });
             const box = dialog.getBoundingClientRect();
             // The page can reserve up to 17px for its scrollbar, which centers the dialog in what is left.
             return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight && dialog.scrollWidth <= dialog.clientWidth && Math.abs(box.left - (document.documentElement.clientWidth - box.right)) < 18;

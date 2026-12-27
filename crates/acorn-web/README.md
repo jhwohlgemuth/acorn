@@ -383,7 +383,7 @@ December 26, `feat/dashboard-tiles` against `main` at `d3418312`. `scripts/dashb
 
 The WASM payload grew by 169 KB (1.1%) to 14,949,906 bytes, which is 62 KB more with gzip and 49 KB with Brotli. `app.css` grew by 5 KB, or 1 KB with gzip.
 
-With 500 activities loaded, headless Chromium drew most frames of a drag in 17 ms, but the slowest 5% took 117 to 150 ms (17 ms with 10 activities). The tiles are not counted again while they move. Most of the remaining time is Chrome restyling the activity rows that share the page.
+With 500 activities loaded, headless Chromium drew 95% of the frames of a drag within 17 ms with six tiles and 33 ms with all 17; the longest took 167 ms. Two changes made this possible. Tiles are not counted again while they move, and adding an element no longer restyles every activity row, which had put the same figures at 50 to 67 ms and 183 to 317 ms. `checkRestyling` in `dashboard-checks.mjs` guards the second. The cause was a style rule with a bare `span` after `:has()`: Chrome combines what follows `:has()` in all rules, so such a rule makes every other `:has()` rule restyle all `span` elements under it.
 
 Known limits:
 

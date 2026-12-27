@@ -3,7 +3,7 @@
 - Records: the [browser README](../crates/acorn-web/README.md#dashboard-acceptance) and the [Desktop record](../crates/acorn-desktop/acceptance/capability-matrix.md).
 - Where things are: `src/dashboard/` holds the layout (`mod.rs`), the page (`view.rs`), the counts (`data/`) and the charts (`chart/`). `assets/edit-dashboard-tiles.js` reports pointer and key input, and `scripts/dashboard-checks.mjs` holds the browser checks. A new tile is a `TileId`, a `Content::of` arm and its label, forms and sizes.
 - Not verified: a screen reader, a physical touch device, and the Desktop window on macOS, Linux or in a packaged build.
-- Learned: view transitions swallow clicks while they run, so tiles slide with the Web Animations API. Page-wide `:has()` rules make Chrome restyle most of a page when an element is added, which slows dragging beside hundreds of activity rows.
+- Learned: view transitions swallow clicks while they run, so tiles slide with the Web Animations API. A style rule that ends in a bare element after `:has()` makes Chrome restyle every such element on the page when anything is added; `checkRestyling` guards against it.
 - Next action: the owner lands the branch on `main`; SDK-10 then merges it into the SDK branch.
 ## Implementation — Assistant service hosting and Desktop chat (ASV, ACK)
 - Plans: both retired 2026-12-26. All of the work is uncommitted on `be73679e`; nothing may be committed or pushed without a request.
