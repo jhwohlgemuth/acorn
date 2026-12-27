@@ -184,6 +184,10 @@ Work started from `main` at `d3418312` on `feat/dashboard-tiles`, with one commi
 - **Data source.** `Counted` holds the paths to count and why bookmarks are left out. The last choice is the `dashboardSource` Portfolio setting. An empty source replaces the tiles with advice.
 - **Data and charts.** `dashboard/data` turns activities into `Content`: a `Figure` for one number or a `Tally` for category counts. `dashboard/chart` draws them. A new tile is a `TileId`, a `Content::of` arm and its label, forms and sizes. Tiles after `Identifiers` stay hidden until people add them, which needs DTL-15.
 - **Chart forms.** Bars and tables have every size of a donut, plus larger ones, so changing form never needs more room. Tiles that can count one activity several times have no donut. Colors are assigned by category name in `chart/mod.rs`.
+- **Trends.** A trend counts by month up to a span of 36 months, by quarter up to 120 months, and by year beyond that. Outputs are always by year. Upcoming entries are left out, and a date belongs to the month written in it. `.trend` holds the SVG and a hidden table.
+- **Sample dates.** Ten JSON sample activities have a start date and a logbook. `kaguya-bamboo-signal` is undated on purpose.
+- **Coverage.** `Coverage::of` accepts every field name the schema accepts. The tile and the README say that a filled field is not a validated one.
+- **Recent updates.** Four entries at 4 × 4 and eight at 6 × 6. They open the details drawer from context, so `workspace.rs` did not change.
 - **Tabs.** `Route::Dashboard` carries the source of a dashboard tab, and each tab keeps only that. Bookmarks (`main.rs`), layout and workspace are shared through storage events. `tab-sync-smoke.mjs` passes at `/` and `/acorn/`.
 - **Browsers.** The complete `pages-smoke.mjs` runs in Chromium. In Firefox it stops at a button color check, and in WebKit at a cross-tab count, on `d3418312` as well.
 - **Saved layout.** Version 2 is described in the browser README. Free positions use the 12 columns and up to 96 rows. DTL-05 also changed `app.css`, which its write set had left out, so that empty cells are one column wide.
@@ -199,7 +203,7 @@ Measured in Chromium with the sample data, after rows became square. The window 
 
 # Execution phases
 
-All phases use one lock, so they run one at a time. DTL-01 to DTL-06, DTL-09, DTL-10, DTL-18 and DTL-19 are done. DTL-11 delivers the last of the four requested tile types and can come before dragging and keyboard editing (DTL-07, DTL-17 and DTL-08). DTL-17 to DTL-20 appear out of sequence because phase IDs are never reused or renumbered.
+All phases use one lock, so they run one at a time. DTL-01 to DTL-06, DTL-09 to DTL-14, DTL-18 and DTL-19 are done. All four requested tile types exist; dragging (DTL-07 and DTL-17) and keyboard editing (DTL-08) come next. DTL-17 to DTL-20 appear out of sequence because phase IDs are never reused or renumbered.
 
 After any change under `crates/acorn-web/`, run the build and Pages test steps named in `AGENTS.md`. "Pages smoke" below means those steps.
 
@@ -236,77 +240,11 @@ After any change under `crates/acorn-web/`, run the build and Pages test steps n
 - Focused validation: Keyboard-only smoke for every action, focus and announcement in both arrangements, including a refused drop; checks with reduced motion and without view transition support; `make design-check`
 - Handoff: Record the key list in the README; name any screen reader review not performed.
 
-## DTL-11 — Add trend line tiles
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: none
-- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/dashboard/data/mod.rs`, `crates/acorn-web/src/dashboard/data/tests.rs`, `crates/acorn-web/src/dashboard/chart/mod.rs`, `crates/acorn-web/src/dashboard/chart/tests.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`
-- Primary integration lock: browser dashboard
-- Outcome: Logbook entries, activity starts and outputs by year each draw a labeled SVG line, a data table and a count of undated activities.
-- Focused validation: Unit tests for both date field names, time zone offsets at month ends, empty months, upcoming entries, one period and automatic month, quarter or year grouping; Pages smoke using `assets/examples/computing.json`; `make design-check`
-- Handoff: Record the grouping rules; DTL-12 becomes eligible.
-
-## DTL-12 — Add dates to the sample portfolio
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: DTL-11
-- Exact write set: `crates/acorn-web/assets/examples/bucket/amaterasu-mirror-garden/index.json`, `crates/acorn-web/assets/examples/bucket/chang-e-moon-ledger/index.json`, `crates/acorn-web/assets/examples/bucket/inari-foxfire-trails/index.json`, `crates/acorn-web/assets/examples/bucket/jade-hare-observatory/index.json`, `crates/acorn-web/assets/examples/bucket/jade-river-crossing/index.json`, `crates/acorn-web/assets/examples/bucket/kaguya-bamboo-signal/index.json`, `crates/acorn-web/assets/examples/bucket/moonlit-bamboo-grove/index.json`, `crates/acorn-web/assets/examples/bucket/nuwa-stone-bridges/index.json`, `crates/acorn-web/assets/examples/bucket/seven-rivers-one-sea/index.json`, `crates/acorn-web/assets/examples/bucket/thousand-mile-wayfinder/index.json`, `crates/acorn-web/assets/examples/bucket/torii-wind-compass/index.json`, `crates/acorn-web/scripts/pages-smoke.mjs`
-- Primary integration lock: browser dashboard
-- Outcome: **Try Sample Data** shows a meaningful trend, with synthetic dates and logbook entries in most activities and at least one left undated.
-- Focused validation: Every sample activity still validates; Pages smoke checks the trend and its undated count; Graph and Geospatial smoke results are unchanged
-- Handoff: Record which activity is intentionally undated.
-
-## DTL-13 — Add the metadata coverage tile
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: none
-- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/dashboard/data/mod.rs`, `crates/acorn-web/src/dashboard/data/tests.rs`, `crates/acorn-web/src/dashboard/chart/mod.rs`, `crates/acorn-web/src/dashboard/chart/tests.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`
-- Primary integration lock: browser dashboard
-- Outcome: One tile shows how many matching activities have each important field, as a count and a share.
-- Focused validation: Unit tests for missing, empty and alternate field forms and for no activities; Pages smoke; `make design-check`
-- Handoff: State in the tile and README that coverage is not a validation result.
-
-## DTL-14 — Add the recent updates tile
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: none
-- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/dashboard/data/mod.rs`, `crates/acorn-web/src/dashboard/data/tests.rs`, `crates/acorn-web/src/workspace.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`
-- Primary integration lock: browser dashboard
-- Outcome: The newest logbook entries are listed with their date, project and recorded health, and selecting one opens its activity.
-- Focused validation: Unit tests for ordering, limits, upcoming entries and missing logbooks; Pages smoke for opening an activity and returning focus; `make design-check`
-- Handoff: Record the entry limit for each size.
-
-## DTL-15 — Add a tile picker
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: DTL-11, DTL-13, DTL-14
-- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`, `crates/acorn-web/README.md`
-- Primary integration lock: browser dashboard
-- Outcome: **Add tile** lists every catalog tile by purpose, notes sources with no data, and replaces **Restore hidden tiles**.
-- Focused validation: Unit tests for adding, removing and restoring defaults without duplicates, and for adding to the first space that fits in a freely placed layout; Pages smoke by mouse and keyboard; `make design-check`
-- Handoff: Record the final catalog in the README.
-
-## DTL-20 — Open the dashboard window in ACORN Desktop
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: none
-- Exact write set: `crates/acorn-desktop/tauri.conf.json`, `crates/acorn-desktop/src/commands/tests.rs`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `crates/acorn-web/README.md`
-- Primary integration lock: Desktop window allowlist
-- Outcome: The dashboard link opens one read-and-arrange window of the app itself, with no native commands, and closing the main window closes it.
-- Focused validation: Extend the allowlist test for `/dashboard` with and without a source, look-alike hosts and other routes; confirm the capability still names only `main`; one observed Desktop session
-- Handoff: Record the observed host and the allowed addresses in the capability matrix.
-
 ## DTL-16 — Accept the finished dashboard
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: DTL-08, DTL-12, DTL-15
+- Prerequisites: DTL-08
 - Exact write set: `crates/acorn-web/scripts/cross-engine-smoke.mjs`, `crates/acorn-web/README.md`, `.wiki/features/dashboard-tiles.md`, `.wiki/features/index.md`, `.wiki/index.md`, `.wiki/parallel-execution.md`, `.wiki/plan-network.md`, `.wiki/progress.md`
 - Primary integration lock: browser dashboard
 - Outcome: Every acceptance criterion has recorded evidence from Chromium, Firefox and WebKit at both `/` and `/acorn/`.
