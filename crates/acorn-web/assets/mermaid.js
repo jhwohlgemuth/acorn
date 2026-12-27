@@ -1,4 +1,4 @@
-// Shows Mermaid diagrams in plan details, drawn by assets/diagram.js only when a page holds a Mermaid fence. Diagrams
+// Shows Mermaid diagrams in plan details, drawn by acorn-export's assets/diagram.js only when a page holds a Mermaid fence. Diagrams
 // show as an <img> of the generated SVG, so diagram text never runs as markup in the page.
 function observeMermaid() {
     const drawn = new WeakMap();

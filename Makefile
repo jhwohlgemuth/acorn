@@ -839,13 +839,13 @@ web-editor-bundle: web-lint ## Bundle the local CodeMirror editor and dependency
 	@npm --prefix crates/acorn-web run build:editor
 
 web-fix: web-deps ## Apply safe Oxlint fixes to authored JavaScript and TypeScript.
-	@npm --prefix crates/acorn-web exec -- oxlint -c .oxlintrc.json --fix crates/acorn-web crates/acorn-wasm/web crates/acorn-wasm/examples/webmcp docs
+	@npm --prefix crates/acorn-web exec -- oxlint -c .oxlintrc.json --fix crates/acorn-export/assets/diagram.js crates/acorn-web crates/acorn-wasm/web crates/acorn-wasm/examples/webmcp docs
 
 web-format: web-deps ## Format authored repository JavaScript and TypeScript with Oxfmt.
-	@npm --prefix crates/acorn-web exec -- oxfmt --write 'crates/acorn-web/**/*.{js,mjs,ts,tsx}' 'crates/acorn-wasm/web/**/*.{js,mjs,ts,tsx}' 'crates/acorn-wasm/examples/webmcp/**/*.{js,mjs,ts,tsx}' 'docs/**/*.{js,mjs,ts,tsx}' '!**/vendor/**' '!**/generated/**' '!**/dist/**' '!**/storybook-static/**' '!docs/mermaid.min.js'
+	@npm --prefix crates/acorn-web exec -- oxfmt --write crates/acorn-export/assets/diagram.js 'crates/acorn-web/**/*.{js,mjs,ts,tsx}' 'crates/acorn-wasm/web/**/*.{js,mjs,ts,tsx}' 'crates/acorn-wasm/examples/webmcp/**/*.{js,mjs,ts,tsx}' 'docs/**/*.{js,mjs,ts,tsx}' '!**/vendor/**' '!**/generated/**' '!**/dist/**' '!**/storybook-static/**' '!docs/mermaid.min.js'
 
 web-lint: web-deps ## Lint all authored repository JavaScript, TypeScript and CSS.
-	@npm --prefix crates/acorn-web exec -- oxlint -c .oxlintrc.json --deny-warnings crates/acorn-web crates/acorn-wasm/web crates/acorn-wasm/examples/webmcp docs
+	@npm --prefix crates/acorn-web exec -- oxlint -c .oxlintrc.json --deny-warnings crates/acorn-export/assets/diagram.js crates/acorn-web crates/acorn-wasm/web crates/acorn-wasm/examples/webmcp docs
 	@npm --prefix crates/acorn-web exec -- stylelint --config crates/acorn-web/stylelint.config.mjs --max-warnings 0 --ignore-pattern '**/generated/**' --ignore-pattern '**/vendor/**' 'crates/acorn-cli/assets/styles/**/*.css' 'crates/acorn-web/assets/**/*.css' 'crates/acorn-web/design-system/**/*.css' 'crates/acorn-web/geospatial/src/**/*.css' 'docs/*.css'
 
 web-map: web-lint ## Build and stage the pinned offline organization map.

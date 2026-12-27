@@ -31,4 +31,11 @@ for (const name of ["LICENSE", "PLUGIN-LICENSES", "copycode.css", "copycode.js",
     assert.ok((await readFile(packaged)).equals(source), `The release bundler changed the RevealJS file ${name}`);
     assert.equal(payload.indexOf(source.subarray(0, 512)), -1, `RevealJS file ${name} must not be embedded in the WASM payload`);
 }
+for (const name of ["mermaid/LICENSE", "mermaid/mermaid.min.js", "pikchr/LICENSE", "pikchr/pikchr.js", "pikchr/pikchr.wasm"]) {
+    const [folder, file] = name.split("/");
+    const packaged = files.find((path) => basename(dirname(path)).split("-dxh")[0] === folder && basename(path) === file);
+    assert.ok(packaged, `Missing diagram renderer: ${name}`);
+    const source = await readFile(new URL(`../${name}`, reveal));
+    assert.ok((await readFile(packaged)).equals(source), `The release bundler changed the diagram renderer ${name}`);
+}
 console.log(`Single WASM payload verified: ${(await stat(wasm[0])).size} bytes; bindings: ${Buffer.byteLength(bindings)} bytes; ten operation exports.`);

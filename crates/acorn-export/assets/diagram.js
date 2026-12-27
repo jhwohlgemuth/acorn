@@ -1,9 +1,10 @@
 // Draws Pikchr and Mermaid sources as SVG with the vendored renderers (assets/vendor/pikchr, 0BSD, and
 // assets/vendor/mermaid, MIT), each loaded with the first diagram that needs it. Plan details and presentations share
-// this one step: window.acornDiagram.draw(language, source, { dark }) resolves to { svg }, a standalone SVG document
-// with its own size, or to { error } with one plain-text message. It never rejects.
-// Changing a renderer version or setting here means changing the matching text in acorn-export's diagram module, so
-// saved drawings are drawn again.
+// this one step; acorn-web's build.rs copies it for the page. There,
+// window.acornDiagram.draw(language, source, { dark }) resolves to { svg }, a standalone SVG document with its own size,
+// or to { error } with one plain-text message. It never rejects.
+// Changing a renderer version or setting here means changing the matching text in src/deck/diagram/mod.rs, so saved
+// drawings are drawn again.
 // Largest source drawn; Mermaid's own default limit.
 const MERMAID_SOURCE_LIMIT = 50_000;
 // The shared presentation standard of the diagrams skill (.agents/skills/diagrams/references/style.md). A diagram's

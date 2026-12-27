@@ -2,9 +2,6 @@
 
 `acorn-sdk` gives other Rust programs ACORN's shared images and the parts a command-line app needs to look and behave like `acorn`. Every part is an optional feature, and none is on by default.
 
-> [!NOTE]
-> `acorn-sdk` is not on crates.io yet. Until it is, add `--git https://code.ornl.gov/research-enablement/acorn` to the `cargo add` commands below.
-
 | Feature | What it adds | Runs in a browser |
 | --- | --- | --- |
 | `args` | Help colors, and the shared `clap` options: verbosity, output format, shell completions, dry run and offline | No |

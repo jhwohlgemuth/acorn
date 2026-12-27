@@ -138,6 +138,16 @@ fn test_diagram_resolve_reuses_replaces_or_renames() {
     );
 }
 #[test]
+fn test_diagram_scripts_are_the_releases_in_the_hash() {
+    let [mermaid, pikchr, step] = DRAWING_SCRIPTS;
+    let module = HEXLOWER.encode(Sha256::digest(PIKCHR_MODULE).as_slice());
+    let named = |language: Language| language.renderer().split([' ', ';']).nth(1).unwrap();
+    assert!(mermaid.contains(&format!("\"{}\"", named(Language::Mermaid))));
+    assert!(module.starts_with(named(Language::Pikchr)), "{module}");
+    assert!(pikchr.contains("initPikchrModule"));
+    assert!(step.contains("function diagramRenderer("));
+}
+#[test]
 fn test_diagram_sources_are_named_by_heading_and_position() {
     let body = "```pikchr\nbox\n```\n\n## Next step!\n\n```mermaid\nflowchart LR\n```\n\n```pikchr\nbox\n```\n\n```mermaid\nother\n```\n";
     let sources = Sources::new([("Design", body)], &plan("deep/index.md"));

@@ -3,8 +3,9 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import test from "node:test";
+const LIBRARIES = new URL("../../acorn-export/assets/", import.meta.url);
 const context = {};
-runInNewContext(await readFile(new URL("diagram.js", import.meta.url), "utf8"), context);
+runInNewContext(await readFile(new URL("diagram.js", LIBRARIES), "utf8"), context);
 test("diagrams render in strict mode with the shared diagrams palette, ink and font", () => {
     const config = context.mermaidConfig();
     assert.equal(config.securityLevel, "strict");
@@ -32,8 +33,8 @@ test("errors become one plain-text line", () => {
     assert.equal(context.mermaidError(undefined), "This diagram could not be drawn.");
 });
 test("the vendored build is Mermaid 11.6.0 with the hash recorded in NOTICE.md", async () => {
-    const bundle = await readFile(new URL("vendor/mermaid/mermaid.min.js", import.meta.url));
-    const notice = await readFile(new URL("NOTICE.md", import.meta.url), "utf8");
+    const bundle = await readFile(new URL("vendor/mermaid/mermaid.min.js", LIBRARIES));
+    const notice = await readFile(new URL("vendor/NOTICE.md", LIBRARIES), "utf8");
     // A Windows checkout may hold CRLF line endings; the recorded hash is of the LF file git stores.
     const stored = Buffer.from(bundle.toString("latin1").replaceAll("\r\n", "\n"), "latin1");
     assert.ok(notice.includes(createHash("sha256").update(stored).digest("hex")));
@@ -49,8 +50,8 @@ test("a negative width marks the text as an error message, not SVG", () => {
     assert.deepEqual({ ...context.pikchrResult(-1, 0, "") }, { error: "This diagram could not be drawn." });
 });
 test("the vendored module draws SVG and reports errors with a negative width", async () => {
-    const glue = await readFile(new URL("vendor/pikchr/pikchr.js", import.meta.url), "utf8");
-    const wasmBinary = await readFile(new URL("vendor/pikchr/pikchr.wasm", import.meta.url));
+    const glue = await readFile(new URL("vendor/pikchr/pikchr.js", LIBRARIES), "utf8");
+    const wasmBinary = await readFile(new URL("vendor/pikchr/pikchr.wasm", LIBRARIES));
     const module = { exports: {} };
     new Function("module", "exports", glue)(module, module.exports);
     const pikchr = await module.exports({ wasmBinary });

@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import playwright from "playwright";
-// Draws Mermaid and Pikchr sources through assets/diagram.js, in plan details and on request, and checks that each
+// Draws Mermaid and Pikchr sources through acorn-export's assets/diagram.js, in plan details and on request, and checks that each
 // image decodes. Pass engine names to test others.
 const engines = process.argv.length > 2 ? process.argv.slice(2) : ["chromium"];
 const ORIGIN = "http://mermaid.test";
 const assets = {
-    "/diagram.js": new URL("../assets/diagram.js", import.meta.url),
+    "/diagram.js": new URL("../../acorn-export/assets/diagram.js", import.meta.url),
     "/mermaid.js": new URL("../assets/mermaid.js", import.meta.url),
     "/pikchr.js": new URL("../assets/pikchr.js", import.meta.url),
-    "/vendor/pikchr.js": new URL("../assets/vendor/pikchr/pikchr.js", import.meta.url),
-    "/vendor/pikchr.wasm": new URL("../assets/vendor/pikchr/pikchr.wasm", import.meta.url),
-    "/vendor/mermaid.min.js": new URL("../assets/vendor/mermaid/mermaid.min.js", import.meta.url),
+    "/vendor/pikchr.js": new URL("../../acorn-export/assets/vendor/pikchr/pikchr.js", import.meta.url),
+    "/vendor/pikchr.wasm": new URL("../../acorn-export/assets/vendor/pikchr/pikchr.wasm", import.meta.url),
+    "/vendor/mermaid.min.js": new URL("../../acorn-export/assets/vendor/mermaid/mermaid.min.js", import.meta.url),
 };
 const sources = {
     plain: "flowchart LR\n  A[Draft] --> B[Review]",

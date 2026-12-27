@@ -269,8 +269,8 @@ fn app() -> Element {
         document::Link { rel: "license", title: "Devicon icon license", href: asset!("/assets/vendor/devicon.LICENSE") }
         document::Link { rel: "license", title: "Simple Icons license", href: asset!("/assets/vendor/simple-icons.LICENSE") }
         document::Link { rel: "license", title: "KaTeX license", href: asset!("/assets/vendor/katex.LICENSE") }
-        document::Link { rel: "license", title: "Pikchr license", href: asset!("/assets/vendor/pikchr/LICENSE") }
-        document::Link { rel: "license", title: "Mermaid license", href: asset!("/assets/vendor/mermaid.LICENSE") }
+        document::Link { rel: "license", title: "Pikchr license", href: asset!("/assets/generated/pikchr/LICENSE") }
+        document::Link { rel: "license", title: "Mermaid license", href: asset!("/assets/generated/mermaid/LICENSE") }
         document::Link { rel: "license", title: "RevealJS license", href: asset!("/assets/vendor/reveal.LICENSE") }
         document::Link { id: "app-stylesheet", rel: "stylesheet", href: asset!("/assets/app.css") }
         document::Script { src: asset!("/assets/debug-log.js") }
@@ -285,8 +285,8 @@ fn app() -> Element {
         document::Script { src: asset!("/assets/dashboard-layout.js") }
         document::Script { src: asset!("/assets/graph.js"), "data-layout": asset!("/assets/graph-force.js") }
         document::Script { src: asset!("/assets/syntax.js"), "data-prism": asset!("/assets/vendor/prism.js") }
-        document::Script { src: asset!("/assets/complexity-math.js"), "data-katex": asset!("/assets/vendor/katex.min.js") }
-        document::Script { src: asset!("/assets/diagram.js"), "data-mermaid": asset!("/assets/vendor/mermaid"), "data-pikchr": asset!("/assets/vendor/pikchr") }
+        document::Script { src: asset!("/assets/complexity-math.js"), "data-katex": asset!("/assets/generated/katex.min.js") }
+        document::Script { src: asset!("/assets/generated/diagram.js"), "data-mermaid": asset!("/assets/generated/mermaid"), "data-pikchr": asset!("/assets/generated/pikchr") }
         document::Script { src: asset!("/assets/pikchr.js") }
         document::Script { src: asset!("/assets/mermaid.js") }
         if restored() {

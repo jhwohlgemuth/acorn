@@ -73,23 +73,6 @@ fn test_deck_options_read_plugin_files() {
     assert!(missing.contains("missing.js"), "{missing}");
 }
 #[test]
-fn test_diagram_renderers_match_the_browser_workspace() {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let copies = [
-        ("diagram.js", "diagram.js"),
-        ("vendor/mermaid/LICENSE", "vendor/mermaid.LICENSE"),
-        ("vendor/mermaid/mermaid.min.js", "vendor/mermaid/mermaid.min.js"),
-        ("vendor/pikchr/LICENSE", "vendor/pikchr/LICENSE"),
-        ("vendor/pikchr/pikchr.js", "vendor/pikchr/pikchr.js"),
-        ("vendor/pikchr/pikchr.wasm", "vendor/pikchr/pikchr.wasm"),
-    ];
-    for (copy, original) in copies {
-        let ours = read(root.join("assets").join(copy)).unwrap();
-        let theirs = read(root.join("../acorn-web/assets").join(original)).unwrap();
-        assert!(ours == theirs, "copy {original} to assets/{copy}");
-    }
-}
-#[test]
 fn test_job_refuses_templates_for_other_sources() {
     let root = tempdir().unwrap();
     let path = project(&root);

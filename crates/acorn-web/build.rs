@@ -94,6 +94,16 @@ fn main() -> io::Result<()> {
             "assets/generated/themes/uswds/app-icon.svg",
         ),
         ("../../docs/src/_assets/themes/uswds/flag.svg", "assets/generated/themes/uswds/flag.svg"),
+        ("../acorn-export/assets/diagram.js", "assets/generated/diagram.js"),
+        ("../acorn-export/assets/vendor/mermaid/LICENSE", "assets/generated/mermaid/LICENSE"),
+        (
+            "../acorn-export/assets/vendor/mermaid/mermaid.min.js",
+            "assets/generated/mermaid/mermaid.min.js",
+        ),
+        ("../acorn-export/assets/vendor/pikchr/LICENSE", "assets/generated/pikchr/LICENSE"),
+        ("../acorn-export/assets/vendor/pikchr/pikchr.js", "assets/generated/pikchr/pikchr.js"),
+        ("../acorn-export/assets/vendor/pikchr/pikchr.wasm", "assets/generated/pikchr/pikchr.wasm"),
+        ("../acorn-export/assets/vendor/revealjs/katex.js", "assets/generated/katex.min.js"),
         ("../acorn-wasm/web/webmcp.js", "assets/generated/webmcp.js"),
     ];
     prepared
@@ -101,6 +111,8 @@ fn main() -> io::Result<()> {
         .and_then(|()| fs::create_dir_all("assets/generated/editor"))
         .and_then(|()| fs::create_dir_all("assets/generated/geospatial"))
         .and_then(|()| fs::create_dir_all("assets/generated/logos"))
+        .and_then(|()| fs::create_dir_all("assets/generated/mermaid"))
+        .and_then(|()| fs::create_dir_all("assets/generated/pikchr"))
         .and_then(|()| fs::create_dir_all("assets/generated/reveal"))
         .and_then(|()| fs::create_dir_all("assets/generated/themes/grid"))
         .and_then(|()| fs::create_dir_all("assets/generated/themes/light"))
