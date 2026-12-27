@@ -21,6 +21,19 @@ use quick_xml::events::{BytesRef, BytesStart, Event};
 use quick_xml::Reader;
 use sha2::{Digest, Sha256};
 
+/// Scripts that draw diagrams in a browser page, in the order they run: Mermaid, the Pikchr loader and ACORN's drawing step.
+///
+/// The last one defines `diagramRenderer({ pikchr })`, which takes the bytes of [`PIKCHR_MODULE`] and returns a function
+/// that draws one source.
+#[cfg(any(feature = "embed", test))]
+pub const DRAWING_SCRIPTS: [&str; 3] = [
+    include_str!("../../../assets/vendor/mermaid/mermaid.min.js"),
+    include_str!("../../../assets/vendor/pikchr/pikchr.js"),
+    include_str!("../../../assets/diagram.js"),
+];
+/// Pikchr as a WebAssembly module.
+#[cfg(any(feature = "embed", test))]
+pub const PIKCHR_MODULE: &[u8] = include_bytes!("../../../assets/vendor/pikchr/pikchr.wasm");
 /// Diagram language.
 #[derive(Clone, Copy, Debug, Display, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum Language {

@@ -7,6 +7,7 @@
 )]
 use super::*;
 use crate::deck::{Amount, Footer, Glossary, Href, Raster};
+use acorn_sdk::assets::Color;
 
 const EVIL: &str = "</script><script>alert(1)</script><img src=x onerror=\"alert(2)\"> ' & \u{1}";
 fn body(html: &str) -> &str {
@@ -96,9 +97,9 @@ fn test_reveal_brands_only_the_ornl_theme() {
         assert_eq!(ornl.matches(artwork).count(), 1, "{artwork}");
     }
     assert!(!render(Theme::Light).contains("class=\"brand\"") && !render(Theme::Light).contains("--deck-logo"));
-    assert!(ORNL_LEAF.contains(ORNL_LEAF_FILL));
-    assert_eq!(ORNL_LEAF, include_str!("../../../../acorn-cli/assets/images/logo_leaf.svg"));
-    assert_eq!(ORNL_LOGO, include_str!("../../../../acorn-cli/assets/images/logo_ornl_white.svg"));
+    let leaf = BASE64.encode(LEAF.to_svg(Color::new(0x00, 0x66, 0x2C), "Oak Ridge National Laboratory leaf").as_bytes());
+    assert!(ornl.contains(&leaf), "the leaf is ORNL Green on white slides");
+    assert!(ornl.contains(&BASE64.encode(DOE_LOGO_SMALL.bytes())), "slides use the small logo");
 }
 #[test]
 fn test_reveal_draws_aspect_levels_as_quarters_of_a_disc() {

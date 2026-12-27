@@ -1,0 +1,3 @@
+# Builds the starter against this checkout. A published app takes acorn-sdk from crates.io instead.
+[patch.crates-io]
+acorn-sdk = { path = "../../crates/acorn-sdk" }

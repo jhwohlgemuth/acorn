@@ -129,6 +129,23 @@ fn test_location_preserves_ssh_uri_components_and_serialization() {
     assert_eq!(round_trip, location);
 }
 #[test]
+fn test_location_reads_windows_drive_paths_as_local_paths() {
+    for path in [
+        "C:/some/folder/index.json",
+        "c:/some/folder/index.json",
+        "C:\\some\\folder\\index.json",
+        "C:/",
+    ] {
+        let location = Location::from(path);
+        assert_eq!(location, Location::Simple(path.to_string()));
+        assert_eq!(location.uri().as_deref(), Some(path));
+        assert!(location.is_path(), "refused {path}");
+    }
+    for uri in ["s3:/bucket/key", "urn:isbn:0451450523", "x:relative"] {
+        assert!(matches!(Location::from(uri), Location::Detailed { .. }), "accepted {uri} as a path");
+    }
+}
+#[test]
 fn test_location_reports_only_configured_revisions() {
     let detailed = serde_json::from_value::<Location>(serde_json::json!({
         "scheme": "https",

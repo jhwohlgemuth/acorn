@@ -1,0 +1,39 @@
+[package]
+edition = "2021"
+exclude.workspace = true
+name = "acorn-sdk"
+version.workspace = true
+readme = "README.md"
+description = "Shared images and command-line utilities for programs built on ACORN"
+categories = ["command-line-interface", "development-tools", "no-std"]
+authors.workspace = true
+documentation.workspace = true
+keywords = ["acorn", "assets", "cli", "ornl", "research"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+
+[dependencies]
+acorn-core = { workspace = true, features = ["alloc"], optional = true }
+acorn-host = { workspace = true, features = ["terminal"], optional = true }
+anstream = { workspace = true, optional = true }
+clap = { version = "4.4.2", features = ["derive"], optional = true }
+clap_complete = { version = "4.6", optional = true }
+clap-verbosity-flag = { version = "3.0.2", features = ["tracing"], optional = true }
+color-eyre = { workspace = true, optional = true }
+exitcode = { version = "1.1.2", default-features = false, optional = true }
+tracing = { workspace = true, optional = true }
+tracing-subscriber = { workspace = true, features = ["fmt"], optional = true }
+
+[features]
+default = []
+args = ["dep:clap", "dep:clap_complete", "dep:clap-verbosity-flag"]
+assets = ["dep:acorn-core"]
+logging = ["terminal", "dep:anstream", "dep:color-eyre", "dep:exitcode", "dep:tracing", "dep:tracing-subscriber"]
+terminal = ["dep:acorn-host"]
+
+[lints]
+workspace = true

@@ -41,6 +41,22 @@ fn test_checksum_reads_file() {
     });
 }
 #[test]
+fn test_file_uri_conversion_reads_single_slash_uris() {
+    #[cfg(unix)]
+    let expected = PathBuf::from("/C:/tmp/acorn host.txt");
+    #[cfg(windows)]
+    let expected = PathBuf::from(r"C:\tmp\acorn host.txt");
+    assert_eq!(file_uri_to_path("file:/C:/tmp/acorn%20host.txt").expect("drive file URI"), expected);
+    assert_eq!(
+        file_uri_to_path("file:/tmp/acorn.txt").expect("file URI"),
+        PathBuf::from("/tmp/acorn.txt")
+    );
+    assert_eq!(
+        file_uri_to_path("file:C:/tmp/acorn.txt").expect("file URI"),
+        PathBuf::from("C:/tmp/acorn.txt")
+    );
+}
+#[test]
 fn test_file_uri_conversion_supports_localhost_and_escaped_segments() {
     #[cfg(unix)]
     let (uri, expected) = ("file://localhost/tmp/acorn%20host.txt", PathBuf::from("/tmp/acorn host.txt"));

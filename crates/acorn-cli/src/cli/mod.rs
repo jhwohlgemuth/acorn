@@ -6,12 +6,9 @@ use acorn::util::constants::app::DEFAULT_HUGGINGFACE_MINIMUM_DOWNLOAD_COUNT;
 use acorn::util::constants::env::{CACHE_TTL, DATABASE_BACKEND, DATABASE_PATH, NO_LOCAL_DATABASE};
 use acorn_core::util::{regex_inverse, regex_join, MimeType};
 use acorn_schema::{standard::rads::ResearchActivity, vocabulary::VocabularyFuzzyMode};
+use acorn_sdk::args::styles;
 use arguments::DatabaseBackend;
 use bon::Builder;
-use clap::builder::{
-    styling::{Ansi256Color, AnsiColor},
-    Styles,
-};
 use clap::{Args, Parser, Subcommand, ValueEnum, ValueHint};
 use clap_verbosity_flag::Verbosity;
 use color_eyre::eyre;
@@ -22,11 +19,6 @@ use std::{fs::read_to_string, path::PathBuf};
 pub mod arguments;
 pub mod parse;
 const PRIMARY_COLOR: u8 = 135;
-const STYLES: Styles = Styles::styled()
-    .header(Ansi256Color(PRIMARY_COLOR).on_default().bold())
-    .usage(Ansi256Color(PRIMARY_COLOR).on_default().bold())
-    .literal(AnsiColor::White.on_default())
-    .placeholder(Ansi256Color(183).on_default());
 const SUPPORTED_EXTENSIONS: [MimeType; 6] = [
     MimeType::Json,
     MimeType::Jsonc,
@@ -685,7 +677,7 @@ pub enum WatchMode {
     version,
     about,
     verbatim_doc_comment,
-    styles(STYLES),
+    styles(styles(PRIMARY_COLOR)),
     next_help_heading = "FLAGS",
     subcommand_help_heading = "COMMANDS"
 )]

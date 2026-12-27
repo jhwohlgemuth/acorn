@@ -16,6 +16,10 @@ graph LR
     ANALYSIS --> A
     S --> EXPORT["acorn-export</br>RevealJS presentations"]
     EXPORT --> B
+    CORE --> SDK["acorn-sdk</br>shared images and app parts"]
+    H --> SDK
+    SDK --> EXPORT
+    SDK --> B
     H --> A
     M --> A
     A --> B["acorn-cli</br>command-line application"]
@@ -24,7 +28,7 @@ graph LR
     SERVICE --> SERVER["acorn-server</br>JSON-RPC and typed gRPC"]
 ```
 
-Use [`acorn-diff`](acorn-diff.md) for in-memory diffs, [`acorn-schema`](acorn-schema.md) for data models and validation, [`acorn-analysis`](acorn-analysis.md) for portable findings and readability, and [`acorn-service`](acorn-service.md) for supplied-content application operations. Small native tools can use [`acorn-cmd`](acorn-cmd.md) and [`acorn-host`](acorn-host.md). Use [`acorn-lib`](acorn-lib.md) for native discovery, persistence, providers, documents, and artifact workflows.
+Use [`acorn-diff`](acorn-diff.md) for in-memory diffs, [`acorn-schema`](acorn-schema.md) for data models and validation, [`acorn-analysis`](acorn-analysis.md) for portable findings and readability, and [`acorn-service`](acorn-service.md) for supplied-content application operations. Small native tools can use [`acorn-cmd`](acorn-cmd.md) and [`acorn-host`](acorn-host.md), and new command-line apps can start from [`acorn-sdk`](acorn-sdk.md). Use [`acorn-lib`](acorn-lib.md) for native discovery, persistence, providers, documents, and artifact workflows.
 
 Use the [LEAF package](leaf.md) to give another web app the look and accessible behavior of the ACORN browser workspace.
 

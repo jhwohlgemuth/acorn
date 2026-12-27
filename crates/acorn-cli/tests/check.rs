@@ -656,6 +656,33 @@ fn test_check_validation_compatibility_snapshots() {
         .into_iter()
         .for_each(|(name, args)| insta::assert_snapshot!(name, normalized_process(&args)));
 }
+#[cfg(windows)]
+#[test]
+fn test_check_windows_drive_path_accepts_both_separators_and_file_uris() {
+    let path = fixture("data/valid_project/index.json").to_string_lossy().into_owned();
+    let run = |path: String| {
+        Command::cargo_bin("acorn")
+            .expect("ACORN binary")
+            .env("NO_COLOR", "1")
+            .env("ACORN_NO_LOCAL_DATABASE", "true")
+            .args(["--offline", "check", &path, "--skip", "prose"])
+            .output()
+            .expect("check output")
+    };
+    let forward = path.replace('\\', "/");
+    let expected = run(path.replace('/', "\\"));
+    assert!(expected.status.success(), "{}", String::from_utf8_lossy(&expected.stderr));
+    for source in [
+        forward.clone(),
+        format!("file:/{forward}"),
+        format!("file:///{forward}"),
+        format!("file://localhost/{forward}"),
+    ] {
+        let output = run(source.clone());
+        assert!(output.status.success(), "{source}: {}", String::from_utf8_lossy(&output.stderr));
+        assert_eq!(output.stdout, expected.stdout, "{source}");
+    }
+}
 #[ignore = "Broken for reasons unknown"]
 #[test]
 fn test_dcat_check_invalid_dataset() {

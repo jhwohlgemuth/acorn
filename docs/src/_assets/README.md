@@ -1,6 +1,8 @@
 # ACORN banner asset guide
 
-This directory is the source of truth for ACORN banner artwork. The web build copies selected files into `crates/acorn-web/assets/generated/`; generated copies are build output and must not be edited directly.
+This directory is the source of truth for ACORN banner artwork, except for `acorn.svg` and `leaf.svg`. Those two are copies of the images in `crates/acorn-sdk/assets/`, which reports, presentations and other apps use too. They stay here because banners load them by relative path. The web build copies selected files into `crates/acorn-web/assets/generated/`; generated copies are build output and must not be edited directly.
+
+To change the acorn or the leaf, edit it in `crates/acorn-sdk/assets/` and run `make brand-images`, which writes the copies. `make brand-images-check` fails when a copy differs, or when another file in the repository repeats one of the SDK's images.
 
 Read this guide before creating, tracing, or changing a banner. Banner work is complete only when the SVG structure remains composable, the rendered result matches its reference artwork at the native canvas size, and the focused web checks pass.
 
@@ -130,7 +132,7 @@ Keep the pivot at `(cx, cy)`. Scale width and height by the same factor unless a
 
 ## Editing an existing banner
 
-1. Edit the canonical file under `docs/src/_assets/`, never its generated copy.
+1. Edit the canonical file under `docs/src/_assets/`, never its generated copy. For `acorn.svg` and `leaf.svg`, edit the file in `crates/acorn-sdk/assets/` and run `make brand-images`.
 2. Record the existing canvas, element order, external `href` values, image rectangle, and rotation pivot before changing anything.
 3. Make the smallest geometry or placement change that satisfies the request. Do not retrace unaffected letters or reformat long path data.
 4. Preserve the complete `R` and use source order for overlaps.

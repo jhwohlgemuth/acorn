@@ -17,6 +17,7 @@ rust-version.workspace = true
 acorn-core = { workspace = true, features = ["alloc"] }
 acorn-macros = { workspace = true }
 acorn-schema = { workspace = true, features = ["alloc"] }
+acorn-sdk = { workspace = true, features = ["assets"] }
 data-encoding = { workspace = true }
 derive_more = { workspace = true }
 eserde = { workspace = true }

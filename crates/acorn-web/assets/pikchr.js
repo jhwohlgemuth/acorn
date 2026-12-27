@@ -1,4 +1,4 @@
-// Shows Pikchr diagrams in plan details, drawn by assets/diagram.js. Diagrams show as an <img> of the generated SVG, so
+// Shows Pikchr diagrams in plan details, drawn by acorn-export's assets/diagram.js. Diagrams show as an <img> of the generated SVG, so
 // diagram text never runs as markup in the page.
 function observePikchr() {
     const drawn = new WeakMap();

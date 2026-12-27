@@ -29,7 +29,7 @@ To check a local RAD file offline, read `acorn check --help`, run `acorn --offli
 - [CLI workflows](./references/cli.md): commands, source selection, exports.
 - [Browser and desktop](./references/browser.md): workspace operations, WebMCP tools, limits.
 - [Troubleshooting and installation](./references/troubleshooting.md)
-- [New CLI apps](./references/new-cli.md): design decisions, quality gates, [starter](./references/cli-starter.md).
+- [New CLI apps](./references/new-cli.md): `acorn-sdk`, design decisions, quality gates, [starter](./references/cli-starter.md).
 - [LEAF design system](./references/leaf.md): themes, tokens, recipes.
 
-Install the complete skill archive, not just `SKILL.md`, so these references are available.
+Install the complete skill, not just `SKILL.md`, so these references are available. `acorn skill` and the skill archive both include them.

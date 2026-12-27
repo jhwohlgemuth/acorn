@@ -140,14 +140,14 @@ pub struct Release {
     pub message: Option<String>,
 }
 impl From<&str> for Location {
+    /// Parse a raw URI or path string, reading a Windows drive path such as `C:/data` as a path instead of a URI with scheme `C`.
     fn from(value: &str) -> Self {
-        match UriRef::parse(value).ok().and_then(|uri| uri.scheme()) {
-            | Some(scheme) => Self::Detailed {
-                scheme: Scheme::from(scheme.as_str()),
-                uri: value.to_string(),
-                revision: None,
-            },
-            | None => Self::Simple(value.to_string()),
+        let path = Self::Simple(value.to_string());
+        let scheme = UriRef::parse(value).ok().and_then(|uri| uri.scheme()).filter(|_| !path.is_absolute());
+        let (uri, revision) = (value.to_string(), None);
+        match scheme.map(|scheme| Scheme::from(scheme.as_str())) {
+            | Some(scheme) => Self::Detailed { scheme, uri, revision },
+            | None => path,
         }
     }
 }

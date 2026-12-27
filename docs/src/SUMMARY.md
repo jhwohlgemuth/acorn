@@ -73,6 +73,7 @@
     - [Application service](./packages/acorn-service.md)
     - [Native commands](./packages/acorn-cmd.md)
     - [Native host adapters](./packages/acorn-host.md)
+    - [App and image SDK](./packages/acorn-sdk.md)
     - [Rust core library](./packages/acorn-lib.md)
     - [Protobuf and gRPC](./packages/grpc.md)
     - [WebAssembly development](./packages/acorn-web.md)

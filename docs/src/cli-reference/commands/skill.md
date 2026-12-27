@@ -9,13 +9,13 @@
 acorn skill
 ```
 
-The command writes the bundled `SKILL.md` into ACORN's platform cache directory, prints its path, and attempts to copy agent instructions to the clipboard. A clipboard warning does not remove the extracted file; use the printed path when clipboard access is unavailable, such as in a headless session.
+The command writes the bundled `SKILL.md` and the reference files that it links to into ACORN's platform cache directory, prints the path of `SKILL.md`, and attempts to copy agent instructions to the clipboard. A clipboard warning does not remove the extracted files; use the printed path when clipboard access is unavailable, such as in a headless session.
 
 ## What the skill enables
 
 The extracted skill gives compatible AI agents a current, task-oriented guide to ACORN's schemas, commands, dry-run conventions, artifact checks, and offline behavior. It directs agents to verify syntax against the installed CLI or generated command help instead of inventing fields and flags.
 
-The complete skill archive also helps an agent start a new Rust command-line app that follows ACORN's design decisions and quality checks, and scaffold web apps and add pages to them with LEAF (Layouts and Elements for Accessible Frontends), the design system of the ACORN browser workspace. These guides are separate reference files, so they need the archive described below, not only the `SKILL.md` that `acorn skill` extracts.
+The skill also helps an agent start a new Rust command-line app that follows ACORN's design decisions and quality checks. The app takes its help style, shared options, logging and exit codes from the `acorn-sdk` crate. The skill can also scaffold web apps and add pages to them with LEAF (Layouts and Elements for Accessible Frontends), the design system of the ACORN browser workspace. These guides are separate reference files, so keep them beside `SKILL.md` when you copy the skill somewhere else.
 
 `acorn skill` does not launch an agent, invoke a model, or grant access to files and services. It produces instructions that a user can load into a compatible agent under that agent's existing permissions.
 

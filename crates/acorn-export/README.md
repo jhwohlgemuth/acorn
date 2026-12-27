@@ -42,4 +42,4 @@ The first round is kept as the one to compare with; **Use now as before**, or `m
 
 ## Reports and features
 
-Everything left out of a deck is listed in `Deck::report`. The `embed` feature adds `Runtime::embedded`, which carries the vendored RevealJS files; without it the host supplies them.
+Everything left out of a deck is listed in `Deck::report`. The `embed` feature adds `Runtime::embedded`, which carries the vendored RevealJS files, and `deck::diagram::DRAWING_SCRIPTS` and `PIKCHR_MODULE`, which draw Mermaid and Pikchr diagrams in a browser page. Without it the host supplies them.

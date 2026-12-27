@@ -34,6 +34,7 @@ acorn-export = { workspace = true, features = ["embed", "std"] }
 acorn-host = { workspace = true, features = ["command", "fs", "netrc", "terminal", "transfer"] }
 acorn-lib = { workspace = true, features = ["acp", "agentic", "analysis", "diagnostics", "exec", "mcp-client", "needle", "netrc", "powerpoint", "scrape", "swhid-compute"] }
 acorn-schema = { workspace = true, features = ["std"] }
+acorn-sdk = { workspace = true, features = ["args", "terminal"] }
 acorn-server = { workspace = true }
 acorn-service = { workspace = true, features = ["std"] }
 acorn-tui = { workspace = true, optional = true }
@@ -98,7 +99,7 @@ default = ["pdf", "tui"]
 auth = ["acorn-lib/auth", "acorn-host/auth"]
 chart = ["acorn-lib/chart"]
 duckdb = ["acorn-lib/duckdb"]
-pdf = ["dep:lopdf", "acorn-lib/pdf", "dep:chromiumoxide", "dep:percy-dom", "dep:fast_qr", "chart"]
+pdf = ["dep:lopdf", "acorn-sdk/assets", "acorn-lib/pdf", "dep:chromiumoxide", "dep:percy-dom", "dep:fast_qr", "chart"]
 slm = ["acorn-lib/slm"]
 tui = ["dep:acorn-tui"]
 exec = ["acorn-lib/exec", "dep:rhai"]

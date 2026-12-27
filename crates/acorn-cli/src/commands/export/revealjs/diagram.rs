@@ -4,6 +4,7 @@ use std::path::PathBuf;
 #[cfg(feature = "pdf")]
 use {
     acorn::io::export::pdf::{initialize_page, PdfSession},
+    acorn_export::deck::diagram::{DRAWING_SCRIPTS, PIKCHR_MODULE},
     chromiumoxide::cdp::js_protocol::runtime::EvaluateParams,
     core::time::Duration,
     data_encoding::BASE64,
@@ -25,7 +26,7 @@ pub(super) struct Drawer {
     #[cfg(feature = "pdf")]
     session: Option<Result<PdfSession, String>>,
 }
-/// What `assets/diagram.js` returns.
+/// What the drawing step in [`DRAWING_SCRIPTS`] returns.
 #[cfg(feature = "pdf")]
 #[derive(Deserialize)]
 struct Outcome {
@@ -77,16 +78,11 @@ impl Drawer {
         let session = initialize_page(self.offline, self.chrome_path.as_deref()).await;
         match session {
             | Ok(session) => {
-                let wasm = BASE64.encode(include_bytes!("../../../../assets/vendor/pikchr/pikchr.wasm"));
+                let wasm = BASE64.encode(PIKCHR_MODULE);
                 let ready = format!(
                     "window.acornDraw = diagramRenderer({{ pikchr: Uint8Array.from(atob(\"{wasm}\"), (letter) => letter.charCodeAt(0)).buffer }}); true"
                 );
-                let scripts = [
-                    include_str!("../../../../assets/vendor/mermaid/mermaid.min.js").to_string(),
-                    include_str!("../../../../assets/vendor/pikchr/pikchr.js").to_string(),
-                    include_str!("../../../../assets/diagram.js").to_string(),
-                    ready,
-                ];
+                let scripts = DRAWING_SCRIPTS.into_iter().chain([ready.as_str()]);
                 let mut result = session.page().set_content(PAGE).await.map(|_| ()).map_err(|why| why.to_string());
                 for script in scripts {
                     if result.is_ok() {
