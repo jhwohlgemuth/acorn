@@ -275,10 +275,14 @@ pub fn file_checksum(path: impl AsRef<Path>, algorithm: Option<&'static Algorith
         })
 }
 /// Convert a file URI to a local path, leaving ordinary paths unchanged.
+///
+/// A drive letter after a single slash, as in `file:/C:/data`, reads the same as `file:///C:/data`.
 pub fn file_uri_to_path(value: impl AsRef<Path>) -> Result<PathBuf, FsError> {
     let path = value.as_ref();
     let value = path.to_string_lossy();
-    match (value.starts_with("file:"), value.starts_with("file://")) {
+    let rooted = value.strip_prefix("file:/").map(str::as_bytes);
+    let has_drive = matches!(rooted, Some([drive, b':', b'/', ..]) if drive.is_ascii_alphabetic());
+    match (value.starts_with("file:"), value.starts_with("file://") || has_drive) {
         | (false, _) => Ok(path.to_path_buf()),
         | (true, false) => Ok(PathBuf::from(value.trim_start_matches("file:"))),
         | (true, true) => {

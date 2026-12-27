@@ -95,10 +95,10 @@ Before the release: 0.9.0 is already on crates.io, so run `make release-version`
 | Browser WASM, three builds in one folder | **Over the limit by about half a kilobyte.** `main` 14,954,165 bytes; merged 14,955,717 (+1,552); with SDK-11 14,955,758 (+41). The limit is 1 KB. The increase is the code that recolors and labels a drawing. Sizes from different folders differ by over 11 KB, so compare only builds from one folder |
 | Diagram and math libraries served by the browser, before and after SDK-11 | Identical bytes |
 | Plan with a Mermaid and a Pikchr diagram, exported by `acorn` after SDK-11 | Both drawn. No export was made just before; the renderers and the drawing code have the same bytes as before |
-| Web build and browser tests from `AGENTS.md`, `make web-test-engines`, `make web-lint`, `make design-check` | Passed on the final code |
+| Web build and browser tests from `AGENTS.md`, `make web-test-engines`, `make web-lint`, `make design-check` | Passed on `ea970d63`, before the Windows path fix in `acorn-core` and `acorn-host` |
 | `docs/src/_assets/acorn.svg` and `leaf.svg`, and the LEAF package | Unchanged, so the banners were not viewed again |
 | Workspace Clippy with all features, `make check-wasm`, `make cli-starter-check`, image and release list checks, `cargo shear`, `make rubric-check` | Passed on the final code |
-| Workspace tests, final code | 4,640 run, 44 skipped. 4,638 passed; two reached the 120-second limit while a release build was running, and passed when repeated alone |
+| Workspace tests, with the Windows path fix added on 2026-12-27 | 4,643 passed, 44 skipped |
 | Twelve deliberate faults in `acorn-sdk` | Four were missed at first; the tests were strengthened and now catch all twelve |
 | Starter extracted from the published guide to an empty folder | Format, Clippy and tests passed |
 
