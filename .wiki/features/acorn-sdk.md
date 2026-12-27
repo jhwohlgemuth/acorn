@@ -27,9 +27,9 @@ Checked on 2026-12-26 on `feat/acorn-sdk`, and the documentation on 2026-12-27.
 - **ACORN uses the crate.** `acorn-export` and `acorn-cli` have no logo files. `acorn` takes its help style and pipe helpers from the SDK. Its `main.rs` still has its own logging and exit handling.
 - **The starter is compiled.** `tests/cli-starter` is the source of the skill's starter guide. `make cli-starter-check` and the CI job `test-cli-starter` check both.
 - **`acorn skill` writes the whole skill,** including every file that `SKILL.md` links to.
-- **The crate is documented.** The book has [App and image SDK](../../docs/src/packages/acorn-sdk.md), linked from the package pages and the root `README.md`. A note on the page says that the crate is not on crates.io yet.
-- **The release list includes the crate.** `scripts/publish-crates.sh` publishes `acorn-sdk` after `acorn-host` and before `acorn-export`, which needs it. CI runs that script for every version tag, so the first release that contains this work publishes the logos. The owner has not approved that (2026-12-27): do not tag a release with this work in it until SDK-09's approval is given.
-- **Diagram and math libraries still have copies.** `acorn-cli` and `acorn-web` each hold `diagram.js`, Mermaid (2.7 MB) and Pikchr (122 KB), and a test in `acorn-cli` fails when they differ. The KaTeX script (273 KB) is in both `acorn-export` and `acorn-web`, under two names, and no check compares them.
+- **The crate is documented.** The book has [App and image SDK](../../docs/src/packages/acorn-sdk.md), linked from the package pages and the root `README.md`.
+- **The release list includes the crate.** `scripts/publish-crates.sh` publishes `acorn-sdk` after `acorn-host` and before `acorn-export`, which needs it. CI runs that script for every version tag, so the first release that contains this work publishes the logos. The owner will test the branch and tag that release (2026-12-27).
+- **Diagram and math libraries have one crate copy.** `acorn-export` holds `diagram.js`, Mermaid, Pikchr and the KaTeX script. `acorn-cli` reads them through its `embed` feature, and `crates/acorn-web/build.rs` copies them for the browser. A test ties the renderer names that saved drawings are hashed with to the files, and the release package check finds each diagram renderer and compares the ones the bundler does not minify with their sources.
 
 # Decisions
 
@@ -45,7 +45,7 @@ Checked on 2026-12-26 on `feat/acorn-sdk`, and the documentation on 2026-12-27.
 10. **Logos carry terms.** `NOTICE.md` and the `assets` docs say that the MIT license covers the code, not the use of the ORNL and DOE logos.
 11. **The starter has one source.** A small app in the repository is compiled and tested in CI, and `cli-starter.md` is generated from it. A check fails when they differ.
 12. **No generator command.** The skill and starter already cover creation. `acorn create cli` would be a separate proposal if people ask for it.
-13. **`acorn-export` owns the diagram and math libraries** (owner, 2026-12-26), not the SDK. It already holds the presentation libraries, `acorn-cli` depends on it, and `stage-assets.py` already copies its files for the browser. In the SDK, every app that wants a logo would download about 3 MB of JavaScript. The docs keep `docs/mermaid.min.js`, which `mdbook-mermaid` installs.
+13. **`acorn-export` owns the diagram and math libraries** (owner, 2026-12-26), not the SDK. It already holds the presentation libraries, `acorn-cli` depends on it, and the browser build already takes files from it. In the SDK, every app that wants a logo would download about 3 MB of JavaScript. The docs keep `docs/mermaid.min.js`, which `mdbook-mermaid` installs.
 14. **An asset joins the SDK only when it is shared, small and free to redistribute.** Shared means that two or more crates, or apps built on ACORN, need it.
 
 # Acceptance criteria
@@ -69,17 +69,7 @@ Checked on 2026-12-26 on `feat/acorn-sdk`, and the documentation on 2026-12-27.
 | The crate and skill versions drift | They are released together; the starter check reads the workspace version |
 | A recolored SVG differs from the original | Compare each result with today's file by rendering both, not only by text |
 | Moving the source breaks banner links | Docs keep the same file names; the banner acceptance tests run unchanged |
-| Work collides with the dashboard plan running at the same time | Each plan has its own files; see [Parallel run](#parallel-run) |
 | Startup changes collide with CLI-09 and CLI-10 | This plan leaves `main.rs` alone; the CLI adopts the logging code after that plan extracts startup |
-| Moving `diagram.js` out of `acorn-web` drops it from linting | SDK-11 adds its new path to the lint and format targets |
-| The release bundler rewrites or renames a staged library | SDK-11 runs the web build and browser tests, and compares the served files with their sources |
-
-# Parallel run
-
-This plan and the dashboard plan are carried out at the same time by two agents, each on its own machine. Follow the [shared rules](../parallel-execution.md#sdk-and-dashboard-parallel-run) for setup, file ownership and handoffs.
-
-- Work on `feat/acorn-sdk`. In the browser workspace, this branch changes only `assets/NOTICE.md` and `src/util/constants/skills.rs`.
-- The dashboard is expected to land on `main` first. SDK-10 then merges `main` into this branch and checks the combined code before SDK-09 publishes.
 
 # Related plans
 
@@ -89,7 +79,9 @@ This plan and the dashboard plan are carried out at the same time by two agents,
 
 # Handoff
 
-SDK-01 to SDK-08 were carried out on 2026-12-26 on `feat/acorn-sdk`, from baseline `d34183123cddda0d7e0581cf345e8388afe5f2b3`. The documentation of SDK-09 followed on 2026-12-27. The work is committed on that branch and not pushed. The owner chose to wait for the dashboard work instead of landing this branch first (2026-12-27).
+SDK-01 to SDK-08 were carried out on 2026-12-26 on `feat/acorn-sdk`, from baseline `d34183123cddda0d7e0581cf345e8388afe5f2b3` (commit `d9e80f7a`). On 2026-12-27, SDK-10 merged `main` at `10df05ad` as `409b0d67` without a conflict: the two sides had changed no file in common. SDK-11 followed as `ea970d63`. The branch is not pushed.
+
+Before the release: 0.9.0 is already on crates.io, so run `make release-version` with a new version first. The tag then publishes `acorn-sdk` and `acorn-export` for the first time.
 
 ## Results
 
@@ -100,11 +92,13 @@ SDK-01 to SDK-08 were carried out on 2026-12-26 on `feat/acorn-sdk`, from baseli
 | Updates report, 300 dpi | Differs only at the edges of the footer logo; no difference seen at 900 dpi |
 | 68 decks, before and after | The 17 ORNL decks are 868 bytes smaller; the first slides of each, up to four, have identical pixels. The rest keep their size |
 | `deck-smoke.mjs` in Chromium, Firefox and WebKit | Passed |
-| Browser WASM | **Over the limit.** 14,795,418 bytes, 1,333 more than the build made earlier that day (14,794,085), and the limit is 1 KB. It is not certain which code that earlier build came from. SDK-10 measures again |
-| Web build and browser tests from `AGENTS.md`, `make design-check`, banner tests | Passed. One line of deck code changed afterwards; the rebuilt app passed `presentation-smoke.mjs`, and the other browser tests were not repeated |
+| Browser WASM, three builds in one folder | **Over the limit by about half a kilobyte.** `main` 14,954,165 bytes; merged 14,955,717 (+1,552); with SDK-11 14,955,758 (+41). The limit is 1 KB. The increase is the code that recolors and labels a drawing. Sizes from different folders differ by over 11 KB, so compare only builds from one folder |
+| Diagram and math libraries served by the browser, before and after SDK-11 | Identical bytes |
+| Plan with a Mermaid and a Pikchr diagram, exported by `acorn` after SDK-11 | Both drawn. No export was made just before; the renderers and the drawing code have the same bytes as before |
+| Web build and browser tests from `AGENTS.md`, `make web-test-engines`, `make web-lint`, `make design-check` | Passed on the final code |
 | `docs/src/_assets/acorn.svg` and `leaf.svg`, and the LEAF package | Unchanged, so the banners were not viewed again |
-| Workspace Clippy with all features, `make check-wasm`, `cargo shear`, release list | Passed |
-| Workspace tests | 4,592 passed, 44 skipped. One `acorn-sdk` test changed afterwards, and its 18 tests passed again |
+| Workspace Clippy with all features, `make check-wasm`, `make cli-starter-check`, image and release list checks, `cargo shear`, `make rubric-check` | Passed on the final code |
+| Workspace tests, final code | 4,640 run, 44 skipped. 4,638 passed; two reached the 120-second limit while a release build was running, and passed when repeated alone |
 | Twelve deliberate faults in `acorn-sdk` | Four were missed at first; the tests were strengthened and now catch all twelve |
 | Starter extracted from the published guide to an empty folder | Format, Clippy and tests passed |
 
@@ -134,35 +128,13 @@ It also reported that the guide does not say what to do when `acorn-sdk` is not 
 
 # Execution phases
 
-## SDK-10 — Merge the landed dashboard work into the SDK branch
-
-- Status: blocked
-- Budget: 5 active hours maximum
-- Prerequisites: the dashboard work has landed on `main`
-- Exact write set: the merge commit on `feat/acorn-sdk`, `.wiki/features/acorn-sdk.md`, `.wiki/features/index.md`, `.wiki/index.md`, `.wiki/parallel-execution.md`, `.wiki/plan-network.md`, `.wiki/progress.md`
-- Primary integration lock: Workspace graph
-- Outcome: The SDK branch holds both plans' work, builds, and passes the checks of both.
-- Focused validation: the [merge steps](../parallel-execution.md#merge-steps); `make lint`, `make test`, `make check-wasm`, `make design-check`, the duplicate image and starter checks, `bash scripts/publish-crates.sh --check`, and the web build and browser tests in `AGENTS.md`
-- Handoff: Record both commits, any conflict and its cause, and the WASM size before and after the merge. SDK-09 then waits only for owner approval, and SDK-11 becomes ready.
-
 ## SDK-09 — Publish the first release
 
 - Status: blocked
 - Budget: 5 active hours maximum
-- Prerequisites: SDK-10, owner approval to publish the crate and logos on crates.io (asked on 2026-12-27; not given yet)
-- Exact write set: the version bump and `CHANGELOG.md` from the release targets in the `Makefile`, `docs/src/packages/acorn-sdk.md`, the version tag, and the crates.io release that CI makes from it
+- Prerequisites: the branch is on `main`, and the owner has tested it and tags the release. The tag publishes the crate and the logos
+- Exact write set: the version bump from `make release-version`, `CHANGELOG.md`, the version tag, and the crates.io release that CI makes from it
 - Primary integration lock: release publication
-- Outcome: `acorn-sdk` is on crates.io with the other ACORN crates, and its documentation page no longer says that it is unpublished.
+- Outcome: `acorn-sdk` is on crates.io with the other ACORN crates, and an app outside this repository builds against it.
 - Focused validation: `make book`; docs.rs renders every feature; an app in an empty folder builds the starter against the published version
-- Handoff: Record the version. Retire this plan if SDK-11 is also done.
-
-## SDK-11 — Keep one copy of the diagram and math libraries
-
-- Status: blocked
-- Budget: 5 active hours maximum
-- Prerequisites: SDK-10. It does not wait for SDK-09
-- Exact write set: `crates/acorn-export/assets/diagram.js`, `crates/acorn-export/assets/vendor/{mermaid,pikchr}/`, `crates/acorn-export/assets/vendor/NOTICE.md`, `crates/acorn-export/src/deck/reveal/{mod,tests}.rs`; `crates/acorn-cli/src/commands/export/revealjs/{diagram,tests}.rs`; `crates/acorn-web/src/main.rs`, `crates/acorn-web/scripts/{stage-assets.py,check-package.mjs,mermaid-smoke.mjs,complexity-math.test.mjs}`, `crates/acorn-web/assets/{diagram.test.mjs,NOTICE.md}`, `crates/acorn-web/README.md`; `Makefile`, `ARCHITECTURE.md`. Delete `crates/acorn-cli/assets/{diagram.js,vendor/}`, `crates/acorn-web/assets/diagram.js` and `crates/acorn-web/assets/vendor/{mermaid/,mermaid.LICENSE,pikchr/,katex.min.js}`
-- Primary integration lock: browser dashboard
-- Outcome: `acorn-export` holds the only crate copy of `diagram.js`, Mermaid, Pikchr and the KaTeX script; the CLI reads them from it and the browser build stages them.
-- Focused validation: `cargo nextest run -p acorn-export -p acorn-cli deck revealjs`; `make check-wasm`; `make web-lint`; the web build and browser tests in `AGENTS.md`; `mermaid-smoke.mjs`; a presentation with a Mermaid and a Pikchr diagram, exported before and after, with identical drawings; the browser WASM and the `acorn` binary do not grow by more than 1 KB
-- Handoff: Record the sizes before and after, and whether the staged files kept their hashes. Retire this plan if SDK-09 is also done.
+- Handoff: Record the version. Retire this plan.

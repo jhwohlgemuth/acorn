@@ -46,68 +46,14 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 | map resource budget | `crates/acorn-web/scripts/map-budget-smoke.mjs` and the browser README budget section | Accepted 2026-12-21 in Chromium, Firefox and WebKit, with drone sites and overlays on 2026-12-22 (hardware-GPU reference); serialize later map measurements with BWP. |
 | Documentation generation | `CommandLineHelp.md`, book indexes | Regenerate once after the implementation batch. |
 
-## SDK and dashboard parallel run
-
-The owner planned to have two agents carry out [SDK](features/acorn-sdk.md) and the dashboard plan (DTL) at the same time on separate machines. The dashboard work is complete on `feat/dashboard-tiles`, from baseline `d3418312`, and waits to land on `main`. The SDK branch then merges `main` and lands second (2026-12-26). The plans' write sets were compared on 2026-12-26. They share only five wiki pages, which each branch updates when its turn to land comes.
-
-### Start from one commit
-
-Both branches start from the same commit, and that commit must contain the work that was uncommitted on 2026-12-26: 132 changed or deleted files and 28 new paths, mostly the assistant service. Each machine gets only what is committed and pushed. Without that commit, both agents would miss changes to `Cargo.toml`, `Cargo.lock`, the `Makefile`, `app.css` and these plans, and both would conflict with it later. Committing it, and pushing it to a remote that both machines can reach, is the owner's decision. After fetching it, each machine creates its own branch:
-
-```sh
-git switch -c feat/acorn-sdk <baseline>         # SDK machine
-git switch -c feat/dashboard-tiles <baseline>   # dashboard machine
-```
-
-Each agent records the baseline commit in its first handoff. Until the first branch lands, neither branch takes changes from `main` or from the other. If `main` must be brought in sooner, both branches merge the same commit.
-
-### Who owns what
-
-| Area | SDK branch | Dashboard branch |
-| --- | --- | --- |
-| Cargo manifests, `Cargo.lock`, `Makefile`, `.gitlab-ci.yml`, `scripts/`, `AGENTS.md`, `ARCHITECTURE.md` | Owns | Does not edit |
-| `crates/acorn-sdk/`, `crates/acorn-cli/`, `crates/acorn-export/`, `docs/`, `tests/` | Owns | Does not edit |
-| `crates/acorn-web/` | Only `assets/NOTICE.md` and `src/util/constants/skills.rs` | Owns the rest |
-| `crates/acorn-web/design-system/`, including generated files | Does not edit | Owns |
-| `crates/acorn-desktop/` | Does not edit | Owns `tauri.conf.json`, `src/commands/tests.rs` and `acceptance/capability-matrix.md` |
-| Its own plan file | Edits | Edits |
-| `.wiki/index.md`, `.wiki/features/index.md`, `.wiki/plan-network.md`, `.wiki/progress.md` and this guide | Edits only in SDK-10 and after | Edited on 2026-12-26, just before landing |
-
-- Each phase's exact write set still applies; this table only settles which branch a file belongs to. An agent that needs a file from the other side stops and asks the owner.
-- For this run, keep handoffs in a `# Handoff` section of the plan itself, above `# Execution phases`, instead of in `.wiki/progress.md`. Status changes and pruning also stay in the plan until its branch updates the shared pages.
-- Neither plan links to the other or names the other's phases as prerequisites, so the first one can be retired without breaking the second.
-- Do not commit formatter changes outside the phase's write set.
-- While both branches are open, do not start other phases that hold the Workspace graph, CI/build, CLI contract, Export dispatch, Skill bundle or browser dashboard lock, or that edit `app.css`, `workspace.rs` or `pages-smoke.mjs`. BWP-05, MUD-01 and MTH product phases are examples.
-
-### Two machines
-
-Each agent works on its own machine (owner, 2026-12-26), so ports, build folders and test load are not shared. Both can run `make web-dev`, Storybook and the full test suites whenever they need to.
-
-- **Tools:** Each machine needs the full set: Rust with the WASM target, Node.js, Python and the Playwright browsers. The SDK agent needs them too, because SDK-02 and SDK-03 run browser checks. `make web-doctor` reports what is missing, and `make web-setup` installs the Dioxus version that ACORN pins.
-- **Sharing work:** The machines exchange work only through commits on a remote. Agents do not push unless the owner allows it, so the owner pushes the baseline and lands each branch.
-
-### Merge steps
-
-The first branch needs no merge phase. It finishes its own acceptance, updates the shared wiki pages for its own plan, and lands on `main`. The second branch then follows these steps. SDK-10 owns them while the dashboard is expected to land first.
-
-1. Commit all work on the second branch, then run `git fetch`. Check that each branch changed only its own files: `git diff --name-only <baseline> <branch>`.
-2. On the second branch, run `git merge --no-ff <remote>/main`. If `main` received nothing else, no conflict is expected. A conflict between the two plans means that one edited a file it does not own, so find out why before resolving it.
-3. Run `make design-check`. If generated design files are out of date, rebuild them with `node crates/acorn-web/design-system/build.mjs`; never merge them by hand.
-4. Run the checks listed in SDK-10 on the merged code. Passing on each branch does not show that the two work together: the browser includes `acorn-export`, which SDK-02 changes.
-5. Update the shared wiki pages for the second plan, move lasting handoff notes to their usual places, and run the wiki validator.
-6. Land the second branch. Delete this section once both plans are retired.
-
-If the SDK lands first instead, the dashboard branch follows these steps before it lands, and SDK-10 is removed. Make SDK-09 depend only on SDK-03, SDK-06, SDK-08 and owner approval. The file ownership rules stay the same.
-
 ## Ready phase inventory
 
-SDK has first priority, so SDK-01 claims the Workspace graph lock before MUD-01, under the [parallel run rules](#sdk-and-dashboard-parallel-run). DCK is second; DCK-18 holds the OCI artifact contract and can run beside it. RDO is third. The [offline experiment](features/rads-ontology-reasoning.md#offline-discovery-evaluation) adds no runtime or CI dependency. Its reference suite runs in GitLab CI. ORN-02 has landed the shared types that RDO-03 and RDO-06 consume. Coordinate secondary shared files and check each plan's prerequisites, exact files and focused validation. Eligibility grants no assignment or permission for external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
+SDK has first priority; its last phase, SDK-09, waits for the owner's release tag and holds no code lock. DCK is second; DCK-18 holds the OCI artifact contract and can run beside it. RDO is third. The [offline experiment](features/rads-ontology-reasoning.md#offline-discovery-evaluation) adds no runtime or CI dependency. Its reference suite runs in GitLab CI. ORN-02 has landed the shared types that RDO-03 and RDO-06 consume. Coordinate secondary shared files and check each plan's prerequisites, exact files and focused validation. Eligibility grants no assignment or permission for external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
 
 The December 14 inventory had 45 ready phases and no active implementation locks. MUD-01 must serialize dependency/lockfile writes with PR 5 (AUD).
 
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
-| SDK-01 | [Create an SDK with one copy of each ACORN image](features/acorn-sdk.md) | Workspace graph |
 | DCK-18 | [Create RevealJS presentations from projects, plans and Epics](features/revealjs-presentations.md) | OCI artifact contract |
 | BWP-05 | [Browser workspace runtime performance](refactors/browser-performance.md) | CI/build |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |
@@ -169,6 +115,7 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 
 | Plan | Next recorded phase | Primary lock |
 | --- | --- | --- |
+| [Create an SDK with one copy of each ACORN image](features/acorn-sdk.md) | SDK-09 (blocked) | release publication |
 | [Browser Workspace](features/acorn-browser-workspace/index.md) | Coordination only | Child phases own locks |
 | [Accept the Tauri shell, native effects and host foundations](features/acorn-browser-workspace/desktop-shell/index.md) | DSH-01 (planned) | workspace manifest and Tauri application shell |
 | [Accept desktop local checks, edits, exports and report publication](features/acorn-browser-workspace/local-workflows/index.md) | DLW-01 (planned) | reviewed local write contract |
