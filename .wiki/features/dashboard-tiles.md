@@ -210,44 +210,33 @@ All phases use one lock, so they run one at a time. DTL-01 to DTL-14 and DTL-17 
 
 After any change under `crates/acorn-web/`, run the build and Pages test steps named in `AGENTS.md`. "Pages smoke" below means those steps.
 
-## DTL-07 — Drag and resize packed tiles with mouse or touch
+## DTL-15 — Add a tile picker
 
 - Status: ready
 - Budget: 5 active hours maximum
 - Prerequisites: none
-- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`
+- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`, `crates/acorn-web/README.md`
 - Primary integration lock: browser dashboard
-- Outcome: In the packed arrangement, pointer events move and resize tiles, and the grid itself previews each new order or size before release.
-- Focused validation: Unit tests for the new order and nearest allowed size; smoke tests with mouse and emulated touch, including cancel, scrolling near an edge and page scrolling outside a handle; `make design-check`
-- Handoff: Record engines tested; DTL-17 is next.
+- Outcome: **Add tile** lists every catalog tile by purpose, notes sources with no data, and replaces **Restore hidden tiles**.
+- Focused validation: Unit tests for adding, removing and restoring defaults without duplicates, and for adding to the first space that fits in a freely placed layout; Pages smoke by mouse and keyboard; `make design-check`
+- Handoff: Record the final catalog in the README.
 
-## DTL-17 — Drag and resize freely placed tiles
+## DTL-20 — Open the dashboard window in ACORN Desktop
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: DTL-07
-- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`, `crates/acorn-web/README.md`
-- Primary integration lock: browser dashboard
-- Outcome: **Place freely** starts from the positions the grid already shows, and pointer events then move and resize tiles in single-column steps, with a preview of whether the tile fits.
-- Focused validation: Unit tests for occupied, out-of-range and exact-fit drops; smoke tests with mouse and emulated touch that leave a gap, refuse an overlap, reload, and visit a narrower width; `make design-check`
-- Handoff: Record the free placement rules in the README; DTL-08 is next.
-
-## DTL-08 — Edit by keyboard with announcements and calm motion
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: DTL-17
-- Exact write set: `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/CHANGELOG.md`, `crates/acorn-web/README.md`
-- Primary integration lock: browser dashboard
-- Outcome: In both arrangements, the handle can be picked up, moved, resized, dropped or canceled by keyboard, each result is announced, and view transitions animate tiles unless reduced motion is set.
-- Focused validation: Keyboard-only smoke for every action, focus and announcement in both arrangements, including a refused drop; checks with reduced motion and without view transition support; `make design-check`
-- Handoff: Record the key list in the README; name any screen reader review not performed.
+- Prerequisites: none
+- Exact write set: `crates/acorn-desktop/tauri.conf.json`, `crates/acorn-desktop/src/commands/tests.rs`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `crates/acorn-web/README.md`
+- Primary integration lock: Desktop window allowlist
+- Outcome: The dashboard link opens one read-and-arrange window of the app itself, with no native commands, and closing the main window closes it.
+- Focused validation: Extend the allowlist test for `/dashboard` with and without a source, look-alike hosts and other routes; confirm the capability still names only `main`; one observed Desktop session
+- Handoff: Record the observed host and the allowed addresses in the capability matrix.
 
 ## DTL-16 — Accept the finished dashboard
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: DTL-08
+- Prerequisites: DTL-15
 - Exact write set: `crates/acorn-web/scripts/cross-engine-smoke.mjs`, `crates/acorn-web/README.md`, `.wiki/features/dashboard-tiles.md`, `.wiki/features/index.md`, `.wiki/index.md`, `.wiki/parallel-execution.md`, `.wiki/plan-network.md`, `.wiki/progress.md`
 - Primary integration lock: browser dashboard
 - Outcome: Every acceptance criterion has recorded evidence from Chromium, Firefox and WebKit at both `/` and `/acorn/`.
