@@ -333,23 +333,23 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
             tile_layout.set(saved.as_deref().and_then(TileLayout::from_saved).unwrap_or_default());
         }
     });
-    let snapshot = content();
-    let activities = snapshot.activities();
-    let counted = match source {
-        | DataSource::Bookmarks => {
-            let unvalidated = snapshot.unvalidated_activities();
-            let loaded = activities.iter().map(|(file, _)| file.path.as_str()).collect();
-            let unvalidated = unvalidated.iter().map(|(file, _)| file.path.as_str()).collect();
-            Counted::bookmarks(&bookmarks.read(), &loaded, &unvalidated)
+    // Kept while people rearrange tiles, which previews a layout at every step without changing what is counted.
+    let counted_memo = use_memo(use_reactive!(|(paths, source)| {
+        let snapshot = content.read();
+        let activities = snapshot.activities();
+        match source {
+            | DataSource::Bookmarks => {
+                let unvalidated = snapshot.unvalidated_activities();
+                let loaded = activities.iter().map(|(file, _)| file.path.as_str()).collect();
+                let unvalidated = unvalidated.iter().map(|(file, _)| file.path.as_str()).collect();
+                Counted::bookmarks(&bookmarks.read(), &loaded, &unvalidated)
+            }
+            | DataSource::Portfolio => Counted::portfolio(&paths, activities.len()),
         }
-        | DataSource::Portfolio => Counted::portfolio(&paths, activities.len()),
-    };
-    let validated = activities
-        .into_iter()
-        .filter(|(file, _)| counted.paths.contains(&file.path))
-        .collect::<Vec<_>>();
+    }));
+    let counted = counted_memo.read();
     let summary = counted.summary();
-    let empty = validated.is_empty();
+    let empty = counted.paths.is_empty();
     let customized = tile_layout() != TileLayout::default();
     let layout = preview().unwrap_or(tile_layout());
     let editing = edit_tiles() && !empty;
@@ -426,7 +426,7 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
                     }
                 },
                 for (position, tile) in tiles.into_iter().enumerate() {
-                    TileFrame { key: "{tile.id.as_ref()}", arrangement, first: position == 0, last: position + 1 == tile_count, tile, style: layout.style(&tile), content: Content::of(tile.id, &validated) }
+                    TileFrame { key: "{tile.id.as_ref()}", arrangement, first: position == 0, last: position + 1 == tile_count, tile, style: layout.style(&tile), counted: counted_memo }
                 }
                 if arranging && tile_count > 0 {
                     for cell in layout.empty_cells() {
@@ -441,7 +441,7 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
                 p { id: "dashboard-keys", class: "dashboard-spoken", "Press Enter to pick up the tile and move it with the arrow keys." }
                 p { class: "dashboard-spoken dashboard-steps", role: "status", "{said}" }
                 if adding() {
-                    TileCatalog { arrangement, empty: TileId::iter().filter(|id| Content::of(*id, &validated).is_empty()).collect::<Vec<_>>() }
+                    TileCatalog { arrangement, counted: counted_memo }
                 }
             }
             {children}
@@ -450,7 +450,14 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
 }
 /// Every tile by purpose, each with a button that adds it to the dashboard or removes it.
 #[component]
-fn TileCatalog(arrangement: Arrangement, empty: Vec<TileId>) -> Element {
+fn TileCatalog(arrangement: Arrangement, counted: Memo<Counted>) -> Element {
+    let content = use_context::<WorkspaceContent>().0;
+    let empty_memo = use_memo(move || {
+        let (snapshot, counted) = (content.read(), counted.read());
+        let records = counted.records(&snapshot);
+        TileId::iter().filter(|id| Content::of(*id, &records).is_empty()).collect::<Vec<_>>()
+    });
+    let empty = empty_memo.read();
     let Arrangement { mut adding, layout, .. } = arrangement;
     let mut result = use_signal(String::new);
     let close = use_callback(move |()| {
@@ -551,9 +558,15 @@ fn TileControls(arrangement: Arrangement, tile: Tile, first: bool, last: bool) -
 }
 /// One tile: its title, its content, and while editing the controls that move, resize and remove it.
 #[component]
-fn TileFrame(arrangement: Arrangement, tile: Tile, style: String, first: bool, last: bool, content: Content) -> Element {
+fn TileFrame(arrangement: Arrangement, tile: Tile, style: String, first: bool, last: bool, counted: Memo<Counted>) -> Element {
+    let workspace = use_context::<WorkspaceContent>().0;
     let Arrangement { dragged, editing, .. } = arrangement;
     let id = tile.id;
+    let content_memo = use_memo(move || {
+        let (snapshot, counted) = (workspace.read(), counted.read());
+        Content::of(id, &counted.records(&snapshot))
+    });
+    let content = content_memo();
     let name = id.as_ref();
     let most_updates = if tile.size.rows > 4 { 8 } else { 4 };
     let detail = match &content {

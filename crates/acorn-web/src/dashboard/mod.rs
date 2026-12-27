@@ -1,5 +1,6 @@
 //! Portfolio dashboard: which tiles it shows, how large each one is and where it sits.
 use crate::planning::bookmarks::ActivityBookmarks;
+use acorn_web::session::{SuppliedFile, Workspace};
 use alloc::collections::BTreeSet;
 use core::cmp::Reverse;
 use core::fmt;
@@ -201,6 +202,11 @@ impl Counted {
             available,
             ..Self::default()
         }
+    }
+    /// The counted activities in `workspace`, with the files that hold them.
+    fn records<'a>(&self, workspace: &'a Workspace) -> Vec<(&'a SuppliedFile, &'a Value)> {
+        let activities = workspace.activities().into_iter();
+        activities.filter(|(file, _)| self.paths.contains(&file.path)).collect()
     }
     /// How many activities the tiles count, and how many bookmarks are left out.
     fn summary(&self) -> String {
