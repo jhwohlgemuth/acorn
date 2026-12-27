@@ -8,6 +8,7 @@ use alloc::collections::BTreeMap;
 use core::cmp::Reverse;
 use serde_json::Value;
 
+const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /// Longest span drawn by month, in months, before a trend is drawn by quarter.
 const MOST_MONTHS: u32 = 36;
 /// Longest span drawn by quarter, in months, before a trend is drawn by year.
@@ -27,6 +28,8 @@ pub(super) enum Content {
     Figure(Figure),
     /// Counts over time.
     Trend(Trend),
+    /// The latest logbook entries.
+    Updates(Vec<Update>),
 }
 /// Length of time that one point of a trend covers.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -76,6 +79,19 @@ pub(super) struct Trend {
     /// How many activities the trend leaves out, and why.
     pub(super) note: Option<String>,
 }
+/// A logbook entry that already happened.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) struct Update {
+    /// File that holds the activity.
+    pub(super) path: String,
+    pub(super) title: String,
+    /// Calendar date as recorded, in the entry's own time zone.
+    pub(super) date: String,
+    pub(super) timestamp: String,
+    pub(super) summary: String,
+    /// Recorded project health, for entries that report one.
+    pub(super) health: Option<String>,
+}
 impl Content {
     /// The content of a tile for these activities.
     pub(super) fn of(id: TileId, records: &Records<'_>) -> Self {
@@ -92,6 +108,7 @@ impl Content {
             | TileId::OutputYears => Self::Trend(Trend::outputs(records)),
             | TileId::Outputs => Self::Figure(Figure::outputs(records)),
             | TileId::Partners => Self::Counts(Tally::partners(records)),
+            | TileId::RecentUpdates => Self::Updates(Update::latest(records)),
             | TileId::Statuses => Self::Counts(Tally::statuses(records)),
             | TileId::Technology => Self::Counts(Tally::technology(records)),
             | TileId::TopTopics => Self::Counts(Tally::topics(records)),
@@ -182,13 +199,8 @@ impl Figure {
 impl Period {
     /// Label of the period that holds this month, counted from the start of year zero.
     fn label(self, month: u32) -> String {
-        const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
         let (year, month) = (month / 12, month % 12);
-        let name = usize::try_from(month)
-            .ok()
-            .and_then(|month| MONTHS.get(month))
-            .copied()
-            .unwrap_or_default();
+        let name = month_name(month);
         match self {
             | Self::Month => format!("{name} {year}"),
             | Self::Quarter => format!("Q{} {year}", (month / 3).saturating_add(1)),
@@ -376,6 +388,36 @@ impl Trend {
         Self::new(dates.collect(), None, "No start dates in these activities", "no start date")
     }
 }
+impl Update {
+    /// Entries of every logbook, newest first, without those planned for later or missing a complete timestamp.
+    pub(super) fn latest(records: &Records<'_>) -> Vec<Self> {
+        let entries = records.iter().flat_map(|(file, activity)| {
+            let entries = logbook(activity).into_iter().filter(|entry| entry["state"] != "upcoming");
+            entries.filter_map(move |entry| {
+                let time = entry["timestamp"].as_str().and_then(|time| rules::parse_timestamp(time).ok());
+                time.zip(Self::new(file, activity, entry))
+            })
+        });
+        let mut entries = entries.collect::<Vec<_>>();
+        entries.sort_by_key(|(time, _)| Reverse(*time));
+        entries.into_iter().map(|(_, update)| update).collect()
+    }
+    fn new(file: &SuppliedFile, activity: &Value, entry: &Value) -> Option<Self> {
+        let timestamp = &entry["timestamp"];
+        let day = timestamp
+            .as_str()
+            .and_then(|text| text.get(8..10))
+            .and_then(|day| day.parse::<u32>().ok());
+        month(timestamp).zip(day).map(|(month, day)| Self {
+            path: file.path.clone(),
+            title: text(&activity["title"]).unwrap_or_else(|| file.path.clone()),
+            date: format!("{} {day}, {}", month_name(month % 12), month / 12),
+            timestamp: text(timestamp).unwrap_or_default(),
+            summary: text(&entry["summary"]).unwrap_or_default(),
+            health: entry.pointer("/health/status").and_then(text),
+        })
+    }
+}
 /// Whether a value says anything: text that is not blank, a number, or a list or object that holds either.
 fn is_filled(value: &Value) -> bool {
     match value {
@@ -412,6 +454,11 @@ fn month(value: &Value) -> Option<u32> {
         .zip(part(5..7))
         .map(|(year, month)| year.saturating_mul(12).saturating_add(month.saturating_sub(1)))
 }
+/// Short name of a month counted from zero.
+fn month_name(month: u32) -> &'static str {
+    let index = usize::try_from(month).ok();
+    index.and_then(|index| MONTHS.get(index)).copied().unwrap_or_default()
+}
 /// Activities per value of a metadata field, counting an activity once for each and ignoring letter case.
 fn per_activity(records: &Records<'_>, field: &str, label: impl Fn(&Value) -> Option<String>) -> Vec<Category> {
     let counts = records.iter().fold(BTreeMap::<String, Category>::new(), |mut counts, (_, activity)| {
@@ -437,7 +484,7 @@ fn ranked(counts: impl IntoIterator<Item = (String, usize)>) -> Vec<Category> {
     categories
 }
 /// A stored name such as `on-track` as people read it: "On track".
-fn sentence_case(name: &str) -> String {
+pub(super) fn sentence_case(name: &str) -> String {
     let words = name.replace('-', " ");
     let mut letters = words.chars();
     letters

@@ -151,6 +151,8 @@ Trend tiles count logbook entries, activities started and outputs by year. They 
 
 The metadata coverage tile shows how many activities have a DOI, a contributor with an ORCID, a funder, dates, outputs and an image, under any field name ACORN accepts. It reports which fields are filled in, not whether they are valid; use Review for that.
 
+The recent updates tile lists the newest logbook entries that have already happened: four at 4 × 4 and eight at 6 × 6. Each shows its activity, the date as recorded, and the project health when the entry reports one. Selecting an entry opens its activity beside the page.
+
 **Place freely** starts from the places the grid already shows and marks every empty cell when the grid has 12 columns. Drag a tile handle to the cell where the tile's top left corner should go. A tile can be dropped only where all of it fits, and the gaps you leave stay open. Once tiles are placed freely, a size that would cover another tile is marked **(no room)** and cannot be chosen; otherwise the tiles after a resized one move along. The setting controls whether the empty cells are shown; saved positions remain in effect after it is turned off and after reload. At narrower widths, tiles return to automatic placement in the same reading order. Sorting, move up/down, or resetting the dashboard returns tiles to flow order.
 
 In flow order, visible number tiles expand to use the row as other number tiles are hidden. Explicit free placement keeps each tile in its selected grid cell.

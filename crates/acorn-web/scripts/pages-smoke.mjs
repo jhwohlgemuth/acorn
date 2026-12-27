@@ -760,6 +760,21 @@ try {
     assert.deepEqual(fields.map(([label]) => label), ["DOI", "Contributor ORCID", "Funder", "Dates", "Outputs", "Image"]);
     assert.equal(await sampleEntries.locator(".dashboard-tile-content > p").innerText(), "1 of 11 activities has no logbook entry.");
     assert.deepEqual(fields.map(([, value]) => value), ["11 100%", "11 100%", "0 0%", "10 91%", "0 0%", "10 91%"], "Coverage gives each count and share");
+    // Recent updates open their activity, and closing it returns to the entry.
+    await showDashboardLayout(page, { order: ["recent-updates", ...originalTiles], hidden: originalTiles });
+    const updates = page.locator('[data-tile-id="recent-updates"]');
+    const dates = await updates.locator("time").evaluateAll((times) => times.map((time) => Date.parse(time.dateTime)));
+    assert.ok(dates.length === 4 && dates.every((date, index) => index === 0 || date <= dates[index - 1]), `The four newest entries come first: ${dates}`);
+    assert.equal(await updates.locator(".dashboard-tile-heading .muted").innerText(), "latest 4 of 30");
+    const update = updates.locator(".update").nth(1);
+    const updated = await update.locator(".update-title").innerText();
+    await update.focus();
+    await page.keyboard.press("Enter");
+    const opened = page.locator(".details-drawer");
+    await opened.getByText(updated, { exact: true }).first().waitFor();
+    await page.keyboard.press("Escape");
+    await opened.waitFor({ state: "hidden" });
+    await page.waitForFunction((button) => document.activeElement === button, await update.elementHandle());
     // Trends from an activity with a logbook, a start date and outputs.
     const datedPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     datedPage.setDefaultTimeout(15000);

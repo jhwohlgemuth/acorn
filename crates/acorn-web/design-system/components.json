@@ -1709,7 +1709,8 @@
           "Donut tiles: show at most five categories and add up the rest as Other, give each category one fixed color, and leave a gap in the card color between slices.",
           "Table tiles: put the table in a focusable, labelled .count-table region, which scrolls inside its tile.",
           "Trend tiles: draw the line in a stretched SVG that assistive technology skips, start the scale at zero, show periods without values as zero, and repeat every value in a visually hidden table.",
-          "Coverage tiles: draw each share on a full-width track, give the count and percentage as text, and say that a filled field is not a validated one."
+          "Coverage tiles: draw each share on a full-width track, give the count and percentage as text, and say that a filled field is not a validated one.",
+          "Update tiles: make each entry one button that opens its activity, write health as text, and say how many entries are left out."
         ],
         "nonportable": [
           "Portfolio data, search and routing.",

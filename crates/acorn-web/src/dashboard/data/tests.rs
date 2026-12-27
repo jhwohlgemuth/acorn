@@ -236,3 +236,29 @@ fn test_trend_reads_start_dates_under_both_names() {
         assert_eq!(trend.note.as_deref(), Some("2 of 4 activities have no start date."));
     });
 }
+#[test]
+fn test_updates_are_newest_first_without_upcoming_or_unreadable_entries() {
+    let activities = [
+        json!({"title": "Bridge", "logbook": {"entries": [
+            {"timestamp": "2026-03-01T00:30:00+09:00", "state": "completed", "summary": "Tested the arch."},
+            {"timestamp": "2026-09-01T00:00:00Z", "state": "upcoming", "summary": "Test the span."},
+            {"timestamp": "soon", "state": "completed", "summary": "No date."},
+        ]}}),
+        json!({"title": "River"}),
+        json!({"logbook": {"entries": {"timestamp": "2026-02-28T18:00:00Z", "summary": "Waters rose.", "health": {"status": "at-risk", "reason": "Flood"}}}}),
+    ];
+    with_records(&activities, |records| {
+        let updates = Update::latest(records);
+        let shown = updates
+            .iter()
+            .map(|update| (update.date.as_str(), update.summary.as_str(), update.health.as_deref()));
+        let expected = [
+            ("Feb 28, 2026", "Waters rose.", Some("at-risk")),
+            ("Mar 1, 2026", "Tested the arch.", None),
+        ];
+        assert_eq!(shown.collect::<Vec<_>>(), expected, "ordered by instant, dated as recorded");
+        let untitled = updates.iter().map(|update| update.title == update.path).collect::<Vec<_>>();
+        assert_eq!(untitled, [true, false], "an untitled activity is named by its file");
+    });
+    with_records(&activities[1..2], |records| assert!(Update::latest(records).is_empty()));
+}

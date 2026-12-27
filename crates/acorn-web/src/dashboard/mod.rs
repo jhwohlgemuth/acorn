@@ -33,6 +33,7 @@ const NUMBER_SIZES: [TileSize; 3] = [TileSize::new(4, 2), TileSize::new(3, 2), T
 const SCHEMA: u64 = 2;
 /// Empty rows offered below the last tile while arranging.
 const SPARE_ROWS: u8 = 2;
+const UPDATE_SIZES: [TileSize; 2] = [TileSize::new(4, 4), TileSize::new(6, 6)];
 /// How a tile draws its category counts.
 #[derive(AsRefStr, Clone, Copy, Debug, EnumIter, EnumString, Eq, PartialEq)]
 #[strum(serialize_all = "kebab-case")]
@@ -72,6 +73,7 @@ enum TileId {
     ActivityStarts,
     OutputYears,
     Coverage,
+    RecentUpdates,
 }
 /// The activities a source provides, with the number it leaves out and why.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -249,7 +251,13 @@ impl TileId {
     /// What one category of the tile's counts is, as a table heading.
     const fn category(self) -> &'static str {
         match self {
-            | Self::Activities | Self::Contributors | Self::Coverage | Self::Organizations | Self::Outputs | Self::UniqueIdentifiers => "",
+            | Self::Activities
+            | Self::Contributors
+            | Self::Coverage
+            | Self::Organizations
+            | Self::Outputs
+            | Self::RecentUpdates
+            | Self::UniqueIdentifiers => "",
             | Self::ActivityStarts | Self::LogbookEntries | Self::OutputYears => "Period",
             | Self::Health => "Health",
             | Self::Identifiers => "Type",
@@ -265,7 +273,13 @@ impl TileId {
     /// A donut shows shares of a whole, so counts that list an activity more than once cannot use one.
     const fn forms(self) -> &'static [ChartForm] {
         match self {
-            | Self::Activities | Self::Contributors | Self::Coverage | Self::Organizations | Self::Outputs | Self::UniqueIdentifiers => &[],
+            | Self::Activities
+            | Self::Contributors
+            | Self::Coverage
+            | Self::Organizations
+            | Self::Outputs
+            | Self::RecentUpdates
+            | Self::UniqueIdentifiers => &[],
             | Self::ActivityStarts | Self::LogbookEntries | Self::OutputYears => &[ChartForm::Line, ChartForm::Table],
             | Self::Health | Self::Identifiers | Self::Statuses => &[ChartForm::Donut, ChartForm::Bars, ChartForm::Table],
             | Self::OrganizationActivities | Self::Partners | Self::Technology | Self::TopTopics => &[ChartForm::Bars, ChartForm::Table],
@@ -283,6 +297,7 @@ impl TileId {
             | Self::OutputYears
             | Self::Outputs
             | Self::Partners
+            | Self::RecentUpdates
             | Self::Technology
             | Self::UniqueIdentifiers => false,
         }
@@ -301,6 +316,7 @@ impl TileId {
             | Self::OutputYears => "Outputs by year",
             | Self::Outputs => "Outputs",
             | Self::Partners => "Partners",
+            | Self::RecentUpdates => "Recent updates",
             | Self::Statuses => "Statuses",
             | Self::Technology => "Technology",
             | Self::TopTopics => "Top topics",
@@ -312,6 +328,7 @@ impl TileId {
         match (self, form) {
             | (Self::ActivityStarts | Self::LogbookEntries | Self::OutputYears, _) | (_, Some(ChartForm::Line)) => &LINE_SIZES,
             | (Self::Coverage, _) => &COVERAGE_SIZES,
+            | (Self::RecentUpdates, _) => &UPDATE_SIZES,
             | (_, None) => &NUMBER_SIZES,
             | (_, Some(ChartForm::Bars | ChartForm::Table)) => &BAR_SIZES,
             | (_, Some(ChartForm::Donut)) => &DONUT_SIZES,

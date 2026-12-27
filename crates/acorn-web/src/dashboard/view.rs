@@ -1,13 +1,15 @@
 //! Portfolio dashboard: its settings, its tiles and the controls that arrange them.
 use super::chart::{Bars, CoverageBars, Donut, Metric, Table, TrendLine};
-use super::data::Content;
+use super::data::{sentence_case, Content, Update};
 use super::{ChartForm, Counted, DataSource, GridCell, Tile, TileId, TileLayout, TileSize};
+use crate::details::{self, Detail};
 use crate::planning::bookmarks::ActivityBookmarks;
 use crate::script;
 use crate::ui::{Icon, Route, SegmentedChoice};
 use crate::view_memory;
 use crate::window_sync;
 use crate::WorkspaceContent;
+use acorn_web::session::Workspace;
 use core::str::FromStr;
 use dioxus::core::spawn_forever;
 use dioxus::prelude::*;
@@ -349,8 +351,10 @@ fn TileFrame(arrangement: Arrangement, tile: Tile, first: bool, last: bool, cont
     let id = tile.id;
     let name = id.as_ref();
     let style = layout.read().style(&tile);
+    let most_updates = if tile.size.rows > 4 { 8 } else { 4 };
     let detail = match &content {
-        | Content::Counts(_) => None,
+        | Content::Updates(updates) if updates.len() > most_updates => Some(format!("latest {most_updates} of {}", updates.len())),
+        | Content::Counts(_) | Content::Updates(_) => None,
         | Content::Coverage(coverage) => {
             let noun = if coverage.total == 1 { "activity" } else { "activities" };
             Some(format!("of {} {noun}", coverage.total))
@@ -368,6 +372,7 @@ fn TileFrame(arrangement: Arrangement, tile: Tile, first: bool, last: bool, cont
         | Content::Coverage(_) => "coverage-tile",
         | Content::Figure(_) => "metric",
         | Content::Trend(_) => "trend-tile",
+        | Content::Updates(_) => "updates-tile",
     };
     let class = if dragged() == Some(id) {
         "dashboard-slot is-dragging"
@@ -412,8 +417,45 @@ fn TileFrame(arrangement: Arrangement, tile: Tile, first: bool, last: bool, cont
                         (Content::Counts(tally), _) => rsx! { Bars { tally, limit: bars } },
                         (Content::Trend(trend), Some(ChartForm::Table)) => rsx! { Table { category: trend.period.name(), rows: trend.points, note: trend.note, empty: trend.empty, label: id.label() } },
                         (Content::Trend(trend), _) => rsx! { TrendLine { trend, label: id.label() } },
+                        (Content::Updates(updates), _) => rsx! { Updates { updates: updates.into_iter().take(most_updates).collect::<Vec<_>>() } },
                     }
                 }
+            }
+        }
+    }
+}
+/// The latest logbook entries, each opening its activity.
+#[component]
+fn Updates(updates: Vec<Update>) -> Element {
+    let content = use_context::<WorkspaceContent>().0;
+    let drawer = use_context::<Signal<Option<Detail>>>();
+    let mut workspace = use_context::<Signal<Workspace>>();
+    let open = use_callback(move |path: String| {
+        let snapshot = content();
+        let detail = snapshot
+            .files
+            .iter()
+            .find(|file| file.path == path)
+            .map(|file| Detail::file(file, &snapshot));
+        if let Some(detail) = detail {
+            workspace.write().selected = Some(path);
+            details::open(drawer, detail);
+        }
+    });
+    rsx! {
+        if updates.is_empty() { p { class: "muted", "No logbook entries in these activities" } }
+        else {
+            ol { class: "updates",
+                for (index, Update { path, title, date, timestamp, summary, health }) in updates.into_iter().enumerate() { li { key: "{index}-{path}",
+                    button { r#type: "button", class: "update", title: "Open {title}", onclick: move |_| open.call(path.clone()),
+                        span { class: "update-title", "{title}" }
+                        time { class: "update-date", datetime: "{timestamp}", "{date}" }
+                        span { class: "update-summary",
+                            if let Some(health) = health { span { class: "update-health", "data-health": "{health}", "{sentence_case(&health)}" } " " }
+                            "{summary}"
+                        }
+                    }
+                } }
             }
         }
     }
