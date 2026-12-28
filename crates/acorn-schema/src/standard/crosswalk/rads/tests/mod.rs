@@ -48,11 +48,7 @@ fn datacite_project_activity() -> ResearchActivity {
     ResearchActivity {
         meta: ResearchActivityMetadata {
             identifier: "datacite-project".to_string(),
-            doi: Some(OneOrMany::Many(vec![
-                "https://doi.org/10.5072/acorn-project".to_string(),
-                "arXiv:2401.00001".to_string(),
-            ])),
-            patents: Some(OneOrMany::One("US-1234567".to_string())),
+            pid: ["https://doi.org/10.5072/acorn-project", "arXiv:2401.00001"].map(pid).to_vec(),
             typed_dates: Some(OneOrMany::One(
                 TypedActivityDate::init()
                     .date_type(ActivityDateType::Issued)
@@ -60,7 +56,7 @@ fn datacite_project_activity() -> ResearchActivity {
                     .build(),
             )),
             organizations: Some(OneOrMany::One(publisher)),
-            related: Some(OneOrMany::One(rrid_related_resource())),
+            related: Some(OneOrMany::Many(vec![rrid_related_resource(), patent("US-1234567")])),
             rights: Some(OneOrMany::One(StructuredRights::init().access(RightsAccess::Open).build())),
             ..ResearchActivityMetadata::default()
         },
@@ -78,6 +74,15 @@ fn datacite_project_activity() -> ResearchActivity {
 fn infrastructure_environment() -> ComputeEnvironment {
     serde_json::from_str(include_str!("../../../../../../../tests/fixtures/schema/ocp/infrastructure.json"))
         .expect("infrastructure fixture should deserialize")
+}
+fn patent(value: &str) -> TypedRelatedResource {
+    TypedRelatedResource::init()
+        .identifier(TypedIdentifier::init().value(value).scheme("Patent").build())
+        .relation_type("References")
+        .build()
+}
+fn pid(value: &str) -> TypedIdentifier {
+    value.to_string().into()
 }
 fn raid_contact() -> ContactPoint {
     ContactPoint::init()
@@ -195,14 +200,14 @@ proptest! {
     fn test_prop_research_activity_raid_preserves_title_and_reports_patent_loss(
         title in "[A-Za-z0-9]{4,32}",
         identifier in "[a-z]{1,24}",
-        patent in "US-[0-9]{5,10}",
+        number in "US-[0-9]{5,10}",
     ) {
         let mut activity = raid_ready_activity();
         activity.title = title.clone();
         activity.meta.identifier = format!("raid-{identifier}");
-        activity.meta.patents = Some(OneOrMany::One(patent));
+        activity.meta.related = Some(OneOrMany::One(patent(&number)));
         let (metadata, warnings) = activity.to_raid(&RaidExportOptions::default()).expect("generated activity exports to RAiD");
-        prop_assert!(warnings.iter().any(|warning| warning.field == "meta.patents"));
+        prop_assert!(warnings.iter().any(|warning| warning.field == "related[]"));
         let (round_trip, _) = metadata.to_research_activity(&RaidImportOptions {
             contact: Some(activity.contact.clone()),
             identifier: Some(activity.meta.identifier.clone()),
@@ -1146,17 +1151,16 @@ fn test_raid_research_activity_crosswalk_uses_name_maps_and_retains_unmapped_ror
         activity.meta.organizations.as_ref().unwrap().first().unwrap().name,
         "Oak Ridge National Laboratory"
     );
-    assert!(activity.meta.ror.is_none());
     assert!(!warnings.iter().any(|warning| warning.field == "organization[]"));
     let unmapped = RaidImportOptions {
         organization_names: BTreeMap::new(),
         ..options
     };
     let (activity, warnings) = metadata.to_research_activity(&unmapped).unwrap();
-    assert_eq!(
-        activity.meta.ror.as_ref().and_then(OneOrMany::first).map(String::as_str),
-        Some("https://ror.org/01qz5mb56")
-    );
+    let unnamed = activity.meta.organizations.as_ref().unwrap().first().unwrap();
+    assert_eq!(unnamed.name, "https://ror.org/01qz5mb56");
+    assert_eq!(unnamed.ror().map(|ror| ror.value.as_str()), Some("https://ror.org/01qz5mb56"));
+    assert_eq!(unnamed.roles.len(), 1);
     assert!(warnings.iter().any(|warning| warning.field == "organization[]"));
 }
 #[test]
@@ -1197,20 +1201,22 @@ fn test_research_activity_datacite_project_crosswalk_is_deposit_ready_and_warnin
         .as_ref()
         .unwrap()
         .iter()
-        .any(|related| related.related_identifier_type == Some(datacite::RelatedIdentifierType::Arxiv)));
+        .any(|related| related.related_identifier_type == Some(datacite::RelatedIdentifierType::Urn)));
+    let alternates = record.attributes.alternate_identifiers.as_ref().unwrap();
+    assert!(alternates.iter().any(|alternate| alternate.alternate_identifier == "arXiv:2401.00001"));
     assert!(record.attributes.rights_list.is_none());
     assert!(warnings.iter().any(|warning| warning.field == "meta.rights[0].access"));
-    assert!(warnings.iter().any(|warning| warning.field == "meta.patents[0]"));
+    assert!(warnings.iter().any(|warning| warning.field == "meta.related[1]"));
     assert!(warnings.iter().any(|warning| warning.field == "meta.status"));
     assert!(warnings.iter().all(|warning| warning.from == "rad" && warning.to == "datacite"));
 }
 #[test]
 fn test_research_activity_datacite_project_crosswalk_rejects_missing_or_ambiguous_deposit_assertions() {
     let mut activity = datacite_project_activity();
-    activity.meta.doi = None;
+    activity.meta.pid = Vec::new();
     assert!(matches!(
         activity.to_datacite_project(),
-        Err(CrosswalkError::MissingRequiredField(field)) if field == "meta.doi[project]"
+        Err(CrosswalkError::MissingRequiredField(field)) if field == "meta.pid[DOI]"
     ));
     activity = datacite_project_activity();
     activity.meta.typed_dates = None;
@@ -1225,11 +1231,18 @@ fn test_research_activity_datacite_project_crosswalk_rejects_missing_or_ambiguou
         Err(CrosswalkError::MissingRequiredField(field)) if field == "meta.organizations[role=Publisher]"
     ));
     activity = datacite_project_activity();
-    activity.meta.doi = Some(OneOrMany::Many(vec!["10.5072/one".to_string(), "10.5072/two".to_string()]));
+    activity.meta.pid = ["10.5072/one", "10.5072/two"].map(pid).to_vec();
     assert!(matches!(
         activity.to_datacite_project(),
-        Err(CrosswalkError::TransformationFailed { field, .. }) if field == "meta.doi"
+        Err(CrosswalkError::TransformationFailed { field, .. }) if field == "meta.pid"
     ));
+    activity.meta.pid = ["10.5072/one.v2", "10.5072/one", "10.5072/one.v1"].map(pid).to_vec();
+    let (record, _) = activity.to_datacite_project().expect("versions of one DOI");
+    assert_eq!(record.attributes.doi, "10.5072/one");
+    let alternates = record.attributes.alternate_identifiers.unwrap_or_default();
+    let alternates = alternates.iter().filter(|alternate| alternate.alternate_identifier_type == "DOI");
+    let alternates = alternates.map(|alternate| alternate.alternate_identifier.as_str()).collect::<Vec<_>>();
+    assert_eq!(alternates, ["10.5072/one.v2", "10.5072/one.v1"]);
 }
 #[test]
 fn test_research_activity_infrastructure_is_reported_as_local_only() {
@@ -1452,12 +1465,37 @@ fn test_research_activity_raid_object_exports_with_default_options() {
     assert!(report.iter().any(|issue| issue.path == "meta.raid.owner"), "{report:?}");
 }
 #[test]
+fn test_research_activity_pid_list_crosses_to_raid_and_back() {
+    let mut activity = raid_ready_activity();
+    let named = TypedIdentifier::init().value("ornl-42").scheme("Local register").build();
+    activity.meta.pid = vec![pid("10.5072/acorn-project"), pid("hdl:10013/epic.10033"), named];
+    let (metadata, _) = activity.to_raid(&RaidExportOptions::default()).unwrap();
+    let alternates = metadata.alternate_identifier.as_deref().unwrap().iter();
+    let written = alternates
+        .map(|value| (value.alternate_identifier_type.as_str(), value.id.as_str()))
+        .collect::<Vec<_>>();
+    let local = ("ACORN", activity.meta.identifier.as_str());
+    let own = [
+        ("DOI", "10.5072/acorn-project"),
+        ("Handle", "10013/epic.10033"),
+        ("Local register", "ornl-42"),
+    ];
+    assert_eq!(written, [vec![local], own.to_vec()].concat());
+    let options = RaidImportOptions {
+        contact: Some(activity.contact.clone()),
+        ..RaidImportOptions::default()
+    };
+    let (imported, _) = metadata.to_research_activity(&options).unwrap();
+    assert_eq!(imported.meta.identifiers(), activity.meta.identifiers());
+    assert!(imported.validate().is_ok());
+}
+#[test]
 fn test_research_activity_raid_crosswalk_inference_is_explicit() {
     let activity = ResearchActivity {
         meta: ResearchActivityMetadata {
             identifier: "legacy-raid-crosswalk".to_string(),
             raid: Some("10.83962/fb5be317".to_string().into()),
-            ror: Some(OneOrMany::One("https://ror.org/01qz5mb56".to_string())),
+            organizations: Some(OneOrMany::One("https://ror.org/01qz5mb56".to_string().into())),
             funders: Some(OneOrMany::One(
                 Funding::init()
                     .name("Oak Ridge National Laboratory".to_string())

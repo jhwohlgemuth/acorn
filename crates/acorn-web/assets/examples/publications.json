@@ -20,7 +20,10 @@
       "Rust",
       "Git"
     ],
-    "doi": "10.5072/acorn-watershed-methods",
+    "pid": [
+      "10.5072/acorn-watershed-methods",
+      "https://hdl.handle.net/20.500.12345/watershed-demo"
+    ],
     "dates": [
       {
         "dateType": "StartDate",
@@ -323,9 +326,6 @@
         "id": "spa"
       }
     ],
-    "publications": [
-      "https://example.org/publications/watershed"
-    ],
     "funders": [
       "U.S. Department of Energy",
       {
@@ -370,14 +370,6 @@
           }
         ]
       }
-    ],
-    "handle": [
-      "https://hdl.handle.net/10013/epic.10033",
-      "https://hdl.handle.net/20.500.12345/watershed-demo"
-    ],
-    "books": [
-      "978-0-306-40627-0",
-      "978-3-16-148410-0"
     ],
     "raid": "https://raid.org/10.83962/fb5be317",
     "contributors": [
@@ -502,6 +494,30 @@
         },
         "relationType": "References",
         "category": "related"
+      },
+      {
+        "identifier": {
+          "value": "978-0-306-40627-0",
+          "scheme": "ISBN"
+        },
+        "relationType": "References",
+        "resourceTypeGeneral": "Book"
+      },
+      {
+        "identifier": {
+          "value": "978-3-16-148410-0",
+          "scheme": "ISBN"
+        },
+        "relationType": "References",
+        "resourceTypeGeneral": "Book"
+      },
+      {
+        "identifier": {
+          "value": "https://example.org/publications/watershed",
+          "scheme": "URL"
+        },
+        "relationType": "IsDocumentedBy",
+        "resourceTypeGeneral": "JournalArticle"
       }
     ]
   },

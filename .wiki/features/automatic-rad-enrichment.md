@@ -8,7 +8,7 @@ difficulty: high
 impact: high
 package: [acorn-lib, acorn-cli, acorn-host, acorn-desktop]
 tags: [feature, enrichment, discovery, agent, provenance, rad, review]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---
@@ -33,15 +33,15 @@ Given a RAD source and explicit enrichment consent, maximize evidence-backed enr
 
 # Dependencies
 
-AEN-01 waits for [the RADS field changes](../refactors/core/rads-schema-fields.md) to finish at RSF-17 (owner, 2026-12-27), because each capability declares the RADS fields it reads and writes.
+Each capability declares the RADS fields it reads and writes. Their names are final since 2026-12-27: `pid`, `related`, `outputs` and `organizations` hold every identifier.
 
 # Execution phases
 
 ## AEN-01 — Freeze the capability and evidence model
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: RSF-17; coordinate terminology with the ENR owner and the [gather page extraction boundary](../../ARCHITECTURE.md)
+- Prerequisites: none; coordinate terminology with the ENR owner and the [gather page extraction boundary](../../ARCHITECTURE.md)
 - Exact write set: `crates/acorn-lib/src/io/enrichment/capability-contract.md` (new), `.wiki/features/automatic-rad-enrichment.md`
 - Primary integration lock: enrichment capability contract
 - Outcome: Define capability identity, field/evidence claims, deterministic/agent classification, prerequisites, offline/network/credential mode, conflict policy, provenance, and the ordered no-agent then agent lifecycle.

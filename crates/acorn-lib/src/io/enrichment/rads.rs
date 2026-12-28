@@ -1,10 +1,10 @@
 use super::{
-    async_trait, format, merge_unique_by, openalex, osti, param, ror, stream, ActivityContributor, AgentIdentifier, ApiResult, Configuration,
-    ContactPoint, Enrich, EnrichmentCandidate, EnrichmentCandidateKey, EnrichmentDecision, EnrichmentFields, EnrichmentMetadata, EnrichmentOrigin,
-    EnrichmentProvenance, EnrichmentResult, Location, OneOrMany, OrcidBatchResult, OrcidEnrichment, OrcidIdentity, OrcidPersonRef, OutputContributor,
-    PersistentIdentifierConvert, PersistentIdentifierParse, Provider, PublicationIdentifierType, ResearchActivity, ResearchActivityMetadata,
-    ResearchOutput, ResearchOutputMetadata, StreamExt, String, StringConversion, ToCitations, ToString, Vec, Website, DEFAULT_ORCID_SCHEMA_URI, DOI,
-    ORCID,
+    async_trait, format, merge_unique_by, openalex, osti, param, ror, stream, ActivityContributor, ActivityOrganization, AgentIdentifier, ApiResult,
+    Configuration, ContactPoint, Enrich, EnrichmentCandidate, EnrichmentCandidateKey, EnrichmentDecision, EnrichmentFields, EnrichmentMetadata,
+    EnrichmentOrigin, EnrichmentProvenance, EnrichmentResult, Location, OneOrMany, OrcidBatchResult, OrcidEnrichment, OrcidIdentity, OrcidPersonRef,
+    OutputContributor, PersistentIdentifierConvert, PersistentIdentifierParse, Provider, PublicationIdentifierType, ResearchActivity,
+    ResearchActivityMetadata, ResearchOutput, ResearchOutputMetadata, StreamExt, String, StringConversion, ToCitations, ToString, TypedIdentifier,
+    Vec, Website, DEFAULT_ORCID_SCHEMA_URI, DOI, ORCID,
 };
 use crate::io::api::orcid;
 use crate::util::constants::app::ENRICHMENT_FIELDS;
@@ -15,6 +15,7 @@ pub(in crate::io) trait ResearchActivityEnrichment {
     async fn resolve_ror(&self) -> ApiResult<(ResearchActivity, Option<String>, Vec<ror::SingleRecord>)>;
     fn select_ror(&self, organization: &str, response: ror::SearchResponse) -> (ResearchActivity, Option<String>, Vec<ror::SingleRecord>);
     fn ror_decision(source: &Location, records: &[ror::SingleRecord]) -> ApiResult<Option<EnrichmentDecision>>;
+    fn with_organization_ror(self, name: &str, ror: &str) -> Self;
 }
 impl OrcidEnrichment for ActivityContributor {
     fn orcid_identity(&self) -> Option<OrcidIdentity> {
@@ -110,7 +111,7 @@ impl Enrich<()> for ResearchActivity {
         Ok((self.clone(), None))
     }
     async fn enrich_citeas(&self) -> ApiResult<(Self, Option<String>, Vec<String>)> {
-        let (data, failures) = stream::iter(self.meta.doi.clone().unwrap_or_default())
+        let (data, failures) = stream::iter(self.publication_identifiers())
             .fold((self.clone(), Vec::new()), |(data, failures), identifier| async move {
                 match data.meta.outputs.as_ref().is_some_and(|outputs| {
                     outputs
@@ -161,7 +162,7 @@ impl Enrich<()> for ResearchActivity {
     async fn enrich_osti(&self) -> ApiResult<(Self, Option<String>)> {
         let project = match self.meta.identifier.strip_prefix("osti-").and_then(|value| value.parse::<u64>().ok()) {
             | Some(code) => osti::record(code).await.map(Some),
-            | None => match self.meta.doi.as_ref().and_then(|values| values.first()) {
+            | None => match self.meta.dois().first() {
                 | Some(doi) => osti::search(&osti::Options::default().with_query(doi))
                     .await
                     .map(|response| match response.results {
@@ -174,18 +175,12 @@ impl Enrich<()> for ResearchActivity {
         project.map(|project| match project {
             | Some(project) => {
                 let candidate = Self::from(project);
-                let doi = merge_unique_by(
-                    self.meta.doi.clone().unwrap_or_default(),
-                    candidate.meta.doi.unwrap_or_default(),
-                    |left, right| left.eq_ignore_ascii_case(right),
-                );
+                let key = |identifier: &TypedIdentifier| identifier.identify(self.meta.raid.as_ref()).identity_key();
+                let pid = merge_unique_by(self.meta.pid.clone(), candidate.meta.pid, |left, right| key(left) == key(right));
                 (
                     Self {
                         subtitle: self.subtitle.clone().or(candidate.subtitle),
-                        meta: ResearchActivityMetadata {
-                            doi: (!doi.is_empty()).then(|| doi.into()),
-                            ..self.meta.clone()
-                        },
+                        meta: ResearchActivityMetadata { pid, ..self.meta.clone() },
                         ..self.clone()
                     },
                     None,
@@ -366,7 +361,12 @@ impl ResearchActivityEnrichment for ResearchActivity {
             .unwrap_or(self.contact.organization.as_str())
             .trim()
             .to_string();
-        match self.meta.ror.as_ref().is_some_and(|values| !values.is_empty()) || organization.is_empty() {
+        let mut listed = self.meta.organizations.iter().flat_map(|values| values.iter());
+        let is_identified = listed.any(|listed| {
+            let is_named = listed.name.normalized() == organization.normalized();
+            listed.ror().is_some_and(|ror| is_named || listed.name == ror.value)
+        });
+        match is_identified || organization.is_empty() {
             | true => Ok((self.clone(), None, Vec::new())),
             | false => {
                 let options = ror::Options::from_env().with_params(vec![param!(FieldList, "query", organization.as_str())]);
@@ -403,17 +403,7 @@ impl ResearchActivityEnrichment for ResearchActivity {
             | _ => narrowed.clone(),
         };
         match narrowed.as_slice() {
-            | [record] => (
-                ResearchActivity {
-                    meta: ResearchActivityMetadata {
-                        ror: Some(vec![record.identifier.clone()].into()),
-                        ..self.meta.clone()
-                    },
-                    ..self.clone()
-                },
-                None,
-                Vec::new(),
-            ),
+            | [record] => (self.clone().with_organization_ror(organization, &record.identifier), None, Vec::new()),
             | [] => (self.clone(), None, records),
             | _ => (
                 self.clone(),
@@ -423,7 +413,7 @@ impl ResearchActivityEnrichment for ResearchActivity {
         }
     }
     fn ror_decision(source: &Location, records: &[ror::SingleRecord]) -> ApiResult<Option<EnrichmentDecision>> {
-        let field = "meta.ror".to_string();
+        let field = "meta.organizations".to_string();
         let candidates = records
             .iter()
             .map(|record| EnrichmentCandidate {
@@ -458,10 +448,27 @@ impl ResearchActivityEnrichment for ResearchActivity {
             .map(Some),
         }
     }
+    /// Give the ROR to the organization with this name, which is added when the activity does not list it.
+    fn with_organization_ror(self, name: &str, ror: &str) -> Self {
+        let mut organizations = self.meta.organizations.clone().map(OneOrMany::into_vec).unwrap_or_default();
+        let identifier = TypedIdentifier::init().value(ror).scheme("ROR").build();
+        match organizations.iter_mut().find(|listed| listed.name.normalized() == name.normalized()) {
+            | Some(listed) => listed.identifiers.push(identifier),
+            | None => organizations.push(ActivityOrganization::init().name(name).identifiers(vec![identifier]).build()),
+        }
+        Self {
+            meta: ResearchActivityMetadata {
+                organizations: Some(organizations.into()),
+                ..self.meta
+            },
+            ..self
+        }
+    }
 }
 impl ResearchOutputMetadata for ResearchActivity {
     fn publication_identifiers(&self) -> Vec<String> {
-        self.meta.doi.clone().map(OneOrMany::into_vec).unwrap_or_default()
+        let publications = self.meta.publications().into_iter();
+        publications.map(|(_, identifier)| identifier.value).collect()
     }
     fn research_outputs(&self) -> Vec<ResearchOutput> {
         self.meta.outputs.clone().map(OneOrMany::into_vec).unwrap_or_default()

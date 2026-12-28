@@ -3,15 +3,16 @@ use crate::source_name::{source_key, valid_name};
 use crate::util::constants::session::{ASSET_PREFIX, FILE_COUNT, FILE_LIMIT, LIMITS_LABEL, TOTAL_LIMIT};
 use acorn_core::util::{MimeType, StringConversion};
 use acorn_schema::bucket::{Bucket, BucketSourceIdentity, BucketSourceKind};
+use acorn_schema::namespaces::DEFAULT_ROR_SCHEMA_URI;
 use acorn_schema::pid::{Identifier, PID};
 use acorn_schema::planning::{wiki_root, LinkTarget, Plan, Portfolio, PortfolioSummary, Source, WikiKey, WorkspaceFile};
+use acorn_schema::standard::rads::{ActivityRaid, TypedIdentifier};
 use acorn_schema::util::constants::app::MAX_PLANNING_DOCUMENT_BYTES;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::sync::Arc;
 use data_encoding::BASE64;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use strum::IntoEnumIterator;
 
 /// Which manifest entries [`Workspace::bodies`] lists: the bodies the workspace holds or the bodies it still needs.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -1655,47 +1656,25 @@ pub fn entities(records: &[(&SuppliedFile, &Value)], field: &str) -> BTreeSet<St
         .filter(|value| !value.is_empty())
         .collect()
 }
-fn identifier_label(kind: &PID) -> String {
-    match kind {
-        | PID::Handle => "Handle".into(),
-        | PID::RAID => "RAiD".into(),
-        | _ => kind.as_ref().to_ascii_uppercase(),
-    }
-}
 /// One scheme label for each unique explicit PID in validated records.
 pub fn identifier_labels(records: &[(&SuppliedFile, &Value)]) -> impl Iterator<Item = String> {
-    identifier_types(records).into_values().map(|kind| identifier_label(&kind))
+    identifier_types(records).into_values().map(|kind| kind.label().to_owned())
 }
 fn identifier_types(records: &[(&SuppliedFile, &Value)]) -> BTreeMap<String, PID> {
-    let direct = records.iter().flat_map(|(_, value)| {
-        PID::iter().filter(PID::supports_discovery).flat_map(move |kind| {
-            many(metadata(value, kind.as_ref()))
-                .into_iter()
-                .filter_map(identifier_text)
-                .filter_map(move |value| {
-                    Identifier {
-                        kind: kind.clone(),
-                        value: value.into(),
-                    }
-                    .normalized()
-                })
-        })
-    });
+    let direct = records.iter().flat_map(|(_, value)| own_identifiers(value));
+    let direct = direct
+        .filter_map(|(_, identifier)| identifier)
+        .filter(|identifier| identifier.kind.supports_discovery());
     let typed = records.iter().flat_map(|(_, value)| {
         ["organizations", "contributors"]
             .into_iter()
             .flat_map(move |field| many(metadata(value, field)))
-            .flat_map(|entity| many(&entity["identifiers"]))
-            .filter_map(|identifier| {
-                identifier["value"].as_str().map(|value| {
-                    let scheme = identifier["scheme"].as_str().or_else(|| identifier["schemeUri"].as_str());
-                    Identifier {
-                        kind: scheme.map(PID::infer).unwrap_or_default(),
-                        value: value.into(),
-                    }
-                })
+            .flat_map(entity_identifiers)
+            .filter_map(|(scheme, value)| {
+                let kind = scheme.map(PID::infer).unwrap_or_default();
+                let value = value.to_owned();
+                Identifier { kind, value }.normalized()
             })
-            .filter_map(|identifier| identifier.normalized())
     });
     direct
         .chain(typed)
@@ -1705,9 +1684,22 @@ fn identifier_types(records: &[(&SuppliedFile, &Value)]) -> BTreeMap<String, PID
             types
         })
 }
-/// Text of an identifier that is written as text, or as a RAiD object with an `id`.
+/// Identifiers of an organization or person with the scheme of each one, or the ROR of an organization written as only that.
+pub fn entity_identifiers(entity: &Value) -> Vec<(Option<&str>, &str)> {
+    let ror = entity.as_str().filter(|text| text.trim().starts_with(DEFAULT_ROR_SCHEMA_URI));
+    let listed = entity.get("identifiers").map(many).unwrap_or_default().into_iter();
+    let listed = listed.filter_map(|identifier| {
+        let scheme = ["scheme", "schemeUri"]
+            .iter()
+            .find_map(|key| identifier.get(*key).and_then(Value::as_str));
+        identifier.get("value").and_then(Value::as_str).map(|value| (scheme, value))
+    });
+    ror.map(|text| (Some("ROR"), text)).into_iter().chain(listed).collect()
+}
+/// Text of an identifier that is written as text, as an object with a `value`, or as a RAiD object with an `id`.
 pub fn identifier_text(value: &Value) -> Option<&str> {
-    value.get("id").unwrap_or(value).as_str()
+    let fields = value.get("id").or_else(|| value.get("value"));
+    fields.unwrap_or(value).as_str()
 }
 /// Unique persistent identifiers from explicit schema PID fields and typed identities.
 pub fn identifiers(records: &[(&SuppliedFile, &Value)]) -> BTreeSet<String> {
@@ -1720,6 +1712,24 @@ pub fn many(value: &Value) -> Vec<&Value> {
         | Value::Null => Vec::new(),
         | other => vec![other],
     }
+}
+/// Text of each identifier in `pid` and `raid`, with the identifier when it is well formed.
+pub fn own_identifiers(activity: &Value) -> Vec<(&str, Option<Identifier>)> {
+    let raid = identifier_text(metadata(activity, "raid"));
+    let project = raid.map(|text| ActivityRaid::from(text.to_owned()));
+    let own = many(metadata(activity, "pid")).into_iter().filter_map(|entry| {
+        let field = |name: &str| entry.get(name).and_then(Value::as_str).map(str::to_owned);
+        identifier_text(entry).map(|text| {
+            let typed = TypedIdentifier::init()
+                .value(text)
+                .maybe_scheme(field("scheme"))
+                .maybe_scheme_uri(field("schemeUri"))
+                .build();
+            (text, typed.recognize(project.as_ref()))
+        })
+    });
+    let raid = raid.map(|text| (text, TypedIdentifier::init().value(text).scheme("RAiD").build().recognize(None)));
+    own.chain(raid).filter(|(text, _)| !text.trim().is_empty()).collect()
 }
 /// Text of one keyword that names a topic, whether it is written as text or as an object.
 ///

@@ -3,7 +3,7 @@
 //! The projection is intentionally one-way and opt-in. It requires authored
 //! deposit metadata and reports every local-only or simplified RAD value.
 use crate::pid::raid::CreditRole;
-use crate::pid::{PersistentIdentifierParse, DOI, PID};
+use crate::pid::{PersistentIdentifierParse, DOI, PID, RAID};
 use crate::standard::crosswalk::CrosswalkSchema::{DataCite as DATACITE, Rad as RAD};
 use crate::standard::crosswalk::{Conversion, ConversionWarning, Crosswalk, CrosswalkError};
 use crate::standard::datacite::{
@@ -21,7 +21,7 @@ use core::iter::once;
 
 const ACORN_IDENTIFIER_TYPE: &str = "ACORN";
 const OUTPUT_FIELD_REBASE: [(&str, &str); 9] = [
-    ("alternateIdentifiers", "meta.handle"),
+    ("alternateIdentifiers", "meta.pid"),
     ("contributors", "meta.organizations"),
     ("creators", "meta.contributors"),
     ("dates", "meta.typedDates"),
@@ -49,8 +49,9 @@ impl Crosswalk<datacite::Record> for ResearchActivity {
 impl ResearchActivity {
     /// Export this activity as a deposit-ready DataCite Project record.
     ///
-    /// The source must contain exactly one DOI, one `Issued` date, and one
-    /// organization with a `Publisher` role. No deposit metadata is inferred.
+    /// The source must contain one DOI, one `Issued` date, and one organization with a `Publisher` role. No deposit metadata is inferred.
+    ///
+    /// Versions of the DOI, such as `10.5072/example.v2` for `10.5072/example`, become alternate identifiers.
     pub fn to_datacite_project(&self) -> Result<(datacite::Record, Vec<ConversionWarning>), CrosswalkError> {
         self.project_parts().and_then(|(doi, publication_year, publisher)| {
             let creators = self.project_creators();
@@ -113,19 +114,24 @@ impl ResearchActivity {
         })
     }
     fn project_alternate_identifiers(&self) -> Vec<TypedIdentifier> {
-        once(TypedIdentifier {
+        let local = TypedIdentifier {
             value: self.meta.identifier.clone(),
             scheme: Some(ACORN_IDENTIFIER_TYPE.to_string()),
             scheme_uri: None,
-        })
-        .chain(self.meta.handle.as_ref().into_iter().flat_map(|values| {
-            values.iter().map(|value| TypedIdentifier {
-                value: value.clone(),
-                scheme: Some("Handle".to_string()),
-                scheme_uri: Some(HANDLE_RESOLVER_URI.to_string()),
-            })
-        }))
-        .collect()
+        };
+        let project = self.project_doi().unwrap_or_default();
+        let others = self.meta.identifiers().into_iter();
+        let others = others.filter(|(_, identifier)| identifier.value != project && !identifier.kind.is_raid());
+        let others = others.filter_map(|(index, identifier)| self.meta.pid.get(index).map(|authored| (authored, identifier)));
+        let others = others.map(|(authored, identifier)| TypedIdentifier {
+            scheme: authored.scheme.clone().or_else(|| Some(identifier.kind.label().to_string())),
+            scheme_uri: authored
+                .scheme_uri
+                .clone()
+                .or_else(|| identifier.kind.is_handle().then(|| HANDLE_RESOLVER_URI.to_string())),
+            value: identifier.value,
+        });
+        once(local).chain(others).collect()
     }
     fn project_creators(&self) -> Conversion<Vec<Contributor>> {
         let contact_name = format!("{}, {}", self.contact.family_name, self.contact.given_name);
@@ -324,7 +330,6 @@ impl ResearchActivity {
             self.meta.partners.as_ref().map(|_| "meta.partners"),
             self.meta.infrastructure.as_ref().map(|_| "meta.infrastructure"),
             self.meta.languages.as_ref().map(|_| "meta.languages"),
-            self.meta.ror.as_ref().map(|_| "meta.ror"),
         ];
         let contact = [
             self.contact.context.as_ref().map(|_| "contact.@context"),
@@ -372,15 +377,14 @@ impl ResearchActivity {
                     )
                 })
         });
-        let patents = self.meta.patents.as_ref().into_iter().flat_map(|values| {
-            values.iter().enumerate().map(|(index, _)| {
-                ConversionWarning::approximated(
-                    RAD,
-                    DATACITE,
-                    format!("meta.patents[{index}]"),
-                    "the patent identifier is represented as a DataCite URN because DataCite has no Patent identifier type",
-                )
-            })
+        let patents = self.meta.related.iter().flat_map(|values| values.iter()).enumerate();
+        let patents = patents.filter(|(_, related)| related.identifier.scheme().is_patent()).map(|(index, _)| {
+            ConversionWarning::approximated(
+                RAD,
+                DATACITE,
+                format!("meta.related[{index}]"),
+                "the patent identifier is represented as a DataCite URN because DataCite has no Patent identifier type",
+            )
         });
         top_level
             .into_iter()
@@ -487,22 +491,21 @@ impl ResearchActivity {
         })
     }
     fn project_doi(&self) -> Result<String, CrosswalkError> {
-        let dois = self
-            .meta
-            .doi
-            .as_ref()
-            .into_iter()
-            .flat_map(|values| values.iter())
-            .filter(|value| !DOI::format(value).is_empty())
-            .map(DOI::format)
-            .collect::<Vec<_>>();
-        match dois.as_slice() {
-            | [doi] => Ok(doi.clone()),
-            | [] => Err(CrosswalkError::MissingRequiredField("meta.doi[project]".to_string())),
-            | _ => Err(CrosswalkError::TransformationFailed {
-                field: "meta.doi".to_string(),
-                reason: "DataCite Project export requires exactly one authored project DOI".to_string(),
-            }),
+        let dois = self.meta.dois();
+        let is_version = |doi: &str, other: &str| {
+            other
+                .strip_prefix(doi)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with(['.', '/', 'v']))
+        };
+        let project = dois.iter().find(|doi| dois.iter().all(|other| is_version(doi, other)));
+        let ambiguous = CrosswalkError::TransformationFailed {
+            field: "meta.pid".to_string(),
+            reason: "DataCite Project export requires one DOI of the activity itself, to which only versions of it may be added".to_string(),
+        };
+        match (project, dois.is_empty()) {
+            | (Some(doi), _) => Ok(doi.clone()),
+            | (None, true) => Err(CrosswalkError::MissingRequiredField("meta.pid[DOI]".to_string())),
+            | (None, false) => Err(ambiguous),
         }
     }
     fn project_publisher(&self) -> Result<Publisher, CrosswalkError> {
@@ -563,35 +566,21 @@ impl ResearchActivity {
     }
     fn project_related(&self) -> Conversion<Vec<TypedRelatedResource>> {
         let authored = self.meta.related.as_ref().into_iter().flat_map(|values| values.iter().cloned());
-        let arxiv = self.meta.doi.as_ref().into_iter().flat_map(|values| {
-            values
-                .iter()
-                .filter(|value| DOI::format(value).is_empty())
-                .map(|value| TypedRelatedResource::related(value, "arXiv", "References", Some("Text")))
+        let authored = authored.map(|mut related| {
+            if related.identifier.scheme().is_patent() {
+                related.identifier.scheme = Some("URN".to_string());
+            }
+            related
         });
-        let raid = self.meta.raid.iter();
-        let raid = raid.map(|raid| TypedRelatedResource::related(&raid.id, "RAiD", "IsIdenticalTo", Some("Project")));
-        let swhid = self.meta.swhid.as_ref().into_iter().flat_map(|values| {
-            values
-                .iter()
-                .map(|value| TypedRelatedResource::related(value, "SWHID", "HasPart", Some("Software")))
+        let own = self.meta.identifiers().into_iter().filter(|(_, identifier)| identifier.kind.is_raid());
+        let own = own.map(|(_, identifier)| identifier.value);
+        let raids = self.meta.raid.iter().map(|raid| RAID::format(&raid.id)).chain(own);
+        let raids = raids.fold(Vec::new(), |raids, raid| match raids.contains(&raid) {
+            | true => raids,
+            | false => raids.into_iter().chain([raid]).collect(),
         });
-        let books = self.meta.books.as_ref().into_iter().flat_map(|values| {
-            values
-                .iter()
-                .map(|value| TypedRelatedResource::related(value, "ISBN", "References", Some("Book")))
-        });
-        let patents = self.meta.patents.as_ref().into_iter().flat_map(|values| {
-            values
-                .iter()
-                .map(|value| TypedRelatedResource::related(value, "URN", "References", Some("Other")))
-        });
-        let publications = self
-            .meta
-            .publications
-            .as_ref()
-            .into_iter()
-            .flat_map(|values| values.iter().map(|value| TypedRelatedResource::related(value, "URL", "References", None)));
+        let raids = raids.into_iter();
+        let raids = raids.map(|raid| TypedRelatedResource::related(&raid, "RAiD", "IsIdenticalTo", Some("Project")));
         let outputs = self.meta.outputs.as_ref().into_iter().flat_map(|values| {
             values.iter().filter_map(|output| {
                 output.doi.as_ref().map(|doi| {
@@ -604,27 +593,20 @@ impl ResearchActivity {
                 })
             })
         });
-        let (values, warnings) = authored
-            .chain(arxiv)
-            .chain(raid)
-            .chain(swhid)
-            .chain(books)
-            .chain(patents)
-            .chain(publications)
-            .chain(outputs)
-            .enumerate()
-            .fold((Vec::new(), Vec::new()), |(mut values, mut warnings), (index, value)| {
-                match value.identifier.scheme.as_deref() {
-                    | Some(_) => values.push(value),
-                    | None => warnings.push(ConversionWarning::omitted(
-                        RAD,
-                        DATACITE,
-                        format!("meta.related[{index}]"),
-                        "DataCite related identifiers require an authored identifier scheme",
-                    )),
-                }
-                (values, warnings)
-            });
+        let (values, warnings) =
+            authored
+                .chain(raids)
+                .chain(outputs)
+                .enumerate()
+                .fold((Vec::new(), Vec::new()), |(mut values, mut warnings), (index, value)| {
+                    let reason = "DataCite related identifiers require an authored identifier scheme";
+                    let omitted = ConversionWarning::omitted(RAD, DATACITE, format!("meta.related[{index}]"), reason);
+                    match value.identifier.scheme.as_deref() {
+                        | Some(_) => values.push(value),
+                        | None => warnings.push(omitted),
+                    }
+                    (values, warnings)
+                });
         Conversion::new(values, warnings)
     }
     fn project_related_items(&self) -> Conversion<Option<Vec<RelatedItem>>> {

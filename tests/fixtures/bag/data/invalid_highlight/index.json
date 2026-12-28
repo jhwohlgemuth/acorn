@@ -1,7 +1,7 @@
 {
     "meta": {
         "id": "invalid-highlight",
-        "doi": [
+        "pid": [
             "Not a valid DOI"
         ],
         "archive": false,

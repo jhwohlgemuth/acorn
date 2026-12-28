@@ -48,17 +48,17 @@ fn activity() -> impl Strategy<Value = ResearchActivity> {
         "[A-Za-z][A-Za-z0-9]{3,31}",
         prop::option::of("[A-Za-z][A-Za-z0-9]{0,31}"),
         prop_oneof![
-            Just(None),
-            Just(Some(OneOrMany::Many(vec!["10.5072/generated-one".to_string()]))),
-            Just(Some(OneOrMany::Many(vec![
-                "10.5072/generated-one".to_string(),
-                "10.5072/generated-two".to_string(),
-            ]))),
+            Just(vec![]),
+            Just(vec!["10.5072/generated-one".to_string().into()]),
+            Just(vec![
+                "10.5072/generated-one".to_string().into(),
+                "10.5072/generated-two".to_string().into(),
+            ]),
         ],
     )
-        .prop_map(|(title, subtitle, doi)| {
+        .prop_map(|(title, subtitle, pid)| {
             let mut value = ResearchActivity::default().with_title(title).with_subtitle(subtitle);
-            value.meta.doi = doi;
+            value.meta.pid = pid;
             value
         })
 }

@@ -136,6 +136,10 @@ impl Coverage {
             count: records.iter().filter(|(_, activity)| present(activity)).count(),
         };
         let any = |names: &'static [&'static str]| move |activity: &Value| names.iter().any(|name| many(activity, name).into_iter().any(is_filled));
+        let doi = |activity: &Value| {
+            let own = session::own_identifiers(activity).into_iter();
+            own.filter_map(|(_, identifier)| identifier).any(|identifier| identifier.kind.is_doi())
+        };
         let orcid = |activity: &Value| {
             let contributors = many(activity, "contributors");
             contributors.iter().any(|person| !ORCID::find_all(person.to_string()).is_empty())
@@ -143,7 +147,7 @@ impl Coverage {
         let image = |activity: &Value| ["media", "graphics"].into_iter().flat_map(|name| many(activity, name)).any(is_image);
         Self {
             fields: vec![
-                field("DOI", &any(&["doi"])),
+                field("DOI", &doi),
                 field("Contributor ORCID", &orcid),
                 field("Funder", &any(&["funders", "sponsors"])),
                 field("Dates", &any(&["typedDates", "dates"])),

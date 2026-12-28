@@ -340,7 +340,10 @@ fn test_handle_discovery_is_conservative_and_supports_same_source_candidate() {
         .websites
         .iter()
         .any(|website| website.url() == Some("https://example.org/project")));
-    assert_eq!(candidate.to_partial_rad_json()["meta"]["handle"], serde_json::json!(["10013/epic.10033"]));
+    assert_eq!(
+        candidate.to_partial_rad_json()["meta"]["pid"],
+        serde_json::json!(["10.1234/example", "10013/epic.10033"])
+    );
 }
 #[test]
 fn test_handle_is_not_associated_with_ambiguous_same_source_candidates() {
@@ -647,17 +650,24 @@ fn test_partial_rad_mapping_preserves_supported_identifiers() {
     let rad = candidate.to_partial_rad_json();
     assert_eq!(rad["title"], "Example project");
     assert_eq!(rad["notes"], "Full provider description");
-    assert_eq!(rad["meta"]["doi"], serde_json::json!(["arXiv:2106.09685", "10.1234/example"]));
     assert_eq!(
-        rad["meta"]["swhid"],
-        serde_json::json!(["swh:1:cnt:ce013625030ba8dba906f756967f9e9ca394464a"])
+        rad["meta"]["pid"],
+        serde_json::json!(["10.1234/example", "swh:1:cnt:ce013625030ba8dba906f756967f9e9ca394464a"])
     );
     assert_eq!(rad["meta"]["websites"][0]["url"], "https://example.org/project");
     assert_eq!(rad["meta"]["websites"][1]["url"], "https://example.org/docs");
     assert_eq!(rad["meta"]["keywords"], serde_json::json!(["artificial-intelligence"]));
     assert_eq!(rad["meta"]["sponsors"], serde_json::json!(["US Department of Energy"]));
     assert_eq!(rad["meta"]["partners"], serde_json::json!(["Oak Ridge National Laboratory"]));
-    assert_eq!(rad["meta"]["related"], serde_json::json!(["https://raid.org/10.99999/example"]));
+    assert_eq!(
+        rad["meta"]["related"],
+        serde_json::json!([
+            "https://raid.org/10.99999/example",
+            "arXiv:2106.09685",
+            "978-0-306-40627-0",
+            "US 1234567 B2"
+        ])
+    );
     assert_eq!(rad["meta"]["technology"], serde_json::json!(["python", "rust"]));
 }
 #[test]
@@ -737,9 +747,9 @@ fn test_raid_resolution_maps_typed_candidate_metadata() {
     let rad = resolved.to_partial_rad_json();
     assert_eq!(rad["title"], "RAiD project");
     assert_eq!(rad["notes"], "RAiD project description");
-    assert_eq!(rad["meta"]["doi"], serde_json::json!(["10.1234/example"]));
+    assert_eq!(rad["meta"]["pid"], serde_json::json!(["10.1234/example"]));
     assert_eq!(
-        rad["meta"]["ror"],
+        rad["meta"]["organizations"],
         serde_json::json!(["https://ror.org/01qz5mb56", "https://ror.org/03q1rgc19"])
     );
     assert_eq!(rad["meta"]["websites"][0]["url"], "https://example.org/raid-project");
@@ -826,7 +836,7 @@ fn test_remote_persistence_keeps_non_projects_report_only() {
     assert_eq!(rows.len(), 1);
     let rad: serde_json::Value = serde_json::from_str(rows[0].rad_json.as_deref().unwrap()).unwrap();
     assert_eq!(rad["notes"], "A provider description");
-    assert_eq!(rad["meta"]["ror"], serde_json::json!(["https://ror.org/01qz5mb56"]));
+    assert_eq!(rad["meta"]["organizations"], serde_json::json!(["https://ror.org/01qz5mb56"]));
     assert_eq!(rad["meta"]["websites"][1]["url"], "https://example.org/docs");
     assert_eq!(rad["meta"]["keywords"], serde_json::json!(["artificial-intelligence"]));
     assert_eq!(rad["meta"]["sponsors"], serde_json::json!(["US Department of Energy"]));

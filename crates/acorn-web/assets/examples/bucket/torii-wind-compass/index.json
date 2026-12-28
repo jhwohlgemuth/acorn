@@ -4,7 +4,7 @@
     "draft": true,
     "status": "active",
     "identifier": "torii-wind-compass",
-    "doi": "10.5072/acorn-sample-torii-wind-compass",
+    "pid": "10.5072/acorn-sample-torii-wind-compass",
     "typedDates": [
       {
         "dateType": "StartDate",
@@ -13,7 +13,6 @@
       }
     ],
     "related": "amaterasu-mirror-garden",
-    "ror": "https://ror.org/035t8zc32",
     "contributors": [
       {
         "name": "Sample Person",

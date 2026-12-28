@@ -5,7 +5,7 @@ use super::*;
 use acorn::io::write_file;
 use acorn::io::InputOutput;
 use acorn_core::Location;
-use acorn_schema::standard::rads::ResearchActivity;
+use acorn_schema::standard::rads::{ActivityOrganization, ResearchActivity};
 use assert_cmd::Command;
 use std::env::temp_dir;
 use std::path::PathBuf;
@@ -73,7 +73,7 @@ fn test_console_format_renders_current_gather_results() {
 async fn test_enrich_sources_emits_json_lines_without_rewriting_sources() {
     let mut data = ResearchActivity::default();
     data.contact.identifier = Some("0000-0002-1825-0097".to_string());
-    data.meta.ror = Some(vec!["https://ror.org/01qz5mb56".to_string()].into());
+    data.meta.organizations = Some(vec![ActivityOrganization::init().name("https://ror.org/01qz5mb56").build()].into());
     let content = serde_json::to_string(&data).unwrap();
     let source = SourceDocument::init().content(content).format("json").source("activity.json").build();
     let (documents, enriched, failures) = SourceDocuments::from(vec![source]).enrich(true).await;

@@ -817,6 +817,27 @@ impl PID {
             || self.is_swhid()
             || self.is_url()
     }
+    /// Name of this type as its registry writes it.
+    pub fn label(&self) -> &str {
+        match self {
+            | Self::ARK => "ARK",
+            | Self::Arxiv => "arXiv",
+            | Self::DOI => "DOI",
+            | Self::Handle => "Handle",
+            | Self::ISBN => "ISBN",
+            | Self::ISNI => "ISNI",
+            | Self::ORCID => "ORCID",
+            | Self::Patent => "Patent",
+            | Self::PIDINST => "PIDINST",
+            | Self::RAID => "RAiD",
+            | Self::ROR => "ROR",
+            | Self::RRID => "RRID",
+            | Self::SWHID => "SWHID",
+            | Self::URL => "URL",
+            | Self::URN => "URN",
+            | Self::Unknown => "Unknown",
+        }
+    }
     /// Whether this PID type participates in artifact discovery
     pub fn is_discoverable(&self) -> bool {
         self.is_ark()

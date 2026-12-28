@@ -88,7 +88,7 @@ Presentations include the RevealJS plugins their slides need; only the topic bar
 
 Without `sequence` or `tablechart`, the same slides show a numbered list or a table with bars.
 
-**References** are the works your projects name in `doi`, `publications`, `books`, `patents`, `swhid`, `handle` and `outputs`, and the DOI, arXiv, ARK, Handle and SWHID identifiers in their text. ACORN recognizes each one however it is written and lists it once, with a link where the identifier has an address. In a portfolio, the number after a project's title stands for all of its works.
+**References** are the works your projects name in `pid`, `related` and `outputs`, and the DOI, arXiv, ARK, Handle and SWHID identifiers in their text. ACORN recognizes each one however it is written and lists it once, with a link where the identifier has an address. In a portfolio, the number after a project's title stands for all of its works.
 
 **Glossary** meanings come from your slide template, then from text that spells an abbreviation out, as in "discontinuous Galerkin (DG)", then from the sponsors ACORN knows, a [short list of explained terms](https://code.ornl.gov/research-enablement/acorn/-/blob/main/crates/acorn-export/assets/glossary.json) and ACORN's [list of acronyms](https://code.ornl.gov/research-enablement/acorn/-/blob/main/crates/acorn-schema/assets/constants/acronyms.csv).
 

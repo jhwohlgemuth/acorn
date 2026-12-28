@@ -178,7 +178,7 @@ The Rust projection in [`acorn-schema`](../packages/acorn-schema.md) converts ty
 | RAD field | RADS terms |
 | --- | --- |
 | `meta.identifier`, `title`, `meta.status`, `meta.classification`, `meta.typed_dates` | `ResearchActivity` with `activity_activityId`, `activity_title`, `hasActivityStatus`, `hasSecurityClassification` and date properties |
-| `meta.raid`; `meta.doi`, `meta.handle`, `meta.swhid`, `meta.ror` | `hasActivityPID`; `referencesPID` (a mention, not ownership) |
+| `meta.raid`, `meta.pid`; `meta.related` | `hasActivityPID`; `referencesPID` (a mention, not ownership) |
 | `meta.outputs` with creators, contributors, DOI, alternate identifiers, funding and subjects | `ResearchOutput`, `outputCreatedByPerson`/`Organization`/`Agent`, `outputContributor`, `hasOutputPID`, `outputFunding`, `outputAssignedSubject` |
 | `meta.funders` with awards | `hasFunder`, `fundedBy`, `FundingAward`, `awardedBy`, `hasAwardPID` |
 | `meta.keywords` | `hasSubject` |

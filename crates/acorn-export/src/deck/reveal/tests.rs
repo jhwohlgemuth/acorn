@@ -181,7 +181,7 @@ fn test_reveal_escapes_every_value() {
 #[test]
 fn test_reveal_explains_terms_once_and_cites_references() {
     let mut work = acorn_schema::standard::rads::ResearchActivity::init().title(EVIL.to_string()).build();
-    work.meta.doi = Some(vec!["10.1234/ab".to_string()].into());
+    work.meta.pid = vec!["10.1234/ab".to_string().into()];
     let references = Reference::collect([&work]);
     let texts = ["An API, an API and 10.1234/AB, not 10.1234/abc".to_string()];
     let own = BTreeMap::from([("API".to_string(), EVIL.to_string())]);

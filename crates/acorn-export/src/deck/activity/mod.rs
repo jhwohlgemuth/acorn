@@ -10,7 +10,6 @@ use acorn_core::prelude::alloc::{format, vec, String, ToString, Vec};
 use acorn_core::util::StringExt;
 use acorn_core::Diagnostic;
 use acorn_macros::With;
-use acorn_schema::namespaces::DEFAULT_DOI_SCHEMA_URI;
 use acorn_schema::standard::rads::aspect::{AspectAttribute, AspectFramework, AspectLevel, Data, Maturity};
 use acorn_schema::standard::rads::logbook::{ActivityEntry, LogbookEntry};
 use acorn_schema::standard::rads::{ResearchActivity, Sections};
@@ -85,11 +84,11 @@ impl<'a> ActivitySource<'a> {
         let meta = &self.activity.meta;
         let notes = self.formatted_notes();
         let list = |values: Option<&Vec<String>>| values.map(|values| values.join(" and ")).unwrap_or_default();
-        let resolver = format!("{DEFAULT_DOI_SCHEMA_URI}/");
-        let citations = meta.doi.iter().flat_map(|values| values.iter()).map(|doi| Run {
-            href: Href::parse(&format!("{resolver}{}", doi.trim_start_matches(&resolver))),
+        let publications = meta.publications().into_iter();
+        let citations = publications.map(|(_, identifier)| Run {
+            href: identifier.url().as_deref().and_then(Href::parse),
             style: Style::Plain,
-            text: doi.clone(),
+            text: identifier.value,
         });
         let separated = citations.enumerate().flat_map(|(index, run)| {
             let separator = (index > 0).then(|| Run {
@@ -266,8 +265,6 @@ impl<'a> ActivitySource<'a> {
             ("meta.infrastructure", meta.infrastructure.is_some()),
             ("meta.keywords", !meta.keywords.is_empty()),
             ("meta.raid", meta.raid.is_some()),
-            ("meta.related", meta.related.is_some()),
-            ("meta.ror", meta.ror.is_some()),
             ("meta.technology", !meta.technology.is_empty()),
             ("meta.typedDates", meta.typed_dates.is_some()),
             ("meta.websites", meta.websites.is_some()),

@@ -4,7 +4,7 @@
     "draft": true,
     "status": "active",
     "identifier": "seven-rivers-one-sea",
-    "doi": "10.5072/acorn-sample-seven-rivers-one-sea",
+    "pid": "10.5072/acorn-sample-seven-rivers-one-sea",
     "typedDates": [
       {
         "dateType": "StartDate",
@@ -12,7 +12,6 @@
         "information": "Fictional project start"
       }
     ],
-    "ror": "https://ror.org/00p4k0j84",
     "contributors": [
       {
         "name": "Sample Person",

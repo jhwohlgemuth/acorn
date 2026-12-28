@@ -61,7 +61,7 @@ Agents are optional capability enhancers:
 
 # Dependencies and boundaries
 
-- Automatic and structured enrichment both wait for [the RADS field changes](../../refactors/core/rads-schema-fields.md) to finish at RSF-17. Captions and image similarity don't use those fields and can proceed.
+- Automatic and structured enrichment can start: the RADS field names are final since 2026-12-27.
 - FastEmbed and other multimodal runtimes are native-only unless a later plan proves a safe server boundary; do not add them to `acorn-wasm` or portable schema crates.
 - A deterministic enrichment path must work without any configured agent, external model, or credentialed inference endpoint.
 - A browser page may display reviewed caption and alternative-text metadata, but it must not load native ONNX or model weights.

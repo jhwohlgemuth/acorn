@@ -257,7 +257,7 @@ The projection hashes length-delimited source, path, class and field coordinates
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: RDO-04, RSF-17; the [final RADS field names](../refactors/core/rads-schema-fields.md) are the ones the crosswalk documents
+- Prerequisites: RDO-04
 - Exact write set: `crates/acorn-schema/src/knowledge/projection.rs`, `crates/acorn-schema/src/standard/rads/ontology/mod.rs`, `crates/acorn-schema/src/standard/rads/ontology/tests.rs`, `crates/acorn-schema/src/knowledge/projection/tests.rs`, `tests/fixtures/ontology/activity.json`, `tests/fixtures/ontology/asserted.ttl`, `docs/src/concepts/rads-ontology.md`
 - Primary integration lock: RADS projection
 - Outcome: Document existing PID, credit, award, topic, hardware, compute, statement and logbook mappings. Add supported citation and resource links only for explicit typed relationships with resolved targets. Record field, predicate, datatype, cardinality, source scope and loss in the crosswalk. Preserve unresolved evidence. Never manufacture missing titles or relationship types.

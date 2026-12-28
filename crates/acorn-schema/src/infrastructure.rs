@@ -12,7 +12,7 @@ use crate::standard::StandardsClaim;
 use crate::types::{deserialize_optional_one_or_many, deserialize_optional_one_or_many_strings};
 use crate::validation::{Validate, ValidationReport};
 use crate::OneOrMany;
-use acorn_core::prelude::alloc::{format, String, Vec};
+use acorn_core::prelude::alloc::{format, Box, String, Vec};
 use acorn_core::validation::ValidationError;
 use alloc::collections::BTreeSet;
 use bon::Builder;
@@ -254,7 +254,7 @@ enum HardwareSchema {
     Resource(Resource),
 }
 enum Entry {
-    Environment(ComputeEnvironment),
+    Environment(Box<ComputeEnvironment>),
     Hardware(Resource),
     Parts(Infrastructure),
 }
@@ -291,7 +291,7 @@ impl<'de> Deserialize<'de> for Entry {
                 let entry = match (is_parts, is_hardware) {
                     | (true, _) => Infrastructure::from_parts(fields).map(Self::Parts),
                     | (false, true) => read_object(fields).map(Self::Hardware),
-                    | (false, false) => read_object(fields).map(Self::Environment),
+                    | (false, false) => read_object(fields).map(Box::new).map(Self::Environment),
                 };
                 entry.map_err(D::Error::custom)
             }
@@ -405,7 +405,7 @@ impl TryFrom<Vec<Entry>> for Infrastructure {
         let is_single = entries.len() == 1;
         let parts = entries.into_iter().try_fold(Self::default(), |mut parts, entry| match entry {
             | Entry::Environment(environment) => {
-                parts.environments.push(environment);
+                parts.environments.push(*environment);
                 Ok(parts)
             }
             | Entry::Hardware(resource) => {

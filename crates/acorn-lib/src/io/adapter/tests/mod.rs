@@ -160,7 +160,7 @@ fn test_migrate_allows_strict_read() {
     assert!(canonical["sections"].get("outcomes").is_none());
     assert!(!ResearchActivity::migrate(path).expect("canonical RAD should remain unchanged"));
     let rad_with_handle = ResearchActivity::init()
-        .meta(ResearchActivityMetadata::init().handle(vec!["hdl:10013/epic.10033".to_string()]).build())
+        .meta(ResearchActivityMetadata::init().pid(["hdl:10013/epic.10033".to_string().into()]).build())
         .build();
     let cff_with_handle: Cff = rad_with_handle.into();
     let identifier = cff_with_handle

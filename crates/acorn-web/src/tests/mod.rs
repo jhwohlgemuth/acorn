@@ -9,7 +9,14 @@ use serde_json::json;
 mod acre_buckets;
 mod buckets;
 
+/// Organizations that are known only by their ROR.
+fn ror_organizations(rors: &[impl AsRef<str>]) -> serde_json::Value {
+    let organization = |ror: &str| json!({"name":ror.rsplit('/').next(),"identifiers":[{"value":ror,"scheme":"ROR"}]});
+    rors.iter().map(|ror| organization(ror.as_ref())).collect()
+}
+
 mod geospatial_tests {
+    use super::ror_organizations;
     use crate::geospatial_page::SiteFilter;
     use acorn_web::geospatial::*;
     use acorn_web::research_index::ResearchIndex;
@@ -210,7 +217,7 @@ mod geospatial_tests {
         });
         workspace.validations.insert(
             "project.json".into(),
-            json!({"valid":true,"value":{"title":"Large project","meta":{"identifier":"large-project","ror":ids}}}),
+            json!({"valid":true,"value":{"title":"Large project","meta":{"identifier":"large-project","organizations":ror_organizations(&ids)}}}),
         );
         let rows = markers(&workspace, &index);
         assert_eq!(rows.len(), 1_201);
@@ -226,7 +233,7 @@ mod geospatial_tests {
             }],
             skipped: 0,
         });
-        workspace.validations.insert("sample.json".into(), json!({"valid":true,"value":{"meta":{"ror":["01qz5mb56","https://ror.org/01qz5mb56","http://ror.org/01qz5mb56","invalid","https://ror.org/04aj4c181","https://ror.org/05bnh6r87"]}}}));
+        workspace.validations.insert("sample.json".into(), json!({"valid":true,"value":{"meta":{"organizations":ror_organizations(&["01qz5mb56","https://ror.org/01qz5mb56","http://ror.org/01qz5mb56","invalid","https://ror.org/04aj4c181","https://ror.org/05bnh6r87"])}}}));
         let index: LocationIndex = serde_json::from_value(json!({"version":"fixture","date":"fixture","source":"fixture","sourceSha256":"fixture","license":"CC0-1.0","organizations":{
             "https://ror.org/01qz5mb56":{"name":"Example","locations":[{"country":"US","latitude":91,"longitude":0},{"country":"US","latitude":35,"longitude":-84}]},
             "https://ror.org/04aj4c181":{"name":"Locationless","locations":[]}
@@ -308,7 +315,7 @@ mod geospatial_tests {
         let workspace = site_workspace(&[(
             "campaign.json",
             true,
-            json!({"title":"Survey","meta":{"identifier":"survey","ror":["01qz5mb56"],"keywords":[{"subjectScheme":"ACORN model","valueUri":"acorn:drone/dji-matrice-350-rtk"}],"spatial":[{"id":"geo:35.9312,-84.3101","place":[{"text":"Oak Ridge test site"}]}]}}),
+            json!({"title":"Survey","meta":{"identifier":"survey","organizations":ror_organizations(&["01qz5mb56"]),"keywords":[{"subjectScheme":"ACORN model","valueUri":"acorn:drone/dji-matrice-350-rtk"}],"spatial":[{"id":"geo:35.9312,-84.3101","place":[{"text":"Oak Ridge test site"}]}]}}),
         )]);
         let index: LocationIndex = serde_json::from_value(json!({
             "version":"fixture","date":"fixture","source":"fixture","sourceSha256":"fixture","license":"CC0-1.0",
@@ -371,7 +378,7 @@ mod geospatial_tests {
                 format!("activity-{number:03}.json"),
                 json!({"valid":true,"value":{
                     "title":format!("Project {number:03}"),
-                    "meta":{"identifier":format!("project-{number:03}"),"ror":[first,second]}
+                    "meta":{"identifier":format!("project-{number:03}"),"organizations":ror_organizations(&[first,second])}
                 }}),
             );
         }
@@ -427,23 +434,24 @@ mod geospatial_tests {
         let mut workspace = Workspace::default().replace(Selection { files, skipped: 0 });
         workspace.validations.insert(
             "alpha/first.json".into(),
-            json!({"valid":true,"value":{"title":"Alpha","meta":{"identifier":"project-alpha","ror":["01qz5mb56","04aj4c181"]}}}),
+            json!({"valid":true,"value":{"title":"Alpha","meta":{"identifier":"project-alpha","organizations":ror_organizations(&["01qz5mb56","04aj4c181"])}}}),
         );
         workspace.validations.insert(
             "alpha/second.json".into(),
-            json!({"valid":true,"value":{"title":"Alpha part two","meta":{"identifier":"project-alpha","ror":["01qz5mb56"]}}}),
+            json!({"valid":true,"value":{"title":"Alpha part two","meta":{"identifier":"project-alpha","organizations":ror_organizations(&["01qz5mb56"])}}}),
         );
         workspace.validations.insert(
             "beta/index.json".into(),
-            json!({"valid":true,"value":{"title":"Beta","meta":{"identifier":"project-beta","ror":["01qz5mb56"]}}}),
+            json!({"valid":true,"value":{"title":"Beta","meta":{"identifier":"project-beta","organizations":ror_organizations(&["01qz5mb56"])}}}),
         );
         workspace.validations.insert(
             "gamma/no-id.json".into(),
-            json!({"valid":true,"value":{"title":"Gamma","meta":{"ror":["05bnh6r87"]}}}),
+            json!({"valid":true,"value":{"title":"Gamma","meta":{"organizations":ror_organizations(&["05bnh6r87"])}}}),
         );
-        workspace
-            .validations
-            .insert("invalid.json".into(), json!({"valid":false,"value":{"meta":{"ror":["01qz5mb56"]}}}));
+        workspace.validations.insert(
+            "invalid.json".into(),
+            json!({"valid":false,"value":{"meta":{"organizations":ror_organizations(&["01qz5mb56"])}}}),
+        );
         let index: LocationIndex = serde_json::from_value(
             json!({"version":"fixture","date":"fixture","source":"fixture","sourceSha256":"fixture","license":"CC0-1.0","organizations":{
                 "https://ror.org/01qz5mb56":{"name":"Shared","locations":[{"country":"US","latitude":35,"longitude":-84}]},
@@ -1336,8 +1344,8 @@ mod session_tests {
     fn test_identifier_labels_deduplicate_values_across_fields_and_activities() {
         let files = [file("a.json", "{}"), file("b.json", "{}")];
         let values = [
-            json!({"meta":{"doi":"https://doi.org/10.1234/a","ror":"https://ror.org/01qz5mb56","contributors":[{"identifiers":[{"value":"https://orcid.org/0000-0000-0000-0001","scheme":"ORCID"},{"value":"https://isni.org/isni/000000012146438X","schemeUri":"https://isni.org"}]}],"organizations":[{"identifiers":[{"value":"https://ror.org/01qz5mb56","scheme":"ROR"}]}]}}),
-            json!({"meta":{"doi":"10.1234/b","raid":"https://raid.org.au/10.25917/example","contributors":[{"identifiers":[{"value":"https://orcid.org/0000-0000-0000-0001","scheme":"orcid"}]}],"organizations":[{"identifiers":[{"value":"https://ror.org/01qz5mb56"}]}]}}),
+            json!({"meta":{"pid":"https://doi.org/10.1234/a","contributors":[{"identifiers":[{"value":"https://orcid.org/0000-0000-0000-0001","scheme":"ORCID"},{"value":"https://isni.org/isni/000000012146438X","schemeUri":"https://isni.org"}]}],"organizations":[{"identifiers":[{"value":"https://ror.org/01qz5mb56","scheme":"ROR"}]}]}}),
+            json!({"meta":{"pid":"10.1234/b","raid":"https://raid.org.au/10.25917/example","contributors":[{"identifiers":[{"value":"https://orcid.org/0000-0000-0000-0001","scheme":"orcid"}]}],"organizations":[{"identifiers":[{"value":"https://ror.org/01qz5mb56"}]}]}}),
         ];
         let records = files.iter().zip(values.iter()).collect::<Vec<_>>();
         let counts = distribution(identifier_labels(&records));
@@ -1452,7 +1460,7 @@ mod session_tests {
             files: vec![file("a.json", "{}"), file("b.json", "{}"), file("invalid.json", "{}")],
             skipped: 0,
         });
-        let value = json!({"title":"A","@type":"Project","meta":{"status":"active","doi":"https://doi.org/10.1234/x","organizations":[{"name":"Example","identifiers":[{"value":"https://ror.org/01qz5mb56"}]}]}});
+        let value = json!({"title":"A","@type":"Project","meta":{"status":"active","pid":"https://doi.org/10.1234/x","organizations":[{"name":"Example","identifiers":[{"value":"https://ror.org/01qz5mb56"}]}]}});
         for name in ["a.json", "b.json"] {
             workspace.validations.insert(name.into(), json!({"valid":true,"value":value}));
         }
@@ -2208,11 +2216,11 @@ fn test_index_normalizes_pid_relations() {
     });
     workspace.validations.insert(
         "a.json".into(),
-        json!({"valid":true,"value":{"title":"Alpha","meta":{"identifier":"alpha","doi":"10.1000/alpha","related":["https://doi.org/10.1000/EXAMPLE"]}}}),
+        json!({"valid":true,"value":{"title":"Alpha","meta":{"identifier":"alpha","pid":"10.1000/alpha","related":["https://doi.org/10.1000/EXAMPLE"]}}}),
     );
     workspace.validations.insert(
         "b.json".into(),
-        json!({"valid":true,"value":{"title":"Beta","meta":{"identifier":"beta","doi":"10.1000/example"}}}),
+        json!({"valid":true,"value":{"title":"Beta","meta":{"identifier":"beta","pid":"10.1000/example"}}}),
     );
     let index = ResearchIndex::from(workspace);
     assert_eq!(
@@ -2223,7 +2231,7 @@ fn test_index_normalizes_pid_relations() {
 }
 #[test]
 fn test_index_parses_ror_fields_as_type_detection_would() {
-    use acorn_schema::pid::{Identifier, PID};
+    use acorn_schema::pid::Identifier;
     use alloc::collections::BTreeSet;
     let shard = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/geospatial/ror-shards/000.json")).expect("ROR shard");
     let shard: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&shard).expect("ROR shard JSON");
@@ -2251,7 +2259,7 @@ fn test_index_parses_ror_fields_as_type_detection_would() {
     });
     workspace.validations.insert(
         "typed.json".into(),
-        json!({"valid":true,"value":{"title":"Typed","meta":{"identifier":"typed",PID::ROR.as_ref():rors,PID::DOI.as_ref():dois,PID::ORCID.as_ref():orcids}}}),
+        json!({"valid":true,"value":{"title":"Typed","meta":{"identifier":"typed","pid":dois,"organizations":ror_organizations(&rors),"contributors":[{"name":"Sample Person","identifiers":orcids.map(|value| json!({"value":value}))}]}}}),
     );
     let detected = rors
         .iter()
@@ -2364,10 +2372,10 @@ fn test_related_activities_and_source_links() {
             .collect(),
         skipped: 0,
     });
-    workspace.validations.insert("a.json".into(), json!({"valid":true,"value":{"title":"Alpha","meta":{"identifier":"alpha","organizations":[{"name":"Lab"}],"doi":"https://doi.org/10.1000/example","related":[{"identifier":{"value":"gamma"},"relationType":"Related"},{"identifier":{"value":"beta"},"relationType":"Related","category":"sponsors"}]}}}));
+    workspace.validations.insert("a.json".into(), json!({"valid":true,"value":{"title":"Alpha","meta":{"identifier":"alpha","organizations":[{"name":"Lab"}],"pid":"https://doi.org/10.1000/example","related":[{"identifier":{"value":"gamma"},"relationType":"Related"},{"identifier":{"value":"beta"},"relationType":"Related","category":"sponsors"}]}}}));
     workspace.validations.insert(
         "b.json".into(),
-        json!({"valid":true,"value":{"title":"Beta","meta":{"identifier":"beta","organizations":[{"name":"Lab"}],"doi":"10.1000/example"}}}),
+        json!({"valid":true,"value":{"title":"Beta","meta":{"identifier":"beta","organizations":[{"name":"Lab"}],"pid":"10.1000/example"}}}),
     );
     workspace.validations.insert(
         "c.json".into(),

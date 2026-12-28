@@ -3,8 +3,7 @@ meta:
   draft: true
   status: active
   identifier: collaboration-project
-  doi: 10.5072/acorn-template-collaboration-project-1
-  ror: https://ror.org/01qz5mb56
+  pid: 10.5072/acorn-template-collaboration-project-1
   contributors:
   - name: Sample Person
     identifiers:

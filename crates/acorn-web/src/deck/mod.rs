@@ -289,7 +289,7 @@ fn subject(entry: &Diagnostic) -> String {
     let name = path.strip_prefix("meta.").unwrap_or(path);
     let name = match name {
         | "raid" => label(name).to_string(),
-        | "ror" | "swhid" => name.to_uppercase(),
+        | "pid" => "Identifiers".to_string(),
         | _ if name.is_empty() || name.starts_with(char::is_uppercase) => name.to_string(),
         | _ => name.to_snake().replace('_', " ").to_capitalized(),
     };

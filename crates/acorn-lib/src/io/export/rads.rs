@@ -46,6 +46,7 @@ impl ExportContext<ResearchActivity> {
             .and_then(|notes| notes.programs.as_ref())
             .map(|values| values.join(" and "))
             .unwrap_or_default();
+        let citation = activity.meta.publications().into_iter().next().map(|(_, identifier)| identifier.value);
         let replacements = ReplacementPlan::new([
             (
                 "achievement".to_string(),
@@ -60,16 +61,7 @@ impl ExportContext<ResearchActivity> {
                 "challenge".to_string(),
                 sections.map(|sections| sections.challenge.clone()).unwrap_or_default().into(),
             ),
-            (
-                "citation".to_string(),
-                activity
-                    .meta
-                    .doi
-                    .as_ref()
-                    .and_then(|values| values.first().cloned())
-                    .unwrap_or_default()
-                    .into(),
-            ),
+            ("citation".to_string(), citation.unwrap_or_default().into()),
             ("email".to_string(), activity.contact.email.clone().into()),
             ("first".to_string(), activity.contact.given_name.clone().into()),
             (

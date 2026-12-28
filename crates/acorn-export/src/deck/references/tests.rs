@@ -4,7 +4,7 @@ use acorn_schema::standard::rads::Sections;
 
 fn project(title: &str, publications: &[&str], mission: &str) -> ResearchActivity {
     let mut activity = ResearchActivity::init().title(title.to_string()).build();
-    activity.meta.publications = Some(publications.iter().map(ToString::to_string).collect::<Vec<_>>().into());
+    activity.meta = serde_json::from_value(serde_json::json!({"identifier":"works", "related":publications})).unwrap();
     activity.sections = Some(Sections {
         mission: mission.to_string(),
         ..Sections::default()
@@ -70,6 +70,6 @@ fn test_references_that_cannot_be_read_are_counted_by_field() {
         output(Some("none"), Some("10.1234/ef")),
     ];
     work.meta.outputs = Some(outputs.into());
-    assert_eq!(Reference::unread(&work), [("meta.publications", 1), ("meta.outputs", 2)]);
+    assert_eq!(Reference::unread(&work), [("meta.related", 1), ("meta.outputs", 2)]);
     assert_eq!(Reference::collect([&work]).len(), 3);
 }

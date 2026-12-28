@@ -132,7 +132,7 @@ fn test_draft_preview_requires_no_database_and_preserves_source() {
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let report: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(
-        report.pointer("/drafts/0/data/meta/doi/0").and_then(Value::as_str),
+        report.pointer("/drafts/0/data/meta/pid/0").and_then(Value::as_str),
         Some("10.1234/example")
     );
     assert_eq!(fs::read_dir(root.path()).unwrap().count(), 1);

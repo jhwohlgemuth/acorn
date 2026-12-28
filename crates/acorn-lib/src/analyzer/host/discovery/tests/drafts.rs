@@ -14,7 +14,7 @@ fn test_drafts_are_opt_in_and_group_project_identities() {
     let reviewed = serde_json::to_value(report.with_drafts(VocabularyFuzzyMode::Strict, None)).unwrap();
     let drafts = reviewed["drafts"].as_array().unwrap();
     assert_eq!(drafts.len(), 1);
-    assert_eq!(drafts[0]["data"]["meta"]["doi"], json!(["10.1234/example"]));
+    assert_eq!(drafts[0]["data"]["meta"]["pid"], json!(["10.1234/example"]));
     assert!(drafts[0]["identities"]
         .as_array()
         .unwrap()
@@ -41,6 +41,6 @@ fn test_remote_drafts_preserve_project_fields_and_exclude_people() {
     assert_eq!(drafts[0]["data"]["title"], "Research software");
     assert_eq!(drafts[0]["data"]["notes"], "Source description");
     assert_eq!(drafts[0]["data"]["meta"]["technology"], json!(["rust"]));
-    assert_eq!(drafts[0]["data"]["meta"]["ror"], json!(["https://ror.org/01qz5mb56"]));
+    assert_eq!(drafts[0]["data"]["meta"]["organizations"], json!(["https://ror.org/01qz5mb56"]));
     assert!(value.get("candidates").is_none());
 }

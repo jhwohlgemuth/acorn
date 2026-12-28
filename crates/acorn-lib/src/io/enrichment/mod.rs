@@ -14,7 +14,9 @@ use acorn_schema::namespaces::DEFAULT_ORCID_SCHEMA_URI;
 use acorn_schema::pid::{PersistentIdentifier, PersistentIdentifierConvert, PersistentIdentifierParse, PublicationIdentifierType, DOI, ORCID, ROR};
 use acorn_schema::standard::cff::{Agent as CffAgent, Cff, Person as CffPerson, Reference as CffReference};
 use acorn_schema::standard::rads::output::{Contributor as OutputContributor, ResearchOutput};
-use acorn_schema::standard::rads::{ActivityContributor, AgentIdentifier, EnrichmentProvenance, ResearchActivity, ResearchActivityMetadata};
+use acorn_schema::standard::rads::{
+    ActivityContributor, ActivityOrganization, AgentIdentifier, EnrichmentProvenance, ResearchActivity, ResearchActivityMetadata, TypedIdentifier,
+};
 use acorn_schema::standard::{datacite, invenio};
 use acorn_schema::{ContactPoint, OneOrMany, Organization, Website};
 use async_trait::async_trait;

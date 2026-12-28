@@ -679,7 +679,7 @@ try {
     const files = Array.from({ length: 160 }, (_, index) => {
         const activity = structuredClone(seed);
         activity.meta.identifier = `graph-scale-${index}`;
-        activity.meta.doi = `10.5072/acorn-graph-scale-${index}`;
+        activity.meta.pid = `10.5072/acorn-graph-scale-${index}`;
         for (const entry of activity.logbook.entries) entry.projectId = activity.meta.identifier;
         return { name: `graph-scale-${index}.json`, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(activity)) };
     });

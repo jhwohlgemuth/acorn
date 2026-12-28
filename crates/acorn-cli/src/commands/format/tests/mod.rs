@@ -20,7 +20,7 @@ use acorn_schema::codec::DocumentCodec;
 use acorn_schema::enrichment::Provider;
 use acorn_schema::standard::cff::Cff;
 use acorn_schema::standard::dublin_core::DublinCoreDocument;
-use acorn_schema::standard::rads::ResearchActivity;
+use acorn_schema::standard::rads::{ActivityOrganization, ResearchActivity};
 use acorn_schema::standard::zon;
 use acorn_schema::standard::Standard;
 use acorn_schema::vocabulary::VocabularyFuzzyMode;
@@ -463,7 +463,7 @@ async fn test_format_enrich_dry_run_does_not_write() -> Result<()> {
     let _cleanup = TestCleanup::new(temp_dir.clone());
     let dest_file = temp_dir.join("index.json");
     let mut data = ResearchActivity::default();
-    data.meta.ror = Some(vec!["https://ror.org/01qz5mb56".to_string()].into());
+    data.meta.organizations = Some(vec![ActivityOrganization::init().name("https://ror.org/01qz5mb56").build()].into());
     let original = serde_json::to_string_pretty(&data)?;
     fs::write(&dest_file, &original)?;
     let result = run(

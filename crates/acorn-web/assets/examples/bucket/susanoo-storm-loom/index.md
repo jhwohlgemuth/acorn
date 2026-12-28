@@ -4,8 +4,7 @@ meta:
   draft: true
   status: active
   identifier: susanoo-storm-loom
-  doi: 10.5072/acorn-sample-susanoo-storm-loom
-  ror: https://ror.org/01dq60k83
+  pid: 10.5072/acorn-sample-susanoo-storm-loom
   contributors:
   - name: Sample Person
     identifiers:

@@ -155,7 +155,7 @@ fn program(activity: &ResearchActivity) -> Vec<ResearchActivity> {
             ("/meta/keywords", keywords.as_slice().into()),
             ("/meta/funders", [funder].as_slice().into()),
             (
-                "/meta/doi",
+                "/meta/related",
                 vec![format!("10.1234/acorn.{index}"), "10.1109/SCW63240.2024.00117".to_string()].into(),
             ),
             ("/aspect/autonomy", autonomy.into()),

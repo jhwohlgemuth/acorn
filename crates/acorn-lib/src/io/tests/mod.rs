@@ -853,9 +853,9 @@ fn test_enrichment_fields_and_provider_order_are_deterministic() {
             "contact.givenName",
             "contact.identifier",
             "meta.contributors",
-            "meta.doi",
+            "meta.organizations",
             "meta.outputs",
-            "meta.ror"
+            "meta.pid"
         ]
     );
     assert_eq!(
@@ -868,7 +868,7 @@ fn test_enrichment_fields_and_provider_order_are_deterministic() {
     let after = serde_json::json!({
         "contact": {"familyName": "Doe", "givenName": "Jane"},
         "title": "Existing",
-        "meta": {"ror": ["https://ror.org/01qz5mb56"]}
+        "meta": {"organizations": ["https://ror.org/01qz5mb56"]}
     });
     let fields = crate::util::constants::app::ENRICHMENT_FIELDS
         .into_iter()
@@ -877,7 +877,7 @@ fn test_enrichment_fields_and_provider_order_are_deterministic() {
                 != path.split('.').try_fold(&after, |value, component| value.get(component))
         })
         .collect::<Vec<_>>();
-    assert_eq!(fields, ["contact.familyName", "contact.givenName", "meta.ror"]);
+    assert_eq!(fields, ["contact.familyName", "contact.givenName", "meta.organizations"]);
 }
 #[test]
 fn test_env_var_is_truthy() {

@@ -159,7 +159,7 @@ fn test_report_lines_name_what_is_left_out_and_whose() {
     let report = [
         entry("a.json", "meta.keywords", hidden),
         entry("a.json", "meta.related", hidden),
-        entry("a.json", "meta.ror", hidden),
+        entry("a.json", "meta.pid", hidden),
         entry("a.json", "meta.media", "3 more images or videos are not shown"),
         entry("b.json", "meta.keywords", hidden),
         entry("b.json", "meta.related", hidden),
@@ -172,7 +172,7 @@ fn test_report_lines_name_what_is_left_out_and_whose() {
         [
             "Keywords: Not shown in presentations (all 3 projects)",
             "Related: Not shown in presentations (2 of 3 projects)",
-            "ROR: Not shown in presentations (a.json)",
+            "Identifiers: Not shown in presentations (a.json)",
             "Media: 3 more images or videos are not shown (a.json)",
             "Speaker notes and source paths are left out",
         ]
@@ -180,7 +180,7 @@ fn test_report_lines_name_what_is_left_out_and_whose() {
     assert_eq!(
         DeckSelection::Projects(vec!["a.json".into()]).report_lines(&report[..4]),
         [
-            "Keywords, Related, ROR: Not shown in presentations",
+            "Keywords, Related, Identifiers: Not shown in presentations",
             "Media: 3 more images or videos are not shown",
         ]
     );

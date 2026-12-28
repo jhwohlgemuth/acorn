@@ -51,7 +51,8 @@ const broadcast = (page, sender, payload) => page.evaluate(([sender, payload]) =
     channel.postMessage({ sender, payload });
     channel.close();
 }, [sender, payload]);
-const project = (title, identifier, ror, valid = true) => ({ valid, value: { title, meta: { identifier, ror } } });
+const organization = value => ({ name: value, identifiers: [{ value, scheme: 'ROR' }] });
+const project = (title, identifier, rors, valid = true) => ({ valid, value: { title, meta: { identifier, organizations: rors.map(organization) } } });
 const workspace = validations => ({ files: Object.keys(validations).map(path => ({ path, content: '{}' })), selected: Object.keys(validations)[0], skipped: 0, validations });
 const results = [];
 async function run(name, engine) {

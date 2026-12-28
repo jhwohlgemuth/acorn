@@ -1067,17 +1067,11 @@ impl Analysis for ResearchActivity {
                     | Ok(data) => {
                         let data = Arc::new(data);
                         let ResearchActivity { meta, contact, .. } = data.as_ref();
-                        let dois = match &meta.doi {
-                            | Some(values) => values
-                                .iter()
-                                .enumerate()
-                                .map(|(i, doi)| {
-                                    let url = format!("https://doi.org/{doi}");
-                                    link_check(Some(url), Some(format!("meta.doi[{i}]")))
-                                })
-                                .collect::<Vec<_>>(),
-                            | None => vec![],
-                        };
+                        let publications = meta.publications().into_iter();
+                        let publications = publications.filter_map(|(path, identifier)| {
+                            let url = identifier.url();
+                            url.map(|url| link_check(Some(url), Some(format!("meta.{path}"))))
+                        });
                         let websites = match &meta.websites {
                             | Some(values) => values
                                 .iter()
@@ -1087,7 +1081,7 @@ impl Analysis for ResearchActivity {
                             | None => vec![],
                         };
                         let contact = [link_check(Some(contact.url.as_str()), Some("contact.url".into()))];
-                        let links: Vec<_> = [].into_iter().chain(dois).chain(websites).chain(contact).collect();
+                        let links: Vec<_> = publications.chain(websites).chain(contact).collect();
                         Self::collect_checks(links, &path).await
                     }
                     | Err(why) => CheckCategory::Link.failure_checks(why, Some(path.file_name_with_parent())),

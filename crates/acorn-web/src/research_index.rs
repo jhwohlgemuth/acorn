@@ -1,10 +1,9 @@
 //! Deterministic catalog projection of validated research activities in one workspace.
 use crate::search::SearchPattern;
-use crate::session::{identifier_text, many, topic, Workspace};
+use crate::session::{entity_identifiers, many, own_identifiers, topic, Workspace};
 use acorn_schema::pid::{Identifier, PID};
 use alloc::collections::{BTreeMap, BTreeSet};
 use serde_json::Value;
-use strum::IntoEnumIterator;
 
 /// User-selected catalog order.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -85,35 +84,23 @@ impl Activity {
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect::<Vec<_>>();
-        // `meta.ror` values are parsed as RORs first: detecting the type of each of thousands of them tries every PID pattern in turn and dominated workspace loads.
-        // Other fields keep full detection, which leaves ambiguous values (an ORCID that is also a valid ISNI) unclassified.
-        let identifiers = PID::iter()
-            .filter(PID::supports_discovery)
-            .flat_map(|kind| {
-                let declared = if kind == PID::ROR { PID::ROR } else { PID::Unknown };
-                many(&meta[kind.as_ref()])
-                    .into_iter()
-                    .filter_map(string)
-                    .map(move |value| (declared.clone(), value))
-            })
-            .chain([&meta["organizations"], &meta["contributors"]].into_iter().flat_map(|values| {
-                many(values)
-                    .into_iter()
-                    .flat_map(|entity| many(&entity["identifiers"]))
-                    .filter_map(|identifier| string(&identifier["value"]))
-                    .map(|value| (PID::Unknown, value))
-                    .collect::<Vec<_>>()
-            }))
-            .map(|(kind, value)| {
-                let typed = Identifier {
-                    kind,
-                    value: value.to_owned(),
-                }
-                .normalized();
-                typed
-                    .or_else(|| Identifier::new(value).normalized())
-                    .map_or_else(|| value.trim().to_lowercase(), |identifier| identifier.identity_key())
-            })
+        let own = own_identifiers(value);
+        // RORs are parsed as RORs first: detecting the type of each of thousands of them tries every PID pattern in turn and dominated workspace loads.
+        // Other identifiers keep full detection, which leaves ambiguous values (an ORCID that is also a valid ISNI) unclassified.
+        let entities = [&meta["organizations"], &meta["contributors"]].into_iter().flat_map(many);
+        let entities = entities.flat_map(entity_identifiers).map(|(scheme, value)| {
+            let is_ror = scheme.is_some_and(|scheme| PID::infer(scheme).is_ror());
+            let typed = Identifier {
+                kind: if is_ror { PID::ROR } else { PID::Unknown },
+                value: value.to_owned(),
+            };
+            (value, typed.normalized().or_else(|| Identifier::new(value).normalized()))
+        });
+        let identifiers = own
+            .iter()
+            .cloned()
+            .chain(entities)
+            .map(|(value, identifier)| identifier.map_or_else(|| value.trim().to_lowercase(), |identifier| identifier.identity_key()))
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect::<Vec<_>>();
@@ -144,12 +131,7 @@ impl Activity {
             .collect::<Vec<_>>();
         let relation_keys = [relative_path, project_key.as_str()]
             .into_iter()
-            .chain(
-                ["doi", "handle", "raid"]
-                    .into_iter()
-                    .flat_map(|field| many(&meta[field]))
-                    .filter_map(identifier_text),
-            )
+            .chain(own.iter().map(|(text, _)| *text))
             .map(|value| format!("{source}{}", relation_key(value)))
             .collect::<BTreeSet<_>>()
             .into_iter()

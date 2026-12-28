@@ -4,7 +4,7 @@
     "draft": true,
     "status": "active",
     "identifier": "chang-e-moon-ledger",
-    "doi": "10.5072/acorn-sample-chang-e-moon-ledger",
+    "pid": "10.5072/acorn-sample-chang-e-moon-ledger",
     "typedDates": [
       {
         "dateType": "StartDate",
@@ -12,7 +12,6 @@
         "information": "Fictional project start"
       }
     ],
-    "ror": "https://ror.org/059yhyy33",
     "contributors": [
       {
         "name": "Sample Person",

@@ -28,10 +28,10 @@ use acorn_host::{
 use acorn_schema::{
     pid::{Identifier, PID},
     standard::rads::ResearchActivity,
-    OneOrMany,
 };
 use color_eyre::eyre::{eyre, Report};
 use core::iter::once;
+use itertools::Itertools;
 use jiff::Timestamp;
 use owo_colors::OwoColorize;
 use serde::{Deserialize, Serialize};
@@ -251,25 +251,16 @@ impl TransferManifest {
         }
     }
     fn candidate(&self, rad: &ResearchActivity, rad_json: serde_json::Value, item: &TransferManifestItem) -> ResearchActivityCandidate {
-        let raid = rad.meta.raid.as_ref().map(|raid| OneOrMany::One(raid.id.clone()));
-        let pairs = [
-            (PID::DOI, rad.meta.doi.as_ref()),
-            (PID::Handle, rad.meta.handle.as_ref()),
-            (PID::ISBN, rad.meta.books.as_ref()),
-            (PID::Patent, rad.meta.patents.as_ref()),
-            (PID::RAID, raid.as_ref()),
-            (PID::SWHID, rad.meta.swhid.as_ref()),
-        ];
-        let pid_keys = pairs.into_iter().flat_map(|(kind, values)| {
-            values.into_iter().flatten().filter_map(move |value| {
-                Identifier::init()
-                    .kind(kind.clone())
-                    .value(value)
-                    .build()
-                    .normalized()
-                    .map(|identifier| format!("{}:{}", identifier.kind.as_ref(), identifier.value))
-            })
+        let raid = rad.meta.raid.iter().filter_map(|raid| {
+            let raid = Identifier::init().kind(PID::RAID).value(raid.id.clone()).build();
+            raid.normalized()
         });
+        let own = rad.meta.identifiers().into_iter().map(|(_, identifier)| identifier);
+        let own = own.filter(|identifier| !identifier.kind.is_unknown() && !identifier.kind.is_url());
+        let pid_keys = own
+            .chain(raid)
+            .map(|identifier| format!("{}:{}", identifier.kind.as_ref(), identifier.value))
+            .unique();
         let rad_key = format!("rad:{}:{}", self.source.locator(), rad.meta.identifier);
         let prov = Provenance::Bucket {
             bucket: self.bucket.clone(),

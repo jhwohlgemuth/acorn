@@ -219,17 +219,11 @@ fn ActivityOverview(value: Value) -> Element {
     let has_more = !more.is_empty();
     let more_summary = more.join(" · ");
     let more_unit = if more.len() == 1 { "section" } else { "sections" };
-    let identifiers = ["doi", "handle", "raid", "swhid", "ror"]
-        .into_iter()
-        .flat_map(|field| session::many(metadata(&value, field)))
-        .filter_map(session::identifier_text)
-        .chain(
-            ["contributors", "organizations"]
-                .into_iter()
-                .flat_map(|field| session::many(metadata(&value, field)))
-                .flat_map(|entity| session::many(entity.get("identifiers").unwrap_or(&Value::Null)))
-                .filter_map(|id| id.get("value").and_then(Value::as_str)),
-        )
+    let own = session::own_identifiers(&value).into_iter().map(|(text, _)| text);
+    let entities = ["contributors", "organizations"].into_iter();
+    let entities = entities.flat_map(|field| session::many(metadata(&value, field)));
+    let identifiers = own
+        .chain(entities.flat_map(session::entity_identifiers).map(|(_, text)| text))
         .collect::<alloc::collections::BTreeSet<_>>();
     rsx! {
         if let Some(subtitle) = value.get("subtitle").and_then(Value::as_str) { p { class: "details-description", "{subtitle}" } }

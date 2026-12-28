@@ -36,15 +36,15 @@ fn test_content_says_when_nothing_is_recorded() {
 fn test_coverage_counts_filled_fields_under_every_accepted_name() {
     let activities = [
         json!({"meta": {
-            "doi": "10.5072/a", "sponsors": ["Example Funder"], "dates": {"dateType": "StartDate", "date": "2025-01-01T00:00:00Z"},
+            "pid": "10.5072/a", "sponsors": ["Example Funder"], "dates": {"dateType": "StartDate", "date": "2025-01-01T00:00:00Z"},
             "contributors": [{"name": "Ada"}, {"name": "Lin", "identifiers": [{"value": "https://orcid.org/0000-0002-1825-0097", "scheme": "ORCID"}]}],
             "outputs": {"title": "Dataset"}, "graphics": [{"caption": "Map", "href": "map.svg"}],
         }}),
         json!({"meta": {
-            "doi": ["10.5072/b"], "funders": [{"name": "Example Funder"}], "typedDates": [{"dateType": "EndDate", "date": "2025-01-01T00:00:00Z"}],
+            "pid": ["10.5072/b"], "funders": [{"name": "Example Funder"}], "typedDates": [{"dateType": "EndDate", "date": "2025-01-01T00:00:00Z"}],
             "contributors": "Ada", "outputs": [], "media": [{"caption": "No file"}],
         }}),
-        json!({"meta": {"doi": " ", "funders": [""], "typedDates": [], "contributors": [], "outputs": null, "media": [{"description": "Talk", "contentUrl": "talk.mp4"}]}}),
+        json!({"meta": {"pid": " ", "funders": [""], "typedDates": [], "contributors": [], "outputs": null, "media": [{"description": "Talk", "contentUrl": "talk.mp4"}]}}),
         json!({"title": "No metadata"}),
     ];
     with_records(&activities, |records| {
@@ -76,7 +76,7 @@ fn test_coverage_percent_is_whole_only_when_every_activity_counts() {
 #[test]
 fn test_figures_count_once_and_explain_themselves() {
     let activities = [
-        json!({"meta": {"status": "active", "outputs": [{"title": "Data"}, {"title": "Paper"}], "organizations": [{"name": "ORNL"}], "doi": "10.5072/one"}}),
+        json!({"meta": {"status": "active", "outputs": [{"title": "Data"}, {"title": "Paper"}], "organizations": [{"name": "ORNL"}], "pid": "10.5072/one"}}),
         json!({"meta": {"status": "paused", "outputs": {"title": "Code"}, "organizations": [{"name": "ornl"}], "contributors": [{"name": "Sample Person"}]}}),
         json!({"meta": {}}),
     ];
@@ -154,8 +154,8 @@ fn test_organizations_and_partners_accept_one_or_many() {
 #[test]
 fn test_statuses_and_identifiers_rank_by_count() {
     let activities = [
-        json!({"meta": {"status": "active", "doi": "10.5072/one"}}),
-        json!({"meta": {"status": "completed", "doi": ["10.5072/one", "10.5072/two"], "ror": "https://ror.org/01qz5mb56"}}),
+        json!({"meta": {"status": "active", "pid": "10.5072/one"}}),
+        json!({"meta": {"status": "completed", "pid": ["10.5072/one", "10.5072/two"], "organizations": "https://ror.org/01qz5mb56"}}),
         json!({"meta": {"status": "completed"}}),
         json!({"meta": {}}),
     ];
@@ -169,7 +169,7 @@ fn test_statuses_and_identifiers_rank_by_count() {
 }
 #[test]
 fn test_tallies_share_a_total_that_fits_what_they_count() {
-    let topics = |names: &[&str]| json!({"meta": {"keywords": names, "status": "active", "doi": ["10.1/a", "10.1/b"]}});
+    let topics = |names: &[&str]| json!({"meta": {"keywords": names, "status": "active", "pid": ["10.1000/a", "10.1000/b"]}});
     with_records(&[topics(&["biology", "energy"]), topics(&["biology"])], |records| {
         assert_eq!(Tally::statuses(records).total, 2);
         let identifiers = Tally::identifiers(records);

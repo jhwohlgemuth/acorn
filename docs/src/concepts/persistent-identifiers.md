@@ -148,7 +148,22 @@ This distinction matters: the normalized display is suitable for RAD fields and 
 
 arXiv identifiers convert to their work-level DataCite DOI with `DOI::from(arxiv)`, producing the `10.48550/arXiv.*` namespace and omitting any revision suffix. The reverse conversion uses `ARXIV::try_from(doi)` because publisher DOIs and other DOI namespaces do not encode an arXiv identifier.
 
-Research activity metadata stores both DOI and arXiv publication identifiers in `meta.doi`; validation and export classify each value by its format. Handles are stored in `meta.handle` and cross into CFF as `other` identifiers. SWHIDs are stored separately in `meta.swhid` and exported to CFF with identifier type `swh`. Authored RRIDs use `meta.related` with a `TypedIdentifier` whose scheme is `RRID` and an explicit relation.
+Research activity metadata has one list for the identifiers of the activity itself and one for everything it relates to:
+
+| Field | Holds |
+| --- | --- |
+| `meta.pid` | DOIs, ARKs, Handles, SWHIDs and other identifiers of the activity itself |
+| `meta.related` | Identifiers of other works, such as papers, books, patents, RRIDs and the RAiDs of other activities, each with its relation to the activity |
+| `meta.outputs` | What the activity produced, each output with its own identifiers |
+| `meta.organizations` | Organizations with their RORs |
+
+ACORN reads the type of most identifiers from the text, so `"pid": "10.5072/example"` is enough. When the text could mean something else, name the type:
+
+```json
+"pid": ["10.5072/example", { "value": "20.500.12345/example", "scheme": "Handle" }]
+```
+
+A scheme that ACORN does not know is kept as written. Text without a scheme must be an identifier that ACORN recognizes. In CFF, a single DOI in `meta.pid` becomes `doi`, SWHIDs get the type `swh`, and other identifiers are listed as `other`. A DataCite export needs one DOI in `meta.pid`. You can add versions of it, such as `10.5072/example.v2`, and they become alternate identifiers.
 
 `meta.raid` holds the RAiD of the activity itself, and RAiDs of other activities go in `meta.related`. Text such as `https://raid.org/10.83962/fb5be317` is enough to identify the activity. A RAiD export also needs the data that the registry returned, so write that as an object with RAiD's own names:
 

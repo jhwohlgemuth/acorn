@@ -40,7 +40,8 @@ fn test_real_empty_lookup_preserves_original_and_returns_reviewable_copy() {
         &MimeType::Json,
     )
     .unwrap();
-    activity.meta.doi = None;
+    activity.meta.pid.clear();
+    activity.meta.related = None;
     let content = activity.encode(&MimeType::Json).unwrap();
     let request = Request {
         consent: true,
@@ -54,6 +55,6 @@ fn test_real_empty_lookup_preserves_original_and_returns_reviewable_copy() {
     assert_eq!(request.content, content);
     let prepared = ResearchActivity::decode(result.get("content").unwrap().as_str().unwrap(), &MimeType::Json).unwrap();
     assert_eq!(prepared.title, activity.title);
-    assert!(prepared.meta.doi.is_none());
+    assert!(prepared.meta.pid.is_empty());
     assert!(!result.to_string().contains("acorn-enrichment"));
 }

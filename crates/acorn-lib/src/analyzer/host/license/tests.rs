@@ -8,7 +8,8 @@ use tempfile::tempdir;
 
 fn activity(rights: Value) -> ResearchActivity {
     let mut document: Value = serde_json::from_str(include_str!("../../../../../../tests/fixtures/data/valid_project/index.json")).unwrap();
-    document["meta"]["rights"] = rights;
+    let meta = document.get_mut("meta").and_then(Value::as_object_mut).unwrap();
+    meta.insert("rights".to_string(), rights);
     serde_json::from_value(document).unwrap()
 }
 fn populate(path: PathBuf) {
@@ -59,5 +60,5 @@ fn test_license_checks_without_a_catalog_pass_with_a_notice() {
     assert_eq!(findings(&checks), [(Some("license.unchecked"), Some("meta.rights[1]"))]);
     assert!(!checks.iter().any(|check| check.is_failure()));
     let unlicensed = activity(json!(["open", "Copyright Example"]));
-    assert!(license_checks(&unlicensed, || panic!("the catalog is not needed"), "index.json").is_empty());
+    assert!(license_checks(&unlicensed, || unreachable!("the catalog is not needed"), "index.json").is_empty());
 }

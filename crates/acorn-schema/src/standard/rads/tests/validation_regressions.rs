@@ -476,7 +476,6 @@ fn test_web_locations_require_http_authority() {
             assert_eq!(replace(pointer, json!(value)).validate().is_ok(), valid, "{pointer}: {value}");
         }
     }
-    assert!(replace("/meta/publications", json!(["https:"])).validate().is_err());
 }
 #[test]
 fn test_yaml_round_trip_preserves_hardware_resources() {

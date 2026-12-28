@@ -116,7 +116,7 @@ fn test_real_companion_discovers_identifiers_without_remote_fetch() {
     assert_eq!(result.get("source").and_then(Value::as_str), Some("https://example.org/document.txt"));
     assert!(result.get("report").unwrap().to_string().contains("10.1000/182"));
     assert_eq!(
-        result.pointer("/report/report/drafts/0/data/meta/doi/0").and_then(Value::as_str),
+        result.pointer("/report/report/drafts/0/data/meta/pid/0").and_then(Value::as_str),
         Some("10.1000/182")
     );
     assert!(!result.to_string().contains("acorn-remote-gather"));

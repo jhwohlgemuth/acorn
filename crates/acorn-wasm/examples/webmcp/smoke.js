@@ -23,7 +23,7 @@ const ACORN_TOOL_NAMES = Object.freeze([
     VALIDATION_TOOL,
 ]);
 let serializeToolInputs = false;
-const DATACITE_PROJECT = '{"meta":{"archive":false,"draft":true,"status":"active","identifier":"datacite-project","doi":"https://doi.org/10.5072/acorn-project","typedDates":{"dateType":"Issued","date":"2026-09-17T12:30:00-04:00"},"organizations":{"name":"Example Repository","identifiers":[{"value":"https://ror.org/01qz5mb56","scheme":"ROR","schemeUri":"https://ror.org"}],"roles":[{"organization":{"value":"https://ror.org/01qz5mb56","scheme":"ROR","schemeUri":"https://ror.org"},"role":"Publisher"}]}},"title":"DataCite Project activity","contact":{"jobTitle":"Researcher","givenName":"Jane","familyName":"Doe","email":"first_last@example.com","telephone":"123-456-7890","url":"https://example.com","organization":"Some Organization"}}';
+const DATACITE_PROJECT = '{"meta":{"archive":false,"draft":true,"status":"active","identifier":"datacite-project","pid":"https://doi.org/10.5072/acorn-project","typedDates":{"dateType":"Issued","date":"2026-09-17T12:30:00-04:00"},"organizations":{"name":"Example Repository","identifiers":[{"value":"https://ror.org/01qz5mb56","scheme":"ROR","schemeUri":"https://ror.org"}],"roles":[{"organization":{"value":"https://ror.org/01qz5mb56","scheme":"ROR","schemeUri":"https://ror.org"},"role":"Publisher"}]}},"title":"DataCite Project activity","contact":{"jobTitle":"Researcher","givenName":"Jane","familyName":"Doe","email":"first_last@example.com","telephone":"123-456-7890","url":"https://example.com","organization":"Some Organization"}}';
 
 function assert(condition, message) {
     if (!condition) {

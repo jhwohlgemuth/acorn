@@ -37,6 +37,7 @@ use acorn_host::terminal::Label;
 use acorn_schema::{
     discovery::{RemoteEntity, RemoteOrganizationRole},
     pid::{self, Arxiv, Handle, Identifier, PersistentIdentifierParse, DOI, PID, SWHID},
+    standard::rads::TypedIdentifier,
     standard::Standard,
     vocabulary::{VocabularyFuzzyMode, VocabularyKind},
     Keyword,
@@ -579,14 +580,18 @@ impl ArtifactCandidate {
             | None => self,
         }
     }
-    fn identifier_values(&self, kinds: &[PID]) -> Option<serde_json::Value> {
-        let values = self
-            .identifiers
-            .iter()
-            .filter(|identifier| kinds.contains(&identifier.kind))
-            .map(|identifier| serde_json::Value::String(identifier.value.clone()))
-            .collect::<Vec<_>>();
-        (!values.is_empty()).then_some(serde_json::Value::Array(values))
+    /// Identifiers of these kinds as text, or with their scheme when the text alone does not show it.
+    fn identifier_values(&self, kinds: &[PID], write: impl Fn(serde_json::Value) -> serde_json::Value) -> Vec<serde_json::Value> {
+        let identifiers = self.identifiers.iter().filter(|identifier| kinds.contains(&identifier.kind));
+        identifiers
+            .map(|identifier| {
+                let text = TypedIdentifier::from(identifier.value.clone());
+                match text.identify(None).kind == identifier.kind {
+                    | true => serde_json::Value::String(identifier.value.clone()),
+                    | false => write(serde_json::json!({"value": identifier.value, "scheme": identifier.kind.label()})),
+                }
+            })
+            .collect()
     }
     /// Build partial RAD JSON from fields that map without information loss
     pub fn to_partial_rad_json(&self) -> serde_json::Value {
@@ -604,28 +609,31 @@ impl ArtifactCandidate {
             .collect::<Vec<_>>();
         let keywords = VocabularyKind::Keywords.resolve(self.keywords.iter().cloned(), fuzzy);
         let technology = VocabularyKind::Technology.resolve(self.technology.iter().cloned(), fuzzy);
-        let pairs: [(&str, &[PID]); 6] = [
-            ("doi", &[PID::DOI, PID::Arxiv]),
-            ("handle", &[PID::Handle]),
-            ("books", &[PID::ISBN]),
-            ("patents", &[PID::Patent]),
-            ("ror", &[PID::ROR]),
-            ("swhid", &[PID::SWHID]),
-        ];
+        let own = self.identifier_values(&[PID::ARK, PID::DOI, PID::Handle, PID::SWHID], |identifier| identifier);
+        let organizations = self.identifier_values(&[PID::ROR], |identifier| identifier);
+        let works = self.identifier_values(
+            &[PID::Arxiv, PID::ISBN, PID::Patent, PID::RRID],
+            |identifier| serde_json::json!({"identifier": identifier, "relationType": "Related"}),
+        );
         let Self { sponsors, partners, .. } = self;
         let raids = self.identifiers.iter().filter(|identifier| identifier.kind == PID::RAID);
         let mut raids = raids.map(|identifier| identifier.value.clone());
         let raid = raids.next().map(|raid| ("raid".to_string(), serde_json::Value::String(raid)));
-        let related = merge_unique(self.related.clone(), raids);
-        let metadata = pairs
-            .into_iter()
-            .filter_map(|(field, kind)| self.identifier_values(kind).map(|values| (field.to_string(), values)))
-            .chain((!websites.is_empty()).then(|| ("websites".to_string(), serde_json::Value::Array(websites))))
+        let related = merge_unique(self.related.clone(), raids).into_iter().map(serde_json::Value::String);
+        let related = related.chain(works).collect::<Vec<_>>();
+        let lists = [
+            ("organizations", organizations),
+            ("pid", own),
+            ("related", related),
+            ("websites", websites),
+        ];
+        let lists = lists.into_iter().filter(|(_, values)| !values.is_empty());
+        let metadata = lists
+            .map(|(field, values)| (field.to_string(), serde_json::Value::Array(values)))
             .chain(metadata_values("keywords", &keywords))
             .chain(metadata_values("technology", &technology))
             .chain(metadata_values("sponsors", sponsors))
             .chain(metadata_values("partners", partners))
-            .chain(metadata_values("related", &related))
             .chain(raid)
             .collect::<serde_json::Map<_, _>>();
         let title = self

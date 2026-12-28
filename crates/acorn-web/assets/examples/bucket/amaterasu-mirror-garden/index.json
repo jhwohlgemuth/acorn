@@ -18,7 +18,7 @@
       "visualization",
       "modeling"
     ],
-    "doi": "10.5072/acorn-sample-amaterasu-mirror-garden",
+    "pid": "10.5072/acorn-sample-amaterasu-mirror-garden",
     "typedDates": [
       {
         "dateType": "StartDate",
@@ -26,7 +26,6 @@
         "information": "Fictional project start"
       }
     ],
-    "ror": "https://ror.org/02kpeqv85",
     "contributors": [
       {
         "name": "Sample Person",

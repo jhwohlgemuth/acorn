@@ -18,9 +18,12 @@
       "unlisted-tool-alpha",
       "unlisted-tool-beta"
     ],
-    "doi": [
+    "pid": [
       "not-a-doi",
-      "10.5072/acorn-watershed-methods"
+      "10.5072/acorn-watershed-methods",
+      "https://hdl.handle.net/20.500.12345/watershed-demo",
+      "swh:1:cnt:4d99d2d18326621ccdd70f5ea66c2e2ac236ad8b",
+      "swh:1:rev:2db189928c94d62a3b4757b3eec68f0a4d4113f0"
     ],
     "dates": [
       {
@@ -37,7 +40,7 @@
         "name": "Oak Ridge National Laboratory",
         "identifiers": [
           {
-            "value": "https://ror.org/01qz5mb56",
+            "value": "https://ror.org/01qz5mb56xxx",
             "scheme": "ROR"
           }
         ],
@@ -188,9 +191,6 @@
         "id": "zzz"
       }
     ],
-    "publications": [
-      "https://example.org/publications/watershed"
-    ],
     "funders": [
       {
         "name": "Example Funder A",
@@ -245,14 +245,6 @@
           }
         ]
       }
-    ],
-    "handle": [
-      "https://hdl.handle.net/10013/epic.10033",
-      "https://hdl.handle.net/20.500.12345/watershed-demo"
-    ],
-    "books": [
-      "978-0-306-40627-0",
-      "978-3-16-148410-0"
     ],
     "raid": "https://raid.org/10.83962/fb5be317",
     "contributors": [
@@ -353,19 +345,45 @@
         },
         "relationType": "References",
         "category": "related"
+      },
+      {
+        "identifier": {
+          "value": "978-0-306-40627-0",
+          "scheme": "ISBN"
+        },
+        "relationType": "References",
+        "resourceTypeGeneral": "Book"
+      },
+      {
+        "identifier": {
+          "value": "978-3-16-148410-0",
+          "scheme": "ISBN"
+        },
+        "relationType": "References",
+        "resourceTypeGeneral": "Book"
+      },
+      {
+        "identifier": {
+          "value": "https://example.org/publications/watershed",
+          "scheme": "URL"
+        },
+        "relationType": "IsDocumentedBy",
+        "resourceTypeGeneral": "JournalArticle"
+      },
+      {
+        "identifier": {
+          "value": "US20250123456A2",
+          "scheme": "Patent"
+        },
+        "relationType": "References"
+      },
+      {
+        "identifier": {
+          "value": "US7654321B2",
+          "scheme": "Patent"
+        },
+        "relationType": "References"
       }
-    ],
-    "patents": [
-      "US20250123456A2",
-      "US7654321B2"
-    ],
-    "swhid": [
-      "swh:1:cnt:4d99d2d18326621ccdd70f5ea66c2e2ac236ad8b",
-      "swh:1:rev:2db189928c94d62a3b4757b3eec68f0a4d4113f0"
-    ],
-    "ror": [
-      "https://ror.org/01qz5mb56xxx",
-      "https://ror.org/042nb2s44"
     ],
     "infrastructure": {
       "requires": [

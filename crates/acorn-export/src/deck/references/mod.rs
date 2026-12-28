@@ -25,7 +25,7 @@ impl Reference {
     /// use acorn_schema::standard::rads::ResearchActivity;
     ///
     /// let mut activity = ResearchActivity::init().title("Waves".to_string()).build();
-    /// activity.meta.doi = Some(vec!["10.1234/ABC".to_string(), "https://doi.org/10.1234/abc".to_string()].into());
+    /// activity.meta.pid = ["10.1234/ABC", "https://doi.org/10.1234/abc"].map(|doi| doi.to_string().into()).to_vec();
     /// let references = Reference::collect([&activity]);
     /// assert_eq!(references.len(), 1);
     /// assert_eq!(references[0].href().unwrap().as_str(), "https://doi.org/10.1234/ABC");
@@ -59,25 +59,20 @@ impl Reference {
             found
         })
     }
-    /// Fields of a project that list works, each with the kind of identifier it holds.
-    fn fields(activity: &ResearchActivity) -> [(&'static str, PID, &Option<OneOrMany<String>>); 6] {
+    /// Fields of a project that name works, each entry as written and with its identifier.
+    fn fields(activity: &ResearchActivity) -> [(&'static str, Vec<(&str, Identifier)>); 2] {
         let meta = &activity.meta;
-        [
-            ("meta.doi", PID::DOI, &meta.doi),
-            ("meta.publications", PID::Unknown, &meta.publications),
-            ("meta.books", PID::ISBN, &meta.books),
-            ("meta.patents", PID::Patent, &meta.patents),
-            ("meta.swhid", PID::SWHID, &meta.swhid),
-            ("meta.handle", PID::Handle, &meta.handle),
-        ]
+        let own = meta.pid.iter().map(|named| (named.value.as_str(), named.identify(meta.raid.as_ref())));
+        let related = meta.related.iter().flat_map(OneOrMany::iter).map(|related| &related.identifier);
+        let related = related.map(|named| (named.value.as_str(), named.identify(None)));
+        [("meta.pid", own.collect()), ("meta.related", related.collect())]
     }
     /// Identifiers of one project with a title for the ones that have it: its own fields first, then its text.
     fn named(activity: &ResearchActivity) -> Vec<(Identifier, Option<String>)> {
         let meta = &activity.meta;
-        let listed = Self::fields(activity).into_iter().flat_map(|(_, kind, values)| {
-            let values = values.iter().flat_map(OneOrMany::iter);
-            values.filter_map(move |value| Self::read(kind.clone(), value).map(|identifier| (identifier, citation(value))))
-        });
+        let listed = Self::fields(activity).into_iter().flat_map(|(_, named)| named);
+        let listed = listed.filter(|(_, identifier)| !identifier.kind.is_unknown());
+        let listed = listed.map(|(text, identifier)| (identifier, citation(text)));
         let outputs = meta.outputs.iter().flat_map(OneOrMany::iter);
         let outputs = outputs.filter_map(|output| Self::read_output(output).map(|identifier| (identifier, Some(titled(output)))));
         let written = activity.sections.iter().flat_map(|sections| {
@@ -105,18 +100,10 @@ impl Reference {
             .filter_map(|identifier| identifier.normalized())
             .collect()
     }
-    /// The identifier in a field, of the field's own kind when it has one.
-    fn read(kind: PID, value: &str) -> Option<Identifier> {
-        let declared = Identifier {
-            kind,
-            value: value.to_string(),
-        };
-        declared.normalized().or_else(|| Identifier::new(value).normalized())
-    }
     /// The identifier of an output: its DOI, or else the other one it has.
     fn read_output(output: &ResearchOutput) -> Option<Identifier> {
         let mut names = [&output.doi, &output.identifier].into_iter().flatten();
-        names.find_map(|name| Self::read(PID::Unknown, name))
+        names.find_map(|name| Identifier::new(name).normalized())
     }
     /// Address of the work, when its kind of identifier has one.
     pub fn href(&self) -> Option<Href> {
@@ -172,9 +159,9 @@ impl Reference {
     }
     /// How many values of each field that lists works are not references, because no identifier can be read in them.
     pub(super) fn unread(activity: &ResearchActivity) -> Vec<(&'static str, usize)> {
-        let listed = Self::fields(activity).into_iter().map(|(field, kind, values)| {
-            let values = values.iter().flat_map(OneOrMany::iter);
-            (field, values.filter(|value| Self::read(kind.clone(), value).is_none()).count())
+        let listed = Self::fields(activity).into_iter().map(|(field, named)| {
+            let unread = named.iter().filter(|(_, identifier)| identifier.kind.is_unknown());
+            (field, unread.count())
         });
         let outputs = activity.meta.outputs.iter().flat_map(OneOrMany::iter);
         let outputs = outputs.filter(|output| Self::read_output(output).is_none()).count();

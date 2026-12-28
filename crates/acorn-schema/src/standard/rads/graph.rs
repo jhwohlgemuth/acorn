@@ -207,21 +207,10 @@ fn add_record(
         GraphNode::new(GraphNodeKind::Project, &key(&[record.source, &meta.identifier]), &meta.identifier, record),
     );
     add_edge(edges, GraphEdgeKind::Contains, &project, &activity, record, "meta.identifier", None);
-    for (field, scheme, values) in [("meta.doi", "DOI", meta.doi.as_ref()), ("meta.handle", "Handle", meta.handle.as_ref())] {
-        values
-            .into_iter()
-            .flat_map(|values| values.iter())
-            .enumerate()
-            .for_each(|(index, value)| {
-                let normalized = if field == "meta.doi" {
-                    publication_identifier(value)
-                } else {
-                    normalized_identifier(value, Some(scheme))
-                };
-                if let Some(normalized) = normalized {
-                    add_identifier(nodes, edges, &activity, value, &normalized, record, &format!("{field}[{index}]"));
-                }
-            });
+    for (index, identifier) in meta.identifiers() {
+        let field = format!("meta.pid[{index}]");
+        let normalized = identifier.identity_key();
+        add_identifier(nodes, edges, &activity, &identifier.value, &normalized, record, &field);
     }
     if let Some(raid) = &meta.raid {
         if let Some(normalized) = normalized_identifier(&raid.id, Some("RAiD")) {
@@ -340,19 +329,9 @@ fn aliases(records: &[GraphRecord<'_>]) -> BTreeMap<(String, String), BTreeSet<S
                 record
                     .activity
                     .meta
-                    .doi
-                    .iter()
-                    .flat_map(|values| values.iter())
-                    .filter_map(|value| publication_identifier(value)),
-            )
-            .chain(
-                record
-                    .activity
-                    .meta
-                    .handle
-                    .iter()
-                    .flat_map(|values| values.iter())
-                    .filter_map(|value| normalized_identifier(value, Some("Handle"))),
+                    .identifiers()
+                    .into_iter()
+                    .map(|(_, identifier)| identifier.identity_key()),
             )
             .chain(
                 record
@@ -385,14 +364,6 @@ fn normalized_identifier(value: &str, scheme: Option<&str>) -> Option<String> {
             .normalized()
         })
         .map(|identifier| identifier.identity_key())
-}
-fn publication_identifier(value: &str) -> Option<String> {
-    let scheme = match PublicationIdentifierType::from(value) {
-        | PublicationIdentifierType::Doi(_) => Some("DOI"),
-        | PublicationIdentifierType::Arxiv(_) => Some("arXiv"),
-        | PublicationIdentifierType::Unknown => None,
-    };
-    normalized_identifier(value, scheme)
 }
 fn typed_identifier(identifier: &TypedIdentifier) -> Option<String> {
     normalized_identifier(&identifier.value, identifier.scheme.as_deref().or(identifier.scheme_uri.as_deref()))

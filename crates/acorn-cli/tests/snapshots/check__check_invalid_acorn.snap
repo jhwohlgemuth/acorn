@@ -20,27 +20,27 @@ stdout:
     │              ──┬─  
     │                ╰─── Provide valid phone number
 ────╯
-[02] Error: meta.doi[2]
-   ╭─[ invalid_project_a/index.json:9:7 ]
-   │
- 9 │       "Not a DOI"
-   │       ─────┬─────  
-   │            ╰─────── Every publication identifier should be a valid DOI or arXiv identifier
-───╯
-[03] Error: meta.identifier
+[02] Error: meta.identifier
    ╭─[ invalid_project_a/index.json:3:11 ]
    │
  3 │     "id": "invalid_project_A",
    │           ─────────┬─────────  
    │                    ╰─────────── Provide ID in kebab-case format (e.g., invalid-project-a)
 ───╯
-[04] Error: meta.media[0].contentUrl
+[03] Error: meta.media[0].contentUrl
     ╭─[ invalid_project_a/index.json:28:23 ]
     │
  28 │         "contentUrl": "00.invalid"
     │                       ──────┬─────  
     │                             ╰─────── Provide path with a PNG, JPEG, GIF, WEBP, TIFF or SVG extension
 ────╯
+[04] Error: meta.pid[2]
+   ╭─[ invalid_project_a/index.json:9:7 ]
+   │
+ 9 │       "Not a DOI"
+   │       ─────┬─────  
+   │            ╰─────── Every identifier without a scheme should be one that ACORN recognizes, such as a DOI
+───╯
 [05] Error: meta.websites[1].url
     ╭─[ invalid_project_a/index.json:18:16 ]
     │
@@ -82,7 +82,7 @@ stdout:
 │ Crosswalk items found   ┆ 0     │
 ╰─────────────────────────┴───────╯
 0,error,schema,invalid_project_a/index.json,meta.identifier,"Provide ID in kebab-case format (e.g., invalid-project-a)",meta.identifier,
-1,error,schema,invalid_project_a/index.json,meta.doi[2],Every publication identifier should be a valid DOI or arXiv identifier,meta.doi,
+1,error,schema,invalid_project_a/index.json,meta.pid[2],"Every identifier without a scheme should be one that ACORN recognizes, such as a DOI",meta.pid,
 2,error,schema,invalid_project_a/index.json,meta.media[0].contentUrl,"Provide path with a PNG, JPEG, GIF, WEBP, TIFF or SVG extension",meta.media[0].contentUrl,
 3,error,schema,invalid_project_a/index.json,meta.websites[1].url,Provide an absolute HTTP or HTTPS address,meta.websites[1].url,
 4,error,schema,invalid_project_a/index.json,subtitle,"Subtitle is too long, reduce the length below 75 characters.",subtitle,

@@ -38,7 +38,7 @@ fn drone_campaign_activity(coverage: serde_json::Value) -> ResearchActivity {
     ResearchActivity {
         meta: ResearchActivityMetadata {
             identifier: "drone-campaign".to_string(),
-            doi: Some(OneOrMany::One("https://doi.org/10.5072/acorn-drone-campaign".to_string())),
+            pid: vec!["https://doi.org/10.5072/acorn-drone-campaign".to_string().into()],
             typed_dates: Some(OneOrMany::One(
                 TypedActivityDate::init()
                     .date_type(ActivityDateType::Issued)
@@ -848,23 +848,34 @@ fn test_is_attribute_impact() {
     .is_ok());
 }
 #[test]
-fn test_is_attribute_publication_identifier() {
-    assert!(matches!(
-        PublicationIdentifierType::from("10.1000/182"),
-        PublicationIdentifierType::Doi(_)
-    ));
-    assert!(matches!(
-        PublicationIdentifierType::from("arXiv:2106.09685"),
-        PublicationIdentifierType::Arxiv(_)
-    ));
-    assert!(matches!(
-        PublicationIdentifierType::from("2106.09685"),
-        PublicationIdentifierType::Unknown
-    ));
-    let valid = ["10.1000/182".to_string(), "10.97812345/99990".to_string(), "arXiv:2106.09685".to_string()];
-    assert!(is_attribute_publication_identifier_list(&valid).is_ok());
-    let invalid = ["https://not.doi.org/10.1000/182".to_string()];
-    assert!(is_attribute_publication_identifier_list(&invalid).is_err());
+fn test_is_attribute_pid_list() {
+    let read = |values: serde_json::Value| {
+        let metadata = serde_json::json!({"identifier":"pid-list", "pid":values});
+        serde_json::from_value::<ResearchActivityMetadata>(metadata).unwrap()
+    };
+    let valid = read(serde_json::json!([
+        "10.1000/182",
+        "2106.09685",
+        "arXiv:2106.09685v2",
+        "https://hdl.handle.net/20.5000/example",
+        "swh:1:cnt:ce013625030ba8dba906f756967f9e9ca394464a",
+        {"value":"10013/epic.10033", "scheme":"Handle"},
+        {"value":"ornl-42", "scheme":"Local register"},
+    ]));
+    assert!(is_attribute_pid_list(&valid.pid).is_ok());
+    assert!(valid.validate().is_ok());
+    for value in ["not-an-identifier", ""] {
+        let result = read(serde_json::json!(["10.1000/182", value])).validate();
+        let report = result.err().unwrap_or_else(|| panic!("{value:?} is accepted"));
+        assert!(
+            report
+                .iter()
+                .any(|issue| issue.path.starts_with("meta.pid") || issue.path.starts_with("pid")),
+            "{value}: {report:?}"
+        );
+    }
+    let mistyped = read(serde_json::json!({"value":"not-a-handle", "scheme":"Handle"}));
+    assert!(mistyped.validate().is_err());
 }
 #[test]
 fn test_logbook_classification_is_constrained_and_graduates_to_activity_metadata() {
@@ -1484,12 +1495,9 @@ fn test_metadata_aliases_and_flattened_values_use_canonical_fields() {
 #[test]
 fn test_metadata_optional_vectors_accept_one_or_many_values() {
     let cases = [
-        ("books", serde_json::json!("978-3-16-148410-0")),
         ("contributors", serde_json::json!("Doe, Jane")),
-        ("doi", serde_json::json!("10.1000/xyz123")),
         ("enrichment", serde_json::json!({"provider": "osti", "fields": []})),
         ("funders", serde_json::json!("Example Funder")),
-        ("handle", serde_json::json!("hdl:10013/epic.10033")),
         (
             "infrastructure",
             serde_json::json!({
@@ -1508,13 +1516,10 @@ fn test_metadata_optional_vectors_accept_one_or_many_values() {
         ("organizations", serde_json::json!("Example Organization")),
         ("outputs", serde_json::json!({"title": "Output", "keywords": []})),
         ("partners", serde_json::json!("Example Partner")),
-        ("patents", serde_json::json!("US123")),
-        ("publications", serde_json::json!("https://example.com/publication")),
+        ("pid", serde_json::json!("10.1000/xyz123")),
         ("related", serde_json::json!("related-activity")),
         ("rights", serde_json::json!("Copyright Example")),
-        ("ror", serde_json::json!("https://ror.org/01qz5mb56")),
         ("spatial", serde_json::json!("US-TN")),
-        ("swhid", serde_json::json!("swh:1:cnt:ce013625030ba8dba906f756967f9e9ca394464a")),
         ("typedDates", serde_json::json!({"dateType": "StartDate", "date": "2024-01-15T10:00:00Z"})),
         ("websites", serde_json::json!({"url": "https://example.com", "description": "Example"})),
     ];
@@ -1545,17 +1550,40 @@ fn test_metadata_optional_vectors_preserve_absent_null_and_empty_states() {
     );
 }
 #[test]
-fn test_metadata_patent_and_raid_validation() {
-    for (field, valid, invalid) in [
-        ("patents", "US1234567B2", "not-a-patent"),
-        ("raid", "https://raid.org/10.83962/fb5be317", "not-a-raid"),
-    ] {
-        for (value, expected) in [(valid, true), (invalid, false)] {
-            let mut metadata = serde_json::json!({"identifier":"identifier-validation"});
-            metadata[field] = serde_json::json!(value);
-            let metadata: ResearchActivityMetadata = serde_json::from_value(metadata).unwrap();
-            assert_eq!(metadata.validate().is_ok(), expected, "{field}: {value}");
-        }
+fn test_metadata_pid_list_types_entries_and_keeps_text() {
+    let read = |metadata: serde_json::Value| serde_json::from_value::<ResearchActivityMetadata>(metadata).unwrap();
+    let authored = serde_json::json!([
+        "10.83962/fb5be317",
+        "https://doi.org/10.1000/182",
+        "10.1000/182",
+        {"value":"10.1000/one", "scheme":"DOI"},
+        {"value":"ornl-42", "scheme":"Local register"},
+    ]);
+    let metadata = read(serde_json::json!({"identifier":"pid-types", "raid":"https://raid.org/10.83962/fb5be317", "pid":authored}));
+    let kinds = metadata
+        .identifiers()
+        .into_iter()
+        .map(|(index, identifier)| (index, identifier.kind))
+        .collect::<Vec<_>>();
+    assert_eq!(kinds, [(0, PID::RAID), (1, PID::DOI), (3, PID::DOI), (4, PID::Unknown)]);
+    assert_eq!(metadata.dois(), ["10.1000/182", "10.1000/one"]);
+    assert_eq!(serde_json::to_value(&metadata).unwrap()["pid"], authored);
+    let alone = read(serde_json::json!({"identifier":"pid-types", "pid":"10.83962/fb5be317"}));
+    assert_eq!(alone.dois(), ["10.83962/fb5be317"]);
+    let empty = serde_json::to_value(read(serde_json::json!({"identifier":"pid-types"}))).unwrap();
+    assert!(empty.get("pid").is_none());
+    for field in ["books", "doi", "handle", "patents", "publications", "ror", "swhid"] {
+        let mut metadata = serde_json::json!({"identifier":"pid-types"});
+        metadata[field] = serde_json::json!("10.1000/182");
+        assert!(serde_json::from_value::<ResearchActivityMetadata>(metadata).is_err(), "{field}");
+    }
+}
+#[test]
+fn test_metadata_raid_validation() {
+    for (value, expected) in [("https://raid.org/10.83962/fb5be317", true), ("not-a-raid", false)] {
+        let metadata = serde_json::json!({"identifier":"identifier-validation", "raid":value});
+        let metadata: ResearchActivityMetadata = serde_json::from_value(metadata).unwrap();
+        assert_eq!(metadata.validate().is_ok(), expected, "{value}");
     }
     let raid = serde_json::json!("https://raid.org/10.83962/fb5be317");
     let written = |value: &serde_json::Value| {
@@ -1600,19 +1628,6 @@ fn test_metadata_resources_roundtrip() {
     ));
 }
 #[test]
-fn test_metadata_validates_handles() {
-    let valid = ResearchActivityMetadata::init()
-        .handle(vec!["10013/epic.10033".to_string(), "https://hdl.handle.net/20.5000/example".to_string()])
-        .build();
-    assert!(valid.validate().is_ok());
-    let invalid = ResearchActivityMetadata::init().handle(vec!["not-a-handle".to_string()]).build();
-    assert!(invalid.validate().is_err());
-    assert_eq!(
-        ResearchActivityMetadataContext::default().handle,
-        "https://codemeta.github.io/terms/identifier"
-    );
-}
-#[test]
 fn test_metadata_validates_nested_resource_vendor() {
     let invalid_resource = Resource::GPU {
         architecture: Some(GpuArchitecture::Hopper),
@@ -1638,15 +1653,6 @@ fn test_metadata_validates_nested_resource_vendor() {
     assert!(nested
         .iter()
         .any(|issue| issue.path == "meta.infrastructure.requires[0].vendor" && issue.error.code == "vendor_mismatch"));
-}
-#[test]
-fn test_metadata_validates_publication_identifiers() {
-    let valid = ResearchActivityMetadata::init()
-        .doi(vec!["10.1000/xyz123".to_string(), "arXiv:2106.09685v2".to_string()])
-        .build();
-    assert!(valid.validate().is_ok());
-    let invalid = ResearchActivityMetadata::init().doi(vec!["2106.09685".to_string()]).build();
-    assert!(invalid.validate().is_err());
 }
 #[test]
 fn test_metadata_with_minimal_resources() {
@@ -1819,7 +1825,7 @@ fn test_research_activity_into_cff() {
     assert_eq!(cff.doi, None);
     assert_eq!(cff.keywords, None);
     let rad_with_doi = ResearchActivity::init()
-        .meta(ResearchActivityMetadata::init().doi(vec!["10.1000/xyz123".to_string()]).build())
+        .meta(ResearchActivityMetadata::init().pid(["10.1000/xyz123".to_string().into()]).build())
         .build();
     let cff_with_doi: Cff = rad_with_doi.into();
     assert_eq!(cff_with_doi.doi, Some("10.1000/xyz123".to_string()));
@@ -1827,7 +1833,7 @@ fn test_research_activity_into_cff() {
     let rad_with_multiple_dois = ResearchActivity::init()
         .meta(
             ResearchActivityMetadata::init()
-                .doi(vec!["10.1000/xyz123".to_string(), "10.1000/xyz456".to_string()])
+                .pid(["10.1000/xyz123".to_string().into(), "10.1000/xyz456".to_string().into()])
                 .build(),
         )
         .build();
@@ -1853,20 +1859,19 @@ fn test_research_activity_into_cff() {
     let rad_with_arxiv = ResearchActivity::init()
         .meta(
             ResearchActivityMetadata::init()
-                .doi(vec!["10.1000/xyz123".to_string(), "arXiv:2106.09685".to_string()])
+                .pid(["10.1000/xyz123".to_string().into(), "arXiv:2106.09685".to_string().into()])
                 .build(),
         )
         .build();
     let cff_with_arxiv: Cff = rad_with_arxiv.into();
-    assert_eq!(cff_with_arxiv.doi, None);
+    assert_eq!(cff_with_arxiv.doi.as_deref(), Some("10.1000/xyz123"));
     let identifiers = cff_with_arxiv.identifiers.expect("identifiers should exist");
-    assert_eq!(identifiers.first().map(|identifier| identifier.kind.clone()), Some(IdentifierType::Doi));
-    let arxiv = identifiers.get(1).cloned();
+    let arxiv = identifiers.first().cloned();
     assert_eq!(arxiv.as_ref().map(|identifier| identifier.kind.clone()), Some(IdentifierType::Other));
     assert_eq!(arxiv.map(|identifier| identifier.value), Some("arXiv:2106.09685".to_string()));
     let swhid = "swh:1:cnt:ce013625030ba8dba906f756967f9e9ca394464a";
     let rad_with_swhid = ResearchActivity::init()
-        .meta(ResearchActivityMetadata::init().swhid(vec![swhid.to_string()]).build())
+        .meta(ResearchActivityMetadata::init().pid([swhid.to_string().into()]).build())
         .build();
     let cff_with_swhid: Cff = rad_with_swhid.into();
     let identifier = cff_with_swhid
@@ -1876,7 +1881,7 @@ fn test_research_activity_into_cff() {
     assert_eq!(identifier.kind, IdentifierType::Swh);
     assert_eq!(identifier.value, swhid);
     let rad_with_handle = ResearchActivity::init()
-        .meta(ResearchActivityMetadata::init().handle(vec!["hdl:10013/epic.10033".to_string()]).build())
+        .meta(ResearchActivityMetadata::init().pid(["hdl:10013/epic.10033".to_string().into()]).build())
         .build();
     let cff_with_handle: Cff = rad_with_handle.into();
     let identifier = cff_with_handle
@@ -1886,6 +1891,29 @@ fn test_research_activity_into_cff() {
     assert_eq!(identifier.kind, IdentifierType::Other);
     assert_eq!(identifier.value, "10013/epic.10033");
     assert_eq!(identifier.description.as_deref(), Some("Handle identifier"));
+}
+#[test]
+fn test_research_activity_cff_reads_each_identifier_type() {
+    let raid = "https://raid.org/10.83962/fb5be317".to_string().into();
+    let named = TypedIdentifier::init().value("ornl-42").scheme("Local register").build();
+    let meta = ResearchActivityMetadata::init()
+        .pid(["10.1000/182".to_string().into(), raid, named])
+        .build();
+    let cff: Cff = ResearchActivity::init().meta(meta).build().into();
+    assert_eq!(cff.doi.as_deref(), Some("10.1000/182"));
+    let identifiers = cff
+        .identifiers
+        .unwrap()
+        .into_iter()
+        .map(|identifier| (identifier.kind, identifier.description))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        identifiers,
+        [
+            (IdentifierType::Other, Some("RAiD identifier".to_string())),
+            (IdentifierType::Other, None)
+        ]
+    );
 }
 #[test]
 fn test_research_activity_metadata_defaults_are_applied_and_serialized() {

@@ -4,9 +4,8 @@
     "draft": true,
     "status": "active",
     "identifier": "kaguya-bamboo-signal",
-    "doi": "10.5072/acorn-sample-kaguya-bamboo-signal",
+    "pid": "10.5072/acorn-sample-kaguya-bamboo-signal",
     "related": "jade-hare-observatory",
-    "ror": "https://ror.org/05dqf9946",
     "contributors": [
       {
         "name": "Sample Person",

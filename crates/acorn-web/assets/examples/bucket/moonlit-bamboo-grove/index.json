@@ -18,7 +18,7 @@
       "plant-science",
       "visualization"
     ],
-    "doi": "10.5072/acorn-sample-moonlit-bamboo-grove",
+    "pid": "10.5072/acorn-sample-moonlit-bamboo-grove",
     "typedDates": [
       {
         "dateType": "StartDate",
@@ -26,7 +26,6 @@
         "information": "Fictional project start"
       }
     ],
-    "ror": "https://ror.org/01sjwvz98",
     "contributors": [
       {
         "name": "Sample Person",

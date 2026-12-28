@@ -367,66 +367,11 @@ Today the 14 records in the sample bucket have no `rights`, and each has one DOI
 
 RSF-05 to RSF-10, with RSF-22, finish the first merge request, RSF-11 to RSF-14 the second and RSF-15 to RSF-18, with RSF-26 and RSF-21 before RSF-17 and RSF-24 and RSF-25 after it, the third. Each merge request lands whole. Every phase that changes a schema type also runs `make check-wasm`. Recheck the write set when a phase starts; snapshots that record a changed field change with it. IDs RSF-01, RSF-04, RSF-19 and RSF-20 covered old-name support and its removal, and were dropped before any work started.
 
-## RSF-15 — Add the pid list
+## RSF-24 — Vary the licenses and identifiers in the sample bucket
 
 - Status: ready
 - Budget: 5 active hours maximum
 - Prerequisites: none
-- Exact write set: `crates/acorn-schema/src/standard/rads/mod.rs`, `crates/acorn-schema/src/standard/rads/common.rs`, `crates/acorn-schema/src/standard/rads/tests/mod.rs`, `crates/acorn-schema/src/pid/mod.rs`, `crates/acorn-schema/src/pid/tests.rs`
-- Primary integration lock: research-activity schema
-- Outcome: `pid` holds the activity's own identifiers as text or typed values in a stable order, and a bare RAiD is recognized by the rules above.
-- Focused validation: `cargo nextest run -p acorn-schema pid rads`; documents without `pid` round-trip unchanged; exact duplicates collapse; several versions of one identifier and unrecognized named schemes are kept.
-- Handoff: Remove RSF-15 and mark RSF-16 ready. The dPID plan can store its identifiers here.
-
-## RSF-16 — Move enrichment, transfer and slides to pid
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: RSF-15
-- Exact write set: `crates/acorn-lib/src/io/enrichment/rads.rs`, `crates/acorn-lib/src/io/config/transfer.rs`, `crates/acorn-lib/src/analyzer/host/runtime/mod.rs`, `crates/acorn-lib/src/util/constants/app.rs`, `crates/acorn-lib/src/io/tests/mod.rs`, `crates/acorn-lib/src/io/tests/enrichment/ror_cases.rs`, `crates/acorn-lib/src/io/workflow/tests/mod.rs`, `crates/acorn-lib/src/io/adapter/tests/laws.rs`, `crates/acorn-lib/src/io/document/tests/mod.rs`, `crates/acorn-host/src/command/local/enrichment/tests.rs`, `crates/acorn-host/src/command/local/remote/tests.rs`, `crates/acorn-export/src/deck/activity/mod.rs`, `crates/acorn-export/src/deck/references/mod.rs`, `crates/acorn-export/src/deck/references/tests.rs`, `crates/acorn-export/src/deck/reveal/tests.rs`, `crates/acorn-export/examples/render_deck.rs`, `crates/acorn-cli/src/commands/format/tests/mod.rs`, `crates/acorn-cli/src/commands/gather/tests/mod.rs`, `crates/acorn-cli/tests/registry/gather.rs`
-- Primary integration lock: API/config roots
-- Outcome: Enrichment, bucket transfer, link checks and presentations read and write `pid`, `related`, `outputs` and `organizations` instead of the old identifier fields.
-- Focused validation: `cargo nextest run -p acorn-lib enrichment transfer`; `cargo nextest run -p acorn-export references activity`; equivalent records give equal lookups, links and references.
-- Handoff: Remove RSF-16 and mark RSF-26 ready. Keep it on the merge request branch until RSF-17 is done.
-
-## RSF-26 — Move gather, templates and the WebAssembly examples to pid
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: RSF-16
-- Exact write set: `crates/acorn-lib/src/analyzer/host/discovery/mod.rs`, `crates/acorn-lib/src/analyzer/host/discovery/tests/mod.rs`, `crates/acorn-lib/src/analyzer/host/discovery/tests/drafts.rs`, `crates/acorn-lib/src/io/export/rads.rs`, `crates/acorn-lib/src/io/database/candidate/tests.rs`, `crates/acorn-wasm/src/tests.rs`, `crates/acorn-wasm/examples/webmcp/index.html`, `crates/acorn-wasm/examples/webmcp/smoke.js`
-- Primary integration lock: Analyzer/check contract
-- Outcome: Records drafted by `acorn gather` hold their own identifiers in `pid`, found papers, books and patents in `related`, and RORs in `organizations`. The citation in report templates comes from `pid`, and the WebAssembly examples use the new fields.
-- Focused validation: `cargo nextest run -p acorn-lib discovery candidate export`; `cargo nextest run -p acorn-wasm`; each identifier kind that gather finds lands in the right field and the draft validates; the WebMCP example smoke test passes.
-- Handoff: Remove RSF-26 and mark RSF-21 ready. Keep it on the merge request branch until RSF-17 is done.
-
-## RSF-21 — Convert the records and browser views to pid
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: RSF-26
-- Exact write set: `crates/acorn-web/src/dashboard/data/mod.rs`, `crates/acorn-web/src/dashboard/data/tests.rs`, `crates/acorn-web/src/session.rs`, `crates/acorn-web/src/sample.rs`, `crates/acorn-web/src/research_index.rs`, `crates/acorn-web/src/deck/tests.rs`, `crates/acorn-web/src/tests/mod.rs`, `crates/acorn-web/scripts/graph-smoke.mjs`, `crates/acorn-web/scripts/repository-feedback-smoke.mjs`, `crates/acorn-web/assets/examples/computing.json`, `crates/acorn-web/assets/examples/publications.json`, `crates/acorn-web/assets/examples/summary.json`, `crates/acorn-web/assets/examples/validation-review.json`, `crates/acorn-web/assets/examples/bucket/amaterasu-mirror-garden/index.json`, `crates/acorn-web/assets/examples/bucket/bamboo-shoots-after-rain/index.md`, `crates/acorn-web/assets/examples/bucket/chang-e-moon-ledger/index.json`, `crates/acorn-web/assets/examples/bucket/inari-foxfire-trails/index.json`, `crates/acorn-web/assets/examples/bucket/jade-hare-observatory/index.json`, `crates/acorn-web/assets/examples/bucket/jade-river-crossing/index.json`, `crates/acorn-web/assets/examples/bucket/kaguya-bamboo-signal/index.json`, `crates/acorn-web/assets/examples/bucket/kitsune-lantern-atlas/index.yaml`, `crates/acorn-web/assets/examples/bucket/moonlit-bamboo-grove/index.json`, `crates/acorn-web/assets/examples/bucket/nuwa-stone-bridges/index.json`, `crates/acorn-web/assets/examples/bucket/seven-rivers-one-sea/index.json`, `crates/acorn-web/assets/examples/bucket/susanoo-storm-loom/index.md`, `crates/acorn-web/assets/examples/bucket/thousand-mile-wayfinder/index.json`, `crates/acorn-web/assets/examples/bucket/torii-wind-compass/index.json`, `crates/acorn-web/assets/templates/collaboration-project/index.json`, `crates/acorn-web/assets/templates/collaboration-project/index.yaml`, `crates/acorn-web/assets/templates/drone-campaign/index.json`, `crates/acorn-web/assets/templates/drone-campaign/index.yaml`, `crates/acorn-web/assets/templates/drone-dataset/index.json`, `crates/acorn-web/assets/templates/drone-dataset/index.yaml`, `crates/acorn-web/assets/templates/drone-software/index.json`, `crates/acorn-web/assets/templates/drone-software/index.yaml`, `crates/acorn-web/assets/templates/kbase-collaboration/index.json`, `crates/acorn-web/assets/templates/kbase-collaboration/index.yaml`, `crates/acorn-web/assets/templates/kbase-genome-model/index.json`, `crates/acorn-web/assets/templates/kbase-genome-model/index.yaml`, `crates/acorn-web/assets/templates/kbase-narrative/index.json`, `crates/acorn-web/assets/templates/kbase-narrative/index.yaml`, `crates/acorn-web/assets/templates/kbase-private-draft/index.json`, `crates/acorn-web/assets/templates/kbase-private-draft/index.yaml`, `crates/acorn-web/assets/templates/single-activity/index.json`, `crates/acorn-web/assets/templates/single-activity/index.yaml`, `crates/acorn-web/assets/templates/university-joint-project/index.json`, `crates/acorn-web/assets/templates/university-joint-project/index.yaml`, `crates/acorn-web/assets/templates/university-student-project/index.json`, `crates/acorn-web/assets/templates/university-student-project/index.yaml`, `crates/acorn-web/assets/templates/university-subaward/index.json`, `crates/acorn-web/assets/templates/university-subaward/index.yaml`, `crates/acorn-web/assets/templates/multi-site-campaign/example-ridge.json`, `crates/acorn-web/assets/templates/multi-site-campaign/example-ridge.yaml`, `crates/acorn-web/assets/templates/multi-site-campaign/second-site.json`, `crates/acorn-web/assets/templates/multi-site-campaign/second-site.yaml`, `crates/acorn-web/assets/templates/publication-project/activity-1.json`, `crates/acorn-web/assets/templates/publication-project/activity-1.yaml`, `crates/acorn-web/assets/templates/publication-project/activity-2.json`, `crates/acorn-web/assets/templates/publication-project/activity-2.yaml`, `tests/fixtures/bag/data/highlight/hecate/index.json`, `tests/fixtures/bag/data/invalid_highlight/index.json`, `tests/fixtures/bag/data/invalid_project_a/index.json`, `tests/fixtures/bag/data/valid_highlight/index.json`, `tests/fixtures/bag/data/valid_project/index.json`, `tests/fixtures/data/highlight/hecate/index.json`, `tests/fixtures/data/invalid_highlight/index.json`, `tests/fixtures/data/invalid_project_a/index.json`, `tests/fixtures/data/invalid_project_c/index.md`, `tests/fixtures/data/valid_highlight/index.json`, `tests/fixtures/data/valid_project/index.json`, `tests/fixtures/data/valid_project/index.jsonc`, `tests/fixtures/data/valid_project/index.zonf`, `tests/fixtures/data/format/rad.zonf`, `crates/acorn-web/design-system/index.html`, `tests/fixtures/export/reproducible.json`, `tests/fixtures/schema/rads/valid.yaml`, `fuzz/corpus/research_activity/valid_project.json`, `tests/fixtures/bag/manifest-sha256.txt`
-- Primary integration lock: browser dashboard
-- Outcome: Every example, template and fixture uses the new identifier fields, each `doi` value is sorted by hand, and browser views read the new fields.
-- Focused validation: `acorn check` gives each record the same result as before; the archive fixture checksums are regenerated; the sample bucket test expects one ROR in each record, where it expects two today; the Coverage and Identifiers tiles show the same values; the browser build and browser-test steps pass.
-- Handoff: Remove RSF-21 and mark RSF-17 ready.
-
-## RSF-17 — Delete the old identifier fields
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: RSF-21
-- Exact write set: `crates/acorn-schema/src/standard/rads/mod.rs`, `crates/acorn-schema/src/standard/rads/graph.rs`, `crates/acorn-schema/src/standard/rads/ontology/mod.rs`, `crates/acorn-schema/src/standard/rads/tests/mod.rs`, `crates/acorn-schema/src/standard/rads/tests/graph.rs`, `crates/acorn-schema/src/standard/crosswalk/rads/mod.rs`, `crates/acorn-schema/src/standard/crosswalk/rads/datacite.rs`, `crates/acorn-schema/src/standard/crosswalk/rads/tests/mod.rs`, `crates/acorn-service/src/tests/mod.rs`
-- Primary integration lock: research-activity schema
-- Outcome: `doi`, `handle`, `books`, `patents`, `publications`, `swhid` and `ror` no longer exist on `meta`, and DataCite takes the project DOI from `pid`.
-- Focused validation: `make test` and `make check-wasm`; each old field is rejected; DataCite export with no project DOI, one and several in `pid`; a search finds no reader of the old fields.
-- Handoff: Remove RSF-17. The field shapes are final, so mark RSF-24, RSF-25, ENR-01 and AEN-01 ready, taking RSF-24 and RSF-25 one at a time, and check RDO-05's other prerequisite.
-
-## RSF-24 — Vary the licenses and identifiers in the sample bucket
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: RSF-17
 - Exact write set: `crates/acorn-web/assets/examples/bucket/amaterasu-mirror-garden/index.json`, `crates/acorn-web/assets/examples/bucket/bamboo-shoots-after-rain/index.md`, `crates/acorn-web/assets/examples/bucket/chang-e-moon-ledger/index.json`, `crates/acorn-web/assets/examples/bucket/inari-foxfire-trails/index.json`, `crates/acorn-web/assets/examples/bucket/jade-hare-observatory/index.json`, `crates/acorn-web/assets/examples/bucket/jade-river-crossing/index.json`, `crates/acorn-web/assets/examples/bucket/kaguya-bamboo-signal/index.json`, `crates/acorn-web/assets/examples/bucket/kitsune-lantern-atlas/index.yaml`, `crates/acorn-web/assets/examples/bucket/moonlit-bamboo-grove/index.json`, `crates/acorn-web/assets/examples/bucket/nuwa-stone-bridges/index.json`, `crates/acorn-web/assets/examples/bucket/seven-rivers-one-sea/index.json`, `crates/acorn-web/assets/examples/bucket/susanoo-storm-loom/index.md`, `crates/acorn-web/assets/examples/bucket/thousand-mile-wayfinder/index.json`, `crates/acorn-web/assets/examples/bucket/torii-wind-compass/index.json`, `crates/acorn-web/assets/examples/bucket/README.md`, `crates/acorn-web/src/sample.rs`, `crates/acorn-web/scripts/pages-smoke.mjs`
 - Primary integration lock: browser sample data
 - Outcome: The 14 bucket records have the rights and identifiers in the table above, and a test fails if one of those cases disappears.
@@ -435,9 +380,9 @@ RSF-05 to RSF-10, with RSF-22, finish the first merge request, RSF-11 to RSF-14 
 
 ## RSF-25 — Vary the tool examples
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: RSF-17
+- Prerequisites: none
 - Exact write set: `crates/acorn-web/assets/examples/computing.json`, `crates/acorn-web/assets/examples/publications.json`, `crates/acorn-web/assets/examples/summary.json`, `crates/acorn-web/assets/examples/validation-review.json`, `crates/acorn-web/assets/examples/README.md`, `crates/acorn-web/src/tests/operations_wasm.rs`, `crates/acorn-web/src/tests/mod.rs`, `crates/acorn-web/scripts/parity-smoke.mjs`
 - Primary integration lock: browser sample data
 - Outcome: The valid tool examples show the short, mixed and detailed forms with different licenses and output access, the invalid one shows the new errors, and no fictional person has a real person's ORCID.

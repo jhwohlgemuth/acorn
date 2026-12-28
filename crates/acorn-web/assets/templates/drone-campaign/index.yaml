@@ -10,7 +10,6 @@ meta:
   - subject: DJI Matrice 350 RTK
     subjectScheme: ACORN model
     valueUri: acorn:drone/dji-matrice-350-rtk
-  ror: https://ror.org/01qz5mb56
   media:
   - caption: Illustrative model of a survey drone, not a photograph. Replace with a project image.
     contentUrl: 00.svg

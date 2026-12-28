@@ -4,7 +4,7 @@ meta:
   identifier: invalid-project-c
   archive: false
   draft: false
-  doi:
+  pid:
     - 10.11578/dc.20250604.1
     - 10.1000/182
     - Not a DOI

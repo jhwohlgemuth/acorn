@@ -6,11 +6,10 @@ use crate::namespaces::{
     DEFAULT_ARXIV_SCHEMA_URI, DEFAULT_DOI_SCHEMA_URI, DEFAULT_ISNI_SCHEMA_URI, DEFAULT_ORCID_SCHEMA_URI, DEFAULT_RAID_SCHEMA_URI,
     DEFAULT_ROR_SCHEMA_URI,
 };
-use crate::pid::{raid, PersistentIdentifierParse, PID, RAID};
+use crate::pid::{raid, Identifier, PersistentIdentifierParse, PID, RAID};
 use crate::types::OrganizationType;
 use crate::util::constants::app::{HANDLE_RESOLVER_URI, RRID_SCHEMA_URI, SWHID_SCHEMA_URI};
 use crate::validation::{is_license, report_of, rules, validate_agent_identifier, IntoValidationReport, Validate, ValidationReport};
-#[cfg(feature = "alloc")]
 use crate::vocabulary::KeywordSubject;
 use acorn_core::prelude::alloc::{String, ToString, Vec};
 use acorn_core::validation::ValidationError;
@@ -354,6 +353,12 @@ impl fmt::Display for ActivityDateType {
         formatter.write_str(value)
     }
 }
+impl ActivityOrganization {
+    /// First ROR of the organization.
+    pub fn ror(&self) -> Option<&TypedIdentifier> {
+        self.identifiers.iter().find(|identifier| identifier.scheme().is_ror())
+    }
+}
 impl ActivityRaid {
     /// Keep registry data only when it is complete, so that the result can be exported again.
     pub(crate) fn from_registry(identifier: &raid::MetadataIdentifier) -> Option<Self> {
@@ -387,7 +392,6 @@ impl ActivityRaid {
 }
 impl ControlledSubject {
     /// Return the ANZSRC subject that this keyword names or maps to, which RAiD accepts.
-    #[cfg(feature = "alloc")]
     pub(crate) fn anzsrc_subject(&self) -> Option<KeywordSubject> {
         let named = self.value_uri.as_deref().and_then(KeywordSubject::from_value_uri);
         named.or_else(|| self.is_acorn_term().then(|| KeywordSubject::from_keyword(&self.subject)).flatten())
@@ -449,6 +453,13 @@ impl StructuredRights {
     }
 }
 impl TypedIdentifier {
+    /// Identifier with its type, normalized when ACORN recognizes it and as written otherwise.
+    pub fn identify(&self, raid: Option<&ActivityRaid>) -> Identifier {
+        self.recognize(raid).unwrap_or_else(|| Identifier {
+            kind: self.scheme(),
+            value: self.value.clone(),
+        })
+    }
     pub(crate) fn is_valid(&self, _context: &()) -> Result<(), ValidationReport> {
         let named = self.scheme.as_deref().map(PID::from);
         let uri = self.scheme_uri.as_deref().and_then(Self::scheme_from_uri);
@@ -480,6 +491,26 @@ impl TypedIdentifier {
             .merge("", report_of(validation.map_err(|error| error.into_report("value"))))
             .finish()
     }
+    /// Normalized identifier with its type, or `None` when it is malformed or of a type that ACORN does not know.
+    ///
+    /// The scheme decides the type, then the text does. Every RAiD is also a DOI, so bare text such as `10.83962/fb5be317` is a
+    /// DOI unless it is the `raid` of the activity.
+    pub fn recognize(&self, raid: Option<&ActivityRaid>) -> Option<Identifier> {
+        let is_named = self.scheme.is_some() || self.scheme_uri.is_some();
+        let is_raid = !is_named && raid.is_some_and(|raid| RAID::format(&raid.id) == RAID::format(&self.value));
+        let kind = if is_raid { PID::RAID } else { self.scheme() };
+        let is_custom = is_named && kind.is_unknown();
+        let identifier = Identifier {
+            kind,
+            value: self.value.clone(),
+        };
+        identifier.normalized().filter(|_| !is_custom)
+    }
+    /// Type that the identifier names in its scheme or scheme URI.
+    pub(crate) fn scheme(&self) -> PID {
+        let uri = self.scheme_uri.as_deref().and_then(Self::scheme_from_uri);
+        self.scheme.as_deref().map(PID::from).or(uri).unwrap_or_default()
+    }
     pub(super) fn scheme_from_uri(value: &str) -> Option<PID> {
         let value = value.trim().trim_end_matches('/');
         [
@@ -496,6 +527,11 @@ impl TypedIdentifier {
         ]
         .into_iter()
         .find_map(|(uri, kind)| (value == uri.trim_end_matches('/')).then_some(kind))
+    }
+}
+impl From<String> for TypedIdentifier {
+    fn from(value: String) -> Self {
+        Self::init().value(value.trim().to_string()).build()
     }
 }
 fn validate_role_dates(start: Option<&str>, end: Option<&str>) -> Result<(), ValidationReport> {

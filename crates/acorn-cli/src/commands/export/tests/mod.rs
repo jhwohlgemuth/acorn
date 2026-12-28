@@ -167,7 +167,7 @@ fn crosswalk_ready_activity() -> ResearchActivity {
     ResearchActivity {
         meta: ResearchActivityMetadata {
             identifier: "workflow-crosswalk".to_string(),
-            doi: Some(OneOrMany::One("10.5072/workflow-project".to_string())),
+            pid: vec!["10.5072/workflow-project".to_string().into()],
             typed_dates: Some(OneOrMany::Many(vec![
                 TypedActivityDate::init()
                     .date_type(ActivityDateType::StartDate)

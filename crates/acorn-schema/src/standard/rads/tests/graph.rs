@@ -46,7 +46,7 @@ fn test_graph_links_arxiv_publication_identifier_and_reference() {
             .relation_type("References")
             .build(),
     ));
-    second.meta.doi = Some(OneOrMany::One("arXiv:2106.09685".to_string()));
+    second.meta.pid = vec!["arXiv:2106.09685".to_string().into()];
     let graph = ResearchGraph::from_records(&[record("a.json", &first), record("b.json", &second)]).expect("graph");
     let target = graph
         .nodes

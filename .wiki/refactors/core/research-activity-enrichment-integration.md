@@ -8,7 +8,7 @@ difficulty: medium
 impact: high
 package: [acorn-schema, acorn-lib]
 tags: [schema, research-activity, enrichment, provenance, logbook]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---
@@ -37,7 +37,7 @@ Use the structured activity metadata already owned by `acorn-schema` as the dest
 
 # Dependencies
 
-ENR-01 waits for [the RADS field changes](rads-schema-fields.md) to finish at RSF-17 (owner, 2026-12-27). That plan merges `access` into `rights`, moves identifiers to `pid`, makes contributor and organization details optional and updates the existing enrichment code, so merge identities defined earlier would have to be redone. Recheck the current evidence and each write set against the new fields before starting ENR-01.
+The RADS field changes landed on 2026-12-27. They merged `access` into `rights`, moved identifiers to `pid`, `related` and `organizations`, made contributor and organization details optional and updated the existing enrichment code. Recheck the current evidence and each write set against these fields before starting ENR-01.
 
 Preserve the implemented [standards field matrix](../../_assets/standards-field-matrix.md), crosswalk loss reporting, and reviewer-controlled metadata graduation flow. This plan consumes the existing schema; it does not add another parallel metadata model. The [accepted Intake Approval experience](../../features/powerapps-jsonl-intake/_assets/sharepoint/intake-approval/acceptance/cross-app-ui.md) reviews admitted report fields before PDF export; it neither performs canonical metadata graduation nor owns enrichment conflict policy.
 
@@ -68,9 +68,9 @@ Preserve the implemented [standards field matrix](../../_assets/standards-field-
 
 ## ENR-01 — Freeze merge identities and conflict policy
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: RSF-17
+- Prerequisites: none
 - Exact write set: `crates/acorn-lib/src/analyzer/host/discovery/mod.rs`, `crates/acorn-lib/src/analyzer/host/discovery/tests/mod.rs`
 - Primary integration lock: discovery candidate merge
 - Outcome: Define deterministic identities, authored-value precedence, replay behavior, and conflict provenance.

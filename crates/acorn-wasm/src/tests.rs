@@ -46,7 +46,7 @@ fn datacite_project_json() -> String {
     let activity = ResearchActivity {
         contact: ContactPoint::init().given_name("Jane".to_string()).family_name("Doe".to_string()).build(),
         meta: ResearchActivityMetadata {
-            doi: Some(OneOrMany::One("https://doi.org/10.5072/acorn-project".to_string())),
+            pid: vec!["https://doi.org/10.5072/acorn-project".to_string().into()],
             identifier: "datacite-project".to_string(),
             organizations: Some(OneOrMany::One(publisher)),
             typed_dates: Some(OneOrMany::One(

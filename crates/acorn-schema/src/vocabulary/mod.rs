@@ -12,9 +12,7 @@ pub use types::{
     VocabularyMatchKind, VocabularyOptions, VocabularyOutcome, VocabularyReport, VocabularyResolution, VocabularyResolver,
 };
 
-#[cfg(feature = "alloc")]
-use acorn_core::prelude::alloc::ToString;
-use acorn_core::prelude::alloc::{format, String, Vec};
+use acorn_core::prelude::alloc::{format, String, ToString, Vec};
 #[cfg(feature = "alloc")]
 use acorn_core::similarity::SimilarityLimits;
 #[cfg(feature = "alloc")]
@@ -35,20 +33,15 @@ use types::{Entry, FuzzyGate, ScoredCandidate};
 #[cfg(feature = "alloc")]
 const POLICY_REVISION: &str = "vocabulary-v2";
 /// Research Vocabularies Australia page of the ANZSRC 2020 Fields of Research, used as the RAiD subject scheme.
-#[cfg(feature = "alloc")]
 const FIELDS_OF_RESEARCH_SCHEME_URI: &str = "https://vocabs.ardc.edu.au/viewById/316";
 /// Prefix of every ANZSRC 2020 Fields of Research subject.
-#[cfg(feature = "alloc")]
 const FIELDS_OF_RESEARCH_URI: &str = "https://linked.data.gov.au/def/anzsrc-for/2020/";
 /// Research Vocabularies Australia page of the ANZSRC 2020 Socio-Economic Objectives, used as the RAiD subject scheme.
-#[cfg(feature = "alloc")]
 const SOCIO_ECONOMIC_OBJECTIVES_SCHEME_URI: &str = "https://vocabs.ardc.edu.au/viewById/317";
 /// Prefix of every ANZSRC 2020 Socio-Economic Objectives subject.
-#[cfg(feature = "alloc")]
 const SOCIO_ECONOMIC_OBJECTIVES_URI: &str = "https://linked.data.gov.au/def/anzsrc-seo/2020/";
 
 /// Subject in a published classification that a research keyword maps to.
-#[cfg(feature = "alloc")]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct KeywordSubject {
     /// URI of the classification that contains the subject.
@@ -56,11 +49,12 @@ pub struct KeywordSubject {
     /// URI of the subject.
     pub value_uri: String,
 }
-#[cfg(feature = "alloc")]
 impl KeywordSubject {
     /// Return the approved ANZSRC 2020 subject of a vocabulary keyword or one of its aliases.
     ///
-    /// Matching is never fuzzy. A keyword outside the vocabulary, or without a close subject, returns `None`.
+    /// Matching is never fuzzy. A keyword outside the vocabulary, or without a close subject, returns `None`. So does every
+    /// keyword in a build without the `alloc` feature, which leaves out the vocabulary.
+    #[cfg(feature = "alloc")]
     pub fn from_keyword(keyword: &str) -> Option<Self> {
         let canonical = VocabularyKind::Keywords.resolve([keyword], VocabularyFuzzyMode::Off).into_iter().next();
         canonical.and_then(|canonical| {
@@ -76,6 +70,11 @@ impl KeywordSubject {
                     .and_then(|(prefix, code)| Self::from_value_uri(&format!("{prefix}{code}")))
             })
         })
+    }
+    /// Return `None`, because this build leaves out the keyword vocabulary.
+    #[cfg(not(feature = "alloc"))]
+    pub fn from_keyword(_: &str) -> Option<Self> {
+        None
     }
     /// Return the ANZSRC 2020 subject that a URI names, with the URI of its classification.
     pub fn from_value_uri(value_uri: &str) -> Option<Self> {

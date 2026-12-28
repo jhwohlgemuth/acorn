@@ -69,7 +69,7 @@ trait Export {
         options: &RaidExportOptions,
         organizations: Option<&[raid::Organization]>,
     ) -> Result<Conversion<Option<raid::MetadataIdentifier>>, CrosswalkError>;
-    fn export_local_warnings(&self, options: &RaidExportOptions) -> Vec<ConversionWarning>;
+    fn export_local_warnings(&self) -> Vec<ConversionWarning>;
     fn export_organizations(&self, options: &RaidExportOptions) -> Result<Conversion<Option<Vec<raid::Organization>>>, CrosswalkError>;
     fn export_related(&self, options: &RaidExportOptions) -> ExportedRelated;
     fn export_subjects(&self) -> Conversion<Option<Vec<raid::Subject>>>;
@@ -84,11 +84,11 @@ trait Import {
         contact: &ContactPoint,
     ) -> Conversion<Vec<ActivityContributor>>;
     fn import_dates(&self) -> Conversion<Vec<TypedActivityDate>>;
-    fn import_handles(&self) -> Option<Vec<String>>;
+    fn import_identifiers(&self) -> Vec<TypedIdentifier>;
     fn import_keywords(&self) -> Vec<ControlledSubject>;
     fn import_local_identifier(&self, options: &RaidImportOptions) -> Result<String, CrosswalkError>;
     fn import_local_warnings(&self) -> Vec<ConversionWarning>;
-    fn import_organizations(&self, options: &RaidImportOptions) -> Conversion<(Vec<ActivityOrganization>, Vec<Funding>, Vec<String>)>;
+    fn import_organizations(&self, options: &RaidImportOptions) -> Conversion<(Vec<ActivityOrganization>, Vec<Funding>)>;
     fn import_related(&self) -> Conversion<Vec<TypedRelatedResource>>;
     fn import_title(&self) -> Result<(String, Option<String>), CrosswalkError>;
 }
@@ -215,10 +215,7 @@ impl ActivityContributor {
 }
 impl ActivityOrganization {
     fn export(&self) -> Conversion<Option<raid::Organization>> {
-        let ror = self
-            .identifiers
-            .iter()
-            .find(|identifier| identifier.scheme.as_deref().is_some_and(|scheme| PID::from(scheme) == PID::ROR));
+        let ror = self.ror();
         match ror {
             | Some(ror) => {
                 let roles = self
@@ -274,13 +271,15 @@ impl From<&ResearchActivity> for Conversion<Option<Vec<raid::AlternateIdentifier
             id: value.meta.identifier.clone(),
             alternate_identifier_type: APPLICATION.to_ascii_uppercase(),
         });
-        let handles = value.meta.handle.as_ref().into_iter().flat_map(|values| {
-            values.iter().map(|value| raid::AlternateIdentifier {
-                id: value.clone(),
-                alternate_identifier_type: "Handle".to_string(),
-            })
+        let others = value.meta.identifiers().into_iter();
+        let others = others.filter(|(_, identifier)| !identifier.kind.is_raid()).map(|(index, identifier)| {
+            let scheme = value.meta.pid.get(index).and_then(|authored| authored.scheme.clone());
+            raid::AlternateIdentifier {
+                id: identifier.value,
+                alternate_identifier_type: scheme.unwrap_or_else(|| identifier.kind.label().to_string()),
+            }
         });
-        let identifiers = local.chain(handles).collect::<Vec<_>>();
+        let identifiers = local.chain(others).collect::<Vec<_>>();
         Self::new((!identifiers.is_empty()).then_some(identifiers), Vec::new())
     }
 }
@@ -593,16 +592,17 @@ impl Import for raid::Metadata {
         });
         Conversion::new(activity_dates.chain(record_dates).collect(), warnings.collect())
     }
-    fn import_handles(&self) -> Option<Vec<String>> {
-        let handles = self
-            .alternate_identifier
-            .as_deref()
-            .unwrap_or_default()
-            .iter()
-            .filter(|value| value.alternate_identifier_type.eq_ignore_ascii_case("handle"))
-            .map(|value| value.id.clone())
-            .collect::<Vec<_>>();
-        (!handles.is_empty()).then_some(handles)
+    fn import_identifiers(&self) -> Vec<TypedIdentifier> {
+        let identifiers = self.alternate_identifier.as_deref().unwrap_or_default().iter();
+        let identifiers = identifiers.filter(|value| !value.alternate_identifier_type.eq_ignore_ascii_case(APPLICATION));
+        identifiers
+            .map(|value| {
+                TypedIdentifier::init()
+                    .value(value.id.clone())
+                    .scheme(value.alternate_identifier_type.clone())
+                    .build()
+            })
+            .collect()
     }
     fn import_keywords(&self) -> Vec<ControlledSubject> {
         let subjects = self.subject.as_deref().unwrap_or_default().iter();
@@ -664,16 +664,6 @@ impl Import for raid::Metadata {
             .flatten()
             .map(|field| ConversionWarning::no_equivalent(RAID_STANDARD, RAD, field))
         });
-        let alternate_identifier_warnings = self
-            .alternate_identifier
-            .as_deref()
-            .unwrap_or_default()
-            .iter()
-            .filter(|identifier| {
-                !identifier.alternate_identifier_type.eq_ignore_ascii_case(APPLICATION)
-                    && !identifier.alternate_identifier_type.eq_ignore_ascii_case("handle")
-            })
-            .map(|_| ConversionWarning::no_equivalent(RAID_STANDARD, RAD, "alternateIdentifier[]"));
         let access_warnings = self.access.as_ref().into_iter().flat_map(|access| {
             [access
                 .statement
@@ -724,7 +714,6 @@ impl Import for raid::Metadata {
         identifier_warnings
             .chain(access_warnings)
             .chain(additional_title_warnings)
-            .chain(alternate_identifier_warnings)
             .chain(contributor_warnings)
             .chain(subject_warnings)
             .chain(title_warnings)
@@ -736,7 +725,7 @@ impl Import for raid::Metadata {
             }))
             .collect()
     }
-    fn import_organizations(&self, options: &RaidImportOptions) -> Conversion<(Vec<ActivityOrganization>, Vec<Funding>, Vec<String>)> {
+    fn import_organizations(&self, options: &RaidImportOptions) -> Conversion<(Vec<ActivityOrganization>, Vec<Funding>)> {
         let converted = self.organization.as_deref().unwrap_or_default().iter().map(|organization| {
             let name = Identifier::new(&organization.id).normalized().and_then(|identifier| {
                 options
@@ -767,71 +756,40 @@ impl Import for raid::Metadata {
                 })
                 .collect::<Vec<_>>();
             let is_funder = organization.role.iter().any(|role| role.id.is_funder());
-            match name {
-                | Some(name) => {
-                    let warnings = organization
-                        .role
-                        .iter()
-                        .flat_map(|role| {
-                            [
-                                role.date.start_date.as_ref().map(|_| {
-                                    ConversionWarning::approximated(
-                                        RAID_STANDARD,
-                                        RAD,
-                                        "organization[].role[].startDate",
-                                        "day precision was expanded to midnight UTC",
-                                    )
-                                }),
-                                role.date.end_date.as_ref().map(|_| {
-                                    ConversionWarning::approximated(
-                                        RAID_STANDARD,
-                                        RAD,
-                                        "organization[].role[].endDate",
-                                        "day precision was expanded to midnight UTC",
-                                    )
-                                }),
-                            ]
-                            .into_iter()
-                            .flatten()
-                        })
-                        .collect();
-                    (
-                        Some(
-                            ActivityOrganization::init()
-                                .name(name.clone())
-                                .identifiers(vec![identifier])
-                                .roles(roles)
-                                .build(),
-                        ),
-                        is_funder.then(|| Funding::init().name(name).ror(organization.id.clone()).build()),
-                        None,
-                        warnings,
-                    )
-                }
-                | None => (
-                    None,
-                    None,
-                    Some(organization.id.clone()),
-                    vec![ConversionWarning::omitted(
-                        RAID_STANDARD,
-                        RAD,
-                        "organization[]",
-                        "RAD structured organizations require a caller-supplied display name; the ROR was retained in meta.ror",
-                    )],
-                ),
-            }
+            let unnamed = name.is_none().then(|| {
+                ConversionWarning::approximated(
+                    RAID_STANDARD,
+                    RAD,
+                    "organization[]",
+                    "RAiD holds no organization names, so the ROR stands in for the name unless the caller supplies one",
+                )
+            });
+            let name = name.unwrap_or_else(|| organization.id.clone());
+            let role_warnings = organization.role.iter().flat_map(|role| {
+                let dates = [
+                    role.date.start_date.as_ref().map(|_| "organization[].role[].startDate"),
+                    role.date.end_date.as_ref().map(|_| "organization[].role[].endDate"),
+                ];
+                dates
+                    .into_iter()
+                    .flatten()
+                    .map(|field| ConversionWarning::approximated(RAID_STANDARD, RAD, field, "day precision was expanded to midnight UTC"))
+            });
+            let warnings = unnamed.into_iter().chain(role_warnings).collect::<Vec<_>>();
+            let funder = is_funder.then(|| Funding::init().name(name.clone()).ror(organization.id.clone()).build());
+            let organization = ActivityOrganization::init().name(name).identifiers(vec![identifier]).roles(roles).build();
+            (organization, funder, warnings)
         });
-        let (organizations, funders, rors, warnings) = converted.fold(
-            (Vec::new(), Vec::new(), Vec::new(), Vec::new()),
-            |(mut organizations, mut funders, mut rors, mut warnings), (organization, funder, ror, item_warnings)| {
-                organizations.extend(organization);
+        let (organizations, funders, warnings) = converted.fold(
+            (Vec::new(), Vec::new(), Vec::new()),
+            |(mut organizations, mut funders, mut warnings), (organization, funder, item_warnings)| {
+                organizations.push(organization);
                 funders.extend(funder);
-                rors.extend(ror);
                 warnings.extend(item_warnings);
-                (organizations, funders, rors, warnings)
+                (organizations, funders, warnings)
             },
         );
-        Conversion::new((organizations, funders, rors), warnings)
+        Conversion::new((organizations, funders), warnings)
     }
     fn import_related(&self) -> Conversion<Vec<TypedRelatedResource>> {
         let raids = self
@@ -911,7 +869,7 @@ impl raid::Metadata {
                     let ((contact, contact_identifier), contact_warnings) = contact_conversion.into_parts();
                     let (contributors, contributor_warnings) =
                         self.import_contributors(options, contact_identifier.as_deref(), &contact).into_parts();
-                    let ((organizations, funders, legacy_rors), organization_warnings) = self.import_organizations(options).into_parts();
+                    let ((organizations, funders), organization_warnings) = self.import_organizations(options).into_parts();
                     let (related, related_warnings) = self.import_related().into_parts();
                     let (typed_dates, date_warnings) = self.import_dates().into_parts();
                     let websites = self.alternate_url.as_ref().map(|values| {
@@ -941,9 +899,8 @@ impl raid::Metadata {
                     }));
                     let meta = ResearchActivityMetadata {
                         identifier,
-                        handle: self.import_handles().map(OneOrMany::Many),
+                        pid: self.import_identifiers(),
                         raid,
-                        ror: (!legacy_rors.is_empty()).then_some(legacy_rors).map(OneOrMany::Many),
                         contributors: (!contributors.is_empty()).then_some(contributors).map(OneOrMany::Many),
                         organizations: (!organizations.is_empty()).then_some(organizations).map(OneOrMany::Many),
                         funders: (!funders.is_empty()).then_some(funders).map(OneOrMany::Many),
@@ -1267,7 +1224,7 @@ impl Export for ResearchActivity {
             }
         }
     }
-    fn export_local_warnings(&self, options: &RaidExportOptions) -> Vec<ConversionWarning> {
+    fn export_local_warnings(&self) -> Vec<ConversionWarning> {
         let fields = [
             self.context.as_ref().map(|_| "@context"),
             self.research_activity_type.as_ref().map(|_| "@type"),
@@ -1286,12 +1243,6 @@ impl Export for ResearchActivity {
             self.meta.archive.then_some("meta.archive"),
             Some("meta.draft"),
             Some("meta.status"),
-            self.meta.doi.as_ref().map(|_| "meta.doi"),
-            self.meta.books.as_ref().map(|_| "meta.books"),
-            self.meta.patents.as_ref().map(|_| "meta.patents"),
-            self.meta.publications.as_ref().map(|_| "meta.publications"),
-            self.meta.swhid.as_ref().map(|_| "meta.swhid"),
-            (self.meta.ror.is_some() && !options.allow_infer).then_some("meta.ror"),
             self.meta.media.as_ref().map(|_| "meta.media"),
             (!self.meta.technology.is_empty()).then_some("meta.technology"),
             self.meta.infrastructure.as_ref().map(|_| "meta.infrastructure"),
@@ -1314,6 +1265,19 @@ impl Export for ResearchActivity {
             .flat_map(|values| values.iter())
             .map(ActivityOrganization::export)
             .collect::<Vec<_>>();
+        let add_role = |organizations: &mut Vec<raid::Organization>, ror: &str, role: raid::OrganizationRole| {
+            let identifier = Identifier::new(ror).normalized();
+            let added = raid::Organization {
+                id: ror.to_string(),
+                schema_uri: Some(DEFAULT_ROR_SCHEMA_URI.to_string()),
+                role: vec![role.clone()],
+            };
+            let mut listed = organizations.iter_mut();
+            match listed.find(|organization| Identifier::new(&organization.id).normalized() == identifier) {
+                | Some(organization) => organization.role.push(role),
+                | None => organizations.push(added),
+            }
+        };
         let mut organizations = structured.iter().filter_map(|conversion| conversion.value.clone()).collect::<Vec<_>>();
         let mut warnings = structured.into_iter().flat_map(|conversion| conversion.warnings).collect::<Vec<_>>();
         let funders = self.meta.funders.as_ref().map(OneOrMany::as_slice).unwrap_or_default();
@@ -1325,18 +1289,15 @@ impl Export for ResearchActivity {
             funders.iter().for_each(|funder| match &funder.ror {
                 | Some(ror) if options.allow_infer => {
                     inferred_funder_date.iter().for_each(|date| {
-                        organizations.push(raid::Organization {
-                            id: ror.clone(),
-                            schema_uri: Some(DEFAULT_ROR_SCHEMA_URI.to_string()),
-                            role: vec![raid::OrganizationRole {
-                                id: OrganizationRoleType::Funder,
-                                schema_uri: None,
-                                date: Date {
-                                    start_date: Some(date.clone()),
-                                    end_date: None,
-                                },
-                            }],
-                        });
+                        let role = raid::OrganizationRole {
+                            id: OrganizationRoleType::Funder,
+                            schema_uri: None,
+                            date: Date {
+                                start_date: Some(date.clone()),
+                                end_date: None,
+                            },
+                        };
+                        add_role(&mut organizations, ror, role);
                         warnings.push(ConversionWarning::approximated(
                             RAD,
                             RAID_STANDARD,
@@ -1380,10 +1341,9 @@ impl Export for ResearchActivity {
                 .flat_map(|organization| organization.role.iter())
                 .filter(|role| role.id.is_lead_research_organization())
                 .count();
-            let lead_inference = match (
-                lead_count == 0 && options.allow_infer,
-                self.meta.ror.as_ref().and_then(OneOrMany::first).cloned(),
-            ) {
+            let mut candidates = self.meta.organizations.iter().flat_map(|values| values.iter());
+            let candidate = candidates.find_map(ActivityOrganization::ror).map(|ror| ror.value.clone());
+            let lead_inference = match (lead_count == 0 && options.allow_infer, candidate) {
                 | (true, Some(ror)) => options.inference_date().map(|date| {
                     let role = raid::OrganizationRole {
                         id: OrganizationRoleType::LeadResearchOrganization,
@@ -1393,22 +1353,12 @@ impl Export for ResearchActivity {
                             end_date: None,
                         },
                     };
-                    match organizations
-                        .iter_mut()
-                        .find(|organization| Identifier::new(&organization.id).normalized() == Identifier::new(&ror).normalized())
-                    {
-                        | Some(organization) => organization.role.push(role),
-                        | None => organizations.push(raid::Organization {
-                            id: ror,
-                            schema_uri: Some(DEFAULT_ROR_SCHEMA_URI.to_string()),
-                            role: vec![role],
-                        }),
-                    }
+                    add_role(&mut organizations, &ror, role);
                     warnings.push(ConversionWarning::approximated(
                         RAD,
                         RAID_STANDARD,
                         "organizations[].roles[LeadResearchOrganization]",
-                        "lead research organization was inferred from the first legacy ROR",
+                        "lead research organization was inferred from the first organization with a ROR",
                     ));
                 }),
                 | _ => Ok(()),
@@ -1639,7 +1589,7 @@ impl ResearchActivity {
                                         .chain(metadata_warnings)
                                         .chain(related_warnings)
                                         .chain(subject_warnings)
-                                        .chain(self.export_local_warnings(options))
+                                        .chain(self.export_local_warnings())
                                         .collect::<Vec<_>>();
                                     warnings.extend(self.sections.as_ref().into_iter().flat_map(|sections| {
                                         [

@@ -245,7 +245,7 @@ fn test_decision_rejects_duplicate_or_foreign_candidates() {
 fn test_decision_round_trip_and_selection_validation() {
     let source = Location::from("activity.json");
     let key = EnrichmentCandidateKey {
-        field: "meta.ror".to_string(),
+        field: "meta.organizations".to_string(),
         origin: EnrichmentOrigin::Provider(Provider::Ror),
         source: source.clone(),
         value: "https://ror.org/01abc".to_string(),

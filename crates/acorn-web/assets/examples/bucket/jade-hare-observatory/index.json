@@ -4,7 +4,7 @@
     "draft": true,
     "status": "active",
     "identifier": "jade-hare-observatory",
-    "doi": "10.5072/acorn-sample-jade-hare-observatory",
+    "pid": "10.5072/acorn-sample-jade-hare-observatory",
     "typedDates": [
       {
         "dateType": "StartDate",
@@ -16,7 +16,6 @@
       "chang-e-moon-ledger",
       "kaguya-bamboo-signal"
     ],
-    "ror": "https://ror.org/052rrw050",
     "contributors": [
       {
         "name": "Sample Person",

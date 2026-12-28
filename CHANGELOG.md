@@ -17,10 +17,16 @@ Research activity records use fewer `meta` fields. The old names are no longer r
 | `resources` | `infrastructure`, as a list of hardware or as its `requires` part |
 | A list of environments in `infrastructure` next to hardware | The `environments` part of `infrastructure` |
 | Several values in `raid` | One value; RAiDs of other activities go in `related` |
+| `doi`, `handle`, `swhid` | `pid` for identifiers of the activity itself, `related` for papers and other works it names, and `outputs` for what it produced |
+| `books`, `patents`, `publications` | `related`, or `outputs` when the activity produced the work |
+| `ror` | The `identifiers` of an entry in `organizations` |
 
 - An embargoed record needs an `embargoExpiry` date, and `rights` holds at most one access condition.
 - A single word in `rights` is read as a license ID and text with spaces as a statement. Write a license choice such as `MIT OR Apache-2.0` as `{"rightsIdentifier": "MIT OR Apache-2.0"}`.
 - A blank keyword is an error.
+- `pid` takes text that ACORN recognizes as an identifier, or an object with `value` and `scheme`.
+- Enrichment looks up, and presentations and reports cite, the DOIs and arXiv IDs in `pid` and `related`. They skip entries in `related` with the relation `Cites` or `References`.
+- Records drafted by `acorn gather` list arXiv IDs in `related`.
 - Check results name hardware by its new path, such as `meta.infrastructure.requires[0]`.
 
 ### Features

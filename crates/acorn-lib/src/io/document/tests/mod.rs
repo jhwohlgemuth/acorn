@@ -146,7 +146,7 @@ fn test_narrows_json_value_to_requested_word() {
 }
 #[test]
 fn test_parses_dotted_and_indexed_paths() {
-    assert_eq!(DocumentPath::parse("meta.doi[2]"), DocumentPath::parse("r#meta.doi[2]"));
+    assert_eq!(DocumentPath::parse("meta.pid[2]"), DocumentPath::parse("r#meta.pid[2]"));
 }
 #[test]
 fn test_pdf_extracts_text_and_maps_pages() {
@@ -343,9 +343,9 @@ fn test_resolver_returns_ambiguous_for_repeated_yaml_text() {
 }
 #[test]
 fn test_resolves_json_path_to_original_value() {
-    let content = "{\n  \"meta\": {\n    \"doi\": [\"one\", \"Not a DOI\"]\n  }\n}";
+    let content = "{\n  \"meta\": {\n    \"pid\": [\"one\", \"Not a DOI\"]\n  }\n}";
     let index = DocumentIndex::new(document(content, "index.json"));
-    let query = DocumentQuery::new().with_path(DocumentPath::parse("meta.doi[1]")).with_value("Not a DOI");
+    let query = DocumentQuery::new().with_path(DocumentPath::parse("meta.pid[1]")).with_value("Not a DOI");
     let span = match index.resolve(&query) {
         | DocumentMatch::Unique(span) => span,
         | result => {

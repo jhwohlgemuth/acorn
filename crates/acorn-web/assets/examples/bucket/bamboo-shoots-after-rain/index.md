@@ -2,8 +2,7 @@
 schema: acorn/research-activity
 meta:
   identifier: bamboo-shoots-after-rain
-  doi: 10.5072/acorn-sample-bamboo-shoots-after-rain
-  ror: https://ror.org/02e16g702
+  pid: 10.5072/acorn-sample-bamboo-shoots-after-rain
   contributors:
     - name: Sample Person
       identifiers:

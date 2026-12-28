@@ -14,7 +14,7 @@ fn test_ror_selection_preserves_exact_choices_and_passive_results() {
         ror_record("https://ror.org/02second", "second.org"),
     ];
     let (unchanged, conflict, choices) = activity.select_ror("Example Laboratory", records.clone().into());
-    assert!(unchanged.meta.ror.is_none());
+    assert!(unchanged.meta.organizations.is_none());
     assert!(conflict.is_none());
     let decision = ResearchActivity::ror_decision(&Location::from("activity.json"), &choices)
         .expect("decision")
@@ -29,11 +29,16 @@ fn test_ror_selection_preserves_exact_choices_and_passive_results() {
         ..activity.clone()
     };
     let (resolved, conflict, choices) = narrowed.select_ror("Example Laboratory", records.into());
-    assert_eq!(resolved.meta.ror.unwrap().into_vec(), vec!["https://ror.org/01first".to_string()]);
+    let organizations = resolved.meta.organizations.unwrap().into_vec();
+    let named = organizations
+        .iter()
+        .map(|listed| (listed.name.as_str(), listed.ror().map(|ror| ror.value.as_str())))
+        .collect::<Vec<_>>();
+    assert_eq!(named, [("Example Laboratory", Some("https://ror.org/01first"))]);
     assert!(conflict.is_none());
     assert!(choices.is_empty());
     let (missing, conflict, choices) = activity.select_ror("Example Laboratory", Vec::new().into());
-    assert!(missing.meta.ror.is_none());
+    assert!(missing.meta.organizations.is_none());
     assert!(conflict.is_none());
     assert!(choices.is_empty());
 }

@@ -15,9 +15,9 @@ use crate::codec::{decode_value, DocumentCodec};
 use crate::enrichment::Provider;
 use crate::hardware::{Resource, UnknownHardware};
 use crate::infrastructure::{ComputeEnvironment, Infrastructure};
-use crate::namespaces::{activity_streams, bibo, codemeta, dcat, dcterms, schema_org, DEFAULT_RAID_SCHEMA_URI, DEFAULT_ROR_SCHEMA_URI};
+use crate::namespaces::{activity_streams, codemeta, dcat, dcterms, schema_org, DEFAULT_RAID_SCHEMA_URI, DEFAULT_ROR_SCHEMA_URI};
 use crate::pid::raid::{self, Language, SpatialCoverage};
-use crate::pid::{Handle, PersistentIdentifierConvert, PersistentIdentifierParse, PublicationIdentifierType, SWHID};
+use crate::pid::{self, PersistentIdentifierParse, PID, ROR};
 use crate::standard::cff::{Agent, Cff, Identifier, IdentifierType, Person};
 use crate::standard::rads::output::Funding;
 use crate::standard::text::Text;
@@ -262,33 +262,21 @@ pub struct ResearchActivityMetadata {
     #[builder(default = "some-research-project".to_string())]
     #[serde(alias = "id", rename = "identifier", deserialize_with = "string_trim")]
     pub identifier: String,
-    /// DOI or arXiv identifier(s) related to the associated research activity data
+    /// Persistent identifiers of this activity itself, besides its `raid`. Papers and other works belong in `related` or `outputs`.
     ///
-    /// See <https://www.doi.org/> for more information
-    #[builder(into)]
-    #[validate(custom(function = "is_attribute_publication_identifier_list"))]
-    #[serde(default, deserialize_with = "deserialize_optional_one_or_many_strings")]
-    pub doi: Option<OneOrMany<String>>,
-    /// Handle identifier(s) related to the associated research activity data.
-    #[builder(into)]
-    #[validate(custom(function = "is_attribute_handle_list"))]
-    #[serde(default, deserialize_with = "deserialize_optional_one_or_many_strings")]
-    pub handle: Option<OneOrMany<String>>,
-    /// ISBN(s) of books related to the associated research activity data
-    #[builder(into)]
-    #[validate(custom(function = "is_attribute_books"))]
-    #[serde(default, deserialize_with = "deserialize_optional_one_or_many_strings")]
-    pub books: Option<OneOrMany<String>>,
-    /// Patent(s) related to the associated research activity data
-    #[builder(into)]
-    #[validate(each(patent))]
-    #[serde(default, deserialize_with = "deserialize_optional_one_or_many_strings")]
-    pub patents: Option<OneOrMany<String>>,
-    /// URL(s) of internet location where associated publication(s) can be found
-    #[builder(into)]
-    #[validate(each(uri))]
-    #[serde(default, deserialize_with = "deserialize_optional_one_or_many_strings")]
-    pub publications: Option<OneOrMany<String>>,
+    /// ### Examples
+    /// - Simple: `"pid": ["10.5281/zenodo.1234"]`
+    /// - Detailed: `"pid": [{"value": "10013/epic.10033", "scheme": "Handle"}]`
+    #[builder(default, with = FromIterator::from_iter)]
+    #[validate(nested, custom(function = "is_attribute_pid_list"))]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_entries",
+        serialize_with = "serialize_entries",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    #[schemars(with = "Option<OneOrMany<StringOrStructured<TypedIdentifier>>>")]
+    pub pid: Vec<TypedIdentifier>,
     /// Structured publications, datasets, software, and other products of this research activity.
     #[builder(into)]
     #[validate(nested)]
@@ -304,20 +292,6 @@ pub struct ResearchActivityMetadata {
     #[serde(default, deserialize_with = "deserialize_string_or_structured")]
     #[schemars(with = "Option<StringOrStructured<raid::MetadataIdentifier>>")]
     pub raid: Option<ActivityRaid>,
-    /// Software Hash Identifier(s) for software objects related to the research activity data
-    ///
-    /// See <https://www.swhid.org/> for more information
-    #[builder(into)]
-    #[validate(custom(function = "is_attribute_swhid_list"))]
-    #[serde(default, deserialize_with = "deserialize_optional_one_or_many_strings")]
-    pub swhid: Option<OneOrMany<String>>,
-    /// Research Organization Registry
-    ///
-    /// See <https://www.ror.org/> for more information
-    #[builder(into)]
-    #[validate(each(ror))]
-    #[serde(default, deserialize_with = "deserialize_optional_one_or_many_strings")]
-    pub ror: Option<OneOrMany<String>>,
     /// Images, videos, and other media related to the associated research activity data
     #[builder(into)]
     #[validate(nested)]
@@ -503,21 +477,14 @@ pub struct ResearchActivityMetadataContext {
     pub status: String,
     /// Local CURIE research activity identifier
     pub identifier: String,
-    /// Associated DOIs (also accepts arXiv identifiers)
-    pub doi: String,
+    /// Persistent identifiers of the activity
+    #[serde(default = "default_pid_context")]
+    pub pid: String,
     /// Structured research outputs.
     #[serde(default = "default_outputs_context")]
     pub outputs: String,
-    /// Handle System identifier.
-    #[serde(default = "default_handle_context")]
-    pub handle: String,
     /// Research Activity Identifier
     pub raid: String,
-    /// Software Hash Identifier
-    #[serde(default = "default_swhid_context")]
-    pub swhid: String,
-    /// Research Organization Registry
-    pub ror: String,
     /// Images, videos, and other media
     pub media: String,
     /// Websites
@@ -645,7 +612,10 @@ impl From<String> for ActivityContributor {
 }
 impl From<String> for ActivityOrganization {
     fn from(value: String) -> Self {
-        Self::init().name(value.trim().to_string()).build()
+        let name = value.trim().to_string();
+        let ror = name.starts_with(DEFAULT_ROR_SCHEMA_URI) && ROR::is_valid(&name);
+        let ror = ror.then(|| TypedIdentifier::init().value(name.clone()).scheme("ROR").build());
+        Self::init().name(name).identifiers(ror.into_iter().collect()).build()
     }
 }
 impl From<&ResearchActivity> for Cff {
@@ -684,36 +654,22 @@ impl From<&ResearchActivity> for Cff {
         });
         let topics = meta.topics();
         let keywords = (!topics.is_empty()).then_some(topics);
-        let publication_identifiers = meta.doi.unwrap_or_default();
-        let doi = match publication_identifiers.as_slice() {
-            | [single] if PublicationIdentifierType::from(single.as_str()).is_doi() => Some(single.clone()),
-            | _ => None,
-        };
-        let identifiers = publication_identifiers
-            .into_iter()
-            .filter(|_| doi.is_none())
-            .map(|value| match PublicationIdentifierType::from(value.as_str()) {
-                | PublicationIdentifierType::Doi(_) => Identifier {
-                    description: None,
-                    kind: IdentifierType::Doi,
-                    value,
-                },
-                | _ => Identifier {
-                    description: Some("arXiv identifier".to_string()),
-                    kind: IdentifierType::Other,
-                    value,
-                },
+        let pids = meta.identifiers().into_iter().map(|(_, pid)| pid).collect::<Vec<_>>();
+        let dois = pids.iter().filter(|pid| pid.kind.is_doi()).collect::<Vec<_>>();
+        let doi = if let [doi] = dois.as_slice() { Some(doi.value.clone()) } else { None };
+        let identifiers = pids.iter().filter(|pid| doi.is_none() || !pid.kind.is_doi());
+        let identifiers = identifiers
+            .map(|pid| {
+                let (kind, description) = match pid.kind {
+                    | PID::DOI => (IdentifierType::Doi, None),
+                    | PID::SWHID => (IdentifierType::Swh, None),
+                    | PID::URL => (IdentifierType::Url, None),
+                    | PID::Unknown => (IdentifierType::Other, None),
+                    | _ => (IdentifierType::Other, Some(format!("{} identifier", pid.kind.label()))),
+                };
+                let value = pid.value.clone();
+                Identifier { description, kind, value }
             })
-            .chain(meta.handle.unwrap_or_default().into_iter().map(|value| Identifier {
-                description: Some("Handle identifier".to_string()),
-                kind: IdentifierType::Other,
-                value: Handle::format(value),
-            }))
-            .chain(meta.swhid.unwrap_or_default().into_iter().map(|value| Identifier {
-                description: None,
-                kind: IdentifierType::Swh,
-                value: SWHID::format(value),
-            }))
             .collect::<Vec<_>>();
         let identifiers = (!identifiers.is_empty()).then_some(identifiers);
         Cff {
@@ -984,7 +940,7 @@ impl ResearchActivity {
     /// Return the lookup source used by an enrichment provider.
     pub fn source_from(&self, provider: Provider) -> Option<String> {
         match provider {
-            | Provider::CiteAs | Provider::OpenAlex => self.meta.doi.as_ref().and_then(|values| values.first()).cloned(),
+            | Provider::CiteAs | Provider::OpenAlex => self.meta.dois().into_iter().next(),
             | Provider::Orcid => self
                 .contact
                 .identifier
@@ -1201,6 +1157,11 @@ impl ResearchActivityMetadata {
         #[cfg(not(feature = "alloc"))]
         self
     }
+    /// DOIs of the activity itself, from `pid`.
+    pub fn dois(&self) -> Vec<String> {
+        let identifiers = self.identifiers().into_iter();
+        identifiers.filter(|(_, pid)| pid.kind.is_doi()).map(|(_, pid)| pid.value).collect()
+    }
     /// Return each keyword once, with its position in `keywords`.
     ///
     /// Text is left out when an entry with more detail has the same text.
@@ -1214,6 +1175,40 @@ impl ResearchActivityMetadata {
                 !repeated && !detailed
             })
             .collect()
+    }
+    /// Return each identifier in `pid` once, with its position and type.
+    ///
+    /// Bare text that could be a RAiD or a DOI is a DOI, unless it is the `raid` of the activity.
+    pub fn identifiers(&self) -> Vec<(usize, pid::Identifier)> {
+        let identifiers = self.pid.iter().map(|identifier| identifier.identify(self.raid.as_ref()));
+        identifiers.enumerate().fold(Vec::new(), |mut distinct, (index, identifier)| {
+            if !distinct.iter().any(|(_, other)| other == &identifier) {
+                distinct.push((index, identifier));
+            }
+            distinct
+        })
+    }
+    /// DOIs and arXiv identifiers of the activity itself, then of the works in `related` that it does more than cite.
+    ///
+    /// Each entry has its path in the metadata, such as `pid[0]` or `related[2].identifier`.
+    pub fn publications(&self) -> Vec<(String, pid::Identifier)> {
+        let own = self
+            .identifiers()
+            .into_iter()
+            .map(|(index, identifier)| (format!("pid[{index}]"), identifier));
+        let related = self.related.iter().flat_map(|values| values.iter()).enumerate();
+        let related = related.filter(|(_, related)| !matches!(related.relation_type.as_str(), "Cites" | "References"));
+        let related = related.map(|(index, related)| (format!("related[{index}].identifier"), related.identifier.identify(None)));
+        let works = own
+            .chain(related)
+            .filter(|(_, identifier)| matches!(identifier.kind, PID::Arxiv | PID::DOI));
+        works.fold(Vec::<(String, pid::Identifier)>::new(), |mut distinct, work| {
+            let key = work.1.identity_key();
+            if !distinct.iter().any(|(_, known)| known.identity_key() == key) {
+                distinct.push(work);
+            }
+            distinct
+        })
     }
     /// Format controlled metadata fields and retain per-input resolution reports.
     #[cfg(feature = "alloc")]
@@ -1308,12 +1303,9 @@ impl Default for ResearchActivityMetadataContext {
             .draft(schema_org("Boolean"))
             .status(schema_org("DefinedTerm"))
             .identifier(codemeta("identifier"))
-            .doi(bibo("doi"))
+            .pid(default_pid_context())
             .outputs(schema_org("CreativeWork"))
-            .handle(codemeta("identifier"))
             .raid(DEFAULT_RAID_SCHEMA_URI)
-            .swhid(codemeta("identifier"))
-            .ror(DEFAULT_ROR_SCHEMA_URI)
             .media(schema_org("MediaObject"))
             .websites(schema_org("WebSite"))
             .keywords(dcat("keyword"))
@@ -1449,9 +1441,6 @@ fn default_draft() -> bool {
 fn default_funders_context() -> String {
     codemeta("sponsor")
 }
-fn default_handle_context() -> String {
-    codemeta("identifier")
-}
 fn default_infrastructure_context() -> String {
     dcterms("relation")
 }
@@ -1467,6 +1456,9 @@ fn default_organizations_context() -> String {
 fn default_outputs_context() -> String {
     schema_org("CreativeWork")
 }
+fn default_pid_context() -> String {
+    codemeta("identifier")
+}
 fn default_related_context() -> String {
     dcterms("relation")
 }
@@ -1475,9 +1467,6 @@ fn default_rights_context() -> String {
 }
 fn default_spatial_context() -> String {
     dcterms("spatial")
-}
-fn default_swhid_context() -> String {
-    codemeta("identifier")
 }
 fn default_typed_dates_context() -> String {
     dcterms("date")
@@ -1515,15 +1504,6 @@ pub(crate) fn is_attribute_areas(value: &[String]) -> ValidationResult {
         })
         .map_or(Ok(()), Err)
 }
-/// Custom validator function for [`ResearchActivity`] [books](ResearchActivityMetadata::books)
-pub(crate) fn is_attribute_books(value: &[String]) -> ValidationResult {
-    const CODE: &str = "meta.books";
-    value
-        .iter()
-        .position(|x| !x.is_isbn())
-        .map(|index| validation_error_with_index(CODE, "Every book should be a valid ISBN".to_string(), index))
-        .map_or(Ok(()), Err)
-}
 /// Custom validator function for [`ResearchActivity`] [capabilities](Sections::capabilities)
 pub(crate) fn is_attribute_capabilities(value: &[String]) -> ValidationResult {
     const CODE: &str = "sections.capabilities";
@@ -1541,15 +1521,6 @@ pub(crate) fn is_attribute_capabilities(value: &[String]) -> ValidationResult {
                 length,
             )
         })
-        .map_or(Ok(()), Err)
-}
-/// Custom validator for [`ResearchActivity`] Handle identifiers.
-pub(crate) fn is_attribute_handle_list(value: &[String]) -> ValidationResult {
-    const CODE: &str = "meta.handle";
-    value
-        .iter()
-        .position(|identifier| !Handle::is_valid(identifier))
-        .map(|index| validation_error_with_index(CODE, "Every Handle should be valid".to_string(), index))
         .map_or(Ok(()), Err)
 }
 /// Custom validator function for [`ResearchActivity`] [impact](Sections::impact)
@@ -1597,28 +1568,16 @@ pub(crate) fn is_attribute_impact(value: &[String]) -> ValidationResult {
         })
         .map_or(Ok(()), Err)
 }
-/// Custom validator for [`ResearchActivity`] publication identifiers in [`ResearchActivityMetadata::doi`]
-pub(crate) fn is_attribute_publication_identifier_list(value: &[String]) -> ValidationResult {
-    const CODE: &str = "meta.doi";
+/// Custom validator for identifiers in [`ResearchActivityMetadata::pid`]. Text without a scheme must be a known identifier.
+pub(crate) fn is_attribute_pid_list(value: &[TypedIdentifier]) -> ValidationResult {
+    const CODE: &str = "meta.pid";
     value
         .iter()
-        .position(|identifier| PublicationIdentifierType::from(identifier.as_str()).is_unknown())
+        .position(|identifier| identifier.scheme.is_none() && identifier.scheme_uri.is_none() && identifier.identify(None).kind.is_unknown())
         .map(|index| {
-            validation_error_with_index(
-                CODE,
-                "Every publication identifier should be a valid DOI or arXiv identifier".to_string(),
-                index,
-            )
+            let message = "Every identifier without a scheme should be one that ACORN recognizes, such as a DOI";
+            validation_error_with_index(CODE, message.to_string(), index)
         })
-        .map_or(Ok(()), Err)
-}
-/// Custom validator for [`ResearchActivity`] software hash identifiers
-pub(crate) fn is_attribute_swhid_list(value: &[String]) -> ValidationResult {
-    const CODE: &str = "meta.swhid";
-    value
-        .iter()
-        .position(|identifier| !SWHID::is_valid(identifier))
-        .map(|index| validation_error_with_index(CODE, "Every SWHID should be valid".to_string(), index))
         .map_or(Ok(()), Err)
 }
 fn validation_error_with_index(code: &'static str, message: String, index: usize) -> ValidationError {

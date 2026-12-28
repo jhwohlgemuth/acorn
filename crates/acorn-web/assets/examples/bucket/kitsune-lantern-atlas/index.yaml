@@ -3,8 +3,7 @@ meta:
   draft: true
   status: active
   identifier: kitsune-lantern-atlas
-  doi: 10.5072/acorn-sample-kitsune-lantern-atlas
-  ror: https://ror.org/057zh3y96
+  pid: 10.5072/acorn-sample-kitsune-lantern-atlas
   contributors:
   - name: Sample Person
     identifiers:

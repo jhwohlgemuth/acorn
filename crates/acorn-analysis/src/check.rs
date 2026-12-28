@@ -7,7 +7,6 @@ use super::readability::score::{ReadabilityScore, ReadabilitySeverity};
 use super::readability::ReadabilityType;
 use super::vale::ValeOutputItemSeverity;
 use crate::{check, check_err, check_ok};
-#[cfg(feature = "analysis")]
 use acorn_core::util::MimeType;
 #[cfg(feature = "analysis")]
 use acorn_core::validation::ValidationError as PortableValidationError;
@@ -18,8 +17,8 @@ use acorn_core::{
 use acorn_macros::With;
 #[cfg(feature = "analysis")]
 use acorn_schema::codec::DocumentCodec;
-#[cfg(feature = "analysis")]
 use acorn_schema::hardware::UnknownHardware;
+#[cfg(feature = "analysis")]
 use acorn_schema::pid::raid;
 #[cfg(feature = "analysis")]
 use acorn_schema::standard::crosswalk::mapping::{

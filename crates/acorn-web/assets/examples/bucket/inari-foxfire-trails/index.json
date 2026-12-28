@@ -4,7 +4,7 @@
     "draft": true,
     "status": "active",
     "identifier": "inari-foxfire-trails",
-    "doi": "10.5072/acorn-sample-inari-foxfire-trails",
+    "pid": "10.5072/acorn-sample-inari-foxfire-trails",
     "typedDates": [
       {
         "dateType": "StartDate",
@@ -12,7 +12,6 @@
         "information": "Fictional project start"
       }
     ],
-    "ror": "https://ror.org/04chrp450",
     "contributors": [
       {
         "name": "Sample Person",

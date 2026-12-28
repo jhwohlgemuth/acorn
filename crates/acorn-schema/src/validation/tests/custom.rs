@@ -1,6 +1,7 @@
 #![allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 use super::super::*;
 use crate::pid::{PersistentIdentifierParse, ARK, URN};
+use crate::standard::rads::common::{ActivityOrganization, TypedIdentifier};
 use crate::standard::rads::ResearchActivityMetadata;
 use crate::validation::{rules, Validate};
 
@@ -379,14 +380,13 @@ fn test_isni_and_gnd_validation() {
 }
 #[test]
 fn test_metadata_ror_list_validation() {
-    let valid = ResearchActivityMetadata::init()
-        .ror(VALID_ROR_VALUES.into_iter().map(str::to_string).collect::<Vec<String>>())
-        .build();
-    assert!(valid.validate().is_ok());
-    let invalid = ResearchActivityMetadata::init()
-        .ror(vec!["https://doi.org/10.1000/182".to_string()])
-        .build();
-    assert!(invalid.validate().is_err());
+    let organization = |value: &str| {
+        let ror = TypedIdentifier::init().value(value).scheme("ROR").build();
+        ActivityOrganization::init().name("Example Organization").identifiers(vec![ror]).build()
+    };
+    let metadata = |organizations: Vec<ActivityOrganization>| ResearchActivityMetadata::init().organizations(organizations).build();
+    assert!(metadata(VALID_ROR_VALUES.into_iter().map(organization).collect()).validate().is_ok());
+    assert!(metadata(vec![organization("https://doi.org/10.1000/182")]).validate().is_err());
 }
 #[test]
 fn test_scalar_enum_validation_helpers() {

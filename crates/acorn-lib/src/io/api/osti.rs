@@ -208,7 +208,7 @@ impl From<Project> for ResearchActivity {
         };
         let meta = ResearchActivityMetadata::init()
             .identifier(format!("osti-{code_id}"))
-            .maybe_doi(doi.map(|identifier| vec![identifier]))
+            .pid(doi.into_iter().map(Into::into))
             .build();
         ResearchActivity::init().title(title).maybe_subtitle(description).meta(meta).build()
     }

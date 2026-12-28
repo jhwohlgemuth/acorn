@@ -80,13 +80,13 @@ fn test_enriches_arrays_and_retains_conflicting_values() {
     let database = database();
     database
         .create_or_enrich(candidate(
-            serde_json::json!({"title": "Original", "meta": {"doi": ["10.1234/example"]}}),
+            serde_json::json!({"title": "Original", "meta": {"pid": ["10.1234/example"]}}),
             &["doi:10.1234/example"],
         ))
         .unwrap();
     let result = database
         .create_or_enrich(candidate(
-            serde_json::json!({"title": "Different", "meta": {"doi": ["10.9999/related"], "raid": ["10.7777/raid"]}}),
+            serde_json::json!({"title": "Different", "meta": {"pid": ["10.9999/related"], "raid": ["10.7777/raid"]}}),
             &["doi:10.1234/example", "raid:10.7777/raid"],
         ))
         .unwrap();
@@ -94,7 +94,7 @@ fn test_enriches_arrays_and_retains_conflicting_values() {
     let row = database.research_activity_by_iid(result.iid.as_deref().unwrap()).unwrap().unwrap();
     let rad: Value = serde_json::from_str(row.rad_json.as_deref().unwrap()).unwrap();
     assert_eq!(rad["title"], "Original");
-    assert_eq!(rad["meta"]["doi"], serde_json::json!(["10.1234/example", "10.9999/related"]));
+    assert_eq!(rad["meta"]["pid"], serde_json::json!(["10.1234/example", "10.9999/related"]));
     assert_eq!(rad["meta"]["raid"], serde_json::json!(["10.7777/raid"]));
 }
 #[test]

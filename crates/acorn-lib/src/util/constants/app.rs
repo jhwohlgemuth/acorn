@@ -135,9 +135,9 @@ pub const ENRICHMENT_FIELDS: [&str; 9] = [
     "contact.givenName",
     "contact.identifier",
     "meta.contributors",
-    "meta.doi",
+    "meta.organizations",
     "meta.outputs",
-    "meta.ror",
+    "meta.pid",
 ];
 /// GitLab token environment variables paired with their authentication headers in resolution order.
 pub const GITLAB_CREDENTIAL_VARIABLE_PAIRS: [(&str, &str); 3] = [

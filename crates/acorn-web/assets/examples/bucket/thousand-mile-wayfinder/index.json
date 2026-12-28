@@ -15,7 +15,7 @@
       "visualization",
       "modeling"
     ],
-    "doi": "10.5072/acorn-sample-thousand-mile-wayfinder",
+    "pid": "10.5072/acorn-sample-thousand-mile-wayfinder",
     "typedDates": [
       {
         "dateType": "StartDate",
@@ -23,7 +23,6 @@
         "information": "Fictional project start"
       }
     ],
-    "ror": "https://ror.org/02qg15b79",
     "contributors": [
       {
         "name": "Sample Person",

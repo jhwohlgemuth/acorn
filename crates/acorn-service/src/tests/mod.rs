@@ -281,7 +281,6 @@ fn test_research_activity_rejects_invalid_identifiers_at_every_typed_location() 
         "title":"Example output", "type":"dataset", "keywords":[], "alternateIdentifiers":[identifier.clone()],
         "relatedIdentifiers":[{"identifier":identifier, "relationType":"References"}]
     }]);
-    document["meta"]["ror"] = serde_json::json!(["https://ror.org/01qz5mb56"]);
     let validate = |document: &serde_json::Value| {
         AcornService
             .validate_research_activity(ValidateResearchActivityRequest {
@@ -311,7 +310,6 @@ fn test_research_activity_rejects_invalid_identifiers_at_every_typed_location() 
             "meta.outputs[0].relatedIdentifiers[0].identifier.value",
         ),
         ("/meta/related/0/identifier/value", "meta.related[0].identifier.value"),
-        ("/meta/ror/0", "meta.ror[0]"),
     ] {
         let mut invalid = document.clone();
         *invalid.pointer_mut(pointer).expect("identifier location") = serde_json::json!("https://ror.org/01qz5mb56xxx");
