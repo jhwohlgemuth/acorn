@@ -3,6 +3,47 @@
     "archive": false,
     "draft": true,
     "identifier": "watershed-simulation",
+    "pid": [
+      {
+        "value": "10.5072/acorn-watershed-simulation",
+        "scheme": "DOI"
+      },
+      {
+        "value": "https://hdl.handle.net/20.500.12345/acorn-watershed-simulation",
+        "scheme": "Handle"
+      },
+      {
+        "value": "swh:1:cnt:3441071459379da43b4f141579bb286ec2ab375c",
+        "scheme": "SWHID"
+      }
+    ],
+    "raid": {
+      "id": "https://raid.org/10.5072/raid-watershed-simulation",
+      "owner": {
+        "id": "https://ror.org/01qz5mb56",
+        "servicePoint": 20000003
+      },
+      "registrationAgency": {
+        "id": "https://ror.org/038sjwq14"
+      },
+      "raidAgencyUrl": "https://raid.org/",
+      "license": "CC0-1.0",
+      "version": 1
+    },
+    "rights": [
+      {
+        "rights": "Apache License 2.0",
+        "rightsUri": "https://www.apache.org/licenses/LICENSE-2.0",
+        "rightsIdentifier": "Apache-2.0",
+        "rightsIdentifierScheme": "SPDX",
+        "schemeUri": "https://spdx.org/licenses/"
+      },
+      {
+        "rights": "Available after publication",
+        "access": "embargoed",
+        "embargoExpiry": "2027-12-31"
+      }
+    ],
     "keywords": [
       "research data",
       "metadata",
@@ -19,13 +60,6 @@
       "Python",
       "Rust",
       "Git"
-    ],
-    "pid": [
-      "10.5072/acorn-watershed-methods",
-      "https://hdl.handle.net/20.500.12345/watershed-demo",
-      "swh:1:rev:2db189928c94d62a3b4757b3eec68f0a4d4113f0",
-      "swh:1:dir:d198bc9d7a6bcf6db04f476d29314f157507d505",
-      "swh:1:cnt:4d99d2d18326621ccdd70f5ea66c2e2ac236ad8b"
     ],
     "dates": [
       {
@@ -198,9 +232,9 @@
         ],
         "access": {
           "open": true,
-          "status": "gold",
+          "status": "green",
           "url": "https://example.org/watershed/outputs/2",
-          "license": "CC-BY-4.0"
+          "license": "CC-BY-NC-4.0"
         },
         "geoLocations": [
           {
@@ -252,7 +286,7 @@
           "open": true,
           "status": "gold",
           "url": "https://example.org/watershed/outputs/3",
-          "license": "CC-BY-4.0"
+          "license": "Apache-2.0"
         },
         "geoLocations": [
           {
@@ -301,10 +335,10 @@
           "workflow automation"
         ],
         "access": {
-          "open": true,
-          "status": "gold",
+          "open": false,
+          "status": "closed",
           "url": "https://example.org/watershed/outputs/4",
-          "license": "CC-BY-4.0"
+          "license": "LicenseRef-Example-Proprietary"
         },
         "geoLocations": [
           {
@@ -344,20 +378,6 @@
         ]
       }
     ],
-    "rights": [
-      "Copyright Example Organization",
-      {
-        "rights": "Creative Commons Attribution 4.0 International",
-        "rightsUri": "https://creativecommons.org/licenses/by/4.0/",
-        "rightsIdentifier": "CC-BY-4.0",
-        "rightsIdentifierScheme": "SPDX",
-        "schemeUri": "https://spdx.org/licenses/"
-      },
-      {
-        "rights": "Open access",
-        "access": "open"
-      }
-    ],
     "spatial": [
       "US-TN",
       {
@@ -374,7 +394,6 @@
         ]
       }
     ],
-    "raid": "https://raid.org/10.83962/fb5be317",
     "contributors": [
       {
         "name": "Example investigator",
@@ -398,7 +417,9 @@
             },
             "role": "Conceptualization",
             "roleSchemeUri": "https://credit.niso.org/",
-            "startDate": "2024-01-15T10:00:00Z"
+            "startDate": "2024-01-15T10:00:00Z",
+            "contact": true,
+            "leader": true
           }
         ]
       },
@@ -406,7 +427,7 @@
         "name": "Example data curator",
         "identifiers": [
           {
-            "value": "https://orcid.org/0000-0002-2057-9115",
+            "value": "https://orcid.org/0000-0000-0000-0001",
             "scheme": "ORCID"
           }
         ],
@@ -419,7 +440,7 @@
         "roles": [
           {
             "agent": {
-              "value": "https://orcid.org/0000-0002-2057-9115",
+              "value": "https://orcid.org/0000-0000-0000-0001",
               "scheme": "ORCID"
             },
             "role": "DataCuration",
@@ -430,27 +451,10 @@
       },
       {
         "name": "Example software author",
-        "identifiers": [
-          {
-            "value": "https://orcid.org/0000-0001-5109-3700",
-            "scheme": "ORCID"
-          }
-        ],
         "affiliations": [
           {
             "value": "https://ror.org/03vek6s52",
             "scheme": "ROR"
-          }
-        ],
-        "roles": [
-          {
-            "agent": {
-              "value": "https://orcid.org/0000-0001-5109-3700",
-              "scheme": "ORCID"
-            },
-            "role": "Software",
-            "roleSchemeUri": "https://credit.niso.org/",
-            "startDate": "2024-01-15T10:00:00Z"
           }
         ]
       }

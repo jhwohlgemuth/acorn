@@ -6,19 +6,19 @@ example domains. The browser checks syntax locally without resolving identifiers
 
 | Example | What it exercises |
 | --- | --- |
-| `summary.json` | Valid multi-site research, methods, outcomes, contributors, dates and datasets. |
-| `publications.json` | Valid multi-institution RAD with project and output DOIs, authors, affiliations, funding, languages, rights, geography and logbook milestones. Also the Convert and FAIR input. |
-| `computing.json` | Valid heterogeneous CPU/GPU/TPU/FPGA resources, multiple compute environments, software provenance, real and synthetic data. |
-| `validation-review.json` | Intentionally invalid RAD for Research Activity and Metadata standard. A focused set of issues covers PIDs, required text, contact details, dates, chronology, languages, rights, geography, hardware/vendor consistency, duplicate IDs, data licenses and logbook ownership. Other records contain corrected values for comparison. It parses successfully so schema errors and local FAIR suggestions and information appear together. |
+| `summary.json` | Valid multi-site research in the short form: identifiers, rights, keywords, related works and most organizations are plain text. |
+| `publications.json` | Valid multi-institution RAD in the mixed form, where plain text and detailed entries share a list, with project and output DOIs, authors, affiliations, funding, languages, rights, geography and logbook milestones. Also the Convert and FAIR input. |
+| `computing.json` | Valid RAD in the detailed form, with an embargo, a RAiD owner and agency, heterogeneous CPU/GPU/TPU/FPGA resources, multiple compute environments, software provenance, real and synthetic data. |
+| `validation-review.json` | Intentionally invalid RAD for Research Activity and Metadata standard. A focused set of issues covers a malformed `pid` entry, an embargo without a date, two access entries, required text, contact details, dates, chronology, languages, rights, geography, hardware/vendor consistency, duplicate IDs, data licenses and logbook ownership. Other records contain corrected values for comparison. It parses successfully so schema errors and local FAIR suggestions and information appear together. |
 | `discovery.txt` | Multiple distinct examples of all 13 supported PID kinds, varied forms, duplicate aliases, and malformed lookalikes. |
 | `diff-before.json` / `diff-after.json` | Nested metadata changes, added and removed fields, modified arrays, new datasets and outputs, and changed licensing. **Use example** selects JSON Patch for semantic diff; the same pair also works as unified text diff. Key order and whitespace alone do not create JSON Patch operations. |
 | `readability.txt` | Several paragraphs mixing accessible explanations with technical methods and dense prose. |
 
 The Home sample loads `bucket/`, a fictional bucket with a layout similar to an
 NSSD research bucket: project folders with `index.json`, `index.yaml`, or
-`index.md` and optional sibling images. It contains four JSON records, one YAML
-record, two Markdown records, eleven SVG illustrations, one record folder without
-an image, and one image-only folder. Every project title and person is fictional;
+`index.md` and optional sibling images. It contains eleven JSON records, one YAML
+record and two Markdown records with varied licenses, access and identifiers; its
+[README](bucket/README.md) lists them. Every project title and person is fictional;
 no NSSD record text or imagery is bundled. Project cards show illustrations for
 validated JSON records, with a placeholder for Jade River Crossing's missing
 image; the other files remain available in the file tree.

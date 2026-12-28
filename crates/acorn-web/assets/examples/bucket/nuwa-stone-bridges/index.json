@@ -5,11 +5,20 @@
     "status": "active",
     "identifier": "nuwa-stone-bridges",
     "pid": "10.5072/acorn-sample-nuwa-stone-bridges",
+    "rights": [
+      "GPL-3.0-or-later",
+      "open"
+    ],
     "typedDates": [
       {
         "dateType": "StartDate",
         "date": "2025-08-18T09:00:00Z",
         "information": "Fictional project start"
+      },
+      {
+        "dateType": "Issued",
+        "date": "2027-02-15T15:00:00Z",
+        "information": "Fictional record publication"
       }
     ],
     "contributors": [
@@ -34,7 +43,15 @@
             "scheme": "ROR"
           }
         ],
-        "roles": []
+        "roles": [
+          {
+            "organization": {
+              "value": "https://ror.org/01703db54",
+              "scheme": "ROR"
+            },
+            "role": "Publisher"
+          }
+        ]
       }
     ],
     "media": [
@@ -51,6 +68,17 @@
       "materials-science",
       "simulation",
       "visualization"
+    ],
+    "related": [
+      {
+        "identifier": {
+          "value": "RRID:SCR_003070",
+          "scheme": "RRID"
+        },
+        "relationType": "References",
+        "relationTypeInformation": "Cited as an example of a research resource",
+        "resourceTypeGeneral": "Software"
+      }
     ]
   },
   "title": "Nüwa Stone Bridges: Repair Patterns",
@@ -84,6 +112,7 @@
     "jobTitle": "Researcher",
     "givenName": "Sample",
     "familyName": "Person",
+    "identifier": "https://orcid.org/0000-0000-0000-0001",
     "email": "sample.person@example.org",
     "organization": "National Institute of Advanced Industrial Science and Technology",
     "telephone": "202-555-0101",
@@ -94,7 +123,7 @@
       {
         "Synthetic": {
           "availability": 2,
-          "license": "MIT",
+          "license": "GPL-3.0-or-later",
           "modality": "image",
           "quality": "Silver"
         }

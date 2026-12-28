@@ -4,7 +4,23 @@
     "draft": true,
     "status": "active",
     "identifier": "kaguya-bamboo-signal",
-    "pid": "10.5072/acorn-sample-kaguya-bamboo-signal",
+    "pid": [
+      "10.5072/acorn-sample-kaguya-bamboo-signal",
+      "https://hdl.handle.net/20.500.12345/acorn-sample-kaguya-bamboo-signal"
+    ],
+    "rights": [
+      {
+        "rightsIdentifier": "MIT OR Apache-2.0"
+      },
+      "open"
+    ],
+    "typedDates": [
+      {
+        "dateType": "Issued",
+        "date": "2026-06-01T15:00:00Z",
+        "information": "Fictional record publication"
+      }
+    ],
     "related": "jade-hare-observatory",
     "contributors": [
       {
@@ -28,7 +44,15 @@
             "scheme": "ROR"
           }
         ],
-        "roles": []
+        "roles": [
+          {
+            "organization": {
+              "value": "https://ror.org/05dqf9946",
+              "scheme": "ROR"
+            },
+            "role": "Publisher"
+          }
+        ]
       }
     ],
     "media": [
@@ -69,6 +93,7 @@
     "jobTitle": "Researcher",
     "givenName": "Sample",
     "familyName": "Person",
+    "identifier": "https://orcid.org/0000-0000-0000-0001",
     "email": "sample.person@example.org",
     "organization": "Institute of Science Tokyo",
     "telephone": "202-555-0101",
@@ -79,7 +104,7 @@
       {
         "Real": {
           "availability": 2,
-          "license": "CC-BY-4.0",
+          "license": "MIT OR Apache-2.0",
           "modality": "signal",
           "quality": "Gold"
         }

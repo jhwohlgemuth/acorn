@@ -601,7 +601,7 @@ try {
     });
     assert.deepEqual(contrasts.filter(([, contrast]) => contrast < 3), [], "Chart colors have at least 3:1 contrast with the tile");
     const addedTile = (id) => page.locator(`[data-tile-id="${id}"]`);
-    assert.equal(await addedTile("unique-identifiers").locator(".dashboard-tile-heading > .small").textContent(), "3 types");
+    assert.equal(await addedTile("unique-identifiers").locator(".dashboard-tile-heading > .small").textContent(), "7 types");
     assert.equal(await addedTile("outputs").locator(".metric-value").textContent(), "0");
     await addedTile("technology").getByText("No technology in these activities").waitFor();
     assert.equal(await addedTile("organization-activities").locator(".count-bars > li").count(), 6);
@@ -689,7 +689,7 @@ try {
     await page.evaluate(() => localStorage.removeItem("acorn.dashboard.layout.v1"));
     if (engine === "chromium") await checkRestyling(page);
     if (engine === "chromium") await checkTouchDragging(browser, `${origin}${prefix}`);
-    // The sample dates every JSON activity but one, and coverage counts filled fields.
+    // The sample dates every JSON activity, and coverage counts filled fields.
     await showDashboardLayout(page, { order: ["logbook-entries", "coverage", ...originalTiles], hidden: originalTiles });
     const sampleEntries = page.locator('[data-tile-id="logbook-entries"]');
     assert.ok(await sampleEntries.locator(".trend-point").count() > 12, "The sample has more than a year of logbook entries");
@@ -697,7 +697,7 @@ try {
     const fields = await coverage.locator("li").evaluateAll((rows) => rows.map((row) => [row.querySelector(".count-label").textContent, row.querySelector(".coverage-value").textContent]));
     assert.deepEqual(fields.map(([label]) => label), ["DOI", "Contributor ORCID", "Funder", "Dates", "Outputs", "Image"]);
     assert.equal(await sampleEntries.locator(".dashboard-tile-content > p").innerText(), "1 of 11 activities has no logbook entry.");
-    assert.deepEqual(fields.map(([, value]) => value), ["11 100%", "11 100%", "0 0%", "10 91%", "0 0%", "10 91%"], "Coverage gives each count and share");
+    assert.deepEqual(fields.map(([, value]) => value), ["11 100%", "11 100%", "0 0%", "11 100%", "0 0%", "10 91%"], "Coverage gives each count and share");
     // Recent updates open their activity, and closing it returns to the entry.
     await showDashboardLayout(page, { order: ["recent-updates", ...originalTiles], hidden: originalTiles });
     const updates = page.locator('[data-tile-id="recent-updates"]');
@@ -816,8 +816,8 @@ try {
     assert.equal(await page.locator(".workspace").getAttribute("data-theme"), "dark");
     assert.equal(await page.locator(".portfolio-dashboard [data-tile-id]").count(), 6);
     await page.evaluate(() => window.acornChrome.theme.choose("light"));
-    assert.deepEqual(await page.locator('[data-tile-id="identifiers"] .donut-legend-label').allTextContents(), ["DOI", "ROR", "ORCID"]);
-    assert.equal(await page.locator('[data-tile-id="identifiers"] .donut-slice').count(), 3, "Each identifier type has a slice");
+    assert.deepEqual(await page.locator('[data-tile-id="identifiers"] .donut-legend-label').allTextContents().then((labels) => [labels[0], labels.at(-1)]), ["DOI", "Other"], "The commonest identifier types are named and the rest are added up");
+    assert.equal(await page.locator('[data-tile-id="identifiers"] .donut-slice').count(), await page.locator('[data-tile-id="identifiers"] .donut-legend-row').count(), "Each identifier type has a slice");
     assert.equal(Number(await page.locator('[data-tile-id="identifiers"] .donut-center strong').textContent()),
         (await page.locator('[data-tile-id="identifiers"] .donut-legend-row strong').allTextContents()).map(Number).reduce((sum, count) => sum + count, 0));
     await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").first().click();

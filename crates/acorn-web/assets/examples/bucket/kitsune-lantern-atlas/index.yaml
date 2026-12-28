@@ -4,6 +4,19 @@ meta:
   status: active
   identifier: kitsune-lantern-atlas
   pid: 10.5072/acorn-sample-kitsune-lantern-atlas
+  related:
+  - identifier:
+      value: urn:example:acorn-lantern-signals
+      scheme: URN
+    relationType: References
+    relationTypeInformation: Cited as an example of a URN
+  rights:
+  - MIT
+  - open
+  typedDates:
+  - dateType: Issued
+    date: "2026-06-01T15:00:00Z"
+    information: Fictional record publication
   contributors:
   - name: Sample Person
     identifiers:
@@ -16,7 +29,11 @@ meta:
     identifiers:
     - value: https://ror.org/057zh3y96
       scheme: ROR
-    roles: []
+    roles:
+    - organization:
+        value: https://ror.org/057zh3y96
+        scheme: ROR
+      role: Publisher
   media:
   - caption: Fictional illustration 1 for Kitsune Lantern Atlas
     contentUrl: 00.svg
@@ -45,6 +62,7 @@ contact:
   jobTitle: Researcher
   givenName: Sample
   familyName: Person
+  identifier: https://orcid.org/0000-0000-0000-0001
   email: sample.person@example.org
   organization: The University of Tokyo
   telephone: 202-555-0101

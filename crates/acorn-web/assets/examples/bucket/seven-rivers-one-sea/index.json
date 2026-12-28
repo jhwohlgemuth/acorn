@@ -5,11 +5,20 @@
     "status": "active",
     "identifier": "seven-rivers-one-sea",
     "pid": "10.5072/acorn-sample-seven-rivers-one-sea",
+    "rights": [
+      "CC-BY-NC-ND-4.0",
+      "open"
+    ],
     "typedDates": [
       {
         "dateType": "StartDate",
         "date": "2025-07-14T09:00:00Z",
         "information": "Fictional project start"
+      },
+      {
+        "dateType": "Issued",
+        "date": "2026-10-30T15:00:00Z",
+        "information": "Fictional record publication"
       }
     ],
     "contributors": [
@@ -34,7 +43,15 @@
             "scheme": "ROR"
           }
         ],
-        "roles": []
+        "roles": [
+          {
+            "organization": {
+              "value": "https://ror.org/00p4k0j84",
+              "scheme": "ROR"
+            },
+            "role": "Publisher"
+          }
+        ]
       }
     ],
     "media": [
@@ -51,6 +68,17 @@
       "earth-science",
       "geospatial",
       "mapping"
+    ],
+    "related": [
+      {
+        "identifier": {
+          "value": "978-0-306-40615-7",
+          "scheme": "ISBN"
+        },
+        "relationType": "References",
+        "relationTypeInformation": "Cited as an example of a book",
+        "resourceTypeGeneral": "Book"
+      }
     ]
   },
   "title": "Seven Rivers One Sea: Monsoon Confluence Maps",
@@ -85,6 +113,7 @@
     "jobTitle": "Researcher",
     "givenName": "Sample",
     "familyName": "Person",
+    "identifier": "https://orcid.org/0000-0000-0000-0001",
     "email": "sample.person@example.org",
     "organization": "Kyushu University",
     "telephone": "202-555-0101",
@@ -95,7 +124,7 @@
       {
         "Real": {
           "availability": 2,
-          "license": "CC-BY-4.0",
+          "license": "CC-BY-NC-ND-4.0",
           "modality": "text",
           "quality": "Silver"
         }

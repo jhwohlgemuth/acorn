@@ -20,10 +20,11 @@
     ],
     "pid": [
       "not-a-doi",
-      "10.5072/acorn-watershed-methods",
-      "https://hdl.handle.net/20.500.12345/watershed-demo",
-      "swh:1:cnt:4d99d2d18326621ccdd70f5ea66c2e2ac236ad8b",
-      "swh:1:rev:2db189928c94d62a3b4757b3eec68f0a4d4113f0"
+      "10.5072/acorn-validation-workshop",
+      {
+        "value": "not-a-handle",
+        "scheme": "Handle"
+      }
     ],
     "dates": [
       {
@@ -225,9 +226,10 @@
         "rightsIdentifierScheme": "SPDX",
         "schemeUri": "https://spdx.org/licenses/"
       },
+      "open",
       {
-        "rights": "Open access",
-        "access": "open"
+        "rights": "Available after publication",
+        "access": "embargoed"
       }
     ],
     "spatial": [
@@ -246,7 +248,7 @@
         ]
       }
     ],
-    "raid": "https://raid.org/10.83962/fb5be317",
+    "raid": "https://raid.org/10.5072/raid-validation-workshop",
     "contributors": [
       {
         "name": "Example investigator",
@@ -292,7 +294,7 @@
         "roles": [
           {
             "agent": {
-              "value": "https://orcid.org/0000-0002-2057-9115",
+              "value": "https://orcid.org/0000-0000-0000-0001",
               "scheme": "ORCID"
             },
             "role": "DataCuration",

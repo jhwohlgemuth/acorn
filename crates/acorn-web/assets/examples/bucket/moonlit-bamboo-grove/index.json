@@ -19,11 +19,20 @@
       "visualization"
     ],
     "pid": "10.5072/acorn-sample-moonlit-bamboo-grove",
+    "rights": [
+      "ODbL-1.0",
+      "open"
+    ],
     "typedDates": [
       {
         "dateType": "StartDate",
         "date": "2025-03-03T09:00:00Z",
         "information": "Fictional project start"
+      },
+      {
+        "dateType": "Issued",
+        "date": "2026-04-14T15:00:00Z",
+        "information": "Fictional record publication"
       }
     ],
     "contributors": [
@@ -48,7 +57,26 @@
             "scheme": "ROR"
           }
         ],
-        "roles": []
+        "roles": [
+          {
+            "organization": {
+              "value": "https://ror.org/01sjwvz98",
+              "scheme": "ROR"
+            },
+            "role": "Publisher"
+          }
+        ]
+      }
+    ],
+    "related": [
+      {
+        "identifier": {
+          "value": "arXiv:2106.09685",
+          "scheme": "arXiv"
+        },
+        "relationType": "References",
+        "relationTypeInformation": "Cited as an example of a preprint",
+        "resourceTypeGeneral": "Preprint"
       }
     ]
   },
@@ -79,6 +107,7 @@
     "jobTitle": "Researcher",
     "givenName": "Sample",
     "familyName": "Person",
+    "identifier": "https://orcid.org/0000-0000-0000-0001",
     "email": "sample.person@example.org",
     "organization": "RIKEN",
     "telephone": "202-555-0101",
@@ -89,7 +118,7 @@
       {
         "Real": {
           "availability": 2,
-          "license": "CC-BY-4.0",
+          "license": "ODbL-1.0",
           "modality": "image",
           "quality": "Gold"
         }

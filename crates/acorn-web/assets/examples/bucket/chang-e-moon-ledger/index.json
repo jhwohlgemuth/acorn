@@ -4,12 +4,24 @@
     "draft": true,
     "status": "active",
     "identifier": "chang-e-moon-ledger",
-    "pid": "10.5072/acorn-sample-chang-e-moon-ledger",
+    "pid": [
+      "10.5072/acorn-sample-chang-e-moon-ledger",
+      "ark:/12345/acorn-sample-chang-e-moon-ledger"
+    ],
+    "rights": [
+      "CC-BY-SA-4.0",
+      "open"
+    ],
     "typedDates": [
       {
         "dateType": "StartDate",
         "date": "2025-06-16T09:00:00Z",
         "information": "Fictional project start"
+      },
+      {
+        "dateType": "Issued",
+        "date": "2026-05-31T15:00:00Z",
+        "information": "Fictional record publication"
       }
     ],
     "contributors": [
@@ -34,7 +46,15 @@
             "scheme": "ROR"
           }
         ],
-        "roles": []
+        "roles": [
+          {
+            "organization": {
+              "value": "https://ror.org/059yhyy33",
+              "scheme": "ROR"
+            },
+            "role": "Publisher"
+          }
+        ]
       }
     ],
     "media": [
@@ -78,6 +98,7 @@
     "jobTitle": "Researcher",
     "givenName": "Sample",
     "familyName": "Person",
+    "identifier": "https://orcid.org/0000-0000-0000-0001",
     "email": "sample.person@example.org",
     "organization": "Japan Aerospace Exploration Agency",
     "telephone": "202-555-0101",
@@ -88,7 +109,7 @@
       {
         "Real": {
           "availability": 2,
-          "license": "CC-BY-4.0",
+          "license": "CC-BY-SA-4.0",
           "modality": "image",
           "quality": "Bronze"
         }

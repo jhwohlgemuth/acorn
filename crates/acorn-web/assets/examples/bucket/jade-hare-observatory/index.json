@@ -5,11 +5,27 @@
     "status": "active",
     "identifier": "jade-hare-observatory",
     "pid": "10.5072/acorn-sample-jade-hare-observatory",
+    "raid": "https://raid.org/10.5072/raid-sample-jade-hare-observatory",
+    "rights": [
+      {
+        "rights": "Free to share and adapt, but not for commercial use",
+        "rightsUri": "https://creativecommons.org/licenses/by-nc/4.0/",
+        "rightsIdentifierScheme": "SPDX",
+        "schemeUri": "https://spdx.org/licenses/",
+        "rightsIdentifier": "CC-BY-NC-4.0"
+      },
+      "open"
+    ],
     "typedDates": [
       {
         "dateType": "StartDate",
         "date": "2025-10-01T09:00:00Z",
         "information": "Fictional project start"
+      },
+      {
+        "dateType": "Issued",
+        "date": "2026-09-26T15:00:00Z",
+        "information": "Fictional record publication"
       }
     ],
     "related": [
@@ -38,7 +54,15 @@
             "scheme": "ROR"
           }
         ],
-        "roles": []
+        "roles": [
+          {
+            "organization": {
+              "value": "https://ror.org/052rrw050",
+              "scheme": "ROR"
+            },
+            "role": "Publisher"
+          }
+        ]
       }
     ],
     "media": [
@@ -87,6 +111,7 @@
     "jobTitle": "Researcher",
     "givenName": "Sample",
     "familyName": "Person",
+    "identifier": "https://orcid.org/0000-0000-0000-0001",
     "email": "sample.person@example.org",
     "organization": "National Astronomical Observatory of Japan",
     "telephone": "202-555-0101",
@@ -97,7 +122,7 @@
       {
         "Real": {
           "availability": 2,
-          "license": "CC-BY-4.0",
+          "license": "CC-BY-NC-4.0",
           "modality": "image",
           "quality": "Silver"
         }
@@ -105,7 +130,7 @@
       {
         "Synthetic": {
           "availability": 2,
-          "license": "CC0-1.0",
+          "license": "CC-BY-NC-4.0",
           "modality": "text",
           "quality": "Bronze"
         }

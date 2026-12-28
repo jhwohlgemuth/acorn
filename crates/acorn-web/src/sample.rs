@@ -243,42 +243,108 @@ pub(crate) fn is_loaded(workspace: &Workspace) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acorn_schema::pid::{PersistentIdentifierParse, ORCID, ROR};
-    use acorn_schema::standard::rads::ResearchActivity;
-    use acorn_schema::Validate;
+    use acorn_schema::codec::DocumentCodec;
+    use acorn_schema::pid::{PersistentIdentifierParse, ORCID, PID, ROR};
+    use acorn_schema::standard::crosswalk::{CrosswalkError, RaidExportOptions};
+    use acorn_schema::standard::rads::aspect::{Availability, Data};
+    use acorn_schema::standard::rads::{ResearchActivity, RightsAccess, TypedIdentifier};
+    use acorn_schema::{OneOrMany, Validate};
     use acorn_web::session::Selection;
-    use alloc::collections::BTreeSet;
+    use alloc::collections::{BTreeMap, BTreeSet};
+    use strum::IntoEnumIterator;
+
+    /// Project folder, licenses, access and identifiers of a sample record.
+    type Variety = (&'static str, &'static [&'static str], Option<RightsAccess>, &'static [PID]);
+
+    /// Licenses, access and identifiers besides the DOI, ROR and ORCID that each record shows.
+    const VARIETY: [Variety; 14] = [
+        ("amaterasu-mirror-garden", &["CC-BY-4.0"], Some(RightsAccess::Open), &[]),
+        ("bamboo-shoots-after-rain", &["CC0-1.0"], Some(RightsAccess::Open), &[PID::ISNI]),
+        ("chang-e-moon-ledger", &["CC-BY-SA-4.0"], Some(RightsAccess::Open), &[PID::ARK]),
+        (
+            "inari-foxfire-trails",
+            &["CC-BY-4.0", "Apache-2.0"],
+            Some(RightsAccess::Open),
+            &[PID::SWHID],
+        ),
+        ("jade-hare-observatory", &["CC-BY-NC-4.0"], Some(RightsAccess::Open), &[PID::RAID]),
+        ("jade-river-crossing", &["CC-BY-4.0"], Some(RightsAccess::Embargoed), &[PID::RAID]),
+        ("kaguya-bamboo-signal", &["MIT OR Apache-2.0"], Some(RightsAccess::Open), &[PID::Handle]),
+        ("kitsune-lantern-atlas", &["MIT"], Some(RightsAccess::Open), &[PID::URN]),
+        ("moonlit-bamboo-grove", &["ODbL-1.0"], Some(RightsAccess::Open), &[PID::Arxiv]),
+        ("nuwa-stone-bridges", &["GPL-3.0-or-later"], Some(RightsAccess::Open), &[PID::RRID]),
+        ("seven-rivers-one-sea", &["CC-BY-NC-ND-4.0"], Some(RightsAccess::Open), &[PID::ISBN]),
+        ("susanoo-storm-loom", &["LicenseRef-Example-Data-Use-Agreement"], None, &[PID::Handle]),
+        ("thousand-mile-wayfinder", &["LicenseRef-Example-Proprietary"], None, &[PID::Patent]),
+        ("torii-wind-compass", &["BUSL-1.1"], Some(RightsAccess::Open), &[PID::DOI]),
+    ];
+
+    /// Records of the bucket by project folder, whichever format each one uses.
+    fn records() -> BTreeMap<&'static str, ResearchActivity> {
+        let records = FILES.iter().filter(|(path, _)| !path.starts_with(".wiki/") && path.contains("/index."));
+        records
+            .map(|(path, content)| {
+                let folder = path.split('/').next().expect("project folder");
+                let record = ResearchActivity::decode(content, &MimeType::from(*path));
+                assert!(record.is_ok(), "{path}: {:?}", record.err());
+                (folder, record.expect("research activity"))
+            })
+            .collect()
+    }
 
     #[test]
-    fn test_sample_has_fourteen_projects_with_multiple_identifiers() {
-        let records = FILES
-            .iter()
-            .filter(|(path, _)| !path.starts_with(".wiki/"))
-            .filter(|(path, _)| path.ends_with("/index.json") || path.ends_with("/index.yaml") || path.ends_with("/index.md"))
-            .collect::<Vec<_>>();
-        assert_eq!(records.len(), 14);
-        assert_eq!(records.iter().filter(|(path, _)| path.ends_with("/index.json")).count(), 11);
-        assert!(ORCID::is_valid("0000-0000-0000-0001"));
-        let mut rors = BTreeSet::new();
-        for (path, content) in records {
-            let slug = path.split('/').next().expect("project folder");
-            assert!(content.contains(&format!("10.5072/acorn-sample-{slug}")), "missing DOI in {path}");
-            assert!(content.contains("0000-0000-0000-0001"), "missing ORCID in {path}");
-            let project_rors = ROR::find_all(content).into_iter().map(|ror| ror.to_string()).collect::<Vec<_>>();
-            assert_eq!(project_rors.len(), 1, "one valid ROR in {path}");
-            assert!(rors.insert(project_rors.concat()), "unique ROR in {path}");
-            if path.ends_with(".json") {
-                let value: serde_json::Value = serde_json::from_str(content).expect("valid JSON sample");
-                assert_eq!(
-                    value.pointer("/meta/identifier").and_then(serde_json::Value::as_str),
-                    Some(slug),
-                    "project identity in {path}"
-                );
-                let activity: ResearchActivity = serde_json::from_str(content).expect("RAD sample must deserialize");
-                assert!(activity.validate().is_ok(), "RAD sample must validate: {path}");
+    fn test_sample_exports_to_datacite_and_raid() {
+        let inferred = RaidExportOptions {
+            allow_infer: true,
+            inference_date: Some("2026-06-01".into()),
+            identifier: None,
+        };
+        for (name, record) in records() {
+            let access = record
+                .meta
+                .rights
+                .iter()
+                .flat_map(OneOrMany::iter)
+                .find_map(|rights| rights.access.clone());
+            let datacite = record.to_datacite_project();
+            assert!(datacite.is_ok(), "{name}: {:?}", datacite.err());
+            let raid = record.to_raid(&inferred);
+            assert!(raid.is_ok(), "{name}: {:?}", raid.err());
+            let strict = record.to_raid(&RaidExportOptions::default()).err();
+            match access {
+                | Some(RightsAccess::Embargoed) => assert!(strict.is_none(), "{name}: {strict:?}"),
+                | Some(RightsAccess::Open) => {}
+                | None => {
+                    let asks = matches!(&strict, Some(CrosswalkError::MissingRequiredField(field)) if field == "meta.rights[access]");
+                    assert!(asks, "{name}: {strict:?}");
+                }
             }
         }
-        assert_eq!(rors.len(), 14);
+    }
+    #[test]
+    fn test_sample_has_fourteen_projects_with_multiple_identifiers() {
+        let records = records();
+        assert_eq!(records.len(), 14);
+        assert_eq!(FILES.iter().filter(|(path, _)| path.ends_with("/index.json")).count(), 11);
+        assert!(ORCID::is_valid("0000-0000-0000-0001"));
+        let mut rors = BTreeSet::new();
+        for (name, record) in &records {
+            assert_eq!(record.meta.identifier, *name);
+            assert_eq!(record.meta.dois().first(), Some(&format!("10.5072/acorn-sample-{name}")));
+            let people = record.meta.contributors.iter().flat_map(OneOrMany::iter);
+            let is_placeholder = |value: &str| value == "https://orcid.org/0000-0000-0000-0001";
+            assert!(people
+                .flat_map(|person| &person.identifiers)
+                .any(|identifier| is_placeholder(&identifier.value)));
+            let organizations = record.meta.organizations.iter().flat_map(OneOrMany::iter);
+            let listed = organizations
+                .filter_map(|organization| organization.ror())
+                .map(|ror| ROR::format(&ror.value));
+            let listed = listed.collect::<Vec<_>>();
+            assert_eq!(listed.len(), 1, "one ROR in {name}");
+            assert!(rors.insert(listed.concat()), "unique ROR in {name}");
+            assert!(record.validate().is_ok(), "{name}: {:?}", record.validate());
+        }
     }
     #[test]
     fn test_sample_images_support_multiple_slides_and_one_missing_example() {
@@ -325,5 +391,55 @@ mod tests {
             .expect("restore sample");
         assert!(is_loaded(&restored));
         assert_eq!(restored.without_folder(FOLDER), own);
+    }
+    #[test]
+    fn test_sample_shows_varied_rights_and_identifiers() {
+        let records = records();
+        let mut kinds = BTreeSet::from(["DOI", "ORCID", "ROR"].map(String::from));
+        for (name, licenses, access, extra) in VARIETY {
+            let record = records.get(name).expect("sample record");
+            let rights = record.meta.rights.iter().flat_map(OneOrMany::iter).collect::<Vec<_>>();
+            let listed = rights.iter().filter_map(|rights| rights.rights_identifier.as_deref()).collect::<Vec<_>>();
+            assert_eq!(listed, licenses, "{name}");
+            assert_eq!(rights.iter().find_map(|rights| rights.access.clone()), access, "{name}");
+            let data = record
+                .aspect
+                .iter()
+                .flat_map(|aspect| aspect.data.iter().flatten())
+                .filter_map(|data| match data {
+                    | Data::Real(details) | Data::Synthetic(details) => Some(details),
+                    #[allow(unreachable_patterns)]
+                    | _ => None,
+                });
+            let data = data.collect::<Vec<_>>();
+            let used = data.iter().filter_map(|details| details.license.as_deref()).collect::<BTreeSet<_>>();
+            assert_eq!(used, licenses.iter().copied().collect(), "{name}: data licenses");
+            let is_open = data
+                .iter()
+                .all(|details| matches!(details.availability, Some(Availability::Unrestricted)));
+            assert_eq!(is_open, access == Some(RightsAccess::Open), "{name}: data availability");
+            let own = record.meta.identifiers().into_iter().skip(1).map(|(_, identifier)| identifier.kind);
+            let raid = record.meta.raid.iter().map(|_| PID::RAID);
+            let related = record.meta.related.iter().flat_map(OneOrMany::iter).map(|related| &related.identifier);
+            let people = record
+                .meta
+                .contributors
+                .iter()
+                .flat_map(OneOrMany::iter)
+                .flat_map(|person| &person.identifiers);
+            let people = people.map(|agent| {
+                TypedIdentifier::init()
+                    .value(agent.value.as_str())
+                    .maybe_scheme(agent.scheme.clone())
+                    .build()
+            });
+            let named = related.cloned().chain(people).filter_map(|identifier| identifier.recognize(None));
+            let named = named.map(|identifier| identifier.kind).filter(|kind| !kind.is_orcid());
+            let shown = own.chain(raid).chain(named).collect::<Vec<_>>();
+            assert_eq!(shown, extra, "{name}: identifiers");
+            kinds.extend(shown.iter().map(|kind| kind.label().to_owned()));
+        }
+        let supported = PID::iter().filter(PID::supports_discovery).map(|kind| kind.label().to_owned());
+        assert_eq!(kinds, supported.collect());
     }
 }

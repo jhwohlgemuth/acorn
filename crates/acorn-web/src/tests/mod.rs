@@ -8,6 +8,7 @@ use serde_json::json;
 
 mod acre_buckets;
 mod buckets;
+mod tool_examples;
 
 /// Organizations that are known only by their ROR.
 fn ror_organizations(rors: &[impl AsRef<str>]) -> serde_json::Value {

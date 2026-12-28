@@ -16,11 +16,22 @@
       "modeling"
     ],
     "pid": "10.5072/acorn-sample-thousand-mile-wayfinder",
+    "rights": [
+      {
+        "rights": "All rights reserved",
+        "rightsIdentifier": "LicenseRef-Example-Proprietary"
+      }
+    ],
     "typedDates": [
       {
         "dateType": "StartDate",
         "date": "2025-02-10T09:00:00Z",
         "information": "Fictional project start"
+      },
+      {
+        "dateType": "Issued",
+        "date": "2025-05-20T15:00:00Z",
+        "information": "Fictional record publication"
       }
     ],
     "contributors": [
@@ -45,7 +56,25 @@
             "scheme": "ROR"
           }
         ],
-        "roles": []
+        "roles": [
+          {
+            "organization": {
+              "value": "https://ror.org/02qg15b79",
+              "scheme": "ROR"
+            },
+            "role": "Publisher"
+          }
+        ]
+      }
+    ],
+    "related": [
+      {
+        "identifier": {
+          "value": "US7654321B2",
+          "scheme": "Patent"
+        },
+        "relationType": "References",
+        "relationTypeInformation": "Cited as an example of a patent"
       }
     ]
   },
@@ -71,6 +100,7 @@
     "jobTitle": "Researcher",
     "givenName": "Sample",
     "familyName": "Person",
+    "identifier": "https://orcid.org/0000-0000-0000-0001",
     "email": "sample.person@example.org",
     "organization": "Okinawa Institute of Science and Technology Graduate University",
     "telephone": "202-555-0101",
@@ -81,7 +111,7 @@
       {
         "Synthetic": {
           "availability": 0,
-          "license": "CC0-1.0",
+          "license": "LicenseRef-Example-Proprietary",
           "modality": "text",
           "quality": "Raw"
         }

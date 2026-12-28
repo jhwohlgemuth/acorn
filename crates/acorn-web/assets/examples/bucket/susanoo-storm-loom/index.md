@@ -1,10 +1,23 @@
 ---
+schema: acorn/research-activity
 meta:
   archive: false
   draft: true
   status: active
   identifier: susanoo-storm-loom
-  pid: 10.5072/acorn-sample-susanoo-storm-loom
+  pid:
+  - 10.5072/acorn-sample-susanoo-storm-loom
+  - value: 20.500.12345/acorn-sample-susanoo-storm-loom
+    scheme: Handle
+  rights:
+  - rights: Restricted. Write to sample.person@example.org to request access and sign the data use agreement.
+    rightsIdentifier: LicenseRef-Example-Data-Use-Agreement
+  typedDates:
+  - dateType: StartDate
+    date: "2026-01-15T15:00:00Z"
+  - dateType: Issued
+    date: "2026-06-01T15:00:00Z"
+    information: Fictional record publication
   contributors:
   - name: Sample Person
     identifiers:
@@ -17,7 +30,11 @@ meta:
     identifiers:
     - value: https://ror.org/01dq60k83
       scheme: ROR
-    roles: []
+    roles:
+    - organization:
+        value: https://ror.org/01dq60k83
+        scheme: ROR
+      role: Publisher
   media:
   - caption: Fictional illustration 1 for Susanoo Storm Loom
     contentUrl: 00.svg
@@ -25,21 +42,13 @@ meta:
     contentUrl: 01.svg
   keywords:
   - fictional research
-contact:
-  jobTitle: Researcher
-  givenName: Sample
-  familyName: Person
-  email: sample.person@example.org
-  organization: Tohoku University
-  telephone: 202-555-0101
-  url: https://example.org/sample-person
 aspect:
   data:
-  - !Synthetic
-    availability: 1
-    license: CC0-1.0
-    modality: signal
-    quality: Bronze
+  - Synthetic:
+      availability: 1
+      license: LicenseRef-Example-Data-Use-Agreement
+      modality: signal
+      quality: Bronze
   portability: Source
   motivity: Adaptive
   autonomy: MachinePrimary
@@ -72,3 +81,13 @@ Exploring the imagined themes of susanoo storm loom in a research record.
 
 ## Areas
 - Illustrative research metadata
+
+## Contact
+- Job title: Researcher
+- Given name: Sample
+- Family name: Person
+- Identifier: https://orcid.org/0000-0000-0000-0001
+- Email: sample.person@example.org
+- Telephone: 202-555-0101
+- URL: https://example.org/sample-person
+- Organization: Tohoku University

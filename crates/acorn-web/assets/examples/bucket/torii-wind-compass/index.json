@@ -4,12 +4,24 @@
     "draft": true,
     "status": "active",
     "identifier": "torii-wind-compass",
-    "pid": "10.5072/acorn-sample-torii-wind-compass",
+    "pid": [
+      "10.5072/acorn-sample-torii-wind-compass",
+      "10.5072/acorn-sample-torii-wind-compass.v2"
+    ],
+    "rights": [
+      "BUSL-1.1",
+      "open"
+    ],
     "typedDates": [
       {
         "dateType": "StartDate",
         "date": "2026-01-19T09:00:00Z",
         "information": "Fictional project start"
+      },
+      {
+        "dateType": "Issued",
+        "date": "2026-08-12T15:00:00Z",
+        "information": "Fictional record publication"
       }
     ],
     "related": "amaterasu-mirror-garden",
@@ -35,7 +47,15 @@
             "scheme": "ROR"
           }
         ],
-        "roles": []
+        "roles": [
+          {
+            "organization": {
+              "value": "https://ror.org/035t8zc32",
+              "scheme": "ROR"
+            },
+            "role": "Publisher"
+          }
+        ]
       }
     ],
     "media": [
@@ -79,6 +99,7 @@
     "jobTitle": "Researcher",
     "givenName": "Sample",
     "familyName": "Person",
+    "identifier": "https://orcid.org/0000-0000-0000-0001",
     "email": "sample.person@example.org",
     "organization": "The University of Osaka",
     "telephone": "202-555-0101",
@@ -89,7 +110,7 @@
       {
         "Real": {
           "availability": 2,
-          "license": "CC-BY-4.0",
+          "license": "BUSL-1.1",
           "modality": "signal",
           "quality": "Silver"
         }

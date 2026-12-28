@@ -10,11 +10,37 @@
       "visualization"
     ],
     "pid": "10.5072/acorn-sample-jade-river-crossing",
+    "raid": {
+      "id": "https://raid.org/10.5072/raid-sample-jade-river-crossing",
+      "owner": {
+        "id": "https://ror.org/02hw5fp67",
+        "servicePoint": 20000003
+      },
+      "registrationAgency": {
+        "id": "https://ror.org/038sjwq14"
+      },
+      "raidAgencyUrl": "https://raid.org/",
+      "license": "CC0-1.0",
+      "version": 1
+    },
+    "rights": [
+      "CC-BY-4.0",
+      {
+        "access": "embargoed",
+        "embargoExpiry": "2027-12-31",
+        "rights": "The route maps open after the final season is reviewed."
+      }
+    ],
     "typedDates": [
       {
         "dateType": "StartDate",
         "date": "2025-05-12T09:00:00Z",
         "information": "Fictional project start"
+      },
+      {
+        "dateType": "Issued",
+        "date": "2026-02-05T15:00:00Z",
+        "information": "Fictional record publication"
       }
     ],
     "contributors": [
@@ -27,7 +53,18 @@
           }
         ],
         "affiliations": [],
-        "roles": []
+        "roles": [
+          {
+            "agent": {
+              "value": "https://orcid.org/0000-0000-0000-0001",
+              "scheme": "ORCID"
+            },
+            "role": "Principal Investigator",
+            "startDate": "2025-05-12T09:00:00Z",
+            "contact": true,
+            "leader": true
+          }
+        ]
       }
     ],
     "organizations": [
@@ -39,7 +76,23 @@
             "scheme": "ROR"
           }
         ],
-        "roles": []
+        "roles": [
+          {
+            "organization": {
+              "value": "https://ror.org/02hw5fp67",
+              "scheme": "ROR"
+            },
+            "role": "Publisher"
+          },
+          {
+            "organization": {
+              "value": "https://ror.org/02hw5fp67",
+              "scheme": "ROR"
+            },
+            "role": "Lead Research Organization",
+            "startDate": "2025-05-12T09:00:00Z"
+          }
+        ]
       }
     ]
   },
@@ -73,6 +126,7 @@
     "jobTitle": "Researcher",
     "givenName": "Sample",
     "familyName": "Person",
+    "identifier": "https://orcid.org/0000-0000-0000-0001",
     "email": "sample.person@example.org",
     "organization": "National Institute for Environmental Studies",
     "telephone": "202-555-0101",

@@ -832,6 +832,70 @@ async fn test_export_crosswalk_strict_rejects_losses_before_writing() -> Result<
     Ok(())
 }
 #[tokio::test]
+async fn test_export_crosswalk_strict_reports_unlisted_raid_keywords() -> Result<()> {
+    let temp_dir = temp_test_dir("export_crosswalk_strict_reports_unlisted_raid_keywords");
+    let _cleanup = TestCleanup::new(temp_dir.clone());
+    let source = temp_dir.join("activity.json");
+    let mut losses = Vec::new();
+    for keyword in ["machine-learning", "workflow"] {
+        let ready = crosswalk_ready_activity();
+        let meta = serde_json::from_value(serde_json::json!({
+            "identifier": "strict-raid",
+            "raid": {
+                "id": "https://raid.org/10.5072/raid-strict",
+                "owner": { "id": "https://ror.org/01qz5mb56", "servicePoint": 20000003 },
+                "registrationAgency": { "id": "https://ror.org/038sjwq14" },
+                "raidAgencyUrl": "https://raid.org/",
+                "license": "CC0-1.0",
+                "version": 1
+            },
+            "rights": "open",
+            "keywords": keyword,
+            "typedDates": [{ "dateType": "StartDate", "date": "2026-09-17T00:00:00Z" }],
+            "contributors": &ready.meta.contributors,
+        }))?;
+        let activity = ResearchActivity { meta, ..ready };
+        write(&source, serde_json::to_string_pretty(&activity)?)?;
+        let output = temp_dir.join(keyword);
+        create_dir_all(&output)?;
+        let result = run(
+            &Some(output.clone()),
+            &Some(source.clone()),
+            &None,
+            &None,
+            &None,
+            &[],
+            &[],
+            false,
+            false,
+            &FileFormat::Json,
+            None,
+            &None,
+            &Some(Standard::ResearchActivityData),
+            &Some(Standard::Raid),
+            &false,
+            &false,
+            &false,
+            &[],
+            false,
+            true,
+            Target::FactSheet,
+            None,
+            TEST_THREADS,
+            &silent(),
+            OFFLINE,
+        )
+        .await;
+        let message = result.expect_err("RAiD has no field for the contact").to_string();
+        let count = message.split_whitespace().find_map(|word| word.parse::<usize>().ok());
+        losses.push(count.expect("number of reported losses"));
+        assert!(!output.join("activity.json").exists(), "{keyword}");
+    }
+    let expected = losses.first().map(|count| count + 1);
+    assert_eq!(losses.last().copied(), expected, "RAiD lists a subject only for the first keyword");
+    Ok(())
+}
+#[tokio::test]
 async fn test_export_json_array_to_json_lines() -> Result<()> {
     let temp_dir = temp_test_dir("export_json_array_to_json_lines");
     let _cleanup = TestCleanup::new(temp_dir.clone());

@@ -4,12 +4,31 @@
     "draft": true,
     "status": "active",
     "identifier": "inari-foxfire-trails",
-    "pid": "10.5072/acorn-sample-inari-foxfire-trails",
+    "pid": [
+      "10.5072/acorn-sample-inari-foxfire-trails",
+      "swh:1:cnt:3e40e0df5fc06841de581c1af4cc2bc0c4aba444"
+    ],
+    "rights": [
+      {
+        "rights": "Data",
+        "rightsIdentifier": "CC-BY-4.0"
+      },
+      {
+        "rights": "Software",
+        "rightsIdentifier": "Apache-2.0"
+      },
+      "open"
+    ],
     "typedDates": [
       {
         "dateType": "StartDate",
         "date": "2025-04-07T09:00:00Z",
         "information": "Fictional project start"
+      },
+      {
+        "dateType": "Issued",
+        "date": "2026-11-04T15:00:00Z",
+        "information": "Fictional record publication"
       }
     ],
     "contributors": [
@@ -34,7 +53,15 @@
             "scheme": "ROR"
           }
         ],
-        "roles": []
+        "roles": [
+          {
+            "organization": {
+              "value": "https://ror.org/04chrp450",
+              "scheme": "ROR"
+            },
+            "role": "Publisher"
+          }
+        ]
       }
     ],
     "media": [
@@ -94,6 +121,7 @@
     "jobTitle": "Researcher",
     "givenName": "Sample",
     "familyName": "Person",
+    "identifier": "https://orcid.org/0000-0000-0000-0001",
     "email": "sample.person@example.org",
     "organization": "Nagoya University",
     "telephone": "202-555-0101",
@@ -112,7 +140,7 @@
       {
         "Synthetic": {
           "availability": 2,
-          "license": "MIT",
+          "license": "Apache-2.0",
           "modality": "graph",
           "quality": "Silver"
         }
