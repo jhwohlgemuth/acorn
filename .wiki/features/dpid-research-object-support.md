@@ -132,7 +132,7 @@ Missing optional values do not fail an import. A missing root entity, a missing 
 
 - [RADS v1 reasoning](rads-ontology-reasoning.md) also edits `ontology/mod.rs`. Serialize DPID-04 with its vocabulary phases.
 - [Research-activity enrichment](../refactors/core/research-activity-enrichment-integration.md) holds the discovery candidate merge lock. Serialize DPID-13 and DPID-14 with it.
-- [Shared API client contract](../refactors/api/shared-client-contract.md) owns provider conventions. DPID-10 follows the contract in force when it starts.
+- [Shared API client contract](../../docs/src/packages/acorn-lib.md#api-clients) owns provider conventions. DPID-10 follows the contract in force when it starts.
 - [Persistent names for research activities](rad-activity-identifiers.md) derives names without a new RAD field, so it neither blocks this plan nor uses `meta.pid`.
 
 No phase may add an IPFS client, Ceramic SDK, blockchain RPC, wallet, DID driver or nanopublication library.
