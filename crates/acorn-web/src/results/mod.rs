@@ -1,17 +1,19 @@
 use crate::details::DiagnosticButton;
 use crate::geospatial_page::RorMapButton;
+use crate::identifier_lookup::{IdentifierLinks, IdentifierLookup, Lookup};
 use crate::script;
 use crate::syntax::{Code, CodeBlock, CopyButton};
 use crate::ui::{Icon, ResultTree, Route};
 use acorn_analysis::{CheckCategory, CheckSeverity};
 use acorn_core::big_o::{Exponent, Expression, LatexExpression, Term};
+use acorn_schema::pid::{Identifier, PID};
 use acorn_web::search::ui::SearchField;
 use acorn_web::{
     operations::Tool,
     presentation::{self, items, text, DiagnosticList, DiagnosticSort},
     search::{SearchOptions, SearchPattern},
 };
-use alloc::collections::BTreeSet;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::rc::Rc;
 use case::CaseExt;
 use dioxus::prelude::*;
@@ -263,13 +265,51 @@ fn Difference(value: Value) -> Element {
         }
     }
 }
+/// Identifiers that the Portfolio's Discover action found, under the activity or file that each came from.
+#[component]
+pub(crate) fn DiscoveredFiles(files: Vec<(String, Value)>, titles: BTreeMap<String, String>) -> Element {
+    let count = files.iter().map(|(_, value)| items(value, "identifiers").len()).sum::<usize>();
+    rsx! {
+        details { class: "batch-discovered", open: true,
+            summary { "Discovered identifiers" span { class: "section-card-meta", "{count}" } }
+            div { class: "batch-files",
+                for (path, value) in files {
+                    {let title = titles.get(&path).filter(|title| !title.is_empty()).cloned();
+                    let mut identifiers = items(&value, "identifiers").to_vec();
+                    identifiers.sort_by(|left, right| text(left, "kind").cmp(text(right, "kind")));
+                    let noun = if identifiers.len() == 1 { "identifier" } else { "identifiers" };
+                    rsx! {
+                        section { key: "{path}", class: "batch-file", "aria-label": title.clone().unwrap_or_else(|| path.clone()),
+                            header {
+                                h3 { if let Some(title) = &title { "{title}" } else { code { "{path}" } } }
+                                span { class: "small muted", "{identifiers.len()} {noun}" }
+                                if title.is_some() { code { class: "batch-file-path", "{path}" } }
+                            }
+                            ul { class: "batch-identifiers",
+                                for identifier in identifiers {
+                                    {let normalized = text(&identifier, "normalized").to_owned();
+                                    rsx! {
+                                        li { class: "identifier-row",
+                                            PidBadge { kind: text(&identifier, "kind").to_owned() }
+                                            code { class: "syntax language-identifier", "{normalized}" }
+                                            CopyButton { text: normalized.clone(), label: "Copy identifier", icon_only: true }
+                                            InspectButton { identifier: normalized }
+                                        }
+                                    }}
+                                }
+                            }
+                        }
+                    }}
+                }
+            }
+        }
+    }
+}
 #[component]
 fn Discovery(value: Value, source: Option<Rc<String>>) -> Element {
-    let mut session = use_context::<Signal<String>>();
     let mut hidden = use_signal(BTreeSet::<String>::new);
     let mut sort = use_signal(|| IdentifierSort::Original);
     let mut descending = use_signal(|| false);
-    let nav = use_navigator();
     let identifiers = items(&value, "identifiers").iter().take(100).collect::<Vec<_>>();
     let ambiguous = items(&value, "ambiguous")
         .iter()
@@ -360,7 +400,7 @@ fn Discovery(value: Value, source: Option<Rc<String>>) -> Element {
                 div { class: "identifier-row", PidBadge { kind: text(identifier, "kind").to_owned() } span { class: "inline-code", code { class: "syntax language-identifier", "{normalized}" } CopyButton { text: normalized.clone(), label: "Copy identifier", icon_only: true } }
                     if let Some((line, character, end_line, end_character)) = location { button { class: "identifier-source", r#type: "button", "aria-label": "Show identifier in input at line {line}, character {character}", title: "Show identifier in input at line {line}, character {character}", onclick: move |_| script::reveal_diagnostic(line, character, end_line, end_character), Icon { name: "code" } } }
                     if text(identifier, "kind").eq_ignore_ascii_case("ror") { RorMapButton { identifier: normalized.clone() } }
-                    button { class: "identifier-inspect", r#type: "button", "aria-label": "Inspect identifier", title: "Inspect identifier", onclick: move |_| { session.set(normalized.clone()); nav.push(Route::Page { page: "inspect".into() }); }, Icon { name: "search" } }
+                    InspectButton { identifier: normalized.clone() }
                 }
             }}
         }
@@ -373,7 +413,7 @@ fn Discovery(value: Value, source: Option<Rc<String>>) -> Element {
                     rsx! {
                         div { class: "identifier-row", span { class: "badge pid-badge pid-badge-ambiguous", "data-pid": "ambiguous", title: "Valid as both an ISNI and an ORCiD. Add an ISNI or ORCID label, or inspect with a chosen type.", Icon { name: "help" } "ISNI or ORCiD" } span { class: "inline-code", code { class: "syntax language-identifier", "{candidate}" } CopyButton { text: candidate.clone(), label: "Copy identifier", icon_only: true } }
                             if let Some((line, character, end_line, end_character)) = location { button { class: "identifier-source", r#type: "button", "aria-label": "Show identifier in input at line {line}, character {character}", title: "Show identifier in input at line {line}, character {character}", onclick: move |_| script::reveal_diagnostic(line, character, end_line, end_character), Icon { name: "code" } } }
-                            button { class: "identifier-inspect", r#type: "button", "aria-label": "Inspect identifier", title: "Inspect identifier", onclick: move |_| { session.set(candidate.clone()); nav.push(Route::Page { page: "inspect".into() }); }, Icon { name: "search" } }
+                            InspectButton { identifier: candidate.clone() }
                         }
                     }}
                 }
@@ -538,15 +578,52 @@ fn has_source_location(diagnostic: &Value) -> bool {
         .zip(diagnostic["character"].as_u64())
         .is_some_and(|(line, character)| line > 0 && character > 0)
 }
+/// Button that opens the Inspect page with an identifier in its input.
+#[component]
+fn InspectButton(identifier: String) -> Element {
+    let mut session = use_context::<Signal<String>>();
+    let nav = use_navigator();
+    rsx! {
+        button { class: "identifier-inspect", r#type: "button", "aria-label": "Inspect identifier", title: "Inspect identifier",
+            onclick: move |_| { session.set(identifier.clone()); nav.push(Route::Page { page: "inspect".into() }); }, Icon { name: "search" }
+        }
+    }
+}
 #[component]
 fn Inspection(value: Value) -> Element {
+    let lookup = use_signal(|| None::<(Identifier, Lookup)>);
+    let identifier = (text(&value, "status") == "valid").then(|| Identifier {
+        kind: PID::from(text(&value, "kind")),
+        value: text(&value, "normalized").to_owned(),
+    });
+    // An answer that arrives after another identifier was inspected is not shown for it.
+    let found = lookup().filter(|(asked, _)| Some(asked) == identifier.as_ref()).map(|(_, found)| found);
+    let note = if found.as_ref().is_some_and(Lookup::resolves) {
+        "Syntax was checked locally. The resolver confirms that this identifier is registered."
+    } else {
+        "Local syntax inspection only. This does not establish that the identifier exists or resolves."
+    };
     rsx! {
-        p { class: if text(&value, "status") == "valid" { "status" } else { "status invalid" }, "{text(&value, \"status\")}" if value.get("kind").is_some_and(Value::is_string) { " · " PidBadge { kind: text(&value, "kind").to_owned() } } }
-        if text(&value, "status") == "ambiguous" { p { "Select an explicit identifier kind and run again." } ul { for candidate in items(&value, "candidates") { li { PidBadge { kind: candidate.as_str().unwrap_or("Unknown kind").to_owned() } } } } }
-        if text(&value, "status") == "invalid" { p { "This value does not match the selected or recognized identifier syntax. Check the input and try again." } }
-        if value.get("normalized").unwrap_or(&Value::Null).is_string() { dl { class: "result-fields", dt { "Normalized identifier" } dd { Code { text: text(&value, "normalized").to_owned(), language: "identifier", copyable: true } } } }
-        if text(&value, "kind").eq_ignore_ascii_case("ror") && text(&value, "status") == "valid" { RorMapButton { identifier: text(&value, "normalized").to_owned() } }
-        p { class: "small muted", "Local syntax inspection only. This does not establish that the identifier exists or resolves." }
+        if let Some(identifier) = identifier {
+            section { class: "identifier-card", "aria-label": "Identifier",
+                header {
+                    p { class: "status", "{text(&value, \"status\")} · " PidBadge { kind: text(&value, "kind").to_owned() } }
+                    div { class: "identifier-value",
+                        Code { text: identifier.value.clone(), language: "identifier" }
+                        CopyButton { text: identifier.value.clone(), label: "Copy identifier", icon_only: true }
+                        if identifier.kind == PID::ROR { RorMapButton { identifier: identifier.value.clone() } }
+                    }
+                }
+                IdentifierLinks { identifier: identifier.clone(), found: found.clone() }
+                p { class: "small muted", "{note}" }
+            }
+            IdentifierLookup { identifier, found, lookup }
+        } else {
+            p { class: "status invalid", "{text(&value, \"status\")}" if value.get("kind").is_some_and(Value::is_string) { " · " PidBadge { kind: text(&value, "kind").to_owned() } } }
+            if text(&value, "status") == "ambiguous" { p { "Select an explicit identifier kind and run again." } ul { for candidate in items(&value, "candidates") { li { PidBadge { kind: candidate.as_str().unwrap_or("Unknown kind").to_owned() } } } } }
+            if text(&value, "status") == "invalid" { p { "This value does not match the selected or recognized identifier syntax. Check the input and try again." } }
+            p { class: "small muted", "{note}" }
+        }
     }
 }
 /// Converts Big-O notation to LaTeX, or `None` when the notation does not parse.

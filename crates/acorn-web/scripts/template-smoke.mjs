@@ -167,6 +167,8 @@ try {
     await page.getByRole("button", { name: "Confirm create project" }).click();
     await page.waitForFunction(() => document.querySelector(".sidebar-session")?.textContent.includes("1 activity"));
     await page.waitForFunction(() => !new URL(location.href).searchParams.has("code"));
+    // Reloading before the save lands would bring back the projects that this one replaced.
+    await page.waitForFunction(async () => (await window.acornWorkspaceStorage.restore())?.files?.length === 1);
 
     await visit("/review");
     await page.locator("details.loaded-tree > summary").click();
@@ -247,10 +249,10 @@ try {
     await yamlPage.goto(`${origin}${prefix}/portfolio`);
     await record.waitFor();
     await listed("1 activity");
-    await yamlPage.getByRole("button", { name: "Validate", exact: true }).click();
-    await yamlPage.locator('.batch-actions button[aria-busy="true"]').waitFor({ state: "detached" });
-    await listed("1 activity");
-    assert.equal(await record.getAttribute("data-dirty"), "false", "Validate keeps a YAML record");
+    // Validate is available only while something has not been validated, as after an edit is saved.
+    const validate = yamlPage.locator(".batch-actions").getByRole("button", { name: "Validate", exact: true });
+    assert.deepEqual([await validate.isDisabled(), await validate.getAttribute("title")], [true, "Every file has been validated"]);
+    assert.equal(await record.getAttribute("data-dirty"), "false");
     await yamlPage.locator('nav a[title="Review"]').click();
     await yamlPage.locator(".code-editor.cm-ready").first().waitFor();
     await yamlPage.waitForFunction(() => document.getElementById("content")?.value.includes("title:"));
@@ -258,8 +260,11 @@ try {
     await yamlPage.keyboard.insertText("\n# edited");
     await yamlPage.getByRole("button", { name: "Save to workspace" }).click();
     await listed("0 activities");
-    await yamlPage.getByRole("button", { name: "Validate", exact: true }).click();
+    await yamlPage.locator('nav a[title="Portfolio"]').click();
+    await validate.click();
     await listed("1 activity");
+    await yamlPage.locator(".batch-actions button:disabled").getByText("Validate", { exact: true }).waitFor();
+    assert.equal(await record.getAttribute("data-dirty"), "false", "Validate keeps a YAML record");
 
     // A drone project created as YAML offers catalog renders and keeps the rest of its text when one is chosen.
     await yamlPage.goto(`${origin}${prefix}/`);

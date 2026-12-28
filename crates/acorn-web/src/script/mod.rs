@@ -13,6 +13,7 @@
 //! browser APIs or prove that they are available at runtime.
 // This module is the sole owner of browser evaluation; all callers use named scripts.
 #![allow(clippy::disallowed_methods)]
+use crate::identifier_lookup::{Lookup, Replies};
 use crate::local_source::{LocalSource, RefreshedFolder};
 use crate::workspace::BucketHistory;
 use acorn_macros::{js, js_file};
@@ -144,7 +145,7 @@ pub(crate) async fn clear_workspace_credential(url: &str) -> Result<bool, String
 /// Close the list of dashboard tiles and return focus to the button that opened it.
 pub(crate) fn close_dashboard_catalog() {
     EventName::from(["close", "dashboard", "catalog"]).fire(js!(
-        "document.getElementById('dashboard-catalog')?.close(); document.getElementById('dashboard-add')?.focus()"
+        "document.getElementById('dashboard-catalog')?.close(); ['.dashboard-empty-add','.dashboard-add','.dashboard-settings>summary'].map(name => document.querySelector(name)).find(control => control?.checkVisibility())?.focus()"
     ));
 }
 pub(crate) fn close_details(restore_focus: bool) {
@@ -458,9 +459,9 @@ pub(crate) fn focus_content_next_frame() {
         "requestAnimationFrame(() => (document.getElementById('content-editor') || document.getElementById('content'))?.focus())"
     ));
 }
-/// Focus the remove button of the dashboard tile with ID `tile`, or the button that adds one when none is left.
+/// Focus the remove button of the dashboard tile with ID `tile`, or the button that adds tiles when none is left.
 pub(crate) fn focus_dashboard_tile(tile: Option<&str>) {
-    EventName::from(["focus", "dashboard", "tile"]).fire(js!("requestAnimationFrame(() => (document.querySelector('[data-tile-id=\"' + {tile} + '\"] .dashboard-tile-remove') ?? document.querySelector('.dashboard-add'))?.focus())"));
+    EventName::from(["focus", "dashboard", "tile"]).fire(js!("requestAnimationFrame(() => (document.querySelector('[data-tile-id=\"' + {tile} + '\"] .dashboard-tile-remove') ?? document.querySelector('.dashboard-empty-add'))?.focus())"));
 }
 pub(crate) fn focus_desktop_chat(open: bool) {
     EventName::from(["focus", "desktop", "chat"]).fire(js!(
@@ -639,6 +640,12 @@ pub(crate) async fn local_sources() -> Vec<LocalSource> {
         .await
         .unwrap_or_default()
 }
+/// Ask the resolver at `resolver` where `value` leads, and CiteAs how to cite `cite`, leaving out whichever is `None`.
+pub(crate) async fn look_up_identifier(resolver: Option<&str>, value: &str, cite: Option<&str>) -> Result<Lookup, String> {
+    query::<Replies>("look_up_identifier", js_file!("look-up-identifier.js", (resolver, value, cite)))
+        .await
+        .map(Lookup::from)
+}
 pub(crate) fn map_channel(module: &str, css: &str) -> document::Eval {
     let args = (module, css);
     bound_channel("map_channel", js_file!("map-channel.js", args))
@@ -770,6 +777,10 @@ pub(crate) fn pick_workspace_folder() {
 /// Pick a folder and keep only its `.wiki` files; a folder without one is loaded as a standalone wiki.
 pub(crate) fn pick_workspace_wiki() {
     EventName::from(["pick", "workspace", "wiki"]).fire(js!("window.acornWorkspace.pick('wiki')"));
+}
+/// Keep the popups of dashboard tiles beside the marks they explain.
+pub(crate) fn place_tile_popups() {
+    EventName::from(["place", "tile", "popups"]).fire(js_file!("place-tile-popups.js", ()));
 }
 pub(crate) async fn prepare_desktop_bag_export() -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>(
@@ -1003,6 +1014,9 @@ pub(crate) async fn select_desktop_automation() -> Result<Option<serde_json::Val
 pub(crate) fn set_graph_url(kind: &str, edge: &str, selection: &str, signature: &str) {
     let args = (kind, edge, selection, signature);
     EventName::from(["set", "graph", "url"]).fire(js!("const [kind,edge,selection,signature]={args}; for (const [key,value] of [['gkind',kind],['gedge',edge],['gsel',selection],['gsig',signature]]) window.acornUrl.setParameters(key,value || null,true)"));
+}
+pub(crate) fn set_oakley_avatar(style: &str) {
+    EventName::from(["set", "oakley", "avatar"]).fire(js!("try { localStorage.setItem('acorn-oakley-avatar', {style}); } catch {}"));
 }
 pub(crate) fn set_oakley_hidden(hidden: bool) {
     EventName::from(["set", "oakley", "hidden"]).fire(js!("try { localStorage.setItem('acorn-oakley-hidden', String({hidden})); } catch {}"));

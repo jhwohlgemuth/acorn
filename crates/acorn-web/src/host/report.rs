@@ -1,5 +1,6 @@
 //! Frozen local report review and separately confirmed GitLab package publication.
 use crate::{
+    abbreviation::Abbreviated,
     script,
     syntax::CodeBlock,
     ui::{Icon, ToggleField},
@@ -85,7 +86,7 @@ pub(super) fn Reports() -> Element {
                 label {"Job ID" input {value:job(),disabled:busy(),inputmode:"numeric",maxlength:"20",oninput:move|e|{job.set(e.value());consent.set(false);}}}
                 label {"From (inclusive)" input {value:from(),disabled:busy(),maxlength:"64",placeholder:"RFC3339 timestamp, or blank for full history",oninput:move|e|{from.set(e.value());consent.set(false);}}}
                 label {"Through (exclusive)" input {value:through(),disabled:busy(),maxlength:"64",placeholder:"2026-12-01T00:00:00Z",oninput:move|e|{through.set(e.value());consent.set(false);}}}
-                p {"Use the real pipeline and job identifiers associated with this source. ACORN records the supplied identifiers but does not verify their relationship to the local snapshot. Save a GitLab credential for this exact origin/profile before publishing. Publication sends the PDF and manifest only; it sends no callbacks. The queue holds up to 500 reports, 2 MiB of source JSON and 8 MiB of PDFs. Changing these settings does not alter queued reports. Disable duplicate Generic package files in the GitLab group settings to protect against concurrent publishers."}
+                p {Abbreviated { text: "Use the real pipeline and job identifiers associated with this source. ACORN records the supplied identifiers but does not verify their relationship to the local snapshot. Save a GitLab credential for this exact origin/profile before publishing. Publication sends the PDF and manifest only; it sends no callbacks. The queue holds up to 500 reports, 2 MiB of source JSON and 8 MiB of PDFs. Changing these settings does not alter queued reports. Disable duplicate Generic package files in the GitLab group settings to protect against concurrent publishers." }}
             }
             button {disabled:busy()||!loaded()||selected.is_none(),onclick:{let request=request.clone();move |_|{
                 let request=request.clone();busy.set(true);error.set(String::new());message.set(String::new());consent.set(false);cancelled.set(false);

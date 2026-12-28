@@ -558,6 +558,10 @@ impl Workspace {
     pub fn file_contents(&self) -> BTreeMap<String, Arc<str>> {
         self.files.iter().map(|file| (file.path.clone(), Arc::clone(&file.content))).collect()
     }
+    /// Whether the current content of the file at `path` has been validated, whether or not it was found valid.
+    pub fn is_validated(&self, path: &str) -> bool {
+        self.validations.get(path).is_some_and(|result| result["stale"] != true)
+    }
     /// Everything except files, compared and kept as the storage baseline without copying file contents.
     fn metadata(&self) -> Self {
         Self {

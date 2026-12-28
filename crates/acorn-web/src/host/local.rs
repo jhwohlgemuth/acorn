@@ -1,5 +1,6 @@
 //! Review native formatting, artifacts, checks and diagnostic reports.
 use crate::{
+    abbreviation::Abbreviated,
     script,
     ui::{ChoiceField, Icon, ToggleField},
 };
@@ -175,7 +176,7 @@ pub(super) fn LocalChecks() -> Element {
                 }
             }
         }
-        p { "Prose is initially off. Enabling it opens a native dialog for an existing Vale installation and .vale.ini; ACORN will not install or synchronize it." }
+        p { Abbreviated { text: "Prose is initially off. Enabling it opens a native dialog for an existing Vale installation and .vale.ini; ACORN will not install or synchronize it." } }
         ToggleField { label: "Offline checks", checked: offline(), disabled: busy(), onchange: move |checked: bool| { offline.set(checked); websites.set(false); consent.set(String::new()); } }
         ToggleField { label: "Check websites", checked: websites(), disabled: busy() || offline(), onchange: move |checked: bool| { websites.set(checked); consent.set(String::new()); } }
         if !offline() { ToggleField { label: "Allow network checks using links in the selected content", checked: confirmed, disabled: busy(), onchange: move |checked: bool| consent.set(if checked { consent_key.clone() } else { String::new() }) } }

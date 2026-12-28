@@ -1,5 +1,6 @@
 #![allow(unreachable_code, reason = "Dioxus Routable emits unreachable code for the route layout")]
-use crate::desktop_chat::{self, OakleyHidden};
+use crate::abbreviation::{Abbreviated, ACORN};
+use crate::desktop_chat::{self, AvatarStyle, OakleyAvatar, OakleyHidden};
 use crate::details::DetailsDrawer;
 use crate::geospatial_page::{Geospatial, MapPins};
 use crate::host::LocalFormats;
@@ -194,7 +195,7 @@ fn acre_standard(value: &str) -> bool {
 }
 #[component]
 fn AppName() -> Element {
-    rsx! { "{APP_NAME}" }
+    rsx! { Abbreviated { text: APP_NAME } }
 }
 #[component]
 fn BigOInputMode(discovered: bool, onchange: EventHandler<String>) -> Element {
@@ -245,7 +246,7 @@ pub(crate) fn ChoiceField(
         script::scroll_choice_into_view(label);
     }));
     rsx! {
-        fieldset { class: "field vocabulary-field choice-field", legend { "{label}" }
+        fieldset { class: "field vocabulary-field choice-field", legend { Abbreviated { text: label } }
             div { class: "choice-control", "data-choice-page": page,
                 button { class: "choice-arrow", r#type: "button", "aria-label": "Previous {label} options", title: "Previous {label} options",
                     onclick: move |_| script::scroll_choice(label, -1),
@@ -611,10 +612,13 @@ fn Graph(gkind: String, gedge: String, gsel: String, gsig: String) -> Element {
 }
 #[component]
 fn Home() -> Element {
+    // The full name around the banner is its tooltip, which a title inside the drawing would hide.
     let banner_mark = BANNER_MARK
+        .replace("<title>ACORN</title>", "")
         .replace("acorn.svg", &BANNER_ACORN.to_string())
         .replace("leaf.svg", &BANNER_LEAF.to_string());
     let banner_grid = BANNER_GRID
+        .replace("<title>ACORN</title>", "")
         .replace(" id=\"", " id=\"grid-")
         .replace("url(#", "url(#grid-")
         .replace("href=\"#", "href=\"#grid-")
@@ -647,8 +651,8 @@ fn Home() -> Element {
         document::Title { "{APP_NAME}" }
         section { class: "home",
             div { class: "home-banner",
-                div { class: "banner-grid", dangerous_inner_html: banner_grid }
-                div { class: "banner-mark", dangerous_inner_html: banner_mark }
+                abbr { class: "banner-grid", title: ACORN, dangerous_inner_html: banner_grid }
+                abbr { class: "banner-mark", title: ACORN, dangerous_inner_html: banner_mark }
             }
             div { class: "home-brand",
                 h1 { class: "home-subtitle", "Research Intelligence" }
@@ -746,6 +750,7 @@ fn identifier_choices() -> Vec<(String, &'static str, &'static str)> {
 #[component]
 fn InfoPage(page: String, #[props(default)] source: String) -> Element {
     let mut collapsed = use_context::<Signal<bool>>();
+    let mut oakley_avatar = use_context::<OakleyAvatar>().0;
     let mut oakley_hidden = use_context::<OakleyHidden>().0;
     let mut saved_note_hidden = use_context::<SavedNoteHidden>().0;
     let mut map_pins = use_context::<Signal<MapPins>>();
@@ -828,7 +833,7 @@ fn InfoPage(page: String, #[props(default)] source: String) -> Element {
     rsx! {
         document::Title { "{document_title}" }
         section { class: if page == "export" { "page tool-page" } else { "page info-page" }, "data-page": "{page}", h1 { class: "page-title", title: RAD_TITLE, Icon { name: match page.as_str() { "portfolio" | "dashboard" => "portfolio", "graph" => "graph", "geospatial" => "globe", "install" | "export" => "download", "skill" | "skills" => "book", "settings" => "settings", "bot" => "bot", _ => "info" } }
-            "{title}"
+            Abbreviated { text: title }
         }
             match page.as_str() {
                 "portfolio" => rsx! { Portfolio {} },
@@ -849,7 +854,7 @@ fn InfoPage(page: String, #[props(default)] source: String) -> Element {
                                         span { class: "theme-thumbnail-half theme-thumbnail-half-light", span { class: "theme-thumbnail-sidebar" } span { class: "theme-thumbnail-content" } }
                                         span { class: "theme-thumbnail-half theme-thumbnail-half-dark", span { class: "theme-thumbnail-sidebar" } span { class: "theme-thumbnail-content" } }
                                     }
-                                    span { class: "theme-selector-name", "ACORN" }
+                                    span { class: "theme-selector-name", Abbreviated { text: "ACORN" } }
                                 }
                                 div { class: "theme-choices", role: "group", "aria-label": "ACORN color mode",
                                     for mode in ["Light", "Dark", "System"] {
@@ -885,7 +890,7 @@ fn InfoPage(page: String, #[props(default)] source: String) -> Element {
                             span { id: "syntax-theme-label", "Code syntax highlighting" }
                             div { class: "syntax-theme-choices", role: "group", "aria-labelledby": "syntax-theme-label",
                                 for (choice, label) in [("auto", "Match theme"), ("acorn-light", "ACORN Light"), ("dracula", "Dracula"), ("github", "GitHub"), ("gruvbox", "Gruvbox"), ("material-dark", "Material Dark"), ("night-owl", "Night Owl"), ("nord", "Nord"), ("one-dark", "One Dark Pro"), ("solarized", "Solarized"), ("uswds", "USWDS"), ("vscode", "VS Code")] {
-                                    button { r#type: "button", "data-syntax-theme-choice": choice, "aria-pressed": "false", onclick: move |_| { script::choose_syntax_theme(choice); }, "{label}" }
+                                    button { r#type: "button", "data-syntax-theme-choice": choice, "aria-pressed": "false", onclick: move |_| { script::choose_syntax_theme(choice); }, Abbreviated { text: label } }
                                 }
                             }
                         }
@@ -907,6 +912,7 @@ fn InfoPage(page: String, #[props(default)] source: String) -> Element {
                             }
                             button { class: "danger", "aria-describedby": "clear-settings-note", onclick: move |_| async move {
                                 collapsed.set(false);
+                                oakley_avatar.set(AvatarStyle::default());
                                 oakley_hidden.set(desktop_chat::initially_hidden(None, desktop_chat::available()));
                                 saved_note_hidden.set(false);
                                 let _ = js_sys::Reflect::set(&js_sys::global(), &"acornInitialSidebarCollapsed".into(), &false.into());
@@ -928,6 +934,7 @@ fn InfoPage(page: String, #[props(default)] source: String) -> Element {
                         if oakley_hidden() {
                             p { class: "small muted", "Show Oakley to set up its connection, research context and permissions." }
                         } else {
+                            div { class: "oakley-visibility", desktop_chat::OakleyAvatarChoice {} }
                             desktop_chat::OakleySettings {}
                         }
                     }
@@ -955,13 +962,13 @@ fn InfoPage(page: String, #[props(default)] source: String) -> Element {
                         if let Some((site_usage, site_quota)) = site_estimate {
                             div { class: "storage-usage-label", span { "Site usage" } strong { "{storage_size(site_usage)} of about {storage_size(site_quota)}" } }
                             progress { value: "{site_usage}", max: "{site_quota}", "aria-label": "Site storage used" }
-                            p { class: "small muted", "The browser estimates this usage and sets the quota. Values may be rounded or delayed; ACORN cannot increase the quota." }
+                            p { class: "small muted", Abbreviated { text: "The browser estimates this usage and sets the quota. Values may be rounded or delayed; ACORN cannot increase the quota." } }
                         } else {
                             p { class: "small muted", "Site usage estimate unavailable in this browser." }
                         }
-                        dl { class: "result-fields", dt { "ACORN saved workspace" } dd { "{saved_label}" } dt { "Latest save" } dd { if save_failed { "Failed" } else { "No failure reported" } } }
-                        p { class: "small muted", "The saved-workspace size measures ACORN content. Site usage is the browser’s estimate for this origin, not total disk space or downloaded assets; cache coverage varies by browser." }
-                        if recovery_timed_out() { p { role: "alert", class: "error", "The saved workspace database is not responding. Reloading repeats the same read. Close and reopen the browser to try recovery. ACORN has not erased that database. Deletion is disabled until storage responds." } }
+                        dl { class: "result-fields", dt { Abbreviated { text: "ACORN saved workspace" } } dd { "{saved_label}" } dt { "Latest save" } dd { if save_failed { "Failed" } else { "No failure reported" } } }
+                        p { class: "small muted", Abbreviated { text: "The saved-workspace size measures ACORN content. Site usage is the browser’s estimate for this origin, not total disk space or downloaded assets; cache coverage varies by browser." } }
+                        if recovery_timed_out() { p { role: "alert", class: "error", Abbreviated { text: "The saved workspace database is not responding. Reloading repeats the same read. Close and reopen the browser to try recovery. ACORN has not erased that database. Deletion is disabled until storage responds." } } }
                         div { class: "actions",
                             button { onclick: move |_| async move {
                                 storage_message.set("Refreshing browser estimate…".into());
@@ -1023,7 +1030,7 @@ fn InfoPage(page: String, #[props(default)] source: String) -> Element {
                             if let Ok(counts) = script::clear_remote_history_counts().await { recent_inputs.set(counts); }
                         }, "Clear recent bucket inputs" } }
                     }
-                    details { class: "card settings-section", id: "release-settings", summary { class: "settings-section-summary", h2 { Icon { name: "download" } "Release" } } p { title: RAD_TITLE, "{APP_NAME} · v{VERSION}" } SkillPanel { id: "acorn", compact: true }
+                    details { class: "card settings-section", id: "release-settings", summary { class: "settings-section-summary", h2 { Icon { name: "download" } "Release" } } p { title: RAD_TITLE, Abbreviated { text: "{APP_NAME} · v{VERSION}" } } SkillPanel { id: "acorn", compact: true }
                         div { class: "actions", Link { to: Route::Page { page: "skills".into() }, "Skills →" } Link { to: Route::Page { page: "install".into() }, "Install options →" } }
                     }
                     details { class: "card settings-section", id: "debug-settings", summary { class: "settings-section-summary", h2 { Icon { name: "code" } "Debugging" } }
@@ -1033,7 +1040,7 @@ fn InfoPage(page: String, #[props(default)] source: String) -> Element {
                         }
                     }
                 },
-                "about" => rsx! { p { class: "lede", "Accessible Content Optimization for Research Needs" } a { class: "card source-card", href: "https://code.ornl.gov/metascience/acorn", target: "_blank", rel: "noopener noreferrer", div { img { src: BANNER_ACORN, alt: "", width: "32" } h2 { AppName {} } } span { "View source ↗" } } h2 { "Agent skills" } p { "ACORN Research Intelligence provides local research tools. The matching ACORN, Diagrams, Planning and Praxis skills explain their workflows in your agent environment." } div { class: "actions", Link { to: Route::Page { page: "skills".into() }, "Explore the skills →" } Link { to: Route::Page { page: "install".into() }, "Install options →" } } div { class: "about-principles", div { class: "card", h2 { "Local by default" } p { "Local tools run on this device. Remote sources load when requested. Desktop agents receive content only with your consent. No telemetry." } } div { class: "card", h2 { "One workspace" } p { "ACORN Research Intelligence combines portable research tools, read-only planning portfolios and four agent skills. Desktop development builds add native file dialogs and opt-in agent assistance." } } } PlanningAbout {} Technology {} div { class: "card ai-disclosure", a { href: "https://www.aihonestybadge.com/ai-assisted-badge", target: "_blank", rel: "noopener noreferrer", img { src: asset!("/assets/ai-assisted.svg"), alt: "AI Assisted", width: "113", height: "20" } } h2 { "AI-use disclosure" } p { "AI tools assisted with code, documentation and design under human direction. The maintainer reviews and tests the work. Review generated code before use." } div { class: "agent-links",
+                "about" => rsx! { p { class: "lede", {ACORN} } a { class: "card source-card", href: "https://code.ornl.gov/metascience/acorn", target: "_blank", rel: "noopener noreferrer", div { img { src: BANNER_ACORN, alt: "", width: "32" } h2 { AppName {} } } span { "View source ↗" } } h2 { "Agent skills" } p { Abbreviated { text: "ACORN Research Intelligence provides local research tools. The matching ACORN, Diagrams, Planning and Praxis skills explain their workflows in your agent environment." } } div { class: "actions", Link { to: Route::Page { page: "skills".into() }, "Explore the skills →" } Link { to: Route::Page { page: "install".into() }, "Install options →" } } div { class: "about-principles", div { class: "card", h2 { "Local by default" } p { "Local tools run on this device. Remote sources load when requested. Desktop agents receive content only with your consent. No telemetry." } } div { class: "card", h2 { "One workspace" } p { Abbreviated { text: "ACORN Research Intelligence combines portable research tools, read-only planning portfolios and four agent skills. Desktop development builds add native file dialogs and opt-in agent assistance." } } } } PlanningAbout {} Technology {} div { class: "card ai-disclosure", a { href: "https://www.aihonestybadge.com/ai-assisted-badge", target: "_blank", rel: "noopener noreferrer", img { src: asset!("/assets/ai-assisted.svg"), alt: "AI Assisted", width: "113", height: "20" } } h2 { "AI-use disclosure" } p { "AI tools assisted with code, documentation and design under human direction. The maintainer reviews and tests the work. Review generated code before use." } div { class: "agent-links",
                     for (id, name, url) in [("claude", "Claude", "https://claude.com/product/overview"), ("codex", "Codex", "https://openai.com/codex/"), ("copilot", "GitHub Copilot", "https://github.com/features/copilot"), ("microsoft", "Microsoft 365 Copilot", "https://www.microsoft.com/microsoft-365/copilot")] {
                         a { href: url, target: "_blank", rel: "noopener noreferrer", img { src: format!("{}#{id}", asset!("/assets/agent-marks.svg")), alt: "", width: "20", height: "20", "data-mark": id } "{name}" }
                     }
@@ -1169,11 +1176,11 @@ fn PlanningAbout() -> Element {
             p { "Browse research activities alongside read-only planning portfolios. Load a local folder, a public GitHub or GitLab repository, or an authorized repository snapshot; each source keeps its own identity." }
             p { "Planning includes an ordered Overview, Phase Tracker, Graph and Search. A plan is related to the plans it shares links with and to the research files it links to in its own repository or folder." }
             div { class: "actions", Link { to: Route::Page { page: "planning".into() }, "Open Planning →" } }
-            p { class: "small muted", "Planning behavior draws on the open-source OKF Plan Browser. ACORN implements it in the existing workspace; viewing a plan does not execute it or change its source." }
+            p { class: "small muted", Abbreviated { text: "Planning behavior draws on the open-source OKF Plan Browser. ACORN implements it in the existing workspace; viewing a plan does not execute it or change its source." } }
         }
         section { class: "card about-planning about-okf", h2 { "Open Knowledge Format" }
             p { "Planning portfolios follow the idea behind the Open Knowledge Format (OKF), an open, vendor-neutral specification introduced by Google Cloud for knowledge that people and AI agents both read: a directory of Markdown files with YAML frontmatter, cross-linked with ordinary Markdown links and kept in version control." }
-            p { "A " code { ".wiki" } " portfolio uses the same building blocks. Each plan is a Markdown file whose frontmatter names its " code { "type" } ", such as " code { "Plan" } " or " code { "Epic" } "; plans link to each other and to the code they change, and agents maintain them through the Planning skill. ACORN does not validate portfolios against OKF: folder plans use " code { "index.md" } " as the plan itself, a filename OKF reserves for directory listings." }
+            p { "A " code { ".wiki" } " portfolio uses the same building blocks. Each plan is a Markdown file whose frontmatter names its " code { "type" } ", such as " code { "Plan" } " or " code { "Epic" } Abbreviated { text: "; plans link to each other and to the code they change, and agents maintain them through the Planning skill. ACORN does not validate portfolios against OKF: folder plans use " } code { "index.md" } " as the plan itself, a filename OKF reserves for directory listings." }
             div { class: "actions",
                 a { href: "https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md", target: "_blank", rel: "noopener noreferrer", "Read the OKF specification ↗" }
                 a { href: "https://cloud.google.com/blog/products/data-analytics/how-the-open-knowledge-format-can-improve-data-sharing", target: "_blank", rel: "noopener noreferrer", "Google Cloud announcement ↗" }
@@ -1181,7 +1188,7 @@ fn PlanningAbout() -> Element {
             p { class: "small muted", "OKF v0.3 · Apache-2.0 · announced June 12, 2026." }
         }
         section { class: "card about-planning", h2 { "Skills and releases" }
-            p { "The ACORN, Diagrams, Planning and Praxis agent skills can be inspected and downloaded. Contributors can check them with offline Waza evaluations; model-backed comparisons are optional and may contact a configured provider." }
+            p { Abbreviated { text: "The ACORN, Diagrams, Planning and Praxis agent skills can be inspected and downloaded. Contributors can check them with offline Waza evaluations; model-backed comparisons are optional and may contact a configured provider." } }
             p { "Browser tools run locally by default. Repository downloads contact the selected host, and Desktop agent assistance requires a separate selection and consent. Desktop installation channels are listed on Install with their current availability." }
             div { class: "actions", Link { to: Route::Page { page: "skills".into() }, "View Skills →" } Link { to: Route::Page { page: "install".into() }, "View release options →" } }
         }
@@ -1355,6 +1362,7 @@ pub(crate) fn SegmentedChoice(
 #[component]
 fn Shell() -> Element {
     let mut collapsed = use_context::<Signal<bool>>();
+    let oakley_avatar = use_context::<OakleyAvatar>().0;
     let oakley_hidden = use_context::<OakleyHidden>().0;
     desktop_chat::OakleyState::provide();
     let mut drawer = use_signal(|| false);
@@ -1406,7 +1414,7 @@ fn Shell() -> Element {
     } else {
         rsx! {
             document::Link { rel: "stylesheet", href: asset!("/assets/vendor/driver.css") }
-            div { class: format!("workspace {} {}", if collapsed() { "compact" } else { "" }, if drawer() { "drawer-open" } else { "" }), onkeydown: move |event| { if event.key() == Key::Escape && drawer() { drawer.set(false); script::focus_nav_toggle(); } }, "data-theme": initial_theme, "data-grid-accent": initial_grid_accent, "data-syntax-theme": initial_syntax_theme,
+            div { class: format!("workspace {} {}", if collapsed() { "compact" } else { "" }, if drawer() { "drawer-open" } else { "" }), onkeydown: move |event| { if event.key() == Key::Escape && drawer() { drawer.set(false); script::focus_nav_toggle(); } }, "data-theme": initial_theme, "data-grid-accent": initial_grid_accent, "data-syntax-theme": initial_syntax_theme, "data-oakley-avatar": oakley_avatar().as_ref(),
                 a { class: "skip", href: "#content-main", "Skip to content" }
                 header { class: "mobile-bar", button { id: "nav-toggle", onclick: move |_| { drawer.toggle(); if drawer() { script::focus_nav_link(); } }, "aria-expanded": drawer(), "aria-controls": "workspace-navigation", "aria-label": "Toggle navigation", Icon { name: "menu" } } span { AppName {} } }
                 if drawer() { div { class: "drawer-backdrop", "aria-hidden": "true", onclick: move |_| { drawer.set(false); script::focus_nav_toggle(); } } }
@@ -1418,7 +1426,7 @@ fn Shell() -> Element {
                             img { class: "brand-icon-light", src: asset!("/assets/generated/themes/light/app-icon.svg"), alt: "", width: "28", height: "28" }
                             img { class: "brand-icon-retro", src: asset!("/assets/generated/themes/retro/app-icon.svg"), alt: "", width: "28", height: "28" }
                             img { class: "brand-icon-uswds", src: asset!("/assets/generated/themes/uswds/app-icon.svg"), alt: "", width: "28", height: "28" }
-                            span { class: "sidebar-brand-name", "aria-hidden": "true", "ACORN" }
+                            span { class: "sidebar-brand-name", "aria-hidden": "true", Abbreviated { text: "ACORN" } }
                         }
                         button { class: "collapse", onclick: move |_| {
                             let next = !collapsed();
@@ -2204,7 +2212,7 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                                             p { "Use these fields when converting RAiD or Dublin Core into Research Activity Data (RAD). Leave them empty for other conversions." }
                                             ul {
                                                 li { strong { "Contact JSON: " } "Paste a complete RAD contact object with jobTitle, givenName, familyName, email, telephone, url, and organization." }
-                                                li { strong { "Local identifier: " } "Enter an ID for the new RAD record. Dublin Core imports always need one. RAiD imports need one when the source has no ACORN alternate identifier." }
+                                                li { strong { "Local identifier: " } Abbreviated { text: "Enter an ID for the new RAD record. Dublin Core imports always need one. RAiD imports need one when the source has no ACORN alternate identifier." } }
                                             }
                                         }
                                     }
@@ -2320,7 +2328,7 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                     if save_visible { button { r#type: "button", class: "save-action", disabled: !save_allowed, "aria-keyshortcuts": "Control+S Meta+S", title: "Save to workspace (Ctrl+S)", onclick: move |_| script::save_editor_tool(), Icon { name: "save" } "Save" } }
                     button { onclick: move |_| { workspace.write().selected = None; editor_source.set(None); example_loaded.set(false); if tool == Tool::Discover { script::sync_popout_input("content", ""); } let cleared = default_request_for(tool); request.set(if discovered { Request { mode: Mode::Discover, ..cleared } } else { cleared }); result.set(None); }, "Clear" }
                     }
-                    p { class: "muted small", "Runs locally. No identifiers are resolved and no content is uploaded." }
+                    p { class: "muted small", if tool == Tool::Inspect { "Runs locally. An identifier leaves this device only if you look it up in the results." } else { "Runs locally. No identifiers are resolved and no content is uploaded." } }
                 }
                 }
                 section { class: "card results", "aria-live": "polite",

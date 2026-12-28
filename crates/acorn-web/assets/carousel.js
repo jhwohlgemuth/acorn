@@ -38,7 +38,14 @@
             update(carousel);
         },
     };
+    // The shape of a full-screen picture, which its styles scale up to the window.
+    document.addEventListener("load", event => {
+        const { naturalWidth, naturalHeight } = event.target;
+        if (event.target.classList?.contains("slideshow-image") && naturalWidth && naturalHeight) event.target.style.setProperty("--image-ratio", naturalWidth / naturalHeight);
+    }, true);
     document.addEventListener("click", event => {
+        // The space around a full-screen slide belongs to the carousel, but closes the slideshow as its backdrop does.
+        if (event.target.matches?.(".slideshow-stage, .slideshow .carousel-slide")) event.target.closest(".slideshow").querySelector(".slideshow-backdrop").click();
         const button = event.target.closest?.("[data-carousel-action]");
         if (!button) return;
         step(button.closest("[data-carousel]"), button.dataset.carouselAction === "next" ? 1 : -1);

@@ -2,17 +2,13 @@
 import assert from "node:assert/strict";
 
 export const layoutKey = "acorn.dashboard.layout.v1";
-/** Every tile with its sizes, the default one first, as `src/dashboard/mod.rs` lists them. */
+/** Every tile with the size it starts at, as `src/dashboard/mod.rs` lists them. */
 const catalog = (() => {
-    const sizes = (...all) => all.map(([columns, rows]) => ({ columns, rows }));
-    const number = sizes([4, 2], [3, 2], [6, 2]);
-    const bars = sizes([6, 6], [4, 4], [6, 3], [6, 4], [12, 4]);
-    const donut = sizes([6, 3], [4, 4], [6, 4]);
-    const line = sizes([6, 3], [6, 4], [12, 4]);
+    const [number, breakdown, chart, review] = [[4, 2], [6, 6], [6, 3], [4, 4]].map(([columns, rows]) => ({ columns, rows }));
     return {
-        activities: number, organizations: number, contributors: number, "top-topics": bars, statuses: donut, identifiers: donut,
-        "unique-identifiers": number, outputs: number, technology: bars, partners: bars, "organization-activities": bars, health: donut,
-        "logbook-entries": line, "activity-starts": line, "output-years": line, coverage: sizes([4, 4], [6, 4]), "recent-updates": sizes([4, 4], [6, 6]),
+        activities: number, organizations: number, contributors: number, "top-topics": breakdown, statuses: chart, identifiers: chart,
+        "unique-identifiers": number, outputs: number, technology: breakdown, partners: breakdown, "organization-activities": breakdown, health: chart,
+        "logbook-entries": chart, "activity-starts": chart, "output-years": chart, coverage: review, "recent-updates": review,
     };
 })();
 export const originalTiles = ["activities", "organizations", "contributors", "top-topics", "statuses", "identifiers"];
@@ -35,6 +31,28 @@ export async function waitForSavedLayout(page, expected) {
         layout = await savedLayout(page);
     }
     assert.ok(expected(layout), `The dashboard layout is saved: ${expected} for ${JSON.stringify(layout)}`);
+}
+/** Open the dashboard's Settings section, which holds every control and starts closed. */
+export async function openSettings(page) {
+    const settings = page.locator(".dashboard-settings");
+    if (!await settings.evaluate((section) => section.open)) await settings.locator("summary").click();
+    // The section shows what it holds a frame after it opens.
+    await settings.getByRole("group", { name: "Dashboard source" }).waitFor();
+}
+/** Show or hide the controls on each tile with the choice in Settings. */
+export async function showControls(page, shown = true) {
+    await openSettings(page);
+    await page.getByRole("group", { name: "Tile controls", exact: true }).getByRole("button", { name: shown ? "Show" : "Hide", exact: true }).click();
+    await page.waitForFunction((expected) => (document.querySelectorAll(".dashboard-tile-controls").length > 0) === expected, shown);
+}
+/** The icon button that gives a tile's size in its name and opens the size grid. */
+export const sizeButton = (page, tile) => page.getByRole("button", { name: new RegExp(`^Size of ${tile}, `) });
+/** Give a tile a size by its bottom right corner in the size grid. */
+export async function chooseSize(page, tile, columns, rows) {
+    await sizeButton(page, tile).click();
+    const grid = page.getByRole("grid", { name: `Size of ${tile}, columns by rows` });
+    await grid.getByRole("gridcell", { name: `${columns} columns by ${rows} rows`, exact: true }).click();
+    await grid.waitFor({ state: "detached" });
 }
 // Show a saved dashboard layout without a reload, the way a change made in another tab arrives.
 export async function showDashboardLayout(page, { order, hidden = [], cells = {}, sizes = {} }) {
@@ -87,7 +105,7 @@ export async function dashboardGeometry(page) {
         const style = getComputedStyle(dashboard);
         const [gap, columns, grid] = [Number.parseFloat(style.rowGap), style.gridTemplateColumns.split(" ").length, dashboard.getBoundingClientRect()];
         const column = (grid.width + gap) / columns;
-        const smallest = { 2: { number: 1, chart: 2 }, 6: { number: 2, chart: 2 }, 12: { number: 3, chart: 4 } }[columns];
+        const smallest = { 2: { number: 1, chart: 2 }, 6: { number: 2, chart: 2 }, 12: { number: 2, chart: 2 } }[columns];
         const tiles = [...dashboard.querySelectorAll(".dashboard-slot")].map((slot) => {
             const { left, right, top, bottom, width, height } = slot.getBoundingClientRect();
             const tile = slot.querySelector(".dashboard-tile");
@@ -121,7 +139,7 @@ export async function checkMouseDragging(page) {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await showDashboardLayout(page, { order: originalTiles });
     await settledDashboard(page);
-    await page.getByRole("button", { name: "Edit dashboard" }).click();
+    await showControls(page);
     const handle = page.getByRole("button", { name: "Drag Activities to reorder" });
     const slot = (id) => page.locator(`.dashboard-slot:has([data-tile-id="${id}"])`);
     const start = await middle(handle);
@@ -145,7 +163,7 @@ export async function checkMouseDragging(page) {
     await page.waitForFunction((order) => [...document.querySelectorAll(".portfolio-dashboard [data-tile-id]")].map((tile) => tile.dataset.tileId).join() === order, originalTiles.join());
     await page.mouse.up();
     assert.deepEqual([await shownOrder(page), await saved(), await page.locator(".is-dragging").count()], [originalTiles, before, 0], "Escape puts the tile back and saves nothing");
-    assert.equal(await page.getByRole("button", { name: "Done editing" }).count(), 1, "Escape ends the drag, not editing");
+    assert.equal(await handle.count(), 1, "Escape ends the drag, not editing");
     await over();
     await page.mouse.up();
     await waitForSavedLayout(page, (layout) => layout.order[2] === "activities");
@@ -157,7 +175,7 @@ export async function checkMouseDragging(page) {
     await page.mouse.down();
     await page.mouse.move(corner.x - width / 3, corner.y + height / 3, { steps: 6 });
     await page.waitForFunction((width) => document.querySelector('.dashboard-slot:has([data-tile-id="statuses"])').getBoundingClientRect().width < width * 0.75, width);
-    assert.equal(await page.getByRole("combobox", { name: "Size of Statuses, columns by rows" }).locator("option:checked").innerText(), "4 × 4", "The size list follows the preview");
+    assert.equal(await sizeButton(page, "Statuses").getAttribute("aria-label"), "Size of Statuses, 4 columns by 4 rows", "The size button follows the preview");
     await page.mouse.up();
     await waitForSavedLayout(page, (layout) => layout.sizes.statuses?.columns === 4 && layout.sizes.statuses.rows === 4);
     // A pointer held near the bottom of the window scrolls to tiles that were out of view.
@@ -174,15 +192,33 @@ export async function checkMouseDragging(page) {
     const still = await page.evaluate(() => scrollY);
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     assert.equal(await page.evaluate(() => scrollY), still, "Scrolling stops with the drag");
-    await page.getByRole("button", { name: "Done editing" }).click();
+    await showControls(page, false);
 }
 /** Drag tiles to any place that fits: a gap stays, an occupied place is refused, and corners grow only into free space. */
 export async function checkFreeDragging(page) {
     await page.setViewportSize({ width: 1440, height: 1200 });
     await showDashboardLayout(page, { order: originalTiles });
     await settledDashboard(page);
-    await page.getByRole("button", { name: "Edit dashboard" }).click();
-    await page.getByRole("button", { name: "Place freely" }).click();
+    // Placing freely shows the tile controls, and ending it goes back to what Tile controls was set to.
+    const arrange = page.getByRole("button", { name: "Place freely" });
+    const arranging = (on, controls) => page.waitForFunction(([on, controls]) => {
+        const chosen = document.querySelector('.dashboard-controls-choices [aria-pressed="true"]')?.textContent;
+        return document.querySelector(".dashboard-arrange").getAttribute("aria-pressed") === `${on}` && document.querySelectorAll(".dashboard-tile-controls").length > 0 === controls && chosen === (controls ? "Show" : "Hide");
+    }, [on, controls]);
+    await showControls(page, false);
+    await arrange.click();
+    await arranging(true, true);
+    await arrange.click();
+    await arranging(false, false);
+    await arrange.click();
+    await showControls(page, false);
+    await arranging(false, false);
+    await showControls(page);
+    await arrange.click();
+    await arranging(true, true);
+    await arrange.click();
+    await arranging(false, true);
+    await arrange.click();
     const slot = (id) => page.locator(`.dashboard-slot:has([data-tile-id="${id}"])`);
     const cell = (id) => slot(id).evaluate((node) => [getComputedStyle(node).gridRowStart, getComputedStyle(node).gridColumnStart].join());
     await slot("statuses").evaluate((node) => node.scrollIntoView({ block: "center" }));
@@ -214,16 +250,16 @@ export async function checkFreeDragging(page) {
     await refused.waitFor({ state: "detached" });
     assert.equal(await saved(), before, "A refused drop saves nothing");
     await page.getByText("No room there. Identifiers stays where it was.", { exact: true }).waitFor();
-    await drag(identifiers, -1, 4);
+    await drag(identifiers, -1, 3);
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.dashboard-slot:has([data-tile-id="identifiers"])')).gridColumnStart === "6");
-    assert.equal(await cell("identifiers"), "10,6", "The tile previews its place in single-column steps");
+    assert.equal(await cell("identifiers"), "9,6", "The tile previews its place in single-column steps");
     await page.mouse.up();
-    await waitForSavedLayout(page, (layout) => layout.cells.identifiers?.row === 10 && layout.cells.identifiers.column === 6);
+    await waitForSavedLayout(page, (layout) => layout.cells.identifiers?.row === 9 && layout.cells.identifiers.column === 6);
     const { identifiers: moved, ...others } = await places();
-    // The gap below Statuses lets it grow by one row and no more.
-    await drag(slot("statuses").locator(".dashboard-resize-handle"), 0, 3);
+    // The gap below Statuses lets it grow by three rows and no more.
+    await drag(slot("statuses").locator(".dashboard-resize-handle"), 0, 4);
     await page.mouse.up();
-    await waitForSavedLayout(page, (layout) => layout.sizes.statuses?.rows === 4);
+    await waitForSavedLayout(page, (layout) => layout.sizes.statuses?.rows === 6);
     const { identifiers: unmoved, ...grown } = await places();
     assert.deepEqual([unmoved, { ...grown, statuses: null }], [moved, { ...others, statuses: null }], "Resizing moves no other tile");
     await page.reload();
@@ -239,6 +275,7 @@ export async function checkFreeDragging(page) {
 }
 /** Add tiles by name with the pointer, leaving the picker closed. */
 export async function addTiles(page, ...names) {
+    await openSettings(page);
     await page.getByRole("button", { name: "Add tile", exact: true }).click();
     const picker = page.locator("#dashboard-catalog");
     for (const name of names) {
@@ -253,7 +290,7 @@ export async function checkTilePicker(page) {
     await page.setViewportSize({ width: 1440, height: 1200 });
     await showDashboardLayout(page, { order: originalTiles });
     await settledDashboard(page);
-    await page.getByRole("button", { name: "Edit dashboard" }).click();
+    await showControls(page);
     const open = page.getByRole("button", { name: "Add tile", exact: true });
     const picker = page.locator("#dashboard-catalog");
     const said = (text) => page.waitForFunction((expected) => document.querySelector(".dashboard-catalog-result")?.textContent === expected, text);
@@ -283,10 +320,26 @@ export async function checkTilePicker(page) {
     await picker.waitFor({ state: "detached" });
     await focused("Add tile");
     assert.deepEqual(await shownOrder(page), [...originalTiles, "outputs"], "Added tiles follow the others");
+    // Reset goes back to the original tiles, keeps the dialog open and leaves the focus where Escape still closes it.
+    await open.click();
+    const reset = picker.getByRole("button", { name: "Reset", exact: true });
+    await picker.getByRole("button", { name: "Remove Activities", exact: true }).click();
+    await said("Activities removed. 6 tiles on the dashboard.");
+    await reset.focus();
+    await page.keyboard.press("Enter");
+    await said("Dashboard reset. 6 tiles on the dashboard.");
+    await focused("Done");
+    assert.equal(await reset.isDisabled(), true, "Nothing is left to reset");
+    assert.deepEqual(await shownOrder(page), originalTiles, "Reset brings back the original tiles");
+    await page.waitForFunction((key) => localStorage.getItem(key) === null, layoutKey);
+    await page.keyboard.press("Escape");
+    await picker.waitFor({ state: "detached" });
+    await focused("Add tile");
     for (const [width, height] of [[390, 760], [1440, 900]]) {
         await page.setViewportSize({ width, height });
         await open.click();
         await picker.waitFor();
+        assert.equal(await picker.locator("[data-catalog-tile]").evaluateAll((rows) => new Set(rows.map((row) => Math.round(row.getBoundingClientRect().left))).size), 1, "The picker lists one tile to a row");
         const fits = await picker.evaluate(async (dialog) => {
             // WebKit reports a place below the window until it draws the opened dialog for the first time.
             await new Promise((drawn) => { requestAnimationFrame(() => requestAnimationFrame(drawn)); });
@@ -295,6 +348,14 @@ export async function checkTilePicker(page) {
             return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight && dialog.scrollWidth <= dialog.clientWidth && Math.abs(box.left - (document.documentElement.clientWidth - box.right)) < 18;
         });
         assert.ok(fits, `The tile picker is centered in a ${width}px window and fits it`);
+        const corners = await picker.locator(".dashboard-catalog-empty").first().evaluate((note) => {
+            const workspace = document.querySelector(".workspace");
+            const before = workspace.dataset.theme;
+            const radii = ["uswds", "retro", "grid"].map((theme) => { workspace.dataset.theme = theme; return getComputedStyle(note).borderRadius; });
+            workspace.dataset.theme = before;
+            return radii;
+        });
+        assert.deepEqual(corners, ["0px", "0px", "0px"], "Notes on tiles without data have square corners in the USWDS, Retro and Grid themes");
         await picker.getByRole("button", { name: "Done" }).click();
         await picker.waitFor({ state: "detached" });
     }
@@ -310,7 +371,7 @@ export async function checkTilePicker(page) {
     const now = await tilePlaces(page);
     for (const [id, place] of Object.entries(others)) assert.deepEqual(now[id], place, `${id} stays where it was`);
     await page.getByRole("button", { name: "Reset dashboard" }).click();
-    await page.getByRole("button", { name: "Done editing" }).click();
+    await showControls(page, false);
 }
 /** Edit with the keyboard alone: pick up, move, resize, drop, refuse and cancel, keeping focus and saying each step. */
 export async function checkKeyboardEditing(page) {
@@ -331,7 +392,8 @@ export async function checkKeyboardEditing(page) {
     const focused = (name) => page.waitForFunction((expected) => document.activeElement?.getAttribute("aria-label") === expected, name);
     const saved = () => page.evaluate((key) => localStorage.getItem(key), layoutKey);
     const ordered = (order) => page.waitForFunction((expected) => [...document.querySelectorAll(".portfolio-dashboard [data-tile-id]")].map((tile) => tile.dataset.tileId).join() === expected, order.join());
-    await page.getByRole("button", { name: "Edit dashboard" }).focus();
+    await openSettings(page);
+    await page.getByRole("group", { name: "Tile controls", exact: true }).getByRole("button", { name: "Show", exact: true }).focus();
     await press("Enter");
     const handle = page.getByRole("button", { name: "Drag Activities to reorder" });
     await handle.focus();
@@ -366,12 +428,16 @@ export async function checkKeyboardEditing(page) {
     await page.emulateMedia({ reducedMotion: null });
     await press("Space", "ArrowLeft", "Tab");
     await ordered(dropped);
-    await focused("Size of Activities, columns by rows");
+    await focused("Size of Activities, 4 columns by 2 rows");
     assert.equal(await page.locator(".dashboard-drag-handle[aria-pressed=true]").count(), 0, "Leaving the handle puts the tile back");
     await page.getByRole("button", { name: "Drag Statuses to reorder" }).focus();
     await press("Enter", "Shift+ArrowRight");
+    await spoken("7 columns by 3 rows.");
+    await press("Shift+ArrowLeft", "Shift+ArrowUp");
+    await spoken("6 columns by 2 rows.");
+    await press("Shift+ArrowUp");
     await spoken("No further size that way.");
-    await press("Shift+ArrowDown");
+    await press("Shift+ArrowDown", "Shift+ArrowDown");
     await spoken("6 columns by 4 rows.");
     await press("Enter");
     await waitForSavedLayout(page, (layout) => layout.sizes.statuses?.columns === 6 && layout.sizes.statuses.rows === 4);
@@ -396,13 +462,15 @@ export async function checkKeyboardEditing(page) {
     await press("ArrowLeft");
     await spoken("Row 7, column 6. No room.");
     await press("ArrowRight", "Shift+ArrowLeft");
-    await spoken("4 columns by 4 rows.");
+    await spoken("5 columns by 3 rows.");
     await focused("Drag Identifiers to place");
     await press("Enter");
-    await waitForSavedLayout(page, (layout) => layout.cells.identifiers?.row === 7 && layout.cells.identifiers.column === 7 && layout.sizes.identifiers?.columns === 4);
+    await waitForSavedLayout(page, (layout) => layout.cells.identifiers?.row === 7 && layout.cells.identifiers.column === 7 && layout.sizes.identifiers?.columns === 5);
     assert.equal(await cell(), "7,7");
-    await page.getByRole("button", { name: "Done editing" }).focus();
+    await page.getByRole("group", { name: "Tile controls", exact: true }).getByRole("button", { name: "Hide", exact: true }).focus();
     await press("Enter");
+    await handle.waitFor({ state: "detached" });
+    assert.equal(await page.locator(".dashboard-empty-cell").count(), 0, "Hiding the tile controls ends arranging");
 }
 /** Drag a packed tile with a finger on its handle, while a swipe elsewhere on the tile still scrolls the page. */
 export async function checkTouchDragging(browser, address) {
@@ -412,7 +480,7 @@ export async function checkTouchDragging(browser, address) {
     await page.goto(`${address}/`);
     await page.getByRole("button", { name: "Try Sample Data" }).click();
     await page.locator("[data-tile-id]").first().waitFor();
-    await page.getByRole("button", { name: "Edit dashboard" }).click();
+    await showControls(page);
     await settledDashboard(page);
     const session = await context.newCDPSession(page);
     const touch = (type, x, y) => session.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
@@ -443,28 +511,25 @@ async function clippedTiles(page) {
         const scrolls = (node) => node !== tile && (["auto", "scroll"].includes(getComputedStyle(node).overflowY) || scrolls(node.parentElement));
         const outside = [...tile.querySelectorAll(".dashboard-tile-heading *,.dashboard-tile-content *")].filter((node) => {
             const box = node.getBoundingClientRect();
-            const hidden = box.width <= 1 || box.height <= 1 || node.closest(".trend-table");
+            // Firefox adds room for stroke corners that a slice does not have, so the ring around the slices is measured.
+            const hidden = box.width <= 1 || box.height <= 1 || node.closest(".trend-table") || node.matches(".donut-slice");
             return !hidden && !scrolls(node) && (box.left < bounds.left - 1 || box.right > bounds.right + 1 || box.bottom > bounds.bottom + 1);
         });
         return outside.slice(0, 1).map((node) => `${tile.dataset.tileId}: ${node.className?.baseVal ?? node.className} leaves its tile`);
     }));
 }
-/** Every tile of the catalog at its default, smallest and largest size, packed and freely placed, for both data sources. */
+/** Every tile of the catalog at its default size, the smallest, the largest and small squares, packed and freely placed, for both data sources. */
 export async function checkEveryTile(page) {
     const order = Object.keys(catalog);
-    const area = ({ columns, rows }) => columns * rows;
-    const sized = (pick) => Object.fromEntries(Object.entries(catalog).map(([id, sizes]) => [id, pick(sizes)]));
-    const byDefault = sized(([first]) => first);
-    const smallest = sized((sizes) => sizes.toSorted((one, other) => area(one) - area(other))[0]);
-    const largest = sized((sizes) => sizes.toSorted((one, other) => area(other) - area(one))[0]);
+    const every = (columns, rows) => Object.fromEntries(order.map((id) => [id, { columns, rows }]));
     // One tile to a row, left and right in turn, with an empty row after each.
     let row = 1;
     const cells = Object.fromEntries(order.map((id, index) => {
-        const cell = { row, column: index % 2 ? 13 - byDefault[id].columns : 1 };
-        row += byDefault[id].rows + 1;
+        const cell = { row, column: index % 2 ? 13 - catalog[id].columns : 1 };
+        row += catalog[id].rows + 1;
         return [id, cell];
     }));
-    const layouts = { "default sizes": { sizes: byDefault }, "smallest sizes": { sizes: smallest }, "largest sizes": { sizes: largest }, "free places": { sizes: byDefault, cells } };
+    const layouts = { "default sizes": { sizes: catalog }, "2 by 2": { sizes: every(2, 2) }, "3 by 3": { sizes: every(3, 3) }, "2 by 5": { sizes: every(2, 5) }, "12 by 8": { sizes: every(12, 8) }, "free places": { sizes: catalog, cells } };
     await page.setViewportSize({ width: 1440, height: 1000 });
     // Bookmark every other activity, so that the two sources differ.
     await page.evaluate(() => {
@@ -476,7 +541,10 @@ export async function checkEveryTile(page) {
     });
     let measured = 0;
     for (const source of ["Bookmarks", "Portfolio"]) {
-        await page.getByRole("group", { name: "Dashboard data" }).getByRole("button", { name: source }).click();
+        await openSettings(page);
+        await page.getByRole("group", { name: "Dashboard source" }).getByRole("button", { name: source }).click();
+        // A tile that a new layout puts under the pointer would open its popup.
+        await page.mouse.move(2, 2);
         await page.waitForFunction((bookmarked) => document.querySelector(".dashboard-counted").textContent.includes("bookmarked") === bookmarked, source === "Bookmarks");
         for (const width of [390, 820, 1440, 2000]) {
             await page.setViewportSize({ width, height: 1000 });
@@ -495,9 +563,10 @@ export async function checkEveryTile(page) {
     await page.setViewportSize({ width: 1440, height: 1000 });
     return measured;
 }
-/** Every tile stays readable in each theme, in forced colors where the engine has them, and with text at 200%. */
+/** Every tile stays readable in each theme, in forced colors where the engine has them, and with text at 200%. With 12 columns a tile keeps the size people chose, so enlarged text may be cut short there, but its number stays whole. */
 export async function checkDashboardAppearance(page) {
-    await showDashboardLayout(page, { order: Object.keys(catalog), sizes: Object.fromEntries(Object.entries(catalog).map(([id, [size]]) => [id, size])) });
+    await page.mouse.move(2, 2);
+    await showDashboardLayout(page, { order: Object.keys(catalog), sizes: catalog });
     await settledDashboard(page);
     const theme = (name) => page.evaluate((next) => {
         const roots = [document.documentElement, document.querySelector(".workspace")];
@@ -541,14 +610,14 @@ export async function checkDashboardAppearance(page) {
     if (forced) {
         const plain = await page.locator(".dashboard-tile").evaluateAll((tiles) => tiles.flatMap((tile) => {
             const back = getComputedStyle(tile).backgroundColor;
-            const marks = [...tile.querySelectorAll(".count-bar,.trend-line,.donut-chart")].filter((mark) => mark.getBoundingClientRect().width > 0);
-            const drawn = (mark) => { const style = getComputedStyle(mark); return mark.matches(".trend-line") ? style.stroke !== back && style.stroke !== "none" : style.backgroundImage !== "none" || style.backgroundColor !== back || Number.parseFloat(style.borderTopWidth) > 0; };
+            const marks = [...tile.querySelectorAll(".count-bar,.trend-line,.donut-slice")].filter((mark) => mark.getBoundingClientRect().width > 0);
+            const drawn = (mark) => { const style = getComputedStyle(mark); return mark.matches(".trend-line,.donut-slice") ? style.stroke !== back && style.stroke !== "none" : style.backgroundImage !== "none" || style.backgroundColor !== back || Number.parseFloat(style.borderTopWidth) > 0; };
             return [...getComputedStyle(tile).borderTopStyle === "none" ? [`${tile.dataset.tileId} has no border`] : [], ...marks.filter((mark) => !drawn(mark)).slice(0, 1).map((mark) => `${tile.dataset.tileId}: ${mark.className.baseVal ?? mark.className} disappears`)];
         }));
         assert.deepEqual(plain, [], "Tiles and charts keep visible edges in forced colors");
     }
     await page.emulateMedia({ forcedColors: null });
-    for (const width of [390, 1440]) {
+    for (const [width, grows] of [[390, true], [820, true], [1440, false]]) {
         await page.setViewportSize({ width, height: 1000 });
         await settledDashboard(page);
         const enlarged = await page.locator(".portfolio-dashboard").evaluate((dashboard) => {
@@ -561,15 +630,139 @@ export async function checkDashboardAppearance(page) {
         const { problems } = await dashboardGeometry(page);
         // Words may break at this size on a phone, where a title is wider than its tile.
         const placed = problems.filter((problem) => !problem.includes("breaks a word"));
-        assert.deepEqual([...placed, ...await clippedTiles(page)], [], `Tiles make room for text at 200% in a ${width}px window`);
+        const cut = (await clippedTiles(page)).filter((problem) => grows || problem.includes("metric-value"));
+        assert.deepEqual([...placed, ...cut], [], `Tiles make room for ${grows ? "text" : "their number"} at 200% in a ${width}px window`);
         await page.locator(".portfolio-dashboard").evaluate((dashboard) => { for (const node of dashboard.querySelectorAll(".dashboard-tile *")) node.style?.removeProperty("font-size"); });
     }
     await page.setViewportSize({ width: 1440, height: 1000 });
     return forced;
 }
-/** The dashboard alone in a new tab: same layout, its own source after a reload, and changes that show in both tabs. */
+/** The size grid follows the pointer and the keyboard, refuses sizes without room, and closes without a change. */
+export async function checkTileSizes(page) {
+    await page.setViewportSize({ width: 1440, height: 1200 });
+    await showDashboardLayout(page, { order: originalTiles });
+    await showControls(page);
+    const button = sizeButton(page, "Statuses");
+    const grid = page.getByRole("grid", { name: "Size of Statuses, columns by rows" });
+    const cell = (columns, rows) => grid.getByRole("gridcell", { name: `${columns} columns by ${rows} rows`, exact: true });
+    const caption = (...texts) => page.waitForFunction((expected) => [...document.querySelectorAll(".dashboard-size-name > *")].map((node) => node.textContent).join() === expected, texts.join());
+    const chosen = () => grid.locator('.dashboard-size-cell[data-chosen="true"]').count();
+    const before = await page.evaluate((key) => localStorage.getItem(key), layoutKey);
+    assert.deepEqual(await button.evaluate((node) => [node.textContent.trim(), node.querySelectorAll("svg").length, node.title]), ["", 1, "Size of Statuses: 6 × 3"], "The size button is an icon with its size in the tooltip");
+    await button.scrollIntoViewIfNeeded();
+    await button.click();
+    await caption("6 × 3", "Current size");
+    assert.equal(await grid.locator(".dashboard-size-cell").count(), 96, "The grid has twelve columns and eight rows");
+    assert.equal(await grid.getByRole("gridcell").count(), 77, "Sizes from two columns by two rows are offered");
+    await cell(3, 3).hover();
+    await caption("3 × 3", "");
+    assert.equal(await chosen(), 9, "Every cell up to the pointer is marked");
+    await page.keyboard.press("Escape");
+    await grid.waitFor({ state: "detached" });
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), layoutKey), before, "Escape changes nothing");
+    assert.equal(await button.evaluate((node) => node === document.activeElement), true, "Focus returns to the size button");
+    await button.click();
+    await cell(3, 3).click();
+    await waitForSavedLayout(page, (layout) => layout.sizes.statuses?.columns === 3 && layout.sizes.statuses.rows === 3);
+    await settledDashboard(page);
+    const donut = await page.locator('[data-tile-id="statuses"]').evaluate((tile) => {
+        const [frame, ring] = [tile, tile.querySelector(".donut-chart")].map((node) => node.getBoundingClientRect());
+        const controls = [...tile.querySelectorAll(".dashboard-tile-controls button")].map((node) => node.getBoundingClientRect());
+        return { size: ring.width, inside: ring.left >= frame.left && ring.right <= frame.right && ring.bottom <= frame.bottom, rows: new Set(controls.map(({ top, height }) => Math.round(top + height / 2))).size };
+    });
+    assert.ok(donut.size >= 90 && donut.inside, `A donut keeps its ring in three columns and rows: ${JSON.stringify(donut)}`);
+    assert.equal(donut.rows, 1, "The controls of a three-column tile share one row");
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.activeElement?.matches(".dashboard-size-grid"));
+    for (const key of ["ArrowLeft", "ArrowLeft", "ArrowUp", "ArrowUp"]) await page.keyboard.press(key);
+    await caption("2 × 2", "");
+    assert.equal(await grid.evaluate((node) => document.getElementById(node.getAttribute("aria-activedescendant")).getAttribute("aria-label")), "2 columns by 2 rows");
+    await page.keyboard.press("Enter");
+    await waitForSavedLayout(page, (layout) => layout.sizes.statuses.columns === 2 && layout.sizes.statuses.rows === 2);
+    // A mouse that lies still where the grid opens leaves the choice to the keyboard, and takes it over once it moves.
+    await button.focus();
+    await page.keyboard.press("Enter");
+    const spot = await cell(8, 6).boundingBox();
+    await page.keyboard.press("Escape");
+    await grid.waitFor({ state: "detached" });
+    await page.mouse.move(spot.x + 4, spot.y + 4);
+    await page.keyboard.press("Enter");
+    await grid.waitFor();
+    await page.waitForTimeout(200);
+    await caption("2 × 2", "Current size");
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(200);
+    await caption("3 × 2", "");
+    await cell(4, 4).hover();
+    await caption("4 × 4", "");
+    await page.keyboard.press("Escape");
+    // Six of the smallest tiles fill one row, and the grid of the last one keeps its size without leaving the dashboard.
+    await showDashboardLayout(page, { order: originalTiles, sizes: Object.fromEntries(originalTiles.map((id) => [id, { columns: 2, rows: 2 }])) });
+    await settledDashboard(page);
+    await sizeButton(page, "Identifiers").click();
+    const picker = await page.locator(".dashboard-size-picker").evaluate((node) => {
+        const [own, dashboard] = [node, node.closest(".portfolio-dashboard")].map((element) => element.getBoundingClientRect());
+        return { cell: node.querySelector(".dashboard-size-cell").getBoundingClientRect().width, inside: own.left >= dashboard.left && own.right <= dashboard.right };
+    });
+    assert.ok(picker.cell >= 20 && picker.inside, `The size grid is easy to point at from a small tile: ${JSON.stringify(picker)}`);
+    await page.keyboard.press("Escape");
+    await showDashboardLayout(page, { order: originalTiles });
+    await page.getByRole("button", { name: "Place freely" }).click();
+    await button.click();
+    await cell(6, 4).hover();
+    await caption("6 × 4", "No room");
+    assert.equal(await cell(6, 4).getAttribute("aria-disabled"), "true");
+    // Playwright does not click a disabled cell unless it is told to.
+    await cell(6, 4).click({ force: true });
+    assert.equal(await grid.count(), 1, "A size without room cannot be chosen");
+    await page.locator(".dashboard-settings > summary").focus();
+    await grid.waitFor({ state: "detached" });
+    await showControls(page, false);
+}
+/** Pointing at a part of a tile, or reaching it with the keyboard, highlights it and explains it in a popup that stays on screen. */
+export async function checkTilePopups(page) {
+    await page.setViewportSize({ width: 1440, height: 1200 });
+    await showDashboardLayout(page, { order: ["statuses", "top-topics", "activities", "coverage", "logbook-entries", "organizations", "contributors", "identifiers"], hidden: ["organizations", "contributors", "identifiers"] });
+    await settledDashboard(page);
+    const popup = page.locator(".tile-popup");
+    const tile = (id) => page.locator(`[data-tile-id="${id}"]`);
+    const says = (text) => page.waitForFunction((expected) => [...document.querySelectorAll(".tile-popup")].map((node) => node.innerText.split(/\s+/).join(" ")).join("|").includes(expected), text);
+    const onScreen = async () => assert.ok(await popup.evaluate((node) => { const box = node.getBoundingClientRect(); return box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight; }), "The popup stays in the window");
+    const [first, second] = await tile("statuses").locator(".donut-legend-row").evaluateAll((rows) => rows.map((row) => ({ label: row.querySelector(".donut-legend-label").textContent, count: row.querySelector("strong").textContent })));
+    await tile("statuses").evaluate((node) => node.scrollIntoView({ block: "center" }));
+    // The first slice starts at the top of the ring, so this point is on it.
+    const ring = await tile("statuses").locator(".donut-ring").boundingBox();
+    await page.mouse.move(ring.x + ring.width * 0.6, ring.y + ring.height * 0.11);
+    await says(`${first.label} ${first.count} activities`);
+    await onScreen();
+    const marked = await tile("statuses").evaluate((node) => ["donut-slice", "donut-legend-row"].map((name) => [...node.querySelectorAll(`.${name}`)].map((mark) => mark.dataset.marked === "true").indexOf(true)));
+    assert.deepEqual(marked, [0, 0], "A slice and its legend row are highlighted together");
+    await tile("statuses").locator(".donut-legend-row").nth(1).hover();
+    await says(second.label);
+    await page.mouse.move(2, 2);
+    await popup.waitFor({ state: "detached" });
+    await tile("statuses").locator(".donut-slice").nth(0).focus();
+    await says(first.label);
+    await page.keyboard.press("Escape");
+    await popup.waitFor({ state: "detached" });
+    for (const [id, mark, text] of [["top-topics", ".count-bars > li", "of 11 activities"], ["activities", ".metric-value", "Number of activities"], ["coverage", "li", "DOI 11"]]) {
+        await tile(id).locator(mark).first().hover();
+        await says(text);
+        await onScreen();
+        assert.equal(await popup.count(), 1, "One popup shows at a time");
+    }
+    await tile("logbook-entries").locator(".trend-plot").hover();
+    await popup.waitFor();
+    await onScreen();
+    assert.equal(await tile("logbook-entries").locator('.trend-point[data-marked="true"]').count(), 1, "The nearest point of a trend is marked");
+    await page.mouse.move(2, 2);
+    await popup.waitFor({ state: "detached" });
+}
+/** The dashboard alone in a new tab: the same layout without any way to change it, its own source after a reload, and changes from the workspace tab. */
 export async function checkDashboardTab(page) {
     await showDashboardLayout(page, { order: originalTiles });
+    await openSettings(page);
     const opening = page.waitForEvent("popup");
     await page.locator(".dashboard-open").click();
     const tab = await opening;
@@ -577,17 +770,39 @@ export async function checkDashboardTab(page) {
     await tab.waitForFunction((count) => document.querySelectorAll("[data-tile-id]").length === count && Boolean(window.acornDashboardLayout), originalTiles.length);
     assert.equal(new URL(tab.url()).search, "?source=portfolio");
     assert.equal(await tab.locator(".catalog-activity-section,.dashboard-open").count(), 0, "The new tab shows the dashboard alone");
-    await tab.getByRole("group", { name: "Dashboard data" }).getByRole("button", { name: "Bookmarks" }).click();
+    const frames = await tab.locator(".portfolio-dashboard-section").evaluate((section) => {
+        const workspace = document.querySelector(".workspace");
+        const before = workspace.dataset.theme;
+        const drawn = ["dark", "light", "retro", "uswds", "grid"].map((theme) => {
+            workspace.dataset.theme = theme;
+            const { borderBottomWidth, boxShadow } = getComputedStyle(section);
+            return [theme, borderBottomWidth, boxShadow, getComputedStyle(section, "::after").content].join(" ");
+        });
+        workspace.dataset.theme = before;
+        return drawn;
+    });
+    assert.deepEqual(frames, ["dark", "light", "retro", "uswds", "grid"].map((theme) => `${theme} 0px none none`), "No theme draws a frame around the dashboard in its own tab");
+    assert.deepEqual(await tab.locator(".portfolio-dashboard-section").getByRole("button").allTextContents(), ["Portfolio", "Bookmarks"], "The new tab only chooses what to count");
+    assert.equal(await tab.locator(".dashboard-settings").count(), 0, "The new tab has no Settings section");
+    assert.equal(await tab.getByRole("group", { name: "Dashboard source" }).isVisible(), true, "The source shows without opening anything");
+    assert.equal(await tab.locator(".dashboard-tile-controls,.dashboard-resize-handle,.dashboard-buttons,.dashboard-toolbar,#dashboard-catalog").count(), 0, "The new tab cannot change the dashboard");
+    await tab.locator('[data-tile-id="statuses"] .donut-slice').first().focus();
+    await tab.locator(".tile-popup").waitFor();
+    await tab.getByRole("group", { name: "Dashboard source" }).getByRole("button", { name: "Bookmarks" }).click();
     await tab.waitForURL((address) => address.search === "?source=bookmarks");
     await tab.reload();
     await tab.waitForFunction(() => document.querySelector(".dashboard-counted")?.textContent.includes("bookmarked"));
     assert.equal(await page.locator(".dashboard-counted").textContent().then((text) => text.includes("bookmarked")), false, "Each tab keeps its own source");
-    await tab.getByRole("group", { name: "Dashboard data" }).getByRole("button", { name: "Portfolio" }).click();
-    await tab.getByRole("button", { name: "Edit dashboard" }).click();
-    await addTiles(tab, "Recent updates");
-    await page.locator('[data-tile-id="recent-updates"]').waitFor();
+    await tab.getByRole("group", { name: "Dashboard source" }).getByRole("button", { name: "Portfolio" }).click();
+    await tab.locator("[data-tile-id]").first().waitFor();
+    await addTiles(page, "Recent updates");
+    await tab.locator('[data-tile-id="recent-updates"]').waitFor();
     await showDashboardLayout(page, { order: originalTiles });
     await tab.locator('[data-tile-id="recent-updates"]').waitFor({ state: "detached" });
+    await showDashboardLayout(page, { order: originalTiles, hidden: originalTiles });
+    await tab.locator(".dashboard-no-tiles").waitFor();
+    assert.equal(await tab.locator(".dashboard-no-tiles").getByRole("button").count(), 0, "An empty dashboard offers no tiles to add in the new tab");
+    await showDashboardLayout(page, { order: originalTiles });
     await tab.close();
 }
 /** Adding an element restyles that element, not the activity rows beside it. Chromium only, because it reads a browser trace. */

@@ -302,7 +302,7 @@ function createTour(loadDriver, environment) {
                         ['#workspace-navigation a[aria-label="Graph"]', "See how research connects", "Explore how activities, people, organizations, and projects link together. Select any point to see its details."],
                         ['#workspace-navigation a[aria-label="Software"]', "Analyze software", "Review research software and compare the algorithmic complexity of code."],
                         ['#workspace-navigation a[aria-label="Settings"]', "Manage your workspace", "Choose a theme, check saved workspace status, or clear data when you are finished."],
-                        ['#workspace-navigation a[aria-label="About"]', "Your data stays private", "Learn how ACORN works. Tools run on this device, remote sources load only when you ask, and nothing is tracked."],
+                        ['#workspace-navigation a[aria-label="About"]', "Your data stays private", 'Learn how <abbr title="Accessible Content Optimization for Research Needs">ACORN</abbr> works. Tools run on this device, remote sources load only when you ask, and nothing is tracked.'],
                     ]),
                     ...(["grid", "retro", "uswds"].includes(environment.theme()) ? [] : [["#theme-toggle", "Switch appearance", "Switch between light and dark themes. Choose other themes in Settings."]]),
                 ].filter(([element]) => environment.find(element)).map(([element, title, description]) => ({ element, popover: { title, description } }));
@@ -600,11 +600,15 @@ function createWorkspaceInput() {
             const entries = items.map((item) => item.webkitGetAsEntry?.()).filter(Boolean);
             const files = Array.from(event.dataTransfer?.files || []);
             const remembered = (roots) => roots.filter((root) => root.isDirectory || root.kind === "directory").map((root) => ({ root: root.name, mode: "folder", handle: root.kind ? root : null }));
+            const plain = () => entries.length
+                ? readWorkspaceEntries(entries).then((result) => ({ records: remembered(entries), result }))
+                : readWorkspaceFiles(files.slice(0, workspaceLimits.entries).map((file) => ({ path: file.name, file })), Math.max(0, files.length - workspaceLimits.entries)).then((result) => ({ records: [], result }));
+            // A file that is not on disk, such as one dragged from another app, has no handle but can still be read.
             const work = handles.length
-                ? Promise.all(handles).then(async (roots) => ({ records: remembered(roots), result: await readWorkspaceHandles(roots, "folder") }))
-                : entries.length
-                    ? readWorkspaceEntries(entries).then((result) => ({ records: remembered(entries), result }))
-                    : readWorkspaceFiles(files.slice(0, workspaceLimits.entries).map((file) => ({ path: file.name, file })), Math.max(0, files.length - workspaceLimits.entries)).then((result) => ({ records: [], result }));
+                ? Promise.all(handles.map((handle) => handle.catch(() => null))).then(async (roots) => roots.every(Boolean)
+                    ? { records: remembered(roots), result: await readWorkspaceHandles(roots, "folder") }
+                    : plain())
+                : plain();
             void deliver(work);
         },
         // Stop remembering a folder removed from the workspace; nothing on the device changes.

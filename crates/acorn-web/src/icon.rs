@@ -4,6 +4,7 @@ use strum::EnumString;
 #[strum(serialize_all = "kebab-case")]
 pub(crate) enum IconName {
     Alert,
+    Bars,
     Book,
     Bookmark,
     Bot,
@@ -20,6 +21,7 @@ pub(crate) enum IconName {
     Database,
     Diff,
     Docs,
+    Donut,
     Dots,
     Download,
     DroneFront,
@@ -53,11 +55,13 @@ pub(crate) enum IconName {
     Maximize,
     Menu,
     Minimize,
+    Move,
     Panel,
     PanelOpen,
     Pause,
     Planning,
     Play,
+    Plus,
     Pointer,
     Portfolio,
     Reset,
@@ -67,10 +71,12 @@ pub(crate) enum IconName {
     Settings,
     Shield,
     Shuffle,
+    Size,
     SortAsc,
     SortDesc,
     SortId,
     SortTitle,
+    Table,
     Upload,
     Users,
     Wrap,
@@ -83,6 +89,7 @@ impl IconName {
     pub(crate) fn legacy_artwork(self) -> &'static str {
         match self {
             | Self::Alert => r#"<path d="m10.3 4-8 14a2 2 0 0 0 1.7 3h16a2 2 0 0 0 1.7-3l-8-14a2 2 0 0 0-3.4 0ZM12 9v4m0 4h.01"/>"#,
+            | Self::Bars => r#"<path class="s" d="M4 3v18M4 6h15v3H4M4 11h10v3H4M4 16h6v3H4"/>"#,
             | Self::Book => {
                 r#"<path class="s" d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5Z" />
       <path class="s" d="M4 6.5v13M9 10l2 2 4-4" />"#
@@ -113,6 +120,9 @@ impl IconName {
             }
             | Self::Diff => r#"<path class="s" d="M18 3v18M6 8V3M3 6l3-3 3 3M3 18l3 3 3-3M6 21v-5M15 7h6M15 17h6" />"#,
             | Self::Docs => r#"<path class="s" d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2ZM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7Z" />"#,
+            | Self::Donut => {
+                r#"<circle class="s" cx="12" cy="12" r="9"/><circle class="s" cx="12" cy="12" r="4"/><path class="s" d="M12 3v5M20.500 15l-4.700-1.700"/>"#
+            }
             | Self::Dots => r#"<circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="19" r="1.4"/>"#,
             | Self::Download => {
                 r#"<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />"#
@@ -172,6 +182,7 @@ impl IconName {
             | Self::Maximize => r#"<path class="s" d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5" />"#,
             | Self::Menu => r#"<path class="s" d="M4 6h16M4 12h16M4 18h16" />"#,
             | Self::Minimize => r#"<path class="s" d="M3 8h5V3m13 5h-5V3M3 16h5v5m13-5h-5v5" />"#,
+            | Self::Move => r#"<path class="s" d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>"#,
             | Self::Panel => {
                 r#"<rect class="s" x="3" y="4" width="18" height="16" rx="2" />
       <path class="s" d="M9 4v16M14 8l-3 4 3 4" />"#
@@ -184,6 +195,7 @@ impl IconName {
                 r#"<path class="s" d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path class="s" d="m7 12 1.5 1.5L11 11m2 1h4m-10 4.5h10"/>"#
             }
             | Self::Play => r#"<path class="s" d="m8 4 12 8-12 8Z" />"#,
+            | Self::Plus => r#"<path class="s" d="M12 5v14M5 12h14"/>"#,
             | Self::Pointer => r#"<circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/>"#,
             | Self::Portfolio => {
                 r#"<rect class="s" x="3" y="3" width="7" height="7" rx="1" />
@@ -211,10 +223,16 @@ impl IconName {
       <path class="s" d="m9 12 2 2 4-4" />"#
             }
             | Self::Shuffle => r#"<path class="s" d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />"#,
+            | Self::Size => {
+                r#"<path fill="currentColor" stroke="none" d="M3 3h12v12H3z"/><path class="s" d="M3 3h18v18H3zM9 15v6M15 3v18M3 15h18M15 9h6"/>"#
+            }
             | Self::SortAsc => r#"<path class="s" d="M7 20V4m-4 4 4-4 4 4M15 7h6m-6 5h5m-5 5h4"/>"#,
             | Self::SortDesc => r#"<path class="s" d="M7 4v16m-4-4 4 4 4-4M15 7h6m-6 5h5m-5 5h4"/>"#,
             | Self::SortId => r#"<path d="M5 9h14M5 15h14M10 3 8 21M16 3l-2 18"/>"#,
             | Self::SortTitle => r#"<path class="s" d="m3 20 5-16 5 16M5 14h6M16 6h5m-5 6h5m-5 6h5"/>"#,
+            | Self::Table => {
+                r#"<rect class="s" x="3" y="4" width="18" height="16" rx="2"/><path class="s" d="M3 9.500h18M3 14.700h18M10 9.500V20"/>"#
+            }
             | Self::Upload => r#"<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>"#,
             | Self::Users => {
                 r#"<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/><circle cx="9" cy="7" r="4"/>"#
@@ -272,6 +290,7 @@ impl IconName {
             | Self::Pause => Some("pause"),
             | Self::Planning => Some("topic"),
             | Self::Play => Some("play_arrow"),
+            | Self::Plus => Some("add"),
             | Self::Pointer => Some("my_location"),
             | Self::Portfolio => Some("grid_view"),
             | Self::Reset => Some("autorenew"),
@@ -289,14 +308,19 @@ impl IconName {
             | Self::X => Some("close"),
             | Self::ZoomIn => Some("zoom_in"),
             | Self::ZoomOut => Some("zoom_out"),
+            | Self::Bars
             | Self::Bot
             | Self::Columns
+            | Self::Donut
             | Self::DroneFront
             | Self::DroneTop
             | Self::Formula
             | Self::Markdown
+            | Self::Move
             | Self::Rows
             | Self::Save
+            | Self::Size
+            | Self::Table
             | Self::Unknown => None,
         }
     }

@@ -1,4 +1,5 @@
 //! Shared tab list: one visual design and WAI-ARIA tab semantics for every tabbed view.
+use crate::abbreviation::Abbreviated;
 use crate::script;
 use crate::ui::Icon;
 use dioxus::prelude::*;
@@ -40,6 +41,33 @@ impl TabPanels {
         }
     }
 }
+/// Name of the selected tab, or of the first tab when `selected` names none.
+pub(crate) fn active_name(items: &[TabItem], selected: &str) -> String {
+    let known = items.iter().any(|item| item.name == selected);
+    let fallback = items.first().map(|item| item.name.clone()).unwrap_or_default();
+    if known {
+        selected.to_owned()
+    } else {
+        fallback
+    }
+}
+/// Name of the tab a navigation key moves to, if the key navigates.
+pub(crate) fn neighbor(items: &[TabItem], selected: &str, key: &Key) -> Option<String> {
+    let last = items.len().saturating_sub(1);
+    let current = items.iter().position(|item| item.name == selected).unwrap_or(0);
+    let target = match key {
+        | Key::ArrowRight => Some(if current < last { current.saturating_add(1) } else { 0 }),
+        | Key::ArrowLeft => Some(if current > 0 { current.saturating_sub(1) } else { last }),
+        | Key::Home => Some(0),
+        | Key::End => Some(last),
+        | _ => None,
+    };
+    target.and_then(|index| items.get(index)).map(|item| item.name.clone())
+}
+/// Stable element ID of a tab.
+pub(crate) fn tab_id(prefix: &str, name: &str) -> String {
+    format!("{prefix}-tab-{name}")
+}
 /// Tab list with roving focus: arrow keys, Home and End move focus and select the tab.
 ///
 /// When `selected` names no tab, the first tab is shown as selected.
@@ -75,38 +103,11 @@ pub(crate) fn Tabs(
                         button { key: "{item.name}", id: tab_id(&prefix, &item.name), r#type: "button", role: "tab", "aria-selected": active, "aria-controls": panels.id(&item.name), tabindex: if active { "0" } else { "-1" },
                             onclick: move |_| onselect.call(name.clone()),
                             if let Some(icon) = item.icon { Icon { name: icon } }
-                            "{item.label}"
+                            Abbreviated { text: item.label.clone() }
                         }
                     }
                 }
             }
         }
     }
-}
-/// Name of the selected tab, or of the first tab when `selected` names none.
-pub(crate) fn active_name(items: &[TabItem], selected: &str) -> String {
-    let known = items.iter().any(|item| item.name == selected);
-    let fallback = items.first().map(|item| item.name.clone()).unwrap_or_default();
-    if known {
-        selected.to_owned()
-    } else {
-        fallback
-    }
-}
-/// Name of the tab a navigation key moves to, if the key navigates.
-pub(crate) fn neighbor(items: &[TabItem], selected: &str, key: &Key) -> Option<String> {
-    let last = items.len().saturating_sub(1);
-    let current = items.iter().position(|item| item.name == selected).unwrap_or(0);
-    let target = match key {
-        | Key::ArrowRight => Some(if current < last { current.saturating_add(1) } else { 0 }),
-        | Key::ArrowLeft => Some(if current > 0 { current.saturating_sub(1) } else { last }),
-        | Key::Home => Some(0),
-        | Key::End => Some(last),
-        | _ => None,
-    };
-    target.and_then(|index| items.get(index)).map(|item| item.name.clone())
-}
-/// Stable element ID of a tab.
-pub(crate) fn tab_id(prefix: &str, name: &str) -> String {
-    format!("{prefix}-tab-{name}")
 }

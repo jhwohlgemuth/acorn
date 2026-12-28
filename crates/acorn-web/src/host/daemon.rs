@@ -1,5 +1,6 @@
 //! Manual local daemon observation and reviewed job controls.
 use crate::{
+    abbreviation::Abbreviated,
     script,
     syntax::CodeBlock,
     ui::{ChoiceField, Icon, NumberStepper, ToggleField},
@@ -104,7 +105,7 @@ fn ServiceControls() -> Element {
         h3 { class: "section-heading", Icon { name: "database" } "Service" }
         p { "Uses the version-matched daemon bundled with this app. Reading status does not start a service." }
         if platform.and_then(|value| value.get("platform")).and_then(Value::as_str) == Some("macos") {
-            p { "macOS uses a system LaunchDaemon running as your unprivileged account. Service changes request administrator authorization through macOS; ACORN never receives the administrator password. Existing owner-only configuration and daemon token files are required for installation." }
+            p { Abbreviated { text: "macOS uses a system LaunchDaemon running as your unprivileged account. Service changes request administrator authorization through macOS; ACORN never receives the administrator password. Existing owner-only configuration and daemon token files are required for installation." } }
         } else if changes_supported {
             p { "Linux uses your user service manager." }
         }

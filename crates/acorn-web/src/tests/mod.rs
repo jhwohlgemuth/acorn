@@ -1492,6 +1492,12 @@ mod session_tests {
         };
         assert_eq!(workspace.activities().len(), 1);
         assert!(workspace.unvalidated_activities().is_empty());
+        let validated = |workspace: &Workspace| ["a.json", "b.json", "c.json"].map(|path| workspace.is_validated(path));
+        assert_eq!(
+            validated(&workspace),
+            [true, true, false],
+            "an invalid file has been validated, an unchecked one has not"
+        );
         let edited = Workspace {
             files: vec![file("a.json", r#"{"title":"After"}"#), file("b.json", "{}"), file("c.json", "{}")],
             ..workspace.clone()
@@ -1499,6 +1505,7 @@ mod session_tests {
         .with_stale_validation("a.json")
         .with_stale_validation("b.json");
         assert!(edited.activities().is_empty());
+        assert_eq!(validated(&edited), [false; 3], "an edit needs validating again");
         let unvalidated = edited.unvalidated_activities();
         assert_eq!(unvalidated.len(), 1);
         assert_eq!(
@@ -1516,6 +1523,7 @@ mod session_tests {
         let revalidated = edited.with_validation("a.json", r#"{"title":"After"}"#, json!({"valid": true}));
         assert_eq!(revalidated.activities().len(), 1);
         assert!(revalidated.unvalidated_activities().is_empty());
+        assert_eq!(validated(&revalidated), [true, false, false]);
     }
     #[test]
     fn test_storage_update_sends_only_what_changed_and_skips_no_op_saves() {
@@ -2136,6 +2144,7 @@ fn test_icon_name_parses_existing_names() {
         ("chevron-down", IconName::ChevronDown, "expand_more"),
         ("chevron-up", IconName::ChevronUp, "expand_less"),
         ("docs", IconName::Docs, "menu_book"),
+        ("plus", IconName::Plus, "add"),
     ] {
         assert_eq!(name.parse::<IconName>(), Ok(icon));
         assert!(!icon.legacy_artwork().is_empty());
@@ -2146,6 +2155,15 @@ fn test_icon_name_parses_existing_names() {
     assert_eq!("planning".parse::<IconName>(), Ok(IconName::Planning));
     assert_eq!("sort-title".parse::<IconName>(), Ok(IconName::SortTitle));
     assert_eq!("x".parse::<IconName>(), Ok(IconName::X));
+    for (name, icon) in [
+        ("bars", IconName::Bars),
+        ("donut", IconName::Donut),
+        ("size", IconName::Size),
+        ("table", IconName::Table),
+    ] {
+        assert_eq!(name.parse::<IconName>(), Ok(icon));
+        assert!(!icon.legacy_artwork().is_empty());
+    }
     assert!("missing".parse::<IconName>().is_err());
     assert!(!IconName::FileCheck.legacy_artwork().is_empty());
     assert_eq!(IconName::FileCheck.uswds_symbol(), Some("verified"));

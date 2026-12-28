@@ -1,4 +1,4 @@
-use super::context::missing_validation;
+use super::context::unvalidated_selection;
 use super::display::{apply_edits, EditView, Grounding, ProposalView, ReplyView};
 use super::{
     chat_body, fingerprint, format_of, service_origin, shared_diagnostic, ChatOutcome, Service, SharedSource, DIAGNOSTIC_LIMIT, SOURCE_LIMIT,
@@ -302,13 +302,19 @@ fn test_context_keeps_a_current_validation() {
         selected: Some("a.json".into()),
         ..workspace.with_validation("a.json", "{}", json!({"valid":true,"diagnostics":[]}))
     };
-    assert_eq!(missing_validation(&validated), None);
+    assert_eq!(unvalidated_selection(&validated), None);
+    let edited = validated.with_stale_validation("a.json");
+    assert_eq!(
+        unvalidated_selection(&edited),
+        Some(file("a.json", "{}")),
+        "an edited file has no current validation"
+    );
     let markdown = Workspace {
         selected: Some("notes.md".into()),
         ..workspace.clone()
     };
-    assert_eq!(missing_validation(&markdown), None);
-    assert_eq!(missing_validation(&Workspace::default()), None);
+    assert_eq!(unvalidated_selection(&markdown), None);
+    assert_eq!(unvalidated_selection(&Workspace::default()), None);
 }
 #[test]
 fn test_display_proposal_edits_must_apply_once_and_change_text() {

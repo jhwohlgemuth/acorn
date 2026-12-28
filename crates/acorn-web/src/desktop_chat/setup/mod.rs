@@ -1,6 +1,7 @@
 //! Guided setup for the browser assistant service, shown in the Settings page's Oakley section.
 use super::available;
 use crate::{
+    abbreviation::Abbreviated,
     script,
     ui::{ChoiceField, Icon},
 };
@@ -276,7 +277,7 @@ pub(crate) fn ServiceSetup(working: bool) -> Element {
         details { class: "oakley-service-examples",
             summary { "Set up an assistant service" }
             div { class: "oakley-service-examples-body",
-                p { "Run the ACORN assistant service on this computer. It passes your messages to a model in Ollama, LM Studio or any provider with an OpenAI-compatible API, or to Claude, Codex or OpenCode installed beside it. Claude and Codex each need an extra npm package." }
+                p { Abbreviated { text: "Run the ACORN assistant service on this computer. It passes your messages to a model in Ollama, LM Studio or any provider with an OpenAI-compatible API, or to Claude, Codex or OpenCode installed beside it. Claude and Codex each need an extra npm package." } }
                 div { class: "oakley-setup-choices",
                     ChoiceField { label: "Answer with", value: source().to_string(), disabled: working,
                         choices: Source::ALL.into_iter().map(|choice| (choice.to_string(), choice.label(), "")).collect(),
@@ -300,7 +301,7 @@ pub(crate) fn ServiceSetup(working: bool) -> Element {
                 }
                 ol { class: "oakley-setup-steps",
                     li {
-                        p { "{prepare}" }
+                        p { Abbreviated { text: prepare } }
                         if let Some(text) = prepare_command { pre { "{text}" } }
                         if matches!(source(), Source::Agent(_)) { p { "The agent answers without its tools, so it cannot read files or run commands." } }
                     }

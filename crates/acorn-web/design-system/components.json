@@ -1438,7 +1438,7 @@
       },
       "responsive": {
         "constraints": [
-          "Full screen up to 720px wide; above that, 45% of the window and never under 560px.",
+          "Full screen up to 720px wide, or up to 1000px wide and 500px high; above that, 45% of the window, never under 560px or, until someone resizes it, over 760px.",
           "Tables of three or four columns become cards below 480px, wider ones below 620px."
         ],
         "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
@@ -1637,17 +1637,37 @@
         {
           "id": "dashboard-tiles",
           "name": "Dashboard tiles",
-          "communication": "One frame for every tile: a title, then its content. A tile's size is set in columns and rows, and rows grow instead of clipping text."
+          "communication": "One frame for every tile: a title, then its content. A tile's size is set in columns and rows. On the 12 column grid a tile keeps exactly that size, so small tiles shorten labels, show fewer rows with the number left out, and hide the legend and notes; on narrower grids rows grow with their content. A tile without data shows an icon and one line that says so."
+        },
+        {
+          "id": "dashboard-popup",
+          "name": "Dashboard tile popup",
+          "communication": "Pointing at a slice, bar, point or number, or focusing a slice, marks it, fades the others and opens a small popup with its count, share and what it counts. Escape or a tap elsewhere closes it. The popup is hidden from assistive technology because the marks already have the same text."
+        },
+        {
+          "id": "dashboard-settings",
+          "name": "Dashboard settings",
+          "communication": "A Settings section that starts closed holds labelled single choices for the source to count, the sort and whether tiles show their controls, then a reset button. The heading gives the number of activities counted. A dashboard opened for viewing has the source choice alone, without the section."
+        },
+        {
+          "id": "dashboard-toolbar",
+          "name": "Dashboard control bar",
+          "communication": "Icon buttons at the right above the tiles, like the bar above the activities: place freely, which stays pressed while empty cells and tile controls show and then restores the earlier choice of tile controls, add tile, and a link that opens the dashboard in a new tab. Each has a name and a tooltip. Place freely shows only on the 12 column grid, the first two are disabled when there is nothing to count, and a dashboard opened for viewing has no bar."
         },
         {
           "id": "dashboard-editing",
-          "name": "Dashboard tiles while editing",
-          "communication": "A labelled group above the title holds the drag handle, size menu, move buttons and remove button. Sizes with no room are disabled and say so. Tiles keep their size and place. A corner grip resizes by pointer and is hidden from assistive technology, which has the size menu. While a tile is dragged, the grid shows the result and the tile has a dashed outline. A place without room is outlined and labelled No room."
+          "name": "Dashboard tiles while their controls show",
+          "communication": "A labelled group above the title holds the drag handle, a size icon named with the current size, a single choice of chart types as named icons, move buttons and a red remove button. Tiles keep their size and place. A corner grip resizes by pointer and is hidden from assistive technology, which has the size grid. While a tile is dragged, the grid shows the result and the tile has a dashed outline. A place without room is outlined and labelled No room."
+        },
+        {
+          "id": "dashboard-size-grid",
+          "name": "Dashboard tile size grid",
+          "communication": "A grid of 12 columns by 8 rows opens from the size icon. Every cell up to the pointer or the arrow keys is filled, the current size keeps an outline, and a caption names the size. Choosing a cell puts the tile's bottom right corner there. A size without room is marked in the warning color, captioned No room, and cannot be chosen."
         },
         {
           "id": "dashboard-catalog",
           "name": "Dashboard tile picker",
-          "communication": "A modal dialog lists every tile by purpose with a line on what it shows. One button per tile says Add or Remove and names the tile, a tile without data says so, and a status region reports each change."
+          "communication": "A narrow modal dialog lists every tile in rows by purpose: an icon, its name over a line on what it shows, and one button. The button says Add in the primary style or Remove in the danger style, each with an icon, and names the tile; the icons of tiles on the dashboard are tinted, a tile without data says so beside its name, and a status region reports each change. Reset, beside Done, goes back to the original tiles and layout, moves focus to Done and is disabled when nothing has changed."
         },
         {
           "id": "focus",
@@ -1673,9 +1693,12 @@
               "Enter",
               "Space",
               "ArrowUp",
-              "ArrowDown"
+              "ArrowDown",
+              "ArrowLeft",
+              "ArrowRight",
+              "Escape"
             ],
-            "action": "While a dashboard is edited, reaches each tile's controls, activates its buttons and changes its size menu."
+            "action": "While tile controls show, reaches each one and activates it. In the size grid, arrow keys move the corner, Enter or Space chooses the size and Escape closes the grid."
           },
           {
             "keys": [
@@ -1697,7 +1720,7 @@
           "Tiles reflow from four columns to one.",
           "The dashboard has 12 columns from 960px of its own width, 6 from 600px and 2 below that; tiles keep their listed order at every width. With 12 columns, rows match the column width up to 96px, so equal spans are square."
         ],
-        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "zoom": "Remains operable at 200% zoom, where the dashboard has fewer columns and its tiles grow with their text.",
         "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
         "reducedMotion": "Tiles take their new places at once; otherwise they slide there in 180ms.",
         "minInlineSize": 280
@@ -1715,7 +1738,7 @@
       "assets": [],
       "accessibility": [
         "Status shown with text, not only color.",
-        "Removing a dashboard tile moves focus to the next tile's remove button, then to Add tile when none is left. Closing the tile picker returns focus to Add tile."
+        "Removing a dashboard tile moves focus to the next tile's remove button, then to Add tiles in the empty dashboard when none is left. Closing the tile picker returns focus to the button that opened it, and closing the size grid returns focus to the size icon."
       ],
       "behavior": {
         "native": [
@@ -1724,7 +1747,7 @@
         "consumer": [
           "Tile sizes and order: set --tile-columns, --tile-columns-medium, --tile-columns-narrow and --tile-rows on each .dashboard-slot, and --value-length, the number of characters, on a .metric-value.",
           "Bar tiles: list categories from the largest in ol.count-bars, set --share on each .count-bar to its percentage of the largest count, and give the number left out as +N more.",
-          "Donut tiles: show at most five categories and add up the rest as Other, give each category one fixed color, and leave a gap in the card color between slices.",
+          "Donut tiles: show at most five categories and add up the rest as Other, give each category one fixed color, leave a gap between slices, and give each slice its name, count and share.",
           "Table tiles: put the table in a focusable, labelled .count-table region, which scrolls inside its tile.",
           "Trend tiles: draw the line in a stretched SVG that assistive technology skips, start the scale at zero, show periods without values as zero, and repeat every value in a visually hidden table.",
           "Coverage tiles: draw each share on a full-width track, give the count and percentage as text, and say that a filled field is not a validated one.",
@@ -1775,7 +1798,14 @@
       "summary": "Validation results with filters and a chart that has a data equivalent.",
       "selectors": [
         ".results",
-        ".result-controls"
+        ".result-controls",
+        ".batch-discovered",
+        ".batch-file",
+        ".identifier-row",
+        ".identifier-card",
+        ".identifier-value",
+        ".identifier-links",
+        ".identifier-citation"
       ],
       "semantics": {
         "role": "region",
@@ -1801,6 +1831,16 @@
           "id": "chart",
           "name": "Chart",
           "communication": "Figure with a caption and a table equivalent."
+        },
+        {
+          "id": "identifiers",
+          "name": "Identifiers",
+          "communication": "A heading, path and count for each file, over rows that name each identifier's type and hold its Copy and Inspect buttons."
+        },
+        {
+          "id": "lookup",
+          "name": "Identifier lookup",
+          "communication": "The identifier under its status and type, labelled links, a citation that names its source, and a line that says what the lookup button sends and to whom."
         },
         {
           "id": "empty",
@@ -2117,7 +2157,12 @@
         {
           "id": "pixel",
           "name": "Pixel",
-          "communication": "Grid theme pixel drawing."
+          "communication": "Pixel drawing, used by the Grid and Retro themes unless people choose one look for every theme."
+        },
+        {
+          "id": "look",
+          "name": "Look choice",
+          "communication": "A labelled single choice in Settings: Theme follows the theme's drawing, Smooth or Retro keeps that drawing in every theme. Set data-oakley-avatar to theme, smooth or retro on the .workspace root; the drawing keeps the theme's color."
         },
         {
           "id": "focus",

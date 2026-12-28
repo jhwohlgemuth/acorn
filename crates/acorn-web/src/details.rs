@@ -1,3 +1,4 @@
+use crate::abbreviation::Abbreviated;
 use crate::location::annotate;
 use crate::media::ImageCarousel;
 use crate::planning::{self, detail::render::Passages};
@@ -328,7 +329,7 @@ fn AspectProfile(aspect: Value) -> Element {
     rsx! {
         if !levels.is_empty() || !data.is_empty() {
             section { class: "details-aspect",
-                h3 { class: "details-section-title", Icon { name: "chart" } "ASPECT profile" }
+                h3 { class: "details-section-title", Icon { name: "chart" } Abbreviated { text: "ASPECT profile" } }
                 div { class: "aspect-profile", style: "--aspect-disc:{AspectAttribute::DISC_COLOR}",
                     if !levels.is_empty() {
                         div { class: "aspect-figure", onpointerleave: unmark, onfocusout: move |_| marked.set(None),

@@ -1,5 +1,6 @@
 //! Review one registered host repair and require its exact plan digest on apply.
 use crate::{
+    abbreviation::Abbreviated,
     script,
     syntax::CodeBlock,
     ui::{Icon, ToggleField},
@@ -17,7 +18,7 @@ pub(super) fn Repairs() -> Element {
     rsx! {
         details {class:"settings-section",
             summary {Icon { name: "filecheck" } "Review diagnostic repairs"}
-            p {"Inspect ACORN's registered prerequisite repairs without applying them. A repair may install software or use the network. Review its commands and effects, then authorize one repair. ACORN checks the plan again before running it."}
+            p {Abbreviated { text: "Inspect ACORN's registered prerequisite repairs without applying them. A repair may install software or use the network. Review its commands and effects, then authorize one repair. ACORN checks the plan again before running it." }}
             button {disabled:busy(),onclick:move |_|{
                 busy.set(true);plans.set(None);consent.set(String::new());error.set(String::new());message.set(String::new());
                 spawn(async move {match script::run_desktop_local(&json!({"kind":"doctorplan"})).await{

@@ -1,5 +1,6 @@
 //! Explicit controls for desktop-owned authenticated loopback servers.
 use crate::{
+    abbreviation::Abbreviated,
     script,
     syntax::CodeBlock,
     ui::{ChoiceField, Icon, NumberStepper, ToggleField},
@@ -23,7 +24,7 @@ pub(super) fn Servers() -> Element {
     rsx! {
         details { class: "desktop-section settings-section",
             summary { class: "settings-section-summary", h2 { Icon { name: "database" } "Local protocol server" } }
-            p { "Start an authenticated, read-only server on this computer. It stops when this desktop window closes. Other ACORN tools work independently." }
+            p { Abbreviated { text: "Start an authenticated, read-only server on this computer. It stops when this desktop window closes. Other ACORN tools work independently." } }
             ChoiceField { label: "Protocol", value: protocol(), disabled: busy() || active, choices: vec![("rpc".into(), "JSON-RPC".into(), ""), ("grpc".into(), "gRPC".into(), "")], width: 100, widths: Vec::new(), onchange: move |value: String| { port.set(if value == "grpc" {"50051"} else {"8001"}.into()); protocol.set(value); consent.set(String::new()); } }
             label { "Port" NumberStepper { label: "Local server port", value: port(), fallback: 8001.0, min: Some(1024.0), max: Some(65535.0), disabled: busy() || active, onchange: move |value| {port.set(value); consent.set(String::new());} } }
             label { "Credential profile" input { "aria-label": "Local server credential profile", maxlength: "64", value: profile(), disabled: busy() || active, oninput: move |event| {profile.set(event.value()); consent.set(String::new());} } }

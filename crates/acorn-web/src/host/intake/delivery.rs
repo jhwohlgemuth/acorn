@@ -1,5 +1,6 @@
 //! Redacted callback selection and separately confirmed exact delivery.
 use crate::{
+    abbreviation::Abbreviated,
     script,
     syntax::CodeBlock,
     ui::{Icon, ToggleField},
@@ -53,7 +54,7 @@ pub(super) fn Delivery() -> Element {
                     }
                     details {summary {Icon { name: "upload" } "Payload identities, destination digests and queue revisions"}CodeBlock{text:serde_json::to_string_pretty(value.get("review").unwrap_or(&Value::Null)).unwrap_or_default(),language:"json",label:"Copy callback review"}}
                 }
-                p {"Send processes only the selected IDs in order and stops at the first failure. A changed record, destination or configuration requires a new preview. Completed POSTs cannot be undone; a timeout may leave a durable receipt or an in-flight attempt. After interruption, ACORN attempts an offline receipt refresh. In-flight attempts remain uncertain; inspect the queue before retrying."}
+                p {Abbreviated { text: "Send processes only the selected IDs in order and stops at the first failure. A changed record, destination or configuration requires a new preview. Completed POSTs cannot be undone; a timeout may leave a durable receipt or an in-flight attempt. After interruption, ACORN attempts an offline receipt refresh. In-flight attempts remain uncertain; inspect the queue before retrying." }}
                 ToggleField {label:"Send these exact callbacks to the displayed destinations",checked:consent()==approval,disabled:busy()||selected().is_empty(),onchange:{let approval=approval.clone();move|enabled:bool|consent.set(if enabled{approval.clone()}else{String::new()})}}
                 button {disabled:busy()||selected().is_empty()||consent()!=approval,onclick:{let id=value.get("id").and_then(Value::as_u64);let approval=approval.clone();move |_| {
                     if consent()!=approval {error.set("Confirm this exact callback selection first.".into());}

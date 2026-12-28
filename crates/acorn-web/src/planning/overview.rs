@@ -473,7 +473,7 @@ pub(crate) fn Overview(selected: String) -> Element {
                         ToggleField { label: "Group by wiki", checked: grouped(), disabled: false, onchange: move |value: bool| grouped.set(value) }
                     }
                     div { class: "actions",
-                        button { r#type: "button", onclick: move |_| { query.set(String::new()); search_options.set(SearchOptions::default()); sort.set(PlanSort::default()); descending.set(false); kind.set(None); status_filter.set(None); impact.set(None); faded.set(false); grouped.set(false); layout.set("cards"); tags.set(BTreeSet::new()); }, "Reset" }
+                        button { r#type: "button", onclick: move |_| { query.set(String::new()); search_options.set(SearchOptions::default()); sort.set(PlanSort::default()); descending.set(false); kind.set(None); status_filter.set(None); impact.set(None); faded.set(false); grouped.set(false); layout.set("cards"); tags.set(BTreeSet::new()); }, Icon { name: "reset" } "Reset" }
                     }
                 }
             }

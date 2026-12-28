@@ -147,7 +147,9 @@ if (grid) {
         }
     };
     ['focusin', 'pointerdown'].forEach((name) => document.addEventListener(name, leave, true));
-    new MutationObserver(() => { slide(); refocus(); }).observe(grid, { attributeFilter: ['style'], childList: true, subtree: true });
+    // What changes inside a tile, such as the popup of a mark, moves no tile.
+    const moves = ({ target }) => !target.closest('.dashboard-tile-content');
+    new MutationObserver((changes) => { if (changes.some(moves)) { slide(); refocus(); } }).observe(grid, { attributeFilter: ['style'], childList: true, subtree: true });
     new ResizeObserver(() => {
         const count = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
         if (count === columns) return;

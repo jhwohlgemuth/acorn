@@ -36,7 +36,7 @@ Rejected during review: pixel visor face, circuit-board cap, colored illustratio
 
 In the browser's USWDS theme, Oakley uses primary blue `#005ea2` ink to match the blue ACORN app icon, with gold `#936f38` (thinking) and cyan `#009ec1` (news) as optional status lights. The preview page's Theme control switches between System, Dark, Light, Grid, USWDS, and Retro; USWDS also squares corners and uses the system font stack, following the [USWDS theme](../../README.md#browser-appearance-and-component-catalog).
 
-Grid follows the browser theme's dark surfaces and accent-tinted borders. Selecting Grid defaults the preview to Pixel Oakley; the live Grid launcher uses the same idle pixel SVG in the selected accent. The preview still allows comparison with the Smooth style.
+Grid follows the browser theme's dark surfaces and accent-tinted borders. Selecting Grid defaults the preview to Pixel Oakley; the live Grid launcher uses the same idle pixel SVG in the selected accent. In the workspace, **Settings → Oakley assistant → Oakley's look** overrides the theme's drawing with Smooth or Retro (this Pixel style) in every theme. The preview still allows comparison with the Smooth style.
 
 ## States
 

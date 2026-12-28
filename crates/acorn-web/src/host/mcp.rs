@@ -1,5 +1,6 @@
 //! Explicit configuration selection and consent for named outbound MCP tools.
 use crate::{
+    abbreviation::Abbreviated,
     script,
     syntax::CodeBlock,
     ui::{ChoiceField, Icon, ToggleField},
@@ -148,7 +149,7 @@ pub(super) fn McpTools() -> Element {
     rsx! {
         details { class: "desktop-section settings-section",
         summary { class: "settings-section-summary", h2 { Icon { name: "link" } "Outbound MCP tools" } }
-        p { "Select a trusted ACRE JSON configuration. ACORN lists and calls its allowlisted tools; mutation approval is disabled. Tool arguments are shared only after confirmation. Configurations stay in native memory until replaced or the app closes." }
+        p { Abbreviated { text: "Select a trusted ACRE JSON configuration. ACORN lists and calls its allowlisted tools; mutation approval is disabled. Tool arguments are shared only after confirmation. Configurations stay in native memory until replaced or the app closes." } }
         ToggleField { label: "Trust this configuration to launch its configured processes or contact its servers", checked: trusted(), disabled: busy(), onchange: move |checked: bool| trusted.set(checked) }
         button { disabled: busy() || !trusted(), onclick: move |_| {
             busy.set(true); error.set(String::new()); status.set(String::new()); result.set(None);

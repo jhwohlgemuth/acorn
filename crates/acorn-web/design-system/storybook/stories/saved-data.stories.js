@@ -7,6 +7,10 @@ const SOURCES = [
   ["Forest carbon", "A copy of a repository.", "310", "9.8 MiB"],
 ];
 
+/** Text whose mentions of ACORN say what it stands for, as the workspace shows them. */
+function abbreviated(text) {
+  return text.split(/\b(ACORN)\b/).map((part) => (part === "ACORN" ? el("abbr", { title: "Accessible Content Optimization for Research Needs" }, part) : part));
+}
 function icon(path) {
   const span = el("span", { hidden: "" });
   span.innerHTML = `<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
@@ -38,7 +42,7 @@ function render(args) {
     ...(args.failed ? [] : [close]),
   );
   const head = el("thead", {}, el("tr", {}, ...["Source", "Where it lives", "Files", "Saved here"].map((name) => el("th", { scope: "col" }, name))));
-  const rows = sources.map(([name, ...cells]) => el("tr", {}, el("th", { scope: "row" }, name), ...cells.map((cell) => el("td", {}, cell))));
+  const rows = sources.map(([name, ...cells]) => el("tr", {}, el("th", { scope: "row" }, name), ...cells.map((cell) => el("td", {}, ...abbreviated(cell)))));
   const answer = el("p", { role: "status", class: "status", hidden: "" }, "The browser declined. Browsers often agree after you bookmark or install this site. Until then, download a copy of anything you need to keep.");
   const protect = el("button", { type: "button" }, "Protect saved data");
   protect.addEventListener("click", () => answer.removeAttribute("hidden"));

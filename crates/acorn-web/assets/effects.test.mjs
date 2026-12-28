@@ -152,6 +152,17 @@ test("failed download creation or activation reports the failure and cleans up",
         ["Download unavailable. Copy the result instead.", "warning"],
     ]);
 });
+test("a dropped file without a handle is read from its contents", async () => {
+    const context = await effectContext();
+    const file = { name: "notes.txt", size: 5, arrayBuffer: async () => new TextEncoder().encode("hello").buffer };
+    for (const handle of [async () => null, async () => { throw new Error("no handle"); }]) {
+        const delivered = await new Promise((resolve) => {
+            context.window.acornWorkspace.connect(resolve);
+            context.window.acornWorkspace.drop({ dataTransfer: { files: [file], items: [{ getAsFileSystemHandle: handle, webkitGetAsEntry: () => null }] } });
+        });
+        assert.deepEqual([...Array.from(delivered.files, ({ path }) => path), delivered.skipped], ["notes.txt", 0]);
+    }
+});
 test("folder drops exhaust directory batches and preserve sorted relative paths", async () => {
     const context = await effectContext();
     const leaf = (name) => ({ name, isFile: true, file: (resolve) => resolve(new Blob(["{}"])) });

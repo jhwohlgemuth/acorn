@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
 import { chromium, firefox, webkit } from "playwright";
+import { openSettings, showControls } from "./dashboard-checks.mjs";
 
 const root = resolve(process.argv[2]);
 const prefix = `/${(process.argv[3] ?? "").replace(/^\/+|\/+$/g, "")}`.replace(/\/$/, "");
@@ -160,6 +161,7 @@ try {
     await page.getByRole("button", { name: "Try Sample Data" }).click();
     await page.getByRole("heading", { name: "Portfolio", exact: true }).waitFor();
     const popupPromise = page.context().waitForEvent("page");
+    await openSettings(page);
     await page.getByRole("link", { name: "Open dashboard in new tab" }).click();
     const dashboard = await popupPromise;
     await dashboard.getByRole("heading", { name: "Dashboard", exact: true }).waitFor();
@@ -174,15 +176,16 @@ try {
     await page.getByRole("button", { name: "Try Sample Data" }).click();
     await dashboard.waitForFunction(() => Number(document.querySelector('.metric[data-tile-id="activities"] strong')?.textContent) > 0);
     await page.locator('nav a[title="Portfolio"]').click();
-    await page.getByRole("button", { name: "Edit dashboard" }).click();
+    await showControls(page);
     await page.getByRole("button", { name: "Remove Organizations" }).click();
     await dashboard.locator('[data-tile-id="organizations"]').waitFor({ state: "detached" });
     const activityTotal = await page.locator('.metric[data-tile-id="activities"] strong').textContent();
     const counts = (tab, text) => tab.waitForFunction((expected) => document.querySelector('.metric[data-tile-id="activities"] strong')?.textContent === expected, text);
-    const sourceOf = (tab) => tab.getByRole("group", { name: "Dashboard data" }).locator('[aria-pressed="true"]').textContent();
+    const sourceOf = (tab) => tab.locator('.dashboard-source [aria-pressed="true"]').textContent();
     const bookmarkToggles = page.locator(".catalog-activity-section .planning-bookmark-toggle");
-    await page.getByRole("group", { name: "Dashboard data" }).getByRole("button", { name: "Bookmarks" }).click();
+    await page.getByRole("group", { name: "Dashboard source" }).getByRole("button", { name: "Bookmarks" }).click();
     const bookmarksPopup = page.context().waitForEvent("page");
+    await openSettings(page);
     await page.getByRole("link", { name: "Open dashboard in new tab" }).click();
     const bookmarksDashboard = await bookmarksPopup;
     bookmarksDashboard.setDefaultTimeout(15000);
@@ -207,7 +210,7 @@ try {
     await bookmarksDashboard.goto(`http://127.0.0.1:${server.address().port}${prefix}/dashboard?source=everything`);
     await counts(bookmarksDashboard, activityTotal);
     assert.equal(await sourceOf(bookmarksDashboard), "Portfolio");
-    await bookmarksDashboard.getByRole("group", { name: "Dashboard data" }).getByRole("button", { name: "Bookmarks" }).click();
+    await bookmarksDashboard.getByRole("group", { name: "Dashboard source" }).getByRole("button", { name: "Bookmarks" }).click();
     await bookmarksDashboard.waitForURL(`**${prefix}/dashboard?source=bookmarks`);
     await counts(bookmarksDashboard, "1");
     await page.locator('nav a[title="Settings"]').click();
@@ -221,13 +224,13 @@ try {
     await page.getByRole("button", { name: "Try Sample Data" }).click();
     await counts(dashboard, activityTotal);
     await page.locator('nav a[title="Portfolio"]').click();
-    await page.getByRole("group", { name: "Dashboard data" }).getByRole("button", { name: "Portfolio" }).click();
-    await page.getByRole("button", { name: "Edit dashboard" }).click();
+    await openSettings(page);
+    await page.getByRole("group", { name: "Dashboard source" }).getByRole("button", { name: "Portfolio" }).click();
+    await showControls(page);
     if (await page.locator('[data-tile-id="organizations"]').count()) await page.getByRole("button", { name: "Remove Organizations" }).click();
     await dashboard.locator('[data-tile-id="organizations"]').waitFor({ state: "detached" });
-    await dashboard.getByRole("button", { name: "Edit dashboard" }).click();
-    await dashboard.getByRole("button", { name: "Move Statuses up" }).click();
-    await page.waitForFunction(() => [...document.querySelectorAll("[data-tile-id]")].map(tile => tile.dataset.tileId).join() === "activities,contributors,statuses,top-topics,identifiers");
+    await page.getByRole("button", { name: "Move Statuses up" }).click();
+    await dashboard.waitForFunction(() => [...document.querySelectorAll("[data-tile-id]")].map(tile => tile.dataset.tileId).join() === "activities,contributors,statuses,top-topics,identifiers");
     const saved = await dashboard.evaluate(() => localStorage.getItem("acorn.dashboard.layout.v1"));
     assert.equal(JSON.parse(saved).schema, 2);
     await dashboard.evaluate(text => {

@@ -3,6 +3,7 @@
 //! ACORN saves every loaded file in the browser's own storage for this site address. Nothing else holds a project created
 //! from a template or an edit made here, so both places say so, and Settings can ask the browser to protect the data from
 //! automatic deletion.
+use crate::abbreviation::Abbreviated;
 use crate::desktop_chat;
 use crate::local_source::{self, LocalSource};
 use crate::script;
@@ -186,7 +187,7 @@ pub(crate) fn SavedSources() -> Element {
     );
     let place = place();
     rsx! {
-        p { class: "small", "ACORN saves what you load in {place}, for this site address on this device. Other browsers, profiles, private windows and devices do not see it, and clearing this site's data deletes it." }
+        p { class: "small", Abbreviated { text: "ACORN saves what you load in {place}, for this site address on this device. Other browsers, profiles, private windows and devices do not see it, and clearing this site's data deletes it." } }
         if sources.is_empty() { p { class: "small muted", "No sources are loaded, so no files are saved." } }
         else {
             div { class: "table-scroll saved-sources",
@@ -195,7 +196,7 @@ pub(crate) fn SavedSources() -> Element {
                     tbody { for source in sources {
                         tr { key: "{source.key}",
                             th { scope: "row", "{source.name}" }
-                            td { "{source.place}" }
+                            td { Abbreviated { text: source.place } }
                             td { "{source.count}" }
                             td { "{storage_size(source.bytes)}" }
                         }

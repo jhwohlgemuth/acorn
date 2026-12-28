@@ -168,6 +168,24 @@ fn test_statuses_and_identifiers_rank_by_count() {
     });
 }
 #[test]
+fn test_tallies_share_a_total_that_fits_what_they_count() {
+    let topics = |names: &[&str]| json!({"meta": {"keywords": names, "status": "active", "doi": ["10.1/a", "10.1/b"]}});
+    with_records(&[topics(&["biology", "energy"]), topics(&["biology"])], |records| {
+        assert_eq!(Tally::statuses(records).total, 2);
+        let identifiers = Tally::identifiers(records);
+        assert_eq!(
+            identifiers.total,
+            identifiers.categories.iter().map(|category| category.count).sum::<usize>()
+        );
+        let topics = Tally::topics(records);
+        assert_eq!(topics.total, 2, "activities, although they name three topics");
+        assert_eq!(
+            (topics.counted(1), topics.counted(2)),
+            ("1 activity".to_owned(), "2 activities".to_owned())
+        );
+    });
+}
+#[test]
 fn test_topics_count_activities_once_and_break_ties_by_name() {
     let activities = [
         json!({"meta": {"keywords": ["mapping", "Mapping", "visualization"]}}),

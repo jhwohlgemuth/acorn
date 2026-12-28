@@ -1,5 +1,6 @@
 //! Offline native-selected document intake without provider resolution or persistence.
 use crate::{
+    abbreviation::Abbreviated,
     script,
     syntax::CodeBlock,
     ui::{Icon, ToggleField},
@@ -41,7 +42,7 @@ fn BatchInspection() -> Element {
                     Ok(None)=>message.set("Intake selection cancelled.".into()),Err(why)=>error.set(why),
                 }busy.set(false);});
             },"Select files and stage…"}
-            p {"Review a batch previously staged by ACORN, including source-line outcomes, project routes, proposed diffs and stale/partial/completed state. Select its original ACRE configuration. Inspection stays offline and does not apply changes or send callbacks."}
+            p {Abbreviated { text: "Review a batch previously staged by ACORN, including source-line outcomes, project routes, proposed diffs and stale/partial/completed state. Select its original ACRE configuration. Inspection stays offline and does not apply changes or send callbacks." }}
             remote::RemoteStage {batch, report, busy, review_consent:consent}
             label {"Batch ID" input {value:batch(),disabled:busy(),maxlength:"64",placeholder:"64-character batch digest",oninput:move|event|{batch.set(event.value());message.set(String::new());consent.set(String::new());}}}
             button {disabled:busy()||!valid,onclick:move |_|{

@@ -1,5 +1,6 @@
 //! Review selected logbook promotions before replacing the native-selected index.
 use crate::{
+    abbreviation::Abbreviated,
     script,
     syntax::CodeBlock,
     ui::{Icon, ToggleField},
@@ -49,7 +50,7 @@ pub(super) fn Graduation() -> Element {
                     },"Review selected promotions"}
                     if value.pointer("/review/accepted").and_then(Value::as_array).is_some_and(|ids|ids.iter().filter_map(Value::as_str).map(str::to_string).collect::<Vec<_>>()==selected())&&!selected().is_empty(){
                         details {summary {Icon { name: "upload" } "Exact proposal and source evidence"}CodeBlock {text:serde_json::to_string_pretty(value.get("review").unwrap_or(&Value::Null)).unwrap_or_default(),language:"json",label:"Copy promotion review"}}
-                        p {"Applying updates the selected canonical fields, archives the accepted source entries and reserializes this index. ACORN retains a digest-named graduation backup beside it and refuses a changed source. The backup is not an automatic rollback."}
+                        p {Abbreviated { text: "Applying updates the selected canonical fields, archives the accepted source entries and reserializes this index. ACORN retains a digest-named graduation backup beside it and refuses a changed source. The backup is not an automatic rollback." }}
                         ToggleField {label:"Apply these reviewed promotions to this index",checked:consent()==Some(id),disabled:busy(),onchange:move|allow:bool|consent.set(if allow{Some(id)}else{None})}
                         button {disabled:busy()||consent()!=Some(id),onclick:move |_|{
                             busy.set(true);error.set(String::new());message.set(String::new());consent.set(None);preview.set(None);selected.set(Vec::new());

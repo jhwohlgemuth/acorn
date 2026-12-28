@@ -1,5 +1,6 @@
 //! Retrieval of an admitted GitLab submission's exact branch diff and receipt.
 use crate::{
+    abbreviation::Abbreviated,
     script,
     syntax::CodeBlock,
     ui::{Icon, ToggleField},
@@ -27,7 +28,7 @@ pub(super) fn RemoteReview() -> Element {
             label {"GitLab origin" input {value:origin(),disabled:busy(),maxlength:"512",oninput:move|e|{origin.set(e.value());consent.set(String::new());}}}
             label {"Credential profile" input {value:profile(),disabled:busy(),maxlength:"64",oninput:move|e|{profile.set(e.value());consent.set(String::new());}}}
             label {"Submission UUID" input {value:submission(),disabled:busy(),maxlength:"36",oninput:move|e|{submission.set(e.value());consent.set(String::new());}}}
-            p {"ACORN uses the saved GitLab credential for this exact origin/profile. Opening the selected database may initialize queue schema metadata. The operation does not update a branch, merge, apply a project index or deliver callbacks. Limits: 256 KiB configuration, 1 MiB diff, 64 KiB receipt and two minutes."}
+            p {Abbreviated { text: "ACORN uses the saved GitLab credential for this exact origin/profile. Opening the selected database may initialize queue schema metadata. The operation does not update a branch, merge, apply a project index or deliver callbacks. Limits: 256 KiB configuration, 1 MiB diff, 64 KiB receipt and two minutes." }}
             ToggleField {label:"Allow GitLab review retrieval and access to the selected operation database",checked:consent()==identity,disabled:busy(),onchange:{let identity=identity.clone();move|allow:bool|consent.set(if allow{identity.clone()}else{String::new()})}}
             button {disabled:busy()||consent()!=identity,onclick:{let request=request.clone();let identity=identity.clone();move |_|{
                 let request=request.clone();let identity=identity.clone();busy.set(true);error.set(String::new());message.set(String::new());review.set(None);consent.set(String::new());

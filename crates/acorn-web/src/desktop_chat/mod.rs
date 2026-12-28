@@ -1,18 +1,36 @@
 //! Shared Oakley interface with context review and native agent capabilities.
 use crate::{
-    assistant::context::missing_validation,
+    abbreviation::Abbreviated,
+    assistant::context::{unvalidated_selection, validate_activity},
     assistant::display::{ProposalView, ReplyCards, ReplyView},
     assistant::review::Draft,
     assistant::{chat_body, fingerprint, service_origin, transport_error, ChatOutcome, Consent, Service, SharedSource, SourceRef, MESSAGE_LIMIT},
     script,
     ui::{off_on_choices, ChoiceField, Icon, Route, SegmentedChoice},
 };
-use acorn_web::session::Workspace;
+use acorn_web::session::{SuppliedFile, Workspace};
 use acorn_web::util::constants::oakley::{CONNECTIONS, LATE_REPLY, LOCAL_SERVICE, SAMPLE_CONVERSATION, STARTER_QUESTIONS};
+use core::str::FromStr;
 use dioxus::prelude::*;
 use serde_json::{json, Value};
+use strum::{AsRefStr, EnumIter, EnumString, IntoEnumIterator};
 mod setup;
 
+/// Which drawing of Oakley shows in the corner and in the chat.
+#[derive(AsRefStr, Clone, Copy, Debug, Default, EnumIter, EnumString, Eq, PartialEq)]
+#[strum(serialize_all = "kebab-case")]
+pub(crate) enum AvatarStyle {
+    /// The drawing that the theme uses: retro in the Retro and Grid themes, smooth in the others.
+    #[default]
+    Theme,
+    /// The smooth drawing in every theme.
+    Smooth,
+    /// The pixel drawing in every theme.
+    Retro,
+}
+/// The avatar that the user chose.
+#[derive(Clone, Copy)]
+pub(crate) struct OakleyAvatar(pub(crate) Signal<AvatarStyle>);
 /// Whether the user chose to hide the Oakley launcher and chat.
 #[derive(Clone, Copy)]
 pub(crate) struct OakleyHidden(pub(crate) Signal<bool>);
@@ -23,6 +41,8 @@ pub(crate) struct OakleyState {
     agent: Signal<String>,
     browser_consent: Signal<Option<Consent>>,
     busy: Signal<bool>,
+    /// The selected file and its validation, when the workspace holds no current one.
+    checked: Memo<Option<(SuppliedFile, Value)>>,
     consent: Signal<String>,
     /// Changes with the selected file, so a late reply can tell that its conversation is gone.
     conversation: Signal<u64>,
@@ -57,22 +77,45 @@ struct OakleyView {
     shared_summary: Option<String>,
     too_large: bool,
 }
+impl AvatarStyle {
+    /// The option for this style: its value, label and tooltip.
+    fn choice(self) -> (String, String, String) {
+        let (label, title) = match self {
+            | Self::Theme => ("Theme", "Follow the theme: retro in the Retro and Grid themes, smooth in the others"),
+            | Self::Smooth => ("Smooth", "Smooth in every theme"),
+            | Self::Retro => ("Retro", "Retro pixels in every theme"),
+        };
+        (self.as_ref().to_owned(), label.to_owned(), title.to_owned())
+    }
+    /// The saved style, or the theme's when nothing valid was saved.
+    pub(crate) fn saved(value: Option<&str>) -> Self {
+        value.and_then(|value| Self::from_str(value).ok()).unwrap_or_default()
+    }
+}
 impl OakleyState {
     /// Create the state for this window and provide it to the chat panel and the Settings page.
     pub(crate) fn provide() -> Self {
         let native = available();
-        let mut workspace = use_context::<Signal<Workspace>>();
+        let workspace = use_context::<Signal<Workspace>>();
         let selected_ref = use_memo(move || {
             workspace.read().selected_file().map(|file| SourceRef {
                 fingerprint: fingerprint(&file.content),
                 label: file.path.clone(),
             })
         });
+        let share = use_signal(|| true);
+        let transport = use_signal(|| if native { "acp" } else { "browser" }.to_string());
+        let unchecked = use_memo(move || {
+            let shares = share() && uses_service(native, &transport());
+            shares.then(|| unvalidated_selection(&workspace.read())).flatten()
+        });
+        let checked = use_memo(move || unchecked().and_then(|file| validate_activity(&file.content).map(|result| (file, result))));
         let state = Self {
             access: use_signal(String::new),
             agent: use_signal(|| "opencode".to_string()),
             browser_consent: use_signal(|| None::<Consent>),
             busy: use_signal(|| false),
+            checked,
             consent: use_signal(String::new),
             conversation: use_signal(|| 0),
             decisions: use_signal(Vec::<(String, bool)>::new),
@@ -87,8 +130,8 @@ impl OakleyState {
             selected_ref,
             service: use_signal(|| None::<Service>),
             service_input: use_signal(|| LOCAL_SERVICE.to_owned()),
-            share: use_signal(|| true),
-            transport: use_signal(|| if native { "acp" } else { "browser" }.to_string()),
+            share,
+            transport,
             turns: use_signal(Vec::<Value>::new),
         };
         let Self {
@@ -98,8 +141,6 @@ impl OakleyState {
             mut browser_consent,
             mut draft,
             mut decisions,
-            share,
-            transport,
             ..
         } = state;
         use_effect(move || {
@@ -119,19 +160,13 @@ impl OakleyState {
                 draft.set(kept);
             }
         });
-        use_effect(move || {
-            let missing = (share() && uses_service(native, &transport()))
-                .then(|| missing_validation(&workspace.read()))
-                .flatten();
-            let current = workspace.peek().clone();
-            let next = missing
-                .map(|(path, content, value)| current.with_validation(&path, &content, value))
-                .filter(|next| *next != current);
-            if let Some(next) = next {
-                workspace.set(next);
-            }
-        });
         use_context_provider(|| state)
+    }
+    /// The part of `file` to share, with its validation: Oakley's own when the workspace holds no current one.
+    fn project(&self, file: &SuppliedFile, snapshot: &Workspace) -> Result<SharedSource, String> {
+        let checked = self.checked.read();
+        let own = checked.as_ref().filter(|(source, _)| source == file).map(|(_, result)| result);
+        SharedSource::project(file, own.or_else(|| snapshot.validations.get(&file.path)))
     }
     /// What the current choices share and whether the user has allowed sending it.
     fn view(&self, snapshot: &Workspace, native: bool) -> OakleyView {
@@ -139,9 +174,7 @@ impl OakleyState {
         let share = (self.share)();
         let transport = (self.transport)();
         let is_service = uses_service(native, &transport);
-        let shared = (share && is_service)
-            .then(|| selected.map(|file| SharedSource::project(file, snapshot.validations.get(&file.path))))
-            .flatten();
+        let shared = (share && is_service).then(|| selected.map(|file| self.project(file, snapshot))).flatten();
         let shared_summary = shared.as_ref().map(|result| match result {
             | Ok(source) => {
                 let validation = source.validation.as_ref().map_or_else(
@@ -223,12 +256,29 @@ fn connections(native: bool) -> Vec<(&'static str, &'static str, &'static str)> 
 pub(crate) fn initially_hidden(saved: Option<bool>, native: bool) -> bool {
     saved.unwrap_or(!native)
 }
+/// A choice between the theme's drawing of Oakley and one that stays the same in every theme.
+#[component]
+pub(crate) fn OakleyAvatarChoice() -> Element {
+    let mut avatar = use_context::<OakleyAvatar>().0;
+    rsx! {
+        div { class: "oakley-toggle-row",
+            span { class: "oakley-control-label", Icon { name: "image" } "Oakley's look" }
+            SegmentedChoice { label: "Oakley's look", class: "vocabulary-choices oakley-avatar-choices", value: avatar().as_ref().to_owned(),
+                choices: AvatarStyle::iter().map(AvatarStyle::choice).collect::<Vec<_>>(),
+                onchange: move |value: String| {
+                    avatar.set(AvatarStyle::saved(Some(&value)));
+                    script::set_oakley_avatar(&value);
+                }
+            }
+        }
+    }
+}
 #[component]
 pub(crate) fn OakleyChat() -> Element {
     let native = available();
     let mut session = use_context::<Signal<String>>();
     let mut workspace = use_context::<Signal<Workspace>>();
-    let state = use_context::<OakleyState>();
+    let oakley = use_context::<OakleyState>();
     let OakleyState {
         agent,
         mut browser_consent,
@@ -246,7 +296,7 @@ pub(crate) fn OakleyChat() -> Element {
         transport,
         mut turns,
         ..
-    } = state;
+    } = oakley;
     let mut open = use_signal(|| false);
     let mut news = use_signal(|| false);
     let mut message = use_signal(String::new);
@@ -262,7 +312,7 @@ pub(crate) fn OakleyChat() -> Element {
         shared_source,
         too_large,
         ..
-    } = state.view(&snapshot, native);
+    } = oakley.view(&snapshot, native);
     let shared_file = snapshot
         .selected_file()
         .filter(|_| share() && transport() != "needle")
@@ -358,7 +408,7 @@ pub(crate) fn OakleyChat() -> Element {
                             ReplyCards { view, turn: index, decisions: decisions(),
                                 on_accept: move |(key, proposal): (String, ProposalView)| {
                                     let current = workspace.peek().clone();
-                                    let source = current.selected_file().filter(|_| share()).map(|file| SharedSource::project(file, current.validations.get(&file.path)));
+                                    let source = current.selected_file().filter(|_| share()).map(|file| oakley.project(file, &current));
                                     let result = source.unwrap_or_else(|| Err("Share the file again to review this proposal.".to_owned())).and_then(|source| Draft::accept(draft.peek().as_ref(), &source, &key, &proposal));
                                     match result {
                                         | Ok(next) => { draft.set(Some(next)); decisions.write().push((key, true)); error.set(String::new()); }
@@ -554,7 +604,7 @@ pub(crate) fn OakleySettings() -> Element {
                 if native {
                     p { "Explain research metadata and validation findings with an installed agent, a named endpoint or an assistant service. Replies cannot change files. With a service, you can review suggested changes and save them yourself." }
                 } else {
-                    p { id: "oakley-capabilities", "Browser · Chat goes to an ACORN assistant service you connect to. Nothing is sent until you connect and allow it. The service can answer through a model or an installed agent; Claude and Codex each need an extra npm package. Direct agents, endpoints and saved credentials require ACORN Desktop." }
+                    p { id: "oakley-capabilities", Abbreviated { text: "Browser · Chat goes to an ACORN assistant service you connect to. Nothing is sent until you connect and allow it. The service can answer through a model or an installed agent; Claude and Codex each need an extra npm package. Direct agents, endpoints and saved credentials require ACORN Desktop." } }
                     Link { to: crate::ui::Route::Page { page: "host".into() }, "View Desktop capabilities" }
                 }
                 }

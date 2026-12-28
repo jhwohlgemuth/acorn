@@ -15,26 +15,17 @@ mod view;
 
 pub(crate) use view::Dashboard;
 
-/// Sizes of bars and tables, which include every size of a donut.
-const BAR_SIZES: [TileSize; 5] = [
-    TileSize::new(6, 6),
-    TileSize::new(4, 4),
-    TileSize::new(6, 3),
-    TileSize::new(6, 4),
-    TileSize::new(12, 4),
-];
-const COVERAGE_SIZES: [TileSize; 2] = [TileSize::new(4, 4), TileSize::new(6, 4)];
-const DONUT_SIZES: [TileSize; 3] = [TileSize::new(6, 3), TileSize::new(4, 4), TileSize::new(6, 4)];
 const GRID_COLUMNS: u8 = 12;
-/// Rows that free positions can use, more than every tile needs at its largest size.
-const GRID_ROWS: u8 = 96;
-const LINE_SIZES: [TileSize; 3] = [TileSize::new(6, 3), TileSize::new(6, 4), TileSize::new(12, 4)];
-const NUMBER_SIZES: [TileSize; 3] = [TileSize::new(4, 2), TileSize::new(3, 2), TileSize::new(6, 2)];
+/// Rows that free positions can use, enough for every tile at its largest size.
+const GRID_ROWS: u8 = 136;
+/// Largest size of a tile, which is also the grid that people choose a size from.
+const LARGEST: TileSize = TileSize::new(GRID_COLUMNS, 8);
 /// Version of the saved layout this app writes.
 const SCHEMA: u64 = 2;
+/// Smallest size of a tile, with room for a title and a number.
+const SMALLEST: TileSize = TileSize::new(2, 2);
 /// Empty rows offered below the last tile while arranging.
 const SPARE_ROWS: u8 = 2;
-const UPDATE_SIZES: [TileSize; 2] = [TileSize::new(4, 4), TileSize::new(6, 6)];
 /// How a tile draws its category counts.
 #[derive(AsRefStr, Clone, Copy, Debug, EnumIter, EnumString, Eq, PartialEq)]
 #[strum(serialize_all = "kebab-case")]
@@ -163,6 +154,15 @@ struct TileSize {
     rows: u8,
 }
 impl ChartForm {
+    /// Name of the icon that stands for the form.
+    const fn icon(self) -> &'static str {
+        match self {
+            | Self::Bars => "bars",
+            | Self::Donut => "donut",
+            | Self::Line => "chart",
+            | Self::Table => "table",
+        }
+    }
     fn label(self) -> &'static str {
         match self {
             | Self::Bars => "Bars",
@@ -273,7 +273,7 @@ impl Tile {
             let form = saved.get("form").and_then(Value::as_str).and_then(|form| ChartForm::from_str(form).ok());
             let form = form.filter(|form| id.forms().contains(form)).or(default.form);
             let size = saved.get("size").and_then(|size| TileSize::deserialize(size).ok());
-            let size = size.filter(|size| id.sizes(form).contains(size)).unwrap_or(default.size);
+            let size = size.filter(|size| size.is_offered()).unwrap_or(default.size);
             let cell = saved.get("cell").and_then(|cell| GridCell::deserialize(cell).ok());
             Self {
                 id,
@@ -286,15 +286,14 @@ impl Tile {
     }
     /// Whether this tile shows a single number.
     fn is_number(&self) -> bool {
-        self.size.rows <= 2
+        self.id.purpose() == Purpose::Totals
     }
     /// A tile at its default size, without a free position, shown when the default dashboard has it.
     fn new(id: TileId) -> Self {
-        let form = id.forms().first().copied();
         Self {
             id,
-            form,
-            size: id.sizes(form).first().copied().unwrap_or(TileSize::new(4, 2)),
+            form: id.forms().first().copied(),
+            size: id.size(),
             cell: None,
             hidden: !id.is_default(),
         }
@@ -370,6 +369,14 @@ impl TileId {
             | Self::OrganizationActivities | Self::Partners | Self::Technology | Self::TopTopics => &[ChartForm::Bars, ChartForm::Table],
         }
     }
+    /// Name of the icon that shows what the tile looks like at first.
+    fn icon(self) -> &'static str {
+        match self {
+            | Self::Coverage => "check",
+            | Self::RecentUpdates => "history",
+            | id => id.forms().first().map_or("sort-id", |form| form.icon()),
+        }
+    }
     /// Whether the default dashboard shows the tile.
     const fn is_default(self) -> bool {
         match self {
@@ -422,15 +429,15 @@ impl TileId {
             | Self::TopTopics => Purpose::Breakdowns,
         }
     }
-    /// Sizes the tile can have in this form, starting with its default.
-    const fn sizes(self, form: Option<ChartForm>) -> &'static [TileSize] {
-        match (self, form) {
-            | (Self::ActivityStarts | Self::LogbookEntries | Self::OutputYears, _) | (_, Some(ChartForm::Line)) => &LINE_SIZES,
-            | (Self::Coverage, _) => &COVERAGE_SIZES,
-            | (Self::RecentUpdates, _) => &UPDATE_SIZES,
-            | (_, None) => &NUMBER_SIZES,
-            | (_, Some(ChartForm::Bars | ChartForm::Table)) => &BAR_SIZES,
-            | (_, Some(ChartForm::Donut)) => &DONUT_SIZES,
+    /// Size a tile starts with.
+    const fn size(self) -> TileSize {
+        match self {
+            | Self::Activities | Self::Contributors | Self::Organizations | Self::Outputs | Self::UniqueIdentifiers => TileSize::new(4, 2),
+            | Self::ActivityStarts | Self::Health | Self::Identifiers | Self::LogbookEntries | Self::OutputYears | Self::Statuses => {
+                TileSize::new(6, 3)
+            }
+            | Self::Coverage | Self::RecentUpdates => TileSize::new(4, 4),
+            | Self::OrganizationActivities | Self::Partners | Self::Technology | Self::TopTopics => TileSize::new(6, 6),
         }
     }
 }
@@ -460,10 +467,7 @@ impl TileLayout {
     }
     /// Whether the tile can take `size`. With `free` places, that size also has to fit where the tile is.
     fn can_resize(&self, id: TileId, size: TileSize, free: bool) -> bool {
-        let occupied = self.occupied(Some(id));
-        let fits = |cell: GridCell| cell.fits(size, &occupied);
-        let sizes = self.tile(id).map_or(&[][..], |tile| id.sizes(tile.form));
-        sizes.contains(&size) && (!free || self.cell(id).is_some_and(fits))
+        self.fitting_sizes(id, free).contains(&size)
     }
     /// Where the page shows the tile on a 12-column grid.
     fn cell(&self, id: TileId) -> Option<GridCell> {
@@ -488,6 +492,13 @@ impl TileLayout {
         GridCell::within(rows)
             .filter(|cell| !occupied.iter().any(|(start, size)| start.covers(*size, *cell)))
             .collect()
+    }
+    /// Sizes the tile can take. With `free` places, they also have to fit where the tile is.
+    fn fitting_sizes(&self, id: TileId, free: bool) -> Vec<TileSize> {
+        let occupied = self.occupied(Some(id));
+        let cell = self.cell(id);
+        let fits = |size: &TileSize| !free || cell.is_some_and(|cell| cell.fits(*size, &occupied));
+        TileSize::offered().filter(fits).collect()
     }
     /// The layout saved as `text`, or nothing when that is corrupt or from a version this app does not know.
     pub(crate) fn from_saved(text: &str) -> Option<Self> {
@@ -689,21 +700,11 @@ impl TileLayout {
             self.shown().copied().collect()
         }
     }
-    /// Draw the tile's counts in another form.
-    ///
-    /// The tile keeps its size when that form has it and otherwise takes the largest one inside it, so it never needs
-    /// more room.
+    /// Draw the tile's counts in another form at the same size.
     fn reform(&self, id: TileId, form: ChartForm) -> Self {
         let tiles = self.tiles.iter().map(|tile| {
             if tile.id == id && id.forms().contains(&form) {
-                let sizes = id.sizes(Some(form)).iter();
-                let inside = sizes.filter(|size| size.columns <= tile.size.columns && size.rows <= tile.size.rows);
-                let size = inside.max_by_key(|size| (**size == tile.size, size.area()));
-                Tile {
-                    form: Some(form),
-                    size: size.copied().unwrap_or(tile.size),
-                    ..*tile
-                }
+                Tile { form: Some(form), ..*tile }
             } else {
                 *tile
             }
@@ -724,40 +725,23 @@ impl TileLayout {
             | None => self.clone(),
         }
     }
-    /// The next size the tile has in a direction, the nearest one first, and whether it can take it.
+    /// The size one step away in a direction, and whether the tile can take it; nothing beyond the smallest and largest.
     fn resize_step(&self, id: TileId, columns: i32, rows: i32, free: bool) -> Option<(TileSize, bool)> {
-        self.tile(id).and_then(|tile| {
-            let change = |size: TileSize| {
-                let across = i32::from(size.columns).saturating_sub(i32::from(tile.size.columns));
-                (across, i32::from(size.rows).saturating_sub(i32::from(tile.size.rows)))
-            };
-            let along = |size: TileSize| {
-                let (across, down) = change(size);
-                across.saturating_mul(columns).saturating_add(down.saturating_mul(rows))
-            };
-            let aside = |size: TileSize| {
-                let (across, down) = change(size);
-                across.saturating_mul(rows).saturating_add(down.saturating_mul(columns)).abs()
-            };
-            let sizes = id.sizes(tile.form).iter().copied().filter(|size| along(*size) > 0);
-            let sizes = sizes.map(|size| (size, self.can_resize(id, size, free)));
-            sizes.min_by_key(|(size, fits)| (!fits, along(*size), aside(*size)))
-        })
+        let next = self.tile(id).map(|tile| (tile.size, tile.size.changed(columns, rows)));
+        let next = next.filter(|(size, next)| size != next);
+        next.map(|(_, next)| (next, self.can_resize(id, next, free)))
     }
     /// Give the tile the size nearest to its own with `columns` and `rows` added, among those it can take.
     fn resize_toward(&self, id: TileId, columns: i32, rows: i32, free: bool) -> Self {
         let nearest = self.tile(id).and_then(|tile| {
-            let width = i32::from(tile.size.columns).saturating_add(columns).clamp(1, i32::from(GRID_COLUMNS));
-            let height = i32::from(tile.size.rows).saturating_add(rows).clamp(1, i32::from(GRID_ROWS));
-            let away = |size: TileSize| {
-                let across = i32::from(size.columns).saturating_sub(width).saturating_pow(2);
-                across.saturating_add(i32::from(size.rows).saturating_sub(height).saturating_pow(2))
+            let wanted = tile.size.changed(columns, rows);
+            let away = |size: &TileSize| {
+                let across = size.columns.abs_diff(wanted.columns);
+                let down = size.rows.abs_diff(wanted.rows);
+                u16::from(across).pow(2).saturating_add(u16::from(down).pow(2))
             };
-            let sizes = id.sizes(tile.form).iter().copied();
-            let sizes = sizes.filter(|size| *size == tile.size || self.can_resize(id, *size, free));
-            sizes
-                .min_by_key(|size| (away(*size), *size != tile.size))
-                .filter(|size| *size != tile.size)
+            let sizes = self.fitting_sizes(id, free).into_iter();
+            sizes.min_by_key(|size| (away(size), *size != tile.size))
         });
         nearest.map_or_else(|| self.clone(), |size| self.resize(id, size, free))
     }
@@ -813,7 +797,7 @@ impl TileLayout {
         let place = self
             .cell(tile.id)
             .map(|GridCell { row, column }| format!(";--tile-row:{row};--tile-column:{column}"));
-        let medium = columns.div_ceil(2);
+        let medium = columns.div_ceil(2).max(SMALLEST.columns);
         let narrow = if tile.is_number() { 1 } else { 2 };
         format!(
             "--tile-columns:{columns};--tile-columns-medium:{medium};--tile-columns-narrow:{narrow};--tile-rows:{rows}{}",
@@ -845,12 +829,28 @@ impl fmt::Display for TileSize {
     }
 }
 impl TileSize {
-    /// Grid cells the size covers.
-    fn area(self) -> u16 {
-        u16::from(self.columns).saturating_mul(u16::from(self.rows))
+    /// The size with `columns` and `rows` added, held between the smallest and the largest.
+    fn changed(self, columns: i32, rows: i32) -> Self {
+        let changed = |from: u8, by: i32, least: u8, most: u8| {
+            let to = i32::from(from).saturating_add(by).clamp(i32::from(least), i32::from(most));
+            u8::try_from(to).unwrap_or(from)
+        };
+        Self {
+            columns: changed(self.columns, columns, SMALLEST.columns, LARGEST.columns),
+            rows: changed(self.rows, rows, SMALLEST.rows, LARGEST.rows),
+        }
+    }
+    /// Whether a tile can have this size.
+    fn is_offered(self) -> bool {
+        self == self.changed(0, 0)
     }
     const fn new(columns: u8, rows: u8) -> Self {
         Self { columns, rows }
+    }
+    /// Every size a tile can have, by rows and then columns.
+    fn offered() -> impl Iterator<Item = Self> {
+        let rows = SMALLEST.rows..=LARGEST.rows;
+        rows.flat_map(|rows| (SMALLEST.columns..=LARGEST.columns).map(move |columns| Self { columns, rows }))
     }
     /// The size as a message names it.
     fn spoken(self) -> String {

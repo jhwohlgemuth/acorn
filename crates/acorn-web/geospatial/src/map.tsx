@@ -354,7 +354,7 @@ export function MapView({ state, base, select, error }: { state: State; base: st
             model={{ uri: new URL("Assets/Models/ornl-marker.glb", base).href, minimumPixelSize: 64, scale: 1000, silhouetteColor: Color.WHITE, silhouetteSize: 1 }} />}
     </Viewer>
     {viewer && !viewer.isDestroyed() && <FullscreenButton key="fullscreen" viewer={viewer} />}
-    {landmark && <p className="map-landmark-credit">ORNL landmark · Visitor Center location. Pin geometry: ACORN (MIT); ORNL oak-leaf artwork belongs to ORNL.</p>}
+    {landmark && <p className="map-landmark-credit">ORNL landmark · Visitor Center location. Pin geometry: <abbr title="Accessible Content Optimization for Research Needs">ACORN</abbr> (MIT); ORNL oak-leaf artwork belongs to ORNL.</p>}
     {(state.markers.some((marker) => marker.location) || sites.length > 0) && <div className="map-project-legend" aria-label="Map marker legend">
         {state.markers.some((marker) => marker.location) && <>
             <span><i className="map-marker-single" aria-hidden="true" />One project or added location</span>

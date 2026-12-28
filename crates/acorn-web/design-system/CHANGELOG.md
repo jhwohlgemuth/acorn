@@ -9,7 +9,11 @@ First release.
 - 38 tokens and five themes (Dark, Light, Retro, USWDS and Grid with four accents) as CSS and JSON.
 - 31 local SVG assets with license texts.
 - 20 component recipes and seven page patterns with semantics, states, keyboard behavior and responsive limits.
-- Dashboard tiles in the Portfolio recipe: one title and content frame on a 12, 6 or 2 column grid, with a labelled group of controls, a corner grip and a keyboard-operated handle while editing, and with content for one number, ranked bars, a donut with fixed category colors, a line over time, shares of a whole on tracks, a list of recent updates, or a table. A tile picker dialog lists every tile by purpose.
+- Dashboard tiles in the Portfolio recipe: one title and content frame on a 12, 6 or 2 column grid, with a labelled group of controls, a corner grip, a grid to choose a size from and a keyboard-operated handle while editing, popups that explain the part people point at, and content for one number, ranked bars, a donut with fixed category colors, a line over time, shares of a whole on tracks, a list of recent updates, or a table. A Settings section holds the dashboard choices, an icon bar above the tiles places tiles freely, adds them and opens the dashboard in a new tab, and a tile picker dialog lists every tile by purpose.
+- Oakley's look: a choice in the Oakley avatar recipe that follows the theme or keeps the smooth or retro drawing in every theme.
+- Identifiers in the Results recipe: rows grouped by file inside one bordered section, with Copy and Inspect buttons, and a lookup that shows where an identifier leads and how to cite it. An inspected identifier heads a bordered group with its status, type and links, and its citation is a plain-text code block with a copy button.
+- The Details drawer recipe: the whole screen on phones held either way; elsewhere 45% of the window up to 760px until someone resizes it, and full-screen images that are each scaled up or down to the largest size that fits the window.
+- ACORN and ASPECT in interface text are `abbr` elements whose title is the full name, with a dotted underline in running text and none in controls, headings and the banner.
 - Guidance for coding agents in `AGENTS.md` and `agent-manifest.json`.
 - HTML and Dioxus examples with navigation, a form, a table, a searchable Portfolio, and a details drawer with tabs.
 - A static Storybook under `storybook/`.

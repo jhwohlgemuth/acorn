@@ -1,6 +1,7 @@
 //! Source-bound provider lookup preview with separately accepted copies.
 use super::selected_file;
 use crate::{
+    abbreviation::Abbreviated,
     script,
     syntax::{CodeBlock, DiffReview},
     ui::{Icon, ToggleField},
@@ -56,7 +57,7 @@ pub(super) fn Enrichment() -> Element {
     rsx! {
         details {class:"desktop-section settings-section",
             summary {class:"settings-section-summary",h2 {Icon {name:"search"}"Enrich metadata"}}
-            p {"Look up organization, software and citation metadata using selected providers. ACORN formats and enriches a private copy. Review the diff and diagnostics before adding or saving that copy."}
+            p {Abbreviated { text: "Look up organization, software and citation metadata using selected providers. ACORN formats and enriches a private copy. Review the diff and diagnostics before adding or saving that copy." }}
             p {if let Some(source)=&selected {"Source: {source.path}"}else{"Select a research activity first."}}
             fieldset {class:"skip-checks desktop-categories",disabled:busy(),legend {"Providers"}
                 div {class:"skip-check-choices",

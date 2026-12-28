@@ -1,4 +1,5 @@
 //! Review the exact loaded repository files before explicitly saving a local copy.
+use crate::abbreviation::Abbreviated;
 use crate::{desktop_chat, script, ui::ToggleField};
 use acorn_web::session::{SuppliedFile, Workspace, WorkspaceSource};
 use dioxus::prelude::*;
@@ -56,7 +57,7 @@ pub(crate) fn SnapshotSave(source: Option<WorkspaceSource>, disabled: bool) -> E
                     });
                 }, if busy() { "Saving snapshot…" } else { "Save snapshot folder…" } }
             } else {
-                p { "Open this repository in ACORN desktop to save the loaded files as a local folder." }
+                p { Abbreviated { text: "Open this repository in ACORN desktop to save the loaded files as a local folder." } }
             }
             if !error().is_empty() { p { role: "alert", "{error}" } }
             if !message().is_empty() { p { role: "status", "{message}" } }

@@ -66,6 +66,8 @@ pub(super) struct Tally {
     pub(super) empty: &'static str,
     /// What the reader has to know about how categories are counted.
     pub(super) note: Option<&'static str>,
+    /// Everything that was counted, of which each category is a share.
+    pub(super) total: usize,
     /// What the total of every category counts.
     pub(super) unit: &'static str,
 }
@@ -153,14 +155,7 @@ impl Coverage {
     }
     /// Rounded percentage of activities, which is 0 or 100 only when none or all of them have the field.
     pub(super) fn percent(&self, count: usize) -> usize {
-        let total = self.total.max(1);
-        let halves = count.saturating_mul(200).saturating_add(total);
-        let rounded = halves.checked_div(total.saturating_mul(2)).unwrap_or_default();
-        match count {
-            | 0 => 0,
-            | count if count >= self.total => 100,
-            | _ => rounded.clamp(1, 99),
-        }
+        percent(count, self.total)
     }
 }
 impl Figure {
@@ -242,6 +237,15 @@ impl Period {
     }
 }
 impl Tally {
+    /// A number of what the tile counts, such as "1 activity".
+    pub(super) fn counted(&self, count: usize) -> String {
+        let unit = match self.unit {
+            | "activities" if count == 1 => "activity",
+            | "unique IDs" if count == 1 => "unique ID",
+            | unit => unit,
+        };
+        format!("{count} {unit}")
+    }
     /// The `limit` largest categories, with every other one added up as [`OTHER`].
     pub(super) fn grouped(&self, limit: usize) -> Vec<Category> {
         let (shown, _) = self.leading(limit);
@@ -262,8 +266,10 @@ impl Tally {
             });
             updates.max_by_key(|(time, _)| *time).map(|(_, status)| sentence_case(status))
         });
+        let categories = ranked(session::distribution(latest));
         Self {
-            categories: ranked(session::distribution(latest)),
+            total: categories.iter().map(|category| category.count).sum(),
+            categories,
             empty: "No status updates in these activities",
             note: Some("From the latest status update of each activity."),
             unit: "activities",
@@ -271,8 +277,10 @@ impl Tally {
     }
     /// How often each identifier type occurs among the different identifiers.
     pub(super) fn identifiers(records: &Records<'_>) -> Self {
+        let categories = ranked(session::distribution(session::identifier_labels(records)));
         Self {
-            categories: ranked(session::distribution(session::identifier_labels(records))),
+            total: categories.iter().map(|category| category.count).sum(),
+            categories,
             empty: "No identifiers in these activities",
             note: Some("Unique values across these activities."),
             unit: "unique IDs",
@@ -293,6 +301,7 @@ impl Tally {
             categories: per_activity(records, "organizations", name),
             empty: "No organizations in these activities",
             note: Some("Activities can name more than one organization."),
+            total: records.len(),
             unit: "activities",
         }
     }
@@ -302,6 +311,7 @@ impl Tally {
             categories: per_activity(records, "partners", text),
             empty: "No partners in these activities",
             note: Some("Activities can name more than one partner."),
+            total: records.len(),
             unit: "activities",
         }
     }
@@ -313,6 +323,7 @@ impl Tally {
             )),
             empty: "No activities",
             note: None,
+            total: records.len(),
             unit: "activities",
         }
     }
@@ -322,6 +333,7 @@ impl Tally {
             categories: per_activity(records, "technology", text),
             empty: "No technology in these activities",
             note: Some("Activities can name more than one technology."),
+            total: records.len(),
             unit: "activities",
         }
     }
@@ -331,6 +343,7 @@ impl Tally {
             categories: per_activity(records, "keywords", text),
             empty: "No keywords in these activities",
             note: Some("Activities can appear under more than one topic."),
+            total: records.len(),
             unit: "activities",
         }
     }
@@ -486,6 +499,17 @@ fn per_activity(records: &Records<'_>, field: &str, label: impl Fn(&Value) -> Op
         counts
     });
     ranked(counts.into_values().map(|Category { label, count }| (label, count)))
+}
+/// Rounded percentage of `total`, which is 0 or 100 only when `count` is none or all of it.
+pub(super) fn percent(count: usize, total: usize) -> usize {
+    let whole = total.max(1);
+    let halves = count.saturating_mul(200).saturating_add(whole);
+    let rounded = halves.checked_div(whole.saturating_mul(2)).unwrap_or_default();
+    match count {
+        | 0 => 0,
+        | count if count >= total => 100,
+        | _ => rounded.clamp(1, 99),
+    }
 }
 /// Categories from the largest count to the smallest, then by label.
 fn ranked(counts: impl IntoIterator<Item = (String, usize)>) -> Vec<Category> {

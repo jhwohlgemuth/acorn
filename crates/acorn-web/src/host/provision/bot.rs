@@ -1,5 +1,6 @@
 //! Exact reviewed Docker bot deployment with protected credentials and native paths.
 use crate::{
+    abbreviation::Abbreviated,
     script,
     syntax::CodeBlock,
     ui::{ChoiceField, Icon, ToggleField},
@@ -38,7 +39,7 @@ pub(in crate::host) fn Bot() -> Element {
     rsx! {
         details {class:"desktop-section settings-section",open:true,
             summary {class:"settings-section-summary",h2 {Icon { name: "bot" } "Persistent GitLab bot"}}
-            p {"Review a trusted ACORN image and JSON configuration before creating a Docker bot for one project. Select polling, authenticated webhooks or hybrid delivery. The listener binds only to 127.0.0.1 on the Docker host. Remote contexts stage a verified configuration volume. Access requires your HTTPS proxy or SSH forwarding; ACORN does not configure DNS, TLS or a tunnel."}
+            p {Abbreviated { text: "Review a trusted ACORN image and JSON configuration before creating a Docker bot for one project. Select polling, authenticated webhooks or hybrid delivery. The listener binds only to 127.0.0.1 on the Docker host. Remote contexts stage a verified configuration volume. Access requires your HTTPS proxy or SSH forwarding; ACORN does not configure DNS, TLS or a tunnel." }}
             p {"Save the GitLab token for the exact origin/profile in Protected credentials. Generate a separate Endpoint token for http://127.0.0.1:<port> and the observation profile. Tokens stay native until passed to Docker; Docker administrators can inspect container credentials."}
             label {"GitLab origin" input {value:origin(),disabled:busy(),maxlength:"512",oninput:move|event|{origin.set(event.value());consent.set(String::new());}}}
             label {"Project ID" input {value:project(),disabled:busy(),maxlength:"20",oninput:move|event|{project.set(event.value());consent.set(String::new());}}}
@@ -47,7 +48,7 @@ pub(in crate::host) fn Bot() -> Element {
             label {"Observation HTTPS origin (optional)" input {value:observation_origin(),disabled:busy(),maxlength:"512",placeholder:"Leave blank for loopback or SSH forwarding",oninput:move|event|{observation_origin.set(event.value());consent.set(String::new());}}}
             label {"Docker context (optional)" input {value:context(),disabled:busy(),maxlength:"128",placeholder:"Leave blank for the local default target",oninput:move|event|{context.set(event.value());consent.set(String::new());}}}
             label {"Container and directory name" input {value:name(),disabled:busy(),maxlength:"40",oninput:move|event|{name.set(event.value());consent.set(String::new());}}}
-            label {"ACORN image at SHA-256 digest" input {value:image(),disabled:busy(),maxlength:"330",oninput:move|event|{image.set(event.value());consent.set(String::new());}}}
+            label {Abbreviated { text: "ACORN image at SHA-256 digest" } input {value:image(),disabled:busy(),maxlength:"330",oninput:move|event|{image.set(event.value());consent.set(String::new());}}}
             label {"Observation port" input {value:port(),disabled:busy(),maxlength:"5",oninput:move|event|{port.set(event.value());consent.set(String::new());}}}
             label {"Poll interval (seconds)" input {value:interval(),disabled:busy(),maxlength:"4",oninput:move|event|{interval.set(event.value());consent.set(String::new());}}}
             ChoiceField {label:"Event delivery",value:event_source(),disabled:busy(),choices:vec![("poll".into(),"Polling".into(),""),("webhook".into(),"Webhooks".into(),""),("hybrid".into(),"Hybrid".into(),"")],width:100,widths:Vec::new(),onchange:move|value|{event_source.set(value);consent.set(String::new());}}
@@ -69,7 +70,7 @@ pub(in crate::host) fn Bot() -> Element {
             if let Some((_,value))=current {
                 if let Some(review)=value.get("review").and_then(Value::as_str){
                     CodeBlock {text:serde_json::to_string_pretty(&value).unwrap_or_default(),language:"json",label:"Copy bot deployment plan"}
-                    p {"The bot persists after ACORN closes. Its trusted image and configuration may perform remote mutations through their handlers. Creation may download the image and leaves a permanent configuration snapshot and creates or reuses the displayed state volume. Cancellation cannot undo completed changes; inspect Docker before retrying a failed attempt."}
+                    p {Abbreviated { text: "The bot persists after ACORN closes. Its trusted image and configuration may perform remote mutations through their handlers. Creation may download the image and leaves a permanent configuration snapshot and creates or reuses the displayed state volume. Cancellation cannot undo completed changes; inspect Docker before retrying a failed attempt." }}
                     ToggleField {label:"Authorize this image, configuration, credentials and persistent bot",checked:consent()==review,disabled:busy(),onchange:{let review=review.to_string();move|allow:bool|consent.set(if allow{review.clone()}else{String::new()})}}
                     button {disabled:busy()||consent()!=review,onclick:{let review=review.to_string();move |_|{
                         if consent()==review {let request=json!({"action":"apply","review":review,"consent":true});busy.set(true);error.set(String::new());message.set(String::new());plan.set(None);consent.set(String::new());
@@ -84,7 +85,7 @@ pub(in crate::host) fn Bot() -> Element {
             }
             if let Some(value)=receipt(){CodeBlock {text:serde_json::to_string_pretty(&value).unwrap_or_default(),language:"json",label:"Copy bot creation receipt"}}
             details {summary {Icon { name: "database" } "Bots created in this session"}
-                p {"Only exact container IDs verified against the reviewed image and configuration mount are controllable here. Start resumes the existing handlers and refuses a changed configuration snapshot. Stop preserves configuration and state. Closing ACORN leaves bots running; after reopening, use Docker for existing containers."}
+                p {Abbreviated { text: "Only exact container IDs verified against the reviewed image and configuration mount are controllable here. Start resumes the existing handlers and refuses a changed configuration snapshot. Stop preserves configuration and state. Closing ACORN leaves bots running; after reopening, use Docker for existing containers." }}
                 button {disabled:busy(),onclick:move |_|{
                     busy.set(true);error.set(String::new());
                     spawn(async move {match script::desktop_provision_bot(&json!({"action":"list"})).await{

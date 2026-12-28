@@ -78,10 +78,6 @@ fn test_data_source_reads_known_names_only() {
     assert_eq!(DataSource::default(), DataSource::Portfolio);
 }
 #[test]
-fn test_donut_sizes_are_bar_sizes() {
-    assert!(DONUT_SIZES.iter().all(|size| BAR_SIZES.contains(size)));
-}
-#[test]
 fn test_grid_cell_fits_inside_the_grid_and_clear_of_other_tiles() {
     let number = TileSize::new(3, 2);
     let chart = TileSize::new(6, 3);
@@ -147,7 +143,11 @@ fn test_tile_layout_changes_chart_forms_without_needing_room() {
     assert!(bars.to_saved().contains(r#""form":"bars""#) && !default.to_saved().contains("form"));
     let wide = bars.resize(TileId::Statuses, TileSize::new(12, 4), false);
     let donut = wide.reform(TileId::Statuses, ChartForm::Donut);
-    assert_eq!(form(&donut, TileId::Statuses), Some((Some(ChartForm::Donut), TileSize::new(6, 4))));
+    assert_eq!(
+        form(&donut, TileId::Statuses),
+        Some((Some(ChartForm::Donut), TileSize::new(12, 4))),
+        "a new form keeps the size"
+    );
     assert_eq!(
         default.reform(TileId::TopTopics, ChartForm::Donut),
         default,
@@ -268,7 +268,11 @@ fn test_tile_layout_moves_free_tiles_by_columns_and_rows() {
     assert_eq!(toward(0, 0), cell(3, 7));
     assert_eq!(toward(-1, 6), cell(9, 6));
     assert_eq!(toward(5, -9), cell(1, 7), "a tile stops at the right and top edges");
-    assert_eq!(toward(i32::MIN, i32::MAX), cell(94, 1), "and at the left edge and the last row");
+    assert_eq!(
+        toward(i32::MIN, i32::MAX),
+        cell(GRID_ROWS - 2, 1),
+        "and at the left edge and the last row"
+    );
     assert_eq!(layout.place_at(TileId::Statuses, toward(0, 0)), layout, "its own place changes nothing");
     assert_eq!(
         layout.place_at(TileId::Statuses, toward(-1, 0)),
@@ -371,11 +375,13 @@ fn test_tile_layout_reads_saved_layouts() {
             {"id": "statuses", "size": {"columns": 6, "rows": 4}},
             {"id": "unknown", "size": {"columns": 4, "rows": 2}},
             {"id": "top-topics", "size": {"columns": 5, "rows": 5}, "cell": {"row": 1, "column": 8}},
+            {"id": "organizations", "size": {"columns": 1, "rows": 2}},
+            {"id": "contributors", "size": {"columns": 6, "rows": 9}, "cell": {"row": 1, "column": 10}},
             {"id": "activities", "size": "corrupt", "cell": {"row": 1, "column": 9}, "hidden": "corrupt"},
             "corrupt",
         ]}),
     );
-    let expected = ["statuses", "top-topics", "activities", "organizations", "contributors", "identifiers"];
+    let expected = ["statuses", "top-topics", "organizations", "contributors", "activities", "identifiers"];
     assert_eq!(order(&layout), expected);
     let statuses = layout.tile(TileId::Statuses).unwrap();
     assert!(
@@ -383,8 +389,12 @@ fn test_tile_layout_reads_saved_layouts() {
         "the first entry of a tile counts"
     );
     let topics = layout.tile(TileId::TopTopics).unwrap();
-    assert_eq!(topics.size, TileSize::new(6, 6), "a size the tile cannot have becomes its default");
-    assert_eq!(topics.cell, None, "a place outside the grid at that size is dropped");
+    assert_eq!((topics.size, topics.cell), (TileSize::new(5, 5), Some(cell(1, 8))));
+    let organizations = layout.tile(TileId::Organizations).unwrap();
+    assert_eq!(organizations.size, TileSize::new(4, 2), "a size no tile can have becomes the default");
+    let contributors = layout.tile(TileId::Contributors).unwrap();
+    assert_eq!(contributors.size, TileSize::new(4, 2));
+    assert_eq!(contributors.cell, None, "a place outside the grid at that size is dropped");
     let activities = layout.tile(TileId::Activities).unwrap();
     assert_eq!((activities.cell, activities.hidden), (Some(cell(1, 9)), false));
     assert_eq!(TileLayout::from_saved(&layout.to_saved()), Some(layout));
@@ -408,7 +418,11 @@ fn test_tile_layout_resizes_a_freely_placed_tile_where_it_fits() {
         !hidden.can_resize(TileId::Activities, TileSize::new(6, 2), true),
         "Organizations is in the way"
     );
-    assert!(!hidden.can_resize(TileId::Statuses, TileSize::new(12, 4), true), "not one of its sizes");
+    assert!(
+        !hidden.can_resize(TileId::Statuses, TileSize::new(12, 4), true),
+        "wider than the space beside Top topics"
+    );
+    assert!(hidden.can_resize(TileId::Statuses, TileSize::new(3, 3), true));
     assert!(!hidden.can_resize(TileId::Identifiers, small, true), "a hidden tile has no place");
 }
 #[test]
@@ -422,7 +436,8 @@ fn test_tile_layout_resizes_a_packed_tile_and_lets_the_others_follow() {
     assert_eq!(place(&resized, TileId::Contributors), Some(cell(3, 1)));
     assert!(TileId::iter().skip(1).all(|id| resized.tile(id) == default.tile(id)));
     assert_eq!(resized.resize(TileId::Activities, TileSize::new(4, 2), false), default);
-    assert_eq!(default.resize(TileId::Activities, TileSize::new(12, 4), false), default);
+    let refused = [TileSize::new(1, 2), TileSize::new(4, 1), TileSize::new(13, 2), TileSize::new(4, 9)];
+    assert!(refused.into_iter().all(|size| default.resize(TileId::Activities, size, false) == default));
     let hidden = default.set_visible(TileId::Activities, false);
     assert_eq!(hidden.resize(TileId::Activities, wide, false), hidden);
 }
@@ -433,11 +448,12 @@ fn test_tile_layout_resizes_toward_the_pointer() {
     let toward = |columns: i32, rows: i32| size(&layout.resize_toward(TileId::TopTopics, columns, rows, false), TileId::TopTopics);
     assert_eq!(size(&layout, TileId::TopTopics), (6, 6));
     assert_eq!(toward(0, 0), (6, 6));
-    assert_eq!(toward(0, -1), (6, 6), "a tie keeps the current size");
+    assert_eq!(toward(0, -1), (6, 5));
     assert_eq!(toward(0, -2), (6, 4));
     assert_eq!(toward(-2, -2), (4, 4));
-    assert_eq!(toward(5, -2), (12, 4));
-    assert_eq!(toward(i32::MIN, i32::MIN), (4, 4));
+    assert_eq!(toward(5, -2), (11, 4));
+    assert_eq!(toward(i32::MIN, i32::MIN), (2, 2));
+    assert_eq!(toward(i32::MAX, i32::MAX), (12, 8));
     let placed = layout.place_at(TileId::Activities, cell(12, 1));
     let grown = placed.resize_toward(TileId::Organizations, 2, 0, true);
     assert_eq!(
@@ -518,10 +534,19 @@ fn test_tile_layout_steps_through_sizes() {
         step.map(|(size, fits)| ((size.columns, size.rows), fits))
     };
     assert_eq!(step(&layout, TileId::Statuses, 0, 1, false), Some(((6, 4), true)));
-    assert_eq!(step(&layout, TileId::Statuses, -1, 0, false), Some(((4, 4), true)));
-    assert_eq!(step(&layout, TileId::Statuses, 1, 0, false), None);
-    assert_eq!(step(&layout, TileId::TopTopics, 0, -1, false), Some(((6, 4), true)));
-    assert_eq!(step(&layout, TileId::TopTopics, 1, 0, false), Some(((12, 4), true)));
+    assert_eq!(step(&layout, TileId::Statuses, -1, 0, false), Some(((5, 3), true)));
+    assert_eq!(step(&layout, TileId::Statuses, 1, 0, false), Some(((7, 3), true)));
+    assert_eq!(step(&layout, TileId::TopTopics, 0, -1, false), Some(((6, 5), true)));
+    let smallest = layout.resize(TileId::Statuses, SMALLEST, false);
+    assert_eq!(
+        [(-1, 0), (0, -1)].map(|(columns, rows)| step(&smallest, TileId::Statuses, columns, rows, false)),
+        [None, None]
+    );
+    let largest = layout.resize(TileId::Statuses, LARGEST, false);
+    assert_eq!(
+        [(1, 0), (0, 1)].map(|(columns, rows)| step(&largest, TileId::Statuses, columns, rows, false)),
+        [None, None]
+    );
     assert_eq!(
         step(&layout, TileId::Statuses, 0, 1, true),
         Some(((6, 4), false)),
@@ -555,17 +580,21 @@ fn test_tile_purposes_cover_the_catalog() {
     assert_eq!(descriptions.len(), TileId::iter().count(), "every tile says something of its own");
 }
 #[test]
-fn test_tile_sizes_stay_within_the_grid_and_start_with_the_default() {
-    TileId::iter().for_each(|id| {
-        let forms = id.forms().iter().copied().map(Some);
-        let forms = if id.forms().is_empty() { vec![None] } else { forms.collect() };
-        assert_eq!(id.sizes(forms.first().copied().flatten()).first(), Some(&Tile::new(id).size));
-        forms.into_iter().map(|form| id.sizes(form)).for_each(|sizes| {
-            assert!(sizes.iter().all(|size| (3..=GRID_COLUMNS).contains(&size.columns) && size.rows >= 2));
-            assert!(sizes
-                .iter()
-                .enumerate()
-                .all(|(index, size)| !sizes.iter().skip(index + 1).any(|other| other == size)));
-        });
-    });
+fn test_tile_sizes_cover_the_grid_between_the_smallest_and_largest() {
+    let offered = TileSize::offered().collect::<Vec<_>>();
+    assert_eq!((offered.len(), offered.first(), offered.last()), (77, Some(&SMALLEST), Some(&LARGEST)));
+    assert!(offered.iter().all(|size| size.is_offered()));
+    assert!(TileId::iter().all(|id| offered.contains(&id.size())));
+    let layout = TileLayout::default();
+    let every = TileId::iter().fold(layout.clone(), |layout, id| layout.add(id));
+    assert!(
+        TileId::iter().all(|id| every.fitting_sizes(id, false) == offered),
+        "a packed tile can take every size, whatever it shows"
+    );
+    let free = layout.fitting_sizes(TileId::Contributors, true);
+    assert!(
+        free.iter().all(|size| size.columns <= 4 && size.rows <= 2),
+        "tiles in the way limit a free tile: {free:?}"
+    );
+    assert!(free.contains(&TileSize::new(4, 2)));
 }

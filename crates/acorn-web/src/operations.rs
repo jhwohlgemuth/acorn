@@ -307,7 +307,7 @@ impl Tool {
             | Self::Format => {
                 "Normalize CFF, DataCite, Dublin Core, Invenio, or Research Activity metadata locally and review the formatted content."
             }
-            | Self::Inspect => "Inspect an identifier locally, without resolving it on the network.",
+            | Self::Inspect => "Check an identifier locally, then look up where it leads and how to cite it.",
             | Self::BigO => "Compare one Big-O pair or discover multiple pairs in pasted text, with explicit symbol assumptions.",
         }
     }

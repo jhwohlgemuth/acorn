@@ -2,7 +2,8 @@
     let onClose;
     // Open requests so far; each close reports the count it saw, so the app ignores a close a newer open superseded.
     let requests = 0;
-    let previousOverflow;
+    // Inline styles of the page while the drawer locks its scrolling and takes the room of its scrollbar.
+    let unlocked;
     // Page scroll when the drawer locked it; iOS Safari jumps to the top when the root's overflow changes.
     let lockedScroll;
     let trigger;
@@ -15,15 +16,16 @@
     let phaseLine = 0;
     // Narrowest drawer that keeps its tables, tabs and diagrams readable, matching `--details-width` in app.css.
     const narrowest = 560;
-    // Until the reader drags the grip, the drawer follows 45% of the window.
+    // Until the reader drags the grip, the drawer follows 45% of the window, up to a width whose lines are still easy to read.
+    const comfortable = 760;
     let width;
-    const preferredWidth = () => Math.max(narrowest, Math.round(innerWidth * 0.45));
+    const preferredWidth = () => Math.min(comfortable, Math.max(narrowest, Math.round(innerWidth * 0.45)));
     const widest = () => Math.max(narrowest, Math.round(innerWidth * 0.9));
     const dialog = () => document.getElementById("details-drawer");
     // Beside the page on desktop widths the drawer is non-modal: the page stays usable and scrollable, and opening it
     // does not make every element inert, which restyled the whole document (about 100 ms beside a 1,000-row table).
-    // Narrow screens, where the drawer covers the page, keep the modal dialog.
-    const desktop = "(min-width: 721px)";
+    // Phones, upright or sideways, where the drawer covers the page as app.css sizes it, keep the modal dialog.
+    const phone = "(max-width: 720px), (max-height: 500px) and (max-width: 1000px)";
     // A full-screen element (native, in the top layer, or the pseudo-fullscreen fallback) covers a non-modal drawer, so the
     // drawer opens modally above it.
     const fullscreen = () => document.fullscreenElement ?? document.webkitFullscreenElement ?? document.querySelector(".is-pseudo-fullscreen");
@@ -118,8 +120,8 @@
         panel.addEventListener("close", () => {
             if (panel.open) return;
             delete window.acornPendingEditorReveal;
-            if (previousOverflow !== undefined) document.documentElement.style.overflow = previousOverflow;
-            previousOverflow = undefined;
+            if (unlocked) Object.assign(document.documentElement.style, unlocked);
+            unlocked = undefined;
             if (lockedScroll) keepScroll(lockedScroll);
             lockedScroll = undefined;
             if (trigger?.isConnected) trigger.focus({ preventScroll: true });
@@ -156,11 +158,12 @@
             if (!panel?.querySelector("#details-title")) return;
             setup(panel);
             resize(panel, width, false);
-            if (!panel.open && matchMedia(desktop).matches && !fullscreen()) panel.show();
+            if (!panel.open && !matchMedia(phone).matches && !fullscreen()) panel.show();
             else if (!panel.open) {
                 lockedScroll = { x: scrollX, y: scrollY };
-                previousOverflow = document.documentElement.style.overflow;
-                document.documentElement.style.overflow = "hidden";
+                const { overflow, scrollbarGutter } = document.documentElement.style;
+                unlocked = { overflow, scrollbarGutter };
+                Object.assign(document.documentElement.style, { overflow: "hidden", scrollbarGutter: "auto" });
                 panel.showModal();
                 keepScroll(lockedScroll);
             }

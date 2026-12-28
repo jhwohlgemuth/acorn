@@ -202,8 +202,8 @@ try {
     await page.getByRole("button", { name: "Load bucket" }).click();
     await page.locator(".notifications .notification-text").getByText(/\d+ buckets · .+ files ·/).waitFor();
     await page.locator('nav a[title="Portfolio"]').click();
-    await page.getByRole("button", { name: "Validate", exact: true }).click();
     await page.getByRole("status").filter({ hasText: "1 activity in 1 project" }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Validate", exact: true }).isDisabled(), true, "Loading a bucket validates it");
     await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").click();
     await page.getByRole("dialog").getByRole("link", { name: "View source at loaded revision" }).waitFor();
     await page.getByRole("button", { name: "Close details" }).click();
@@ -260,7 +260,6 @@ try {
     await page.locator(".sidebar-session").getByText("0 activities · 500 files", { exact: true }).waitFor({ timeout: 60000 });
     await page.locator('nav a[title="Portfolio"]').click();
     const validationStarted = Date.now();
-    await page.getByRole("button", { name: "Validate", exact: true }).click();
     await page.getByRole("status").filter({ hasText: "500 activities in 1 project" }).waitFor({ timeout: 60000 });
     assert.equal(await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").count(), 500);
     console.log(`500-file index validation and rendering: ${Date.now() - validationStarted} ms`);
@@ -295,7 +294,6 @@ try {
     await imagePage.locator(".sidebar-session").getByText("0 activities · 2 files", { exact: true }).waitFor();
     assert.equal(await imagePage.evaluate(() => JSON.parse(localStorage.getItem("acorn.workspace.v1")).workspace.selected), "index.json");
     await imagePage.locator('nav a[title="Portfolio"]').click();
-    await imagePage.getByRole("button", { name: "Validate", exact: true }).click();
     await imagePage.getByText("Research activities in this session · 1 validated record", { exact: true }).waitFor();
     const imageCard = imagePage.locator(".catalog-project").filter({ hasText: "Moonlit Bamboo Grove" });
     await imageCard.locator(".catalog-image").first().evaluate(image => image.decode());
@@ -338,7 +336,6 @@ try {
     await imagePage.getByRole("button", { name: "Load bucket" }).click();
     await imagePage.locator(".notifications .notification-text").getByText(/2 files/).waitFor();
     await imagePage.locator('nav a[title="Portfolio"]').click();
-    await imagePage.getByRole("button", { name: "Validate", exact: true }).click();
     await imagePage.locator(".catalog-project .catalog-image").first().evaluate(image => image.decode());
     await imagePage.reload();
     await imagePage.locator(".sidebar-session").getByText("1 activity · 2 files", { exact: true }).waitFor();

@@ -14,6 +14,7 @@ use saved_data::{SavedNoteHidden, StorageStatus};
 use storage_sync::{StorageEvent, StorageSync};
 use strum::IntoEnumIterator;
 
+mod abbreviation;
 mod assistant;
 mod bot;
 mod dashboard;
@@ -23,6 +24,7 @@ mod geospatial_page;
 mod graph_view;
 mod host;
 mod icon;
+mod identifier_lookup;
 mod label;
 mod local_source;
 mod location;
@@ -97,6 +99,11 @@ fn app() -> Element {
         .and_then(|value| value.as_bool());
     let initially_oakley_hidden = desktop_chat::initially_hidden(saved_oakley_hidden, desktop_chat::available());
     use_context_provider(|| desktop_chat::OakleyHidden(Signal::new(initially_oakley_hidden)));
+    let saved_oakley_avatar = js_sys::Reflect::get(&js_sys::global(), &"acornInitialOakleyAvatar".into())
+        .ok()
+        .and_then(|value| value.as_string());
+    let initial_oakley_avatar = desktop_chat::AvatarStyle::saved(saved_oakley_avatar.as_deref());
+    use_context_provider(|| desktop_chat::OakleyAvatar(Signal::new(initial_oakley_avatar)));
     let saved_note_hidden = js_sys::Reflect::get(&js_sys::global(), &"acornInitialSavedNoteHidden".into())
         .ok()
         .and_then(|value| value.as_bool())

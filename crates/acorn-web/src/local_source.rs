@@ -6,6 +6,7 @@
 //! Elsewhere **Refresh…** asks the user to choose the folder again. Either way only that folder's files are replaced;
 //! other folders and repository buckets stay loaded. **Remove** unloads only that folder's files and forgets it; nothing
 //! on the device changes. It asks first when ACORN holds the only copy. Success and failure are notifications, not text on the page.
+use crate::abbreviation::Abbreviated;
 use crate::sample;
 use crate::script;
 use crate::source_naming::{rename_id, rename_source};
@@ -232,7 +233,7 @@ pub(crate) fn LocalSources() -> Element {
                                 div { class: "bucket-source-identity",
                                     strong { "{source.name}" }
                                     p { class: "bucket-source-provenance",
-                                        span { "{source.kind.description()}" }
+                                        span { Abbreviated { text: source.kind.description() } }
                                         if source.name != source.key && !source.key.is_empty() { span { "Folder " code { "{source.key}" } } }
                                         if let Some(note) = source.kind.refresh_note() { span { "{note}" } }
                                     }
@@ -298,7 +299,7 @@ fn RemoveDialog(source: LoadedSource, onkeep: EventHandler<()>, onremove: EventH
             onmounted: move |_| script::open_remove_source(),
             onkeydown: move |event| { if event.key() == Key::Escape { event.prevent_default(); event.stop_propagation(); keep.call(()); } },
             h2 { id: "remove-source-title", "Delete {source.name}?" }
-            p { id: "remove-source-help", class: "small muted", "{files} saved only in ACORN, so this cannot be undone. To keep a copy, choose Keep and download the open workspace under Settings → Your data." }
+            p { id: "remove-source-help", class: "small muted", Abbreviated { text: "{files} saved only in ACORN, so this cannot be undone. To keep a copy, choose Keep and download the open workspace under Settings → Your data." } }
             div { class: "actions source-name-actions",
                 button { id: "keep-source", r#type: "button", onclick: move |_| keep.call(()), "Keep" }
                 button { r#type: "button", class: "danger", onclick: move |_| { script::close_remove_source("home-source-trigger"); onremove.call(()); }, "Delete project" }

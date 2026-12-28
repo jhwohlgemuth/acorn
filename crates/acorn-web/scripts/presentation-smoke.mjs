@@ -507,7 +507,7 @@ try {
             };
         });
     };
-    for (const [width, height, stacked, panel] of [[375, 812, true, null], [720, 1000, false, null], [810, 1080, false, 560], [1280, 900, false, 576]]) {
+    for (const [width, height, stacked, panel] of [[2560, 1300, false, 760], [375, 812, true, null], [720, 1000, false, null], [810, 1080, false, 560], [1280, 900, false, 576]]) {
         const shown = await layout(width, height, stacked);
         assert.equal(shown.panel, panel ?? shown.page, `panel width in a ${width}px window`);
         assert.ok(shown.left >= 0, `the panel stays on screen in a ${width}px window`);

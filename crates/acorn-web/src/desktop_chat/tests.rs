@@ -1,5 +1,15 @@
-use super::{connections, initially_hidden, uses_service};
+use super::{connections, initially_hidden, uses_service, AvatarStyle};
+use strum::IntoEnumIterator;
 
+#[test]
+fn test_avatar_follows_the_theme_unless_a_known_style_is_saved() {
+    assert_eq!(AvatarStyle::saved(None), AvatarStyle::Theme);
+    assert_eq!(AvatarStyle::saved(Some("pixelated")), AvatarStyle::Theme);
+    let restored = AvatarStyle::iter()
+        .map(|style| AvatarStyle::saved(Some(style.as_ref())))
+        .collect::<Vec<_>>();
+    assert_eq!(restored, AvatarStyle::iter().collect::<Vec<_>>());
+}
 #[test]
 fn test_desktop_adds_the_service_to_its_own_connections() {
     let values = |native| connections(native).into_iter().map(|(value, _, _)| value).collect::<Vec<_>>();

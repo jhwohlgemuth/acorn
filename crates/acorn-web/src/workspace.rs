@@ -3,7 +3,7 @@ use crate::details::{self, Detail};
 use crate::label::{Label, TagLabel};
 use crate::planning::bookmarks::{ActivityBookmark, ActivityBookmarks, BookmarkToggle};
 use crate::presentations::PresentationButton;
-use crate::results::PidBadge;
+use crate::results::DiscoveredFiles;
 use crate::saved_data::{SavedNote, StorageStatus};
 use crate::script;
 use crate::source_naming::{name_new_sources, rename_id, rename_source, SourceNaming};
@@ -27,6 +27,7 @@ use acorn_web::{
     },
 };
 use alloc::collections::{BTreeMap, BTreeSet};
+use dioxus::core::spawn_forever;
 use dioxus::prelude::*;
 use serde_json::{json, Value};
 use strum::IntoEnumIterator;
@@ -779,27 +780,29 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                 let files = next.files.clone();
                 input.set(next.content());
                 workspace.set(next);
-                let validations = validate_files(
-                    files
+                // Leaving Home drops this page's own tasks, and the files it loaded still need their results.
+                spawn_forever(async move {
+                    let selected = files
                         .iter()
                         .filter(|file| matches!(MimeType::from(file.path.as_str()), MimeType::Json))
                         .cloned()
-                        .collect(),
-                )
-                .await
-                .into_iter()
-                .map(|(path, result)| (path, result.unwrap_or_else(|message| json!({"valid":false,"error":message}))))
-                .collect();
-                if workspace.peek().files == files {
-                    workspace.write().validations = validations;
-                    let skipped = workspace.peek().skipped;
-                    let tone = if skipped > 0 { LoadTone::Warning } else { LoadTone::Success };
-                    let text = format!(
-                        "{} files loaded; {skipped} entries skipped. Explore activities in Portfolio.",
-                        files.len()
-                    );
-                    report_load(message, message_tone, text, tone);
-                }
+                        .collect();
+                    let validations = validate_files(selected)
+                        .await
+                        .into_iter()
+                        .map(|(path, result)| (path, result.unwrap_or_else(|message| json!({"valid":false,"error":message}))))
+                        .collect();
+                    if workspace.peek().files == files {
+                        workspace.write().validations = validations;
+                        let skipped = workspace.peek().skipped;
+                        let tone = if skipped > 0 { LoadTone::Warning } else { LoadTone::Success };
+                        let text = format!(
+                            "{} files loaded; {skipped} entries skipped. Explore activities in Portfolio.",
+                            files.len()
+                        );
+                        report_load(message, message_tone, text, tone);
+                    }
+                });
             }
         }
     });
@@ -1265,7 +1268,10 @@ pub(crate) fn Portfolio(
     let empty_portfolio = listed.is_empty() || !snapshot.files.iter().any(outside_wiki);
     // Each batch action needs files of its own: Validate also reads known YAML activities, the others only JSON.
     let nothing_to_read = !batch_files(&snapshot.files).iter().any(outside_wiki);
-    let nothing_to_validate = !snapshot.activity_files().iter().any(outside_wiki);
+    let checkable = snapshot.activity_files().into_iter().filter(outside_wiki).collect::<Vec<_>>();
+    let nothing_to_validate = checkable.is_empty();
+    let needs_validation = checkable.iter().any(|file| !snapshot.is_validated(&file.path));
+    let validated_note = (!nothing_to_validate && !needs_validation).then_some("Every file has been validated");
     // One activity as a list row or card, with its bookmark button beside the button that opens it.
     let activity_item = |file: &SuppliedFile, value: &Value, dirty: bool| {
         let path = file.path.clone();
@@ -1336,7 +1342,7 @@ pub(crate) fn Portfolio(
             section { class: "card batch-actions", "aria-labelledby": "batch-actions-heading",
                 h2 { id: "batch-actions-heading", "Batch Actions" }
                 div { class: "actions",
-                    button { r#type: "button", class: "primary", disabled: batch().is_some() || nothing_to_validate, "aria-busy": batch() == Some("validate"), onclick: move |_| async move {
+                    button { r#type: "button", class: if needs_validation { "primary" } else { "" }, disabled: batch().is_some() || !needs_validation, title: validated_note, "aria-busy": batch() == Some("validate"), onclick: move |_| async move {
                         batch.set(Some("validate")); batch_message.set(String::new()); discovered.set(Vec::new());
                         let files = workspace.peek().files.clone();
                         let checked = workspace.peek().activity_files();
@@ -1396,16 +1402,7 @@ pub(crate) fn Portfolio(
                 p { class: "small muted", "Batch actions read every loaded JSON file and run when requested. Format saves changes to the workspace and validates the formatted files. Other files remain available in the loaded tree. {invalid} invalid or unreadable activities." }
                 if !batch_message().is_empty() { p { class: "status", role: "status", "{batch_message}" } }
                 if !discovered().is_empty() {
-                    details { class: "batch-discovered",
-                        summary { "Discovered identifiers" }
-                        ul { for (path, value) in discovered() {
-                            li { key: "{path}", strong { "{path}" }
-                                ul { class: "batch-identifiers", for identifier in items(&value, "identifiers") {
-                                    li { PidBadge { kind: text(identifier, "kind").to_owned() } code { "{text(identifier, \"normalized\")}" } }
-                                } }
-                            }
-                        } }
-                    }
+                    DiscoveredFiles { files: discovered(), titles: listed.iter().map(|(file, value, _)| (file.path.clone(), text(value, "title").to_owned())).collect::<BTreeMap<_, _>>() }
                 }
             }
             if dirty_count > 0 { p { class: "status activity-dirty-status", role: "status", "{dirty_count} edited {dirty_noun} not validated. Validate in Review or here to refresh Portfolio results." } }
@@ -1543,8 +1540,11 @@ fn rejected_summary(rejected: Option<&Value>) -> String {
 }
 fn report_load(mut message: Signal<String>, mut tone: Signal<LoadTone>, text: String, outcome: LoadTone) {
     script::notify_dashboard(&text, outcome.name());
-    tone.set(outcome);
-    message.set(text);
+    // The status line on Home is gone once that page is left; the notification still says how the load ended.
+    if message.try_peek().is_ok() {
+        tone.set(outcome);
+        message.set(text);
+    }
 }
 fn route_tool(route: &Route) -> Option<Tool> {
     match route {

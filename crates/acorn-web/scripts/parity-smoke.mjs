@@ -36,6 +36,15 @@ const openClosedDisclosure = async (details, name) => {
     assert.equal(await details.evaluate((node) => node.open), false, `${name} starts collapsed`);
     await details.locator(":scope > summary").click();
 };
+// Results start with errors and warnings only. Show suggestions and information too, and leave Settings closed again.
+const showEverySeverity = async (panel) => {
+    const settings = panel.locator(".result-settings").first();
+    await openClosedDisclosure(settings, "Result settings");
+    const all = settings.getByRole("group", { name: /^Show (diagnostics|FAIR findings) by severity$/ }).getByRole("button", { name: /^All/ });
+    if (await all.getAttribute("aria-pressed") !== "true") await all.click();
+    assert.equal(await all.getAttribute("aria-pressed"), "true", "All shows every severity");
+    await settings.locator(":scope > summary").click();
+};
 const validActivity = normalizeNewlines(await readFile(new URL("../assets/examples/publications.json", import.meta.url), "utf8"));
 const formatCff = await readFile(new URL("../../../tests/fixtures/CITATION.cff", import.meta.url), "utf8");
 const formatDatacite = JSON.stringify(JSON.parse(await readFile(new URL("../../../tests/fixtures/schema/datacite.json", import.meta.url), "utf8"))[0]);
@@ -258,13 +267,14 @@ try {
     assert.equal(normalizeNewlines(await readFile(await (await previewDownload).path(), "utf8")), normalizeNewlines(previewText));
     await drawer.getByRole("tab", { name: "Checks", exact: true }).click();
     await drawer.getByRole("button", { name: "Copy result", exact: true }).waitFor();
+    await showEverySeverity(drawer);
     await drawer.locator(".diagnostic-location").first().click();
     await drawer.locator("#drawer-source-editor").waitFor();
     assert.equal(await drawer.getByRole("tab", { name: "Source", exact: true }).getAttribute("aria-selected"), "true");
     assert.ok((await page.evaluate(() => window.getSelection().toString())).length > 0, "check location selects source text");
     await page.keyboard.press("Escape");
     await drawer.waitFor({ state: "hidden" });
-    assert.equal(await activityButton.evaluate(node => node === document.activeElement), true);
+    assert.equal(await activityButton.evaluate(node => node.closest("button") === document.activeElement), true, "closing the drawer returns focus to the activity that opened it");
     assert.equal(await page.getByRole("searchbox", { name: "Search activities" }).inputValue(), activityQuery);
     assert.ok(Math.abs(await page.evaluate(() => scrollY) - portfolioScroll) < 2, "closing the drawer preserves the Portfolio scroll position");
     await page.locator("#theme-toggle").click();
@@ -275,7 +285,16 @@ try {
     await activityButton.click();
     await drawer.screenshot({ path: resolve(output, "drawer-overview-light.png") });
     await page.setViewportSize({ width: 390, height: 844 });
-    assert.equal(Math.round((await drawer.boundingBox()).width), 390);
+    // The page always reserves room for its scrollbar, so a drawer that covers the page is as wide as its body.
+    const drawerSpan = async () => { const box = await drawer.boundingBox(); return [Math.round(box.x), Math.round(box.width)]; };
+    const wholePage = [0, await page.evaluate(() => document.body.clientWidth)];
+    assert.ok(wholePage[1] >= 370, `The page fills a 390px window: ${wholePage[1]}`);
+    assert.deepEqual(await drawerSpan(), wholePage, "a drawer opened beside the page covers it once the window is narrow");
+    await page.keyboard.press("Escape");
+    await drawer.waitFor({ state: "hidden" });
+    await activityButton.click();
+    await drawer.waitFor();
+    assert.deepEqual(await drawerSpan(), [0, 390], "a drawer opened on a narrow window covers it, with the room of the page's scrollbar");
     assert.ok(await drawer.evaluate(node => node.scrollWidth <= node.clientWidth));
     await drawer.screenshot({ path: resolve(output, "drawer-mobile.png") });
     await page.keyboard.press("Escape");
@@ -522,6 +541,7 @@ try {
             assert.equal(await inspect.evaluate(node => node === document.activeElement), true);
             checks.push("Diagnostic inspection locates values and context without changing the editor");
         }
+        if (["Research Activity", "Metadata standard", "FAIR assessment"].includes(name)) await showEverySeverity(page.locator(".results"));
         if (["Research Activity", "Metadata standard"].includes(name)) {
             const errors = await page.locator('.diagnostic-group[data-category="schema"] .diagnostic').count();
             assert.ok(errors >= 15 && errors <= 25, "Validation example keeps a focused selection of schema errors");
@@ -989,7 +1009,7 @@ try {
     await page.emulateMedia({ colorScheme: "light" });
     await page.waitForFunction(() => document.querySelector(".workspace").dataset.theme === "light");
     await page.locator("#release-settings > summary").click();
-    await page.getByText(/App and bundled skill match/).waitFor();
+    await page.getByText(/App and bundled ACORN skill match/).waitFor();
     assert.ok(await page.locator(".theme-sun").isVisible());
     assert.equal(await page.locator(".theme-moon").isVisible(), false);
     assert.equal(await page.locator(".credit-line,.acronym-note").count(), 0);
@@ -1030,11 +1050,16 @@ try {
     await nav("Home");
     assert.equal(await page.locator(".banner-mark #flag").count(), 0);
     for (const part of ["acorn", "leaf"]) assert.ok((await page.request.get(new URL(await page.locator(`.banner-mark #${part}`).getAttribute("href"), page.url()).href)).ok(), `USWDS banner ${part} loads`);
-    const bannerSpacing = () => page.evaluate(() => document.querySelector(".home-subtitle").getBoundingClientRect().top - document.querySelector(".banner-mark").getBoundingClientRect().bottom);
-    assert.ok(await bannerSpacing() >= 4, "USWDS Home banner does not overlap its subtitle at desktop width");
+    // The artwork may end right above the subtitle, but its lettering stays clear of it.
+    const bannerClears = () => page.evaluate(() => {
+        const subtitle = document.querySelector(".home-subtitle").getBoundingClientRect().top;
+        const bottom = (selector) => Math.max(...Array.from(document.querySelectorAll(selector), (part) => part.getBoundingClientRect().bottom));
+        return subtitle >= bottom(".banner-mark") && subtitle - bottom(".banner-mark .banner-text") >= 4;
+    });
+    assert.ok(await bannerClears(), "USWDS Home banner does not overlap its subtitle at desktop width");
     await shot("home-uswds");
     await page.setViewportSize({ width: 390, height: 667 });
-    assert.ok(await bannerSpacing() >= 4, "USWDS Home banner does not overlap its subtitle on a short phone");
+    assert.ok(await bannerClears(), "USWDS Home banner does not overlap its subtitle on a short phone");
     await shot("home-uswds-mobile");
     await page.setViewportSize({ width: 1440, height: 900 });
     await nav("Settings");
@@ -1103,9 +1128,10 @@ try {
     const archive = await archiveEvent;
     const archiveHash = createHash("sha256").update(await readFile(await archive.path())).digest("hex");
     assert.ok(await page.locator("main").textContent().then((text) => text.includes(archiveHash)));
-    await page.getByText("Read bundled SKILL.md", { exact: true }).click();
+    const bundledSkill = page.getByRole("tabpanel").getByText("Read bundled SKILL.md", { exact: true });
+    await bundledSkill.click();
     await copyCodes();
-    await page.getByText("Read bundled SKILL.md", { exact: true }).click();
+    await bundledSkill.click();
     const filters = page.getByRole("group", { name: "Filter workflow examples" });
     const showsWorkflows = (count, reason) => page.waitForFunction((expected) => document.querySelectorAll("#acorn-workflows .workflow-example").length === expected, count).catch(() => assert.fail(reason));
     await filters.getByRole("button", { name: "Review3", exact: true }).click();
@@ -1131,8 +1157,8 @@ try {
     await page.getByRole("heading", { name: "Review", exact: true }).waitFor();
     await page.getByRole("tablist", { name: "Review type" }).getByRole("tab", { name: "Readability", exact: true, selected: true }).waitFor();
     await nav("Skills");
-    await page.locator(".workflow-example").last().waitFor();
-    assert.equal(await page.locator(".workflow-example").count(), 17);
+    await page.locator("#acorn-workflows .workflow-example").last().waitFor();
+    assert.equal(await page.locator("#acorn-workflows .workflow-example").count(), 17);
     checks.push("Workflow categories toggle cards on and off; menus support Escape, prompt download and related tools");
     await shot("skill-light");
     await page.locator("#theme-toggle").click();
@@ -1162,7 +1188,7 @@ try {
     assert.equal(czmlBox.height, layerButtonBox.height, "CZML matches the other icon controls");
     await czmlControl.click();
     const czmlPanel = page.locator(".map-czml-panel");
-    const czmlPicker = czmlPanel.getByLabel("Choose CZML", { exact: true });
+    const czmlPicker = czmlPanel.getByLabel("Choose CZML or GPX", { exact: true });
     const scene = JSON.parse(await readFile(new URL("../../../tests/fixtures/schema/czml/acorn/scene.czml", import.meta.url), "utf8"));
     const geometry = scene.map(({ billboard: _billboard, ...packet }) => packet);
     const rowsBeforeOverlay = await page.locator(".organization-table tbody tr").count();
@@ -1331,8 +1357,8 @@ try {
     await page.locator(".load-status").getByText(/1 files loaded/).waitFor();
     await page.locator(".sidebar-session").getByText("1 activity · 1 file", { exact: true }).waitFor();
     await nav("Portfolio");
-    await page.getByRole("button", { name: "Validate", exact: true }).click();
     await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").first().waitFor();
+    assert.equal(await page.getByRole("button", { name: "Validate", exact: true }).isDisabled(), true, "Loading a file validates it, so Validate has nothing to do");
     assert.equal(await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").count(), 1);
     await page.locator(".sidebar-session").getByText("1 activity · 1 file", { exact: true }).waitFor();
     checks.push("User-mediated file picker, bounded reader and Portfolio revalidation");
@@ -1415,10 +1441,12 @@ try {
     await page.getByRole("button", { name: "flow.pikchr", exact: true }).waitFor();
     assert.equal(await page.getByRole("button", { name: "brief.pdf", exact: true }).isDisabled(), true);
     await nav("Planning");
+    // A plan without phases is listed with the Epics, whose group starts closed.
+    await openClosedDisclosure(page.locator(".planning-epic-group"), "Epics");
     const smokePlan = page.locator(".planning-plans li").filter({ hasText: "Smoke plan" });
     await smokePlan.waitFor();
     assert.match(await smokePlan.textContent(), /Project with planning wiki/);
-    await smokePlan.getByRole("button").click();
+    await smokePlan.getByRole("button").first().click();
     await drawer.locator("#details-title").getByText("Smoke plan", { exact: true }).waitFor();
     assert.match(page.url(), /\/planning\?ptab=overview&pplan=/);
     await page.keyboard.press("Escape");
@@ -1427,11 +1455,13 @@ try {
     await context.setOffline(true);
     await nav("Home");
     await choose("Folder", resolve("tests/fixtures/planning/project-with-wiki"));
+    await page.locator(".load-status").getByText(/files loaded/).waitFor();
     await nav("Planning");
     const planRow = (title) => page.locator(".planning-plans li").filter({ hasText: title }).getByRole("button").first();
     const drawerTitle = (title) => drawer.locator("#details-title").getByText(title, { exact: true }).waitFor();
     await planRow("Beta folder plan").waitFor();
     await context.setOffline(false);
+    await openClosedDisclosure(page.locator(".planning-epic-group"), "Epics");
     await planRow("Sample Epic").click();
     await drawerTitle("Sample Epic");
     await drawer.getByRole("tab", { name: "Plan", exact: true, selected: true }).waitFor();
@@ -1461,7 +1491,8 @@ try {
     await drawer.locator(".plan-detail-document-select select").selectOption({ index: 0 });
     await drawer.locator(".plan-markdown").getByRole("img", { name: "flow" }).waitFor();
     const assets = drawer.locator(".plan-detail-assets");
-    assert.match(await assets.locator("img").getAttribute("src"), /^data:image\/svg\+xml/);
+    assert.match(await assets.locator("img.plan-detail-image").getAttribute("src"), /^data:image\/svg\+xml/);
+    await assets.locator('.plan-detail-pikchr[data-pikchr-state="ready"]').getByRole("img", { name: /diagram\.pikchr$/ }).first().waitFor();
     assert.match(await assets.locator("pre").textContent(), /box "Inputs"; arrow; box "Outputs"/);
     const showPdf = assets.getByRole("button", { name: "Show PDF", exact: true });
     await showPdf.click();
@@ -1489,14 +1520,16 @@ try {
     await drawer.waitFor({ state: "hidden" });
     checks.push("Offline fixture wiki: plan drawer from Overview and deep link, plan and phase links, adjacent document, source tab, SVG/Pikchr/PDF assets, Escape focus, forced colors at 375px and 200% zoom");
     await nav("Home");
+    const loadedFiles = page.locator(".loaded-tree > summary").getByText(/\d+ loaded files/);
+    const loadedBefore = await loadedFiles.textContent();
     await choose("Files", [
         { name: "large.txt", mimeType: "text/plain", buffer: Buffer.alloc(16 * 1024 * 1024 + 1) },
         { name: "invalid.txt", mimeType: "text/plain", buffer: Buffer.from([0xff]) },
     ]);
     await page.locator(".load-status").getByText(/No files loaded; 2 entries skipped/).waitFor({ timeout: 60000 });
-    await page.locator(".loaded-tree > summary").getByText("2 loaded files").waitFor();
+    assert.equal(await loadedFiles.textContent(), loadedBefore, "Rejected files leave the loaded ones alone");
     await choose("Files", []);
-    assert.ok(await page.locator(".loaded-tree > summary").textContent().then((text) => text.includes("2 loaded files")));
+    assert.equal(await loadedFiles.textContent(), loadedBefore, "Choosing no files leaves the loaded ones alone");
     await page.locator("[data-workspace-drop]").evaluate((node) => {
         const transfer = new DataTransfer();
         transfer.items.add(new File(["Dropped local text"], "dropped.txt", { type: "text/plain" }));
@@ -1657,6 +1690,7 @@ try {
     });
     await fallback.goto(origin + prefix + "/");
     await fallback.getByRole("button", { name: "Try Sample Data" }).click();
+    await fallback.getByRole("heading", { name: "Portfolio", exact: true }).waitFor();
     await fallback.locator('nav a[title="Geospatial"]').click();
     await fallback.getByText(/map is unavailable/i).waitFor({ timeout: 60000 });
     await fallback.locator(".organization-table tbody button").first().click();
@@ -1860,7 +1894,7 @@ try {
         await fairMatrix.getByRole("group", { name: "Standard", exact: true }).getByRole("button", { name: standard, exact: true }).click();
         await replaceEditorContent(fairMatrix, content);
         await fairMatrix.getByRole("button", { name: "Assess FAIR", exact: true }).click();
-        await fairMatrix.locator('.diagnostic-group[data-category="fair"] .diagnostic').first().waitFor();
+        await showEverySeverity(fairMatrix.locator(".results"));
         assert.equal(await fairMatrix.locator('.diagnostic-group[data-category="fair"] .diagnostic').count(), fairRules.length);
         assert.equal(await fairMatrix.locator("#content").inputValue(), content);
     }
@@ -1886,7 +1920,7 @@ try {
     await inspectIdentifier.click();
     await identifierMatrix.locator(".results .status:not(.invalid)").waitFor();
     assert.equal((await identifierMatrix.locator(".results .status:not(.invalid)").innerText()).trim(), "valid · urn");
-    assert.equal((await identifierMatrix.locator(".result-fields code").innerText()).trim(), "urn:acorn:graph:node:activity:616263");
+    assert.equal((await identifierMatrix.locator(".identifier-value code").innerText()).trim(), "urn:acorn:graph:node:activity:616263");
     assert.match(await identifierMatrix.locator(".results").innerText(), /Local syntax inspection only/);
     await identifierMatrix.getByRole("group", { name: "Identifier", exact: true }).getByRole("button", { name: "DOI", exact: true }).click();
     await identifierInput.fill("https://ror.org/01qz5mb56");
@@ -1939,6 +1973,8 @@ try {
         await celebration.emulateMedia({ reducedMotion, colorScheme: reducedMotion === "reduce" ? "light" : "dark" });
         await celebration.goto(origin + prefix + "/review");
         await celebration.waitForFunction(() => Boolean(window.acornCelebrate));
+        // Review reopens on the tab that was used last.
+        await celebration.getByRole("tablist", { name: "Review type" }).getByRole("tab", { name: "Metadata", exact: true }).click();
         await replaceEditorContent(celebration, '{"title":1}');
         await celebration.getByRole("button", { name: "Validate", exact: true }).click();
         await celebration.locator(".results .status.invalid").waitFor();

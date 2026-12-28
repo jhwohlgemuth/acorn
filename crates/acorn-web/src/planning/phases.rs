@@ -547,7 +547,7 @@ pub(crate) fn Phases(plan: String, phase: String) -> Element {
                         }
                     }
                     div { class: "actions",
-                        button { r#type: "button", onclick: move |_| { query.set(String::new()); search_options.set(SearchOptions::default()); status_filter.set(None); impact.set(None); tags.set(BTreeSet::new()); attention.set(false); faded.set(false); layout.set(Layout::default()); items.set(ItemStyle::default()); sort.set(PhaseSort::default()); descending.set(false); }, "Reset" }
+                        button { r#type: "button", onclick: move |_| { query.set(String::new()); search_options.set(SearchOptions::default()); status_filter.set(None); impact.set(None); tags.set(BTreeSet::new()); attention.set(false); faded.set(false); layout.set(Layout::default()); items.set(ItemStyle::default()); sort.set(PhaseSort::default()); descending.set(false); }, Icon { name: "reset" } "Reset" }
                     }
                 }
             }

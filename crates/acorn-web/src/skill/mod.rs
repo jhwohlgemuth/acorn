@@ -1,3 +1,4 @@
+use crate::abbreviation::Abbreviated;
 use crate::planning::detail::render::PikchrDiagram;
 use crate::script;
 use crate::slideshow::{FullScreenButton, Slideshow};
@@ -14,116 +15,24 @@ use serde_json::Value;
 mod guide;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// The one agent choice for the Skills page. Every tab's install prompt, topic commands and workflow prompts are written
+/// for the agent picked here.
 #[component]
-pub(crate) fn Install() -> Element {
-    let catalog = acorn_web::release::bundled();
-    let available = catalog
-        .as_ref()
-        .is_ok_and(|catalog| catalog.channels.iter().any(|row| row.state == acorn_web::release::State::Available));
+fn AgentPicker() -> Element {
+    let local = use_signal(Harness::fallback);
+    let mut agent = try_use_context::<Signal<Harness>>().unwrap_or(local);
+    let choices = SKILL_AGENTS
+        .iter()
+        .map(|choice| (choice.id(), choice.to_string(), ""))
+        .collect::<Vec<_>>();
+    let marks = SKILL_AGENTS.iter().map(|choice| choice.mark()).map(|mark| match mark {
+        | Some(mark) => rsx! { img { class: "choice-mark", src: format!("{}#{mark}", asset!("/assets/agent-marks.svg")), alt: "", width: "14", height: "14", "data-mark": mark } },
+        | None => rsx! { Icon { name: "code" } },
+    }).collect::<Vec<_>>();
     rsx! {
-        p { class: "lede", "Choose the desktop app, the skill, or both." }
-        div { class: "workflow-grid",
-            div { class: "card", h2 { "🖥️ ACORN Research Intelligence desktop" } p { "The local research application for macOS and Linux. Windows release work is deferred." }
-                if available { p { "Published downloads for this release are listed below." } }
-                else { p { class: "status invalid", "Desktop packages are not published yet." } }
-            }
-            div { class: "card", h2 { "📖 Agent skills" } p { "ACORN, Planning and Praxis skills for a compatible coding agent, matched to this app release." } Link { to: Route::Page { page: "skills".into() }, "Open the skills and download →" } }
-        }
-        h2 { "Desktop channels" }
-        match catalog {
-            Ok(catalog) => rsx! {
-                for row in catalog.channels {
-                    {
-                        let (description, icon, brand) = match row.channel {
-                            acorn_web::release::Channel::Appimage => ("Linux · portable application", asset!("/assets/install/appimage.svg"), "appimage"),
-                            acorn_web::release::Channel::Debian => ("Debian Linux · .deb", asset!("/assets/install/debian.svg"), "debian"),
-                            acorn_web::release::Channel::Homebrew => ("macOS · notarized application", asset!("/assets/install/homebrew.svg"), "homebrew"),
-                            acorn_web::release::Channel::Scoop | acorn_web::release::Channel::Winget => ("Windows", asset!("/assets/install/windows.svg"), "windows"),
-                        };
-                        rsx! { div { class: "card",
-                            div { class: "channel-row",
-                                div { class: "channel-main",
-                                    span { class: "channel-mark", "data-brand": brand, img { src: icon, alt: "", width: "26", height: "26" } }
-                                    div { h3 { {row.channel.to_string()} } p { class: "small muted", "{description}" } }
-                                }
-                                span { class: "badge", {row.state.to_string()} }
-                            }
-                            p { "{row.reason}" }
-                            for artifact in row.artifacts {
-                                div { class: "install-artifact",
-                                    p { "Version {artifact.version} · {artifact.architecture}" }
-                                    a { href: artifact.url.clone(), rel: "noreferrer", "Download for {artifact.architecture}" }
-                                    CodeBlock { text: artifact.sha256.clone(), language: "text", label: "Copy SHA-256 checksum" }
-                                    details { summary { "Bundled component verification" }
-                                        p { "Source commit: " code { "{artifact.revision}" } }
-                                        p { "ACORN skill SHA-256" } CodeBlock { text: artifact.skill_sha256, language: "text", label: "Copy Skill checksum" }
-                                        if let Some(catalog) = artifact.skills_sha256 { p { "Skill catalog SHA-256" } CodeBlock { text: catalog, language: "text", label: "Copy skill catalog checksum" } }
-                                        p { "Companion SHA-256" } CodeBlock { text: artifact.companion_sha256, language: "text", label: "Copy companion checksum" }
-                                        p { "Daemon SHA-256" } CodeBlock { text: artifact.daemon_sha256, language: "text", label: "Copy daemon checksum" }
-                                        p { "Frontend SHA-256" } CodeBlock { text: artifact.frontend_sha256, language: "text", label: "Copy frontend checksum" }
-                                    }
-                                }
-                            }
-                            if row.state == acorn_web::release::State::Available && row.channel == acorn_web::release::Channel::Homebrew {
-                                CodeBlock { text: "brew tap metascience/acorn https://code.ornl.gov/metascience/homebrew-acorn.git\nbrew install --cask metascience/acorn/acorn-desktop", language: "bash", label: "Copy Homebrew install commands" }
-                            }
-                        } }
-                    }
-                }
-            },
-            Err(why) => rsx! { p { role: "alert", "Desktop download metadata is unavailable: {why}" } },
-        }
-        p { class: "muted small", "This catalog is bundled with the app and works offline. Versions, architectures, checksums and installation commands appear only for published channels. These GUI channels are separate from the ACORN CLI." }
-        div { class: "card", h2 { "🔒 Your files remain yours" } p { "App updates replace the bundled skill. Exported skills and research files remain user-managed. Installing or removing the app will not silently change agent directories or the separately installed CLI." } }
-    }
-}
-#[component]
-fn OperatingContract(id: String) -> Element {
-    let contract = Guide::find(&id).contract;
-    rsx! {
-        section { class: "card skill-contract", id: "{id}-contract", "aria-labelledby": "contract-heading-{id}",
-            h2 { id: "contract-heading-{id}", "📜 Operating contract" SectionLink { target: "{id}-contract", label: "Operating contract" } }
-            p { class: "small muted", "The rules this skill follows whenever an agent runs it." }
-            div { class: "contract-grid",
-                for commitment in contract.iter() {
-                    article { key: "{commitment.title}", class: "contract-item", h3 { span { class: "contract-icon", Icon { name: commitment.icon } } "{commitment.title}" } p {
-                        if let Some((before, label, url, after)) = commitment.linked_detail() {
-                            "{before}"
-                            a { href: url, target: "_blank", rel: "noopener noreferrer", "{label}" }
-                            "{after}"
-                        } else { "{commitment.detail}" }
-                    } }
-                }
-            }
-        }
-    }
-}
-/// A skill's diagram, with a button that opens it full screen at the largest size the window allows.
-#[component]
-fn StatusDiagram(id: String) -> Element {
-    let mut zoomed = use_signal(|| None::<usize>);
-    rsx! {
-        if let Some(diagram) = Guide::find(&id).diagram.as_ref() {
-            section { class: "card skill-diagram", id: "{id}-statuses", "aria-labelledby": "statuses-heading-{id}",
-                h2 { id: "statuses-heading-{id}", "🚦 {diagram.title}" SectionLink { target: "{id}-statuses", label: diagram.title } }
-                p { class: "small muted", "{diagram.caption}" }
-                div { class: "skill-diagram-frame",
-                    FullScreenButton { id: "{id}-statuses-expand", label: diagram.title.to_lowercase(), class: "details-images-expand", onclick: move |_| zoomed.set(Some(0)) }
-                    div { class: "skill-diagram-landscape", PikchrDiagram { source: diagram.landscape, label: diagram.title.to_lowercase() } }
-                    div { class: "skill-diagram-portrait", PikchrDiagram { source: diagram.portrait, label: diagram.title.to_lowercase() } }
-                }
-                if let Some(start) = zoomed() {
-                    Slideshow { id: "skill-diagram-slideshow", label: diagram.title, item: "diagram", count: 1, start, shown: zoomed, return_focus: "{id}-statuses-expand",
-                        figure { class: "carousel-slide", "data-slide-index": 0,
-                            div { class: "slideshow-stage", div { class: "slideshow-diagram skill-diagram-zoom",
-                                div { class: "skill-diagram-landscape", PikchrDiagram { source: diagram.landscape, label: diagram.title.to_lowercase() } }
-                                div { class: "skill-diagram-portrait", PikchrDiagram { source: diagram.portrait, label: diagram.title.to_lowercase() } }
-                            } }
-                            figcaption { "{diagram.title}" }
-                        }
-                    }
-                }
-            }
+        div { class: "skills-agent",
+            div { class: "result-filters workflow-agent", span { class: "muted", "aria-hidden": "true", "Agent" } ChoiceField { label: "Agent", value: agent().id(), choices, leading: marks, page: 1, width: 132, widths: Vec::new(), onchange: move |value: String| agent.set(Harness::parse(&value)) } }
+            p { class: "small muted", "Install prompts, topic commands and workflow prompts on every tab are written for {agent()}." }
         }
     }
 }
@@ -147,10 +56,94 @@ fn FormalProofs(id: String) -> Element {
                     }
                 }
                 h3 { "Check the proofs" }
-                p { class: "small muted", "Install " a { href: ELAN_URL, target: "_blank", rel: "noopener noreferrer", "elan ↗" } ", the Lean toolchain manager, then run this from the extracted skill folder. It uses {proofs.toolchain}. In the ACORN repository, " code { "make formal" } " runs the same check. A passing check prints nothing. The file pins the axioms each main result uses, so an unfinished proof or a new axiom fails the check with a diff." }
+                p { class: "small muted", "Install " a { href: ELAN_URL, target: "_blank", rel: "noopener noreferrer", "elan ↗" } Abbreviated { text: ", the Lean toolchain manager, then run this from the extracted skill folder. It uses {proofs.toolchain}. In the ACORN repository, " } code { "make formal" } " runs the same check. A passing check prints nothing. The file pins the axioms each main result uses, so an unfinished proof or a new axiom fails the check with a diff." }
                 CodeBlock { text: proofs.command, language: "bash", label: "Copy proof check command" }
                 h3 { "Where the model is narrower" }
                 ul { for limit in proofs.limits.iter() { li { key: "{limit}", "{limit}" } } }
+            }
+        }
+    }
+}
+#[component]
+pub(crate) fn Install() -> Element {
+    let catalog = acorn_web::release::bundled();
+    let available = catalog
+        .as_ref()
+        .is_ok_and(|catalog| catalog.channels.iter().any(|row| row.state == acorn_web::release::State::Available));
+    rsx! {
+        p { class: "lede", "Choose the desktop app, the skill, or both." }
+        div { class: "workflow-grid",
+            div { class: "card", h2 { Abbreviated { text: "🖥️ ACORN Research Intelligence desktop" } } p { "The local research application for macOS and Linux. Windows release work is deferred." }
+                if available { p { "Published downloads for this release are listed below." } }
+                else { p { class: "status invalid", "Desktop packages are not published yet." } }
+            }
+            div { class: "card", h2 { "📖 Agent skills" } p { Abbreviated { text: "ACORN, Planning and Praxis skills for a compatible coding agent, matched to this app release." } } Link { to: Route::Page { page: "skills".into() }, "Open the skills and download →" } }
+        }
+        h2 { "Desktop channels" }
+        match catalog {
+            Ok(catalog) => rsx! {
+                for row in catalog.channels {
+                    {
+                        let (description, icon, brand) = match row.channel {
+                            acorn_web::release::Channel::Appimage => ("Linux · portable application", asset!("/assets/install/appimage.svg"), "appimage"),
+                            acorn_web::release::Channel::Debian => ("Debian Linux · .deb", asset!("/assets/install/debian.svg"), "debian"),
+                            acorn_web::release::Channel::Homebrew => ("macOS · notarized application", asset!("/assets/install/homebrew.svg"), "homebrew"),
+                            acorn_web::release::Channel::Scoop | acorn_web::release::Channel::Winget => ("Windows", asset!("/assets/install/windows.svg"), "windows"),
+                        };
+                        rsx! { div { class: "card",
+                            div { class: "channel-row",
+                                div { class: "channel-main",
+                                    span { class: "channel-mark", "data-brand": brand, img { src: icon, alt: "", width: "26", height: "26" } }
+                                    div { h3 { {row.channel.to_string()} } p { class: "small muted", "{description}" } }
+                                }
+                                span { class: "badge", {row.state.to_string()} }
+                            }
+                            p { Abbreviated { text: row.reason } }
+                            for artifact in row.artifacts {
+                                div { class: "install-artifact",
+                                    p { "Version {artifact.version} · {artifact.architecture}" }
+                                    a { href: artifact.url.clone(), rel: "noreferrer", "Download for {artifact.architecture}" }
+                                    CodeBlock { text: artifact.sha256.clone(), language: "text", label: "Copy SHA-256 checksum" }
+                                    details { summary { "Bundled component verification" }
+                                        p { "Source commit: " code { "{artifact.revision}" } }
+                                        p { Abbreviated { text: "ACORN skill SHA-256" } } CodeBlock { text: artifact.skill_sha256, language: "text", label: "Copy Skill checksum" }
+                                        if let Some(catalog) = artifact.skills_sha256 { p { "Skill catalog SHA-256" } CodeBlock { text: catalog, language: "text", label: "Copy skill catalog checksum" } }
+                                        p { "Companion SHA-256" } CodeBlock { text: artifact.companion_sha256, language: "text", label: "Copy companion checksum" }
+                                        p { "Daemon SHA-256" } CodeBlock { text: artifact.daemon_sha256, language: "text", label: "Copy daemon checksum" }
+                                        p { "Frontend SHA-256" } CodeBlock { text: artifact.frontend_sha256, language: "text", label: "Copy frontend checksum" }
+                                    }
+                                }
+                            }
+                            if row.state == acorn_web::release::State::Available && row.channel == acorn_web::release::Channel::Homebrew {
+                                CodeBlock { text: "brew tap metascience/acorn https://code.ornl.gov/metascience/homebrew-acorn.git\nbrew install --cask metascience/acorn/acorn-desktop", language: "bash", label: "Copy Homebrew install commands" }
+                            }
+                        } }
+                    }
+                }
+            },
+            Err(why) => rsx! { p { role: "alert", "Desktop download metadata is unavailable: {why}" } },
+        }
+        p { class: "muted small", Abbreviated { text: "This catalog is bundled with the app and works offline. Versions, architectures, checksums and installation commands appear only for published channels. These GUI channels are separate from the ACORN CLI." } }
+        div { class: "card", h2 { "🔒 Your files remain yours" } p { "App updates replace the bundled skill. Exported skills and research files remain user-managed. Installing or removing the app will not silently change agent directories or the separately installed CLI." } }
+    }
+}
+#[component]
+fn OperatingContract(id: String) -> Element {
+    let contract = Guide::find(&id).contract;
+    rsx! {
+        section { class: "card skill-contract", id: "{id}-contract", "aria-labelledby": "contract-heading-{id}",
+            h2 { id: "contract-heading-{id}", "📜 Operating contract" SectionLink { target: "{id}-contract", label: "Operating contract" } }
+            p { class: "small muted", "The rules this skill follows whenever an agent runs it." }
+            div { class: "contract-grid",
+                for commitment in contract.iter() {
+                    article { key: "{commitment.title}", class: "contract-item", h3 { span { class: "contract-icon", Icon { name: commitment.icon } } Abbreviated { text: commitment.title } } p {
+                        if let Some((before, label, url, after)) = commitment.linked_detail() {
+                            Abbreviated { text: before }
+                            a { href: url, target: "_blank", rel: "noopener noreferrer", Abbreviated { text: label } }
+                            Abbreviated { text: after }
+                        } else { Abbreviated { text: commitment.detail } }
+                    } }
+                }
             }
         }
     }
@@ -176,7 +169,7 @@ fn RubricRules(id: String, rubric: Value) -> Element {
         section { class: "card skill-rubric-card", id: "{id}-rubric", "aria-labelledby": "rubric-heading-{id}",
             h2 { id: "rubric-heading-{id}", "📏 Rubric rules" SectionLink { target: "{id}-rubric", label: "Rubric rules" } }
             if let Some(guide) = Guide::find(&id).rubric.as_ref() {
-                p { "{guide.detail}" }
+                p { Abbreviated { text: guide.detail } }
                 CodeBlock { text: guide.command, language: "bash", label: "Copy rubric check command" }
             }
             div { class: "rubric-summary",
@@ -248,7 +241,7 @@ pub(crate) fn SkillPanel(id: String, compact: bool) -> Element {
         }
     });
     rsx! {
-        if !compact { p { "{purpose}" } }
+        if !compact { p { Abbreviated { text: purpose } } }
         match bundle() {
             None => rsx! { p { role: "status", "Checking the bundled skill…" } },
             Some(Err(message)) => rsx! { div { class: "error", role: "alert", h2 { "Skill unavailable" } p { "{message}" } p { "Downloads are disabled until the app and its bundle match. Your exported copies are unchanged." } } },
@@ -274,7 +267,7 @@ pub(crate) fn SkillPanel(id: String, compact: bool) -> Element {
                 let install = release.install_prompt(&agent());
                 let desktop = if crate::desktop_chat::available() { "Desktop Save verifies the archive against the bundled catalog before opening a save dialog." } else { "The browser downloads the verified archive; the desktop app saves it through a native dialog instead." };
                 rsx! {
-                    p { class: "status skill-match-status", "App and bundled {label} skill match · v{VERSION}" }
+                    p { class: "status skill-match-status", Abbreviated { text: "App and bundled {label} skill match · v{VERSION}" } }
                     if !compact {
                         details { class: "card section-card skill-install", id: "{id}-install", summary { class: "section-card-summary", title: "Show or hide install and start", span { class: "section-card-mark", "aria-hidden": "true", "🚀" } h2 { class: "section-card-title", "Install and start" SectionLink { target: "{id}-install", label: "Install and start" } } }
                             ol { li { "Read the bundled definition and review its workflows." } li { "Download and extract the complete skill folder into your repository’s agent skill directory, such as " code { ".agents/skills/" } " or " code { ".claude/skills/" } "." } li { "Start a new {agent()} session and invoke the skill with " code { {agent().invocation(&id)} } "." } }
@@ -338,27 +331,6 @@ pub(crate) fn Skills(initial: String) -> Element {
         div { class: "card", id: "downloaded-skills", h2 { "🔒 Downloaded skills are yours" SectionLink { target: "downloaded-skills", label: "Downloaded skills are yours" } } p { "Exported skills are user-managed copies: they do not update when the app updates. Compare their revision and digest with this page, then replace them yourself when upgrading. Installing a skill never installs or runs ast-grep or any other tool." } }
     }
 }
-/// The one agent choice for the Skills page. Every tab's install prompt, topic commands and workflow prompts are written
-/// for the agent picked here.
-#[component]
-fn AgentPicker() -> Element {
-    let local = use_signal(Harness::fallback);
-    let mut agent = try_use_context::<Signal<Harness>>().unwrap_or(local);
-    let choices = SKILL_AGENTS
-        .iter()
-        .map(|choice| (choice.id(), choice.to_string(), ""))
-        .collect::<Vec<_>>();
-    let marks = SKILL_AGENTS.iter().map(|choice| choice.mark()).map(|mark| match mark {
-        | Some(mark) => rsx! { img { class: "choice-mark", src: format!("{}#{mark}", asset!("/assets/agent-marks.svg")), alt: "", width: "14", height: "14", "data-mark": mark } },
-        | None => rsx! { Icon { name: "code" } },
-    }).collect::<Vec<_>>();
-    rsx! {
-        div { class: "skills-agent",
-            div { class: "result-filters workflow-agent", span { class: "muted", "aria-hidden": "true", "Agent" } ChoiceField { label: "Agent", value: agent().id(), choices, leading: marks, page: 1, width: 132, widths: Vec::new(), onchange: move |value: String| agent.set(Harness::parse(&value)) } }
-            p { class: "small muted", "Install prompts, topic commands and workflow prompts on every tab are written for {agent()}." }
-        }
-    }
-}
 #[component]
 fn SkillTopics(id: String) -> Element {
     let topics = Guide::find(&id).topics;
@@ -376,8 +348,37 @@ fn SkillTopics(id: String) -> Element {
                         for topic in topics.iter() {
                             tr { key: "{topic.name}",
                                 td { code { class: "skill-command", if topic.name.is_empty() { "{invocation}" } else { "{invocation} {topic.name}" } } }
-                                td { "{topic.detail}" }
+                                td { Abbreviated { text: topic.detail } }
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+/// A skill's diagram, with a button that opens it full screen at the largest size the window allows.
+#[component]
+fn StatusDiagram(id: String) -> Element {
+    let mut zoomed = use_signal(|| None::<usize>);
+    rsx! {
+        if let Some(diagram) = Guide::find(&id).diagram.as_ref() {
+            section { class: "card skill-diagram", id: "{id}-statuses", "aria-labelledby": "statuses-heading-{id}",
+                h2 { id: "statuses-heading-{id}", "🚦 {diagram.title}" SectionLink { target: "{id}-statuses", label: diagram.title } }
+                p { class: "small muted", "{diagram.caption}" }
+                div { class: "skill-diagram-frame",
+                    FullScreenButton { id: "{id}-statuses-expand", label: diagram.title.to_lowercase(), class: "details-images-expand", onclick: move |_| zoomed.set(Some(0)) }
+                    div { class: "skill-diagram-landscape", PikchrDiagram { source: diagram.landscape, label: diagram.title.to_lowercase() } }
+                    div { class: "skill-diagram-portrait", PikchrDiagram { source: diagram.portrait, label: diagram.title.to_lowercase() } }
+                }
+                if let Some(start) = zoomed() {
+                    Slideshow { id: "skill-diagram-slideshow", label: diagram.title, item: "diagram", count: 1, start, shown: zoomed, return_focus: "{id}-statuses-expand",
+                        figure { class: "carousel-slide", "data-slide-index": 0,
+                            div { class: "slideshow-stage", div { class: "slideshow-diagram skill-diagram-zoom",
+                                div { class: "skill-diagram-landscape", PikchrDiagram { source: diagram.landscape, label: diagram.title.to_lowercase() } }
+                                div { class: "skill-diagram-portrait", PikchrDiagram { source: diagram.portrait, label: diagram.title.to_lowercase() } }
+                            } }
+                            figcaption { "{diagram.title}" }
                         }
                     }
                 }
@@ -432,7 +433,7 @@ fn WorkflowExamples(id: String) -> Element {
                             article { key: "{workflow.slug}", class: "card workflow-example", "data-category": workflow.category, "data-tone": guide.tone(workflow.category), "aria-label": workflow.title,
                                 div { class: "workflow-header",
                                     span { class: "workflow-icon", Icon { name: workflow.icon } }
-                                    div { class: "workflow-intro", span { class: "workflow-category", "{workflow.category}" } h3 { "{workflow.title}" } }
+                                    div { class: "workflow-intro", span { class: "workflow-category", "{workflow.category}" } h3 { Abbreviated { text: workflow.title } } }
                                     details { class: "workflow-menu", "name": "workflow-actions",
                                         summary { "aria-label": "Actions for {workflow.title}", title: "Workflow actions", "⋯" }
                                         div { class: "workflow-menu-items",
@@ -443,7 +444,7 @@ fn WorkflowExamples(id: String) -> Element {
                                         }
                                     }
                                 }
-                                p { class: "workflow-description muted", "{workflow.description}" }
+                                p { class: "workflow-description muted", Abbreviated { text: workflow.description } }
                                 CodeBlock { text: prompt, language: "prompt", label: "Copy workflow" }
                             }
                         }

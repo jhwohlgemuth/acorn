@@ -4,7 +4,8 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, resolve, sep } from "node:path";
 import { firefox, webkit } from "playwright";
-import { checkDashboardAppearance, checkDashboardTab, checkEveryTile, checkFreeDragging, checkKeyboardEditing, checkMouseDragging, checkTilePicker } from "./dashboard-checks.mjs";
+import { checkDashboardAppearance, checkDashboardTab, checkEveryTile, checkFreeDragging, checkKeyboardEditing, checkMouseDragging, checkTilePicker, checkTilePopups, checkTileSizes } from "./dashboard-checks.mjs";
+import { checkDetailsSize, checkFullScreenImages } from "./details-checks.mjs";
 import { keepRandomName } from "./source-name.mjs";
 
 const engine = process.argv[2];
@@ -40,15 +41,19 @@ async function checkDashboard() {
         await page.goto(`${origin}${prefix}/`);
         await page.getByRole("button", { name: "Try Sample Data" }).click();
         await page.locator("[data-tile-id]").first().waitFor();
+        await checkDetailsSize(page);
+        await checkFullScreenImages(page);
         await checkMouseDragging(page);
         await checkFreeDragging(page);
         await checkKeyboardEditing(page);
         await checkTilePicker(page);
+        await checkTileSizes(page);
+        await checkTilePopups(page);
         const layouts = await checkEveryTile(page);
         const forced = await checkDashboardAppearance(page);
         await checkDashboardTab(page);
         assert.deepEqual(errors, []);
-        return `dashboard editing by mouse and keyboard, ${layouts} layouts of every tile, five themes, 200% text${forced ? ", forced colors" : ""} and the dashboard tab`;
+        return `details panel sizes, full-screen images, dashboard editing by mouse and keyboard, tile sizes and popups, ${layouts} layouts of every tile, five themes, 200% text${forced ? ", forced colors" : ""} and the dashboard tab`;
     } finally {
         await context.close();
     }

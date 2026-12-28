@@ -1,19 +1,17 @@
 //! Read-only grounding context: the shared file's ACORN validation, produced by the same portable operation as the Validate tool.
+//!
+//! It stays with Oakley: the workspace keeps showing an edited file as not validated until the user validates it.
 use acorn_core::util::MimeType;
 use acorn_web::operations::{example_request, run, Request, Tool};
-use acorn_web::session::Workspace;
+use acorn_web::session::{SuppliedFile, Workspace};
 use serde_json::Value;
 
-/// The selected JSON file's path, text and a new validation result, when the workspace holds no current one.
-///
-/// Runs locally and never leaves the browser; the result joins the projection the user reviews before consenting.
-pub(crate) fn missing_validation(workspace: &Workspace) -> Option<(String, String, Value)> {
-    let file = workspace.selected_file();
-    let current = file
-        .and_then(|file| workspace.validations.get(&file.path))
-        .filter(|value| value.get("stale") != Some(&Value::Bool(true)));
-    file.filter(|file| current.is_none() && MimeType::from(file.path.as_str()).is_json())
-        .and_then(|file| validate_activity(&file.content).map(|value| (file.path.clone(), file.content.to_string(), value)))
+/// The selected JSON file, when the workspace holds no current validation of it.
+pub(crate) fn unvalidated_selection(workspace: &Workspace) -> Option<SuppliedFile> {
+    workspace
+        .selected_file()
+        .filter(|file| !workspace.is_validated(&file.path) && MimeType::from(file.path.as_str()).is_json())
+        .cloned()
 }
 /// Runs the portable research-activity validation on `content`; `None` outside the browser or on an operation error.
 pub(crate) fn validate_activity(content: &str) -> Option<Value> {

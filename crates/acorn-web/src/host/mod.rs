@@ -1,5 +1,6 @@
 //! Native capabilities within the shared application; browser tools remain independent.
 use crate::{
+    abbreviation::Abbreviated,
     desktop_chat, script,
     snapshot::SnapshotSave,
     syntax::CodeBlock,
@@ -42,16 +43,6 @@ const DESKTOP_TABS: [(&str, &str, &str); 4] = [
     ("integrations", "Integrations", "link"),
     ("automation", "Automation", "code"),
 ];
-
-/// Last saved tab of `page` when it names one of `tabs`, else the first tab.
-fn saved_tab(page: &str, tabs: &[(&'static str, &'static str, &'static str)]) -> &'static str {
-    let saved = view_memory::remembered(page);
-    let first = tabs.first().map(|(name, _, _)| *name).unwrap_or_default();
-    tabs.iter()
-        .map(|(name, _, _)| *name)
-        .find(|name| saved.as_deref() == Some(*name))
-        .unwrap_or(first)
-}
 #[component]
 pub(crate) fn Bots() -> Element {
     let mut tab = use_signal(|| saved_tab("bots", &BOT_TABS));
@@ -73,7 +64,7 @@ pub(crate) fn Bots() -> Element {
                 }
             }
         } else {
-            p { "Bot controls require the ACORN desktop application." }
+            p { Abbreviated { text: "Bot controls require the ACORN desktop application." } }
             Link { to: Route::Page { page: "install".into() }, "View install options →" }
         }
     }
@@ -122,7 +113,7 @@ pub(crate) fn Exports() -> Element {
                 }
                 p { "Need a PDF renderer? " Link { to: Route::Page { page: "host".into() }, "Manage native prerequisites →" } }
             } else {
-                p { "Document and archive exports require the ACORN desktop application." }
+                p { Abbreviated { text: "Document and archive exports require the ACORN desktop application." } }
                 Link { to: Route::Page { page: "install".into() }, "View install options →" }
             }
         }
@@ -160,8 +151,8 @@ pub(crate) fn Host() -> Element {
                 div { id: "desktop-panel-integrations", role: "tabpanel", "aria-labelledby": "desktop-tab-integrations", hidden: tab() != "integrations",
                 details { class: "desktop-section settings-section",
                 summary { class: "settings-section-summary", h2 { Icon { name: "code" } "CLI Companion" } }
-                p { "ACORN uses its bundled command-line companion for native operations. Verify it before troubleshooting an agent connection." }
-                p { "To check the ACORN CLI installed on your PATH, run this command in a terminal:" }
+                p { Abbreviated { text: "ACORN uses its bundled command-line companion for native operations. Verify it before troubleshooting an agent connection." } }
+                p { Abbreviated { text: "To check the ACORN CLI installed on your PATH, run this command in a terminal:" } }
                 CodeBlock { text: "acorn --version", language: "bash", label: "Copy version command" }
                 button { disabled: busy(), onclick: move |_| {
                     busy.set(true); status.set(String::new()); error.set(String::new());
@@ -173,7 +164,7 @@ pub(crate) fn Host() -> Element {
                         busy.set(false);
                     });
                 }, if busy() { "Verifying…" } else { "Verify companion" } }
-                if !status().is_empty() { p { role: "status", "{status}" } }
+                if !status().is_empty() { p { role: "status", Abbreviated { text: status() } } }
                 if !error().is_empty() { p { role: "alert", "{error}" } }
                 }
                     provision::Provision {}
@@ -182,9 +173,18 @@ pub(crate) fn Host() -> Element {
                 }
             } else {
                 h2 { class: "section-heading", Icon { name: "info" } "Desktop features unavailable in this browser" }
-                p { "Native file dialogs and installed agents require the ACORN desktop application. The browser’s local tools remain available." }
+                p { Abbreviated { text: "Native file dialogs and installed agents require the ACORN desktop application. The browser’s local tools remain available." } }
             }
         }
         }
     }
+}
+/// Last saved tab of `page` when it names one of `tabs`, else the first tab.
+fn saved_tab(page: &str, tabs: &[(&'static str, &'static str, &'static str)]) -> &'static str {
+    let saved = view_memory::remembered(page);
+    let first = tabs.first().map(|(name, _, _)| *name).unwrap_or_default();
+    tabs.iter()
+        .map(|(name, _, _)| *name)
+        .find(|name| saved.as_deref() == Some(*name))
+        .unwrap_or(first)
 }
