@@ -26,7 +26,7 @@ Provider names are case-insensitive.
 |---|---|---|---|
 | OSTI | `meta.identifier` is `osti-<code>` or the RAD has a DOI | Missing subtitle and DOI metadata from DOE CODE | None |
 | OpenAlex | The RAD has one or more DOIs | Structured research outputs: OpenAlex ID, DOI, title, type, publication date, contributors and affiliations, funding, locations, keywords, and access metadata | `OPENALEX_API_KEY` is optional but recommended. `OPENALEX_API_HOST` optionally overrides `api.openalex.org`. |
-| CiteAs | A DOI is not already represented in `meta.outputs` | A basic research output with identifier, DOI, title, type, publication year, and CiteAs URL | `CITEAS_API_TOKEN` is optional. `CITEAS_SERVER_HOST` optionally overrides `citeas.org`. |
+| CiteAs | A DOI is not already represented in `meta.outputs` | A basic research output with identifier, DOI, title, type, publication year, and CiteAs URL | `CITEAS_API_TOKEN` is optional. `CITEAS_SERVER_HOST` optionally overrides `api.citeas.org`. |
 | ORCID | The contact has complete names but no identifier, or an identifier with a missing given or family name | An ORCID for one unambiguous exact name match, or missing names from an exact ORCID profile | `ORCID_API_TOKEN` is optional. `ORCID_SERVER_HOST` optionally overrides `pub.orcid.org`. |
 | ROR | no entry in `meta.organizations` has a ROR and the contact has an affiliation or organization | A ROR for one unambiguous active organization match | `ROR_API_TOKEN` is optional. `ROR_SERVER_HOST` optionally overrides `api.ror.org`. |
 

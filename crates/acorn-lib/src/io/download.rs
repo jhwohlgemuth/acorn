@@ -122,10 +122,10 @@ impl DownloadItem {
     }
     /// Resolves request headers with a Hugging Face credential fallback.
     fn request_headers_with_huggingface_fallback(&self) -> Option<HeaderMap> {
-        self.headers
-            .clone()
-            .filter(|headers| !headers.is_empty())
-            .or_else(|| self.is_huggingface().then(huggingface::auth_headers))
+        self.headers.clone().filter(|headers| !headers.is_empty()).or_else(|| {
+            self.is_huggingface()
+                .then(|| huggingface::auth_headers(huggingface::environment_token().as_ref()))
+        })
     }
     /// Returns `true` if the file at `target` exists and matches the expected size.
     pub fn is_complete_at(&self, target: &Path) -> bool {

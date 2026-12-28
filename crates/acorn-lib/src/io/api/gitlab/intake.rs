@@ -76,7 +76,7 @@ impl ArtifactCandidate {
         };
         let (candidate, enrichment_error) = match candidate.identifiers.iter().find(|identifier| identifier.kind == PID::DOI) {
             | Some(identifier) if candidate.title.is_none() || candidate.authors.is_empty() => {
-                match DOI::from_string(&identifier.value).to_citations().await {
+                match DOI::from_string(&identifier.value).to_citations(&citeas::Options::from_env()).await {
                     | Ok(citations) => (candidate.apply_citeas(citations), repository_error),
                     | Err(why) => (candidate, Some(repository_error.unwrap_or_else(|| why.to_string()))),
                 }

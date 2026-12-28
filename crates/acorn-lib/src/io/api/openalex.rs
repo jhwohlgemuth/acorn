@@ -3,7 +3,7 @@
 //! OpenAlex is used as a structured scholarly metadata provider. It complements
 //! CiteAs, whose current ACORN integration remains focused on rendered citation
 //! lookup rather than workflow enrichment.
-use crate::io::api::{Configuration, Endpoint, Param, Params, RemoteResource};
+use crate::io::api::{is_success, Configuration, Endpoint, NoFallback, Param, Params, RemoteResource};
 use crate::io::enrichment::{Enrich, ResearchOutputMetadata};
 use crate::io::http::{HttpService, ReqwestHttpService};
 use crate::io::{workflow, ApiResult};
@@ -324,7 +324,7 @@ pub(crate) async fn work_with(options: &Options, service: &(impl HttpService + S
     match identifier.ok_or_else(|| eyre!("An OpenAlex work lookup requires a DOI")) {
         | Ok(identifier) => {
             let params = Params::new()
-                .with_template("identifier", Some(identifier.as_str()))
+                .with_required_template("identifier", &identifier)
                 .with_keyvalue("select", Some(OPENALEX_WORK_FIELDS))
                 .with_auth_secret(&options.token, None)
                 .with_custom(options.params())
@@ -333,11 +333,10 @@ pub(crate) async fn work_with(options: &Options, service: &(impl HttpService + S
                 | Ok(endpoint) => {
                     let response = endpoint
                         .execute_resource(service, action, Some(params), None, None, 4 * 1024 * 1024)
-                        .await
-                        .and_then(|response| response.success("read OpenAlex work"))
-                        .and_then(super::response_content);
+                        .await;
                     endpoint
-                        .handle::<Work>(response)
+                        .handle_response_or::<Work, NoFallback>(response, is_success)
+                        .map(|response| response.value)
                         .map_err(|why| eyre!("Failed to retrieve OpenAlex work — {why}"))
                 }
                 | Err(why) => Err(why),

@@ -1,8 +1,8 @@
 //! Handle proxy JSON REST API.
-use super::{Endpoint, RemoteResource};
+use super::{is_success, EmptyField, Endpoint, NoFallback, Params, RemoteResource};
 use crate::error::ApiResult;
-use crate::param;
-use acorn_core::prelude::{vec, String, Vec};
+use crate::io::http::ReqwestHttpService;
+use acorn_core::prelude::{String, Vec};
 use acorn_schema::pid::{Handle, PersistentIdentifier};
 use acorn_schema::util::constants::HTTP_URL;
 use alloc::collections::BTreeSet;
@@ -79,12 +79,15 @@ pub(crate) async fn resolve_with(endpoint: &Endpoint, identifier: &Handle) -> Ap
         | true => Err(eyre!("Handle resolver requires a valid Handle")),
         | false => {
             let encoded = value.split('/').map(urlencoding::encode).collect::<Vec<_>>().join("/");
-            let data = Some(vec![param!(TemplateValue, "identifier", encoded.as_str())]);
-            let response = endpoint.invoke("record", data).await;
+            let params = Params::new().with_required_template("identifier", &encoded).build();
+            let response = endpoint
+                .send::<EmptyField, EmptyField>(&ReqwestHttpService::default(), "record", params)
+                .await;
+            // The proxy answers an unknown Handle with 404 and a record whose response code says why.
             endpoint
-                .handle::<Record>(response)
+                .handle_response_or::<Record, NoFallback>(response, |status| is_success(status) || status == 404)
                 .map_err(|why| eyre!("Handle proxy returned invalid resolver metadata — {why}"))
-                .and_then(Record::validate)
+                .and_then(|response| response.value.validate())
         }
     }
 }

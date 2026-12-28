@@ -1199,8 +1199,8 @@ impl Record {
                 ..
             } => {
                 let resolution = match identifier_type {
-                    | PID::Arxiv => ResolutionOutcome::from(Arxiv::from_string(&identifier).to_citations().await),
-                    | PID::DOI => ResolutionOutcome::from(DOI::from_string(&identifier).to_citations().await),
+                    | PID::Arxiv => ResolutionOutcome::from(Arxiv::from_string(&identifier).to_citations(&api::citeas::Options::from_env()).await),
+                    | PID::DOI => ResolutionOutcome::from(DOI::from_string(&identifier).to_citations(&api::citeas::Options::from_env()).await),
                     | PID::Handle => ResolutionOutcome::from(api::handle::resolve(&Handle::from_string(&identifier)).await),
                     | PID::ISNI => isni_outcomes
                         .get(&identifier)

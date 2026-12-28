@@ -24,6 +24,8 @@ use acorn_core::{Location, OneOrMany, Repository, Scheme};
 use acorn_schema::pid::PublicationIdentifierType;
 use secrecy::ExposeSecret;
 
+mod contract;
+
 mod gguf {
     use crate::io::api::huggingface::HuggingFaceError;
 
@@ -496,8 +498,37 @@ mod openalex;
 
 #[cfg(test)]
 mod openapi_import {
+    use super::transport::Transport;
     use super::*;
+    use crate::io::api::NoFallback;
 
+    #[tokio::test]
+    async fn test_imported_operations_are_checked_before_transport() {
+        let spec = r#"
+openapi: 3.1.0
+info:
+    title: Test API
+    version: 1.0.0
+paths:
+    /widgets/{widget_id}:
+        get:
+            operationId: getWidget
+"#;
+        let endpoint = Endpoint::from_openapi(spec, "widgets", "widgets.example", None, None).unwrap();
+        let name = endpoint.resources.iter().next().unwrap().name.clone();
+        let transport = Transport::replying(200, "{}");
+        let valid = Params::new().with_required_template("widget_id", "7").build();
+        let misspelled = Params::new().with_required_template("widget", "7").build();
+        let fetch = |name: String, params| {
+            let (endpoint, transport) = (&endpoint, &transport);
+            async move { endpoint.fetch::<serde_json::Value, NoFallback>(transport, &name, params).await }
+        };
+        assert!(fetch("deleteWidget".to_string(), Vec::new()).await.is_err());
+        assert!(fetch(name.clone(), misspelled).await.is_err());
+        assert!(transport.requests().is_empty());
+        assert!(fetch(name, valid).await.is_ok());
+        assert_eq!(transport.requests()[0].url, "https://widgets.example/widgets/7");
+    }
     #[test]
     fn test_import_resources_from_openapi_snapshot() {
         let spec = r#"
@@ -906,7 +937,10 @@ mod orcid_api {
     }
 }
 
+mod raid;
+mod registry;
 mod swhid;
+mod transport;
 
 #[test]
 fn test_citeas_product_template_accepts_encoded_arxiv_url() {
@@ -1272,7 +1306,9 @@ fn test_tree_entry_type_deserializes_provider_aliases() {
 }
 #[tokio::test]
 async fn test_unknown_publication_identifier_cannot_resolve_citations() {
-    let result = PublicationIdentifierType::from("not-an-identifier").to_citations().await;
+    let result = PublicationIdentifierType::from("not-an-identifier")
+        .to_citations(&api::citeas::Options::default())
+        .await;
     assert!(result.is_err());
 }
 #[test]

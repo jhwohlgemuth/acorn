@@ -1,5 +1,7 @@
 //! Restricted HTTP client for APIs bound to the local machine
-use crate::io::{http, ApiResult};
+use crate::io::api::{diagnostic, is_success};
+use crate::io::http::{self, HttpResponseError};
+use crate::io::ApiResult;
 use acorn_core::prelude::String;
 use acorn_core::{Location, Scheme};
 use color_eyre::eyre::eyre;
@@ -56,13 +58,12 @@ impl Client {
             | true => match serde_json::to_value(input).map_err(|why| eyre!("Failed to encode localhost API request — {why}")) {
                 | Ok(body) => match http::loopback_post(format!("{}{path}", self.base_url)).map(|request| request.json(&body)) {
                     | Ok(request) => match request.send().await {
-                        | Ok(response) => match (200..=299).contains(&response.status_code) {
+                        | Ok(response) => match is_success(response.status_code) {
                             | true => decode(response.body, self.max_response_bytes),
-                            | false => Err(eyre!(
-                                "Localhost API returned HTTP {}: {}",
-                                response.status_code,
-                                bounded_text(response.body, self.max_response_bytes)
-                            )),
+                            | false => {
+                                let detail = diagnostic(&bounded_text(response.body, self.max_response_bytes));
+                                Err(eyre!(HttpResponseError::new(response.status_code, detail)).wrap_err("Localhost API request failed"))
+                            }
                         },
                         | Err(why) => Err(eyre!("Localhost API request failed — {why}")),
                     },

@@ -1,17 +1,16 @@
 //! Hugging Face Hub API helpers.
-use super::{Endpoint, IntoHeaders, Params, RemoteResource, TreeEntry};
+use super::{Endpoint, Environment, IntoHeaders, Params, RemoteResource, TreeEntry};
 use crate::{
     io::{
         api::{self, Param, RepositoryFileMetadata},
         config::FilterSet,
         download::{DownloadItem, DownloadItems},
-        first_env_var, http,
+        http,
         http::HttpResponseError,
         model::{gguf, ContextLength},
         sync::Shard,
         ApiResult, Source,
     },
-    param,
     util::constants::{
         app::{
             DEFAULT_HUGGINGFACE_MINIMUM_DOWNLOAD_COUNT, DEFAULT_HUGGINGFACE_MODEL_REVISION, DEFAULT_HUGGINGFACE_SEARCH_LIMIT,
@@ -38,7 +37,6 @@ use color_eyre::eyre::{eyre, Report};
 use core::{cmp::Reverse, fmt, ops::Deref, str::FromStr};
 use futures::future::join_all;
 use owo_colors::OwoColorize;
-use secrecy::ExposeSecret;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::Path;
@@ -64,7 +62,7 @@ pub trait CandidateSelection {
 #[async_trait]
 pub trait HuggingFaceRepository {
     /// Resolve SHA-256 checksums for repository files from `.sha256` sidecar files
-    async fn checksums(&self, identifier: &str, revision: &str) -> ApiResult<HashMap<String, String>>;
+    async fn checksums(&self, identifier: &str, options: &Options) -> ApiResult<HashMap<String, String>>;
     /// Download files and return the selected repository metadata
     async fn download(&self, options: &Options) -> ApiResult<Downloaded>;
     /// Filter repository files using glob patterns for include/exclude.
@@ -255,7 +253,8 @@ pub struct ModelSibling {
 #[derive(Builder, Clone, Redact)]
 #[builder(start_fn = init, on(String, into))]
 pub struct Options {
-    /// Authentication token
+    /// Authentication token, read once from the environment when the options are built without one
+    #[builder(required, default = environment_token())]
     #[redact]
     pub token: Option<api::Secret>,
     /// Model registry domain (default: "huggingface.co")
@@ -326,7 +325,8 @@ pub struct SearchOptions {
     /// Model registry domain.
     #[builder(default = DEFAULT_HUGGINGFACE_DOMAIN.to_string())]
     pub domain: String,
-    /// Authentication token.
+    /// Authentication token, read once from the environment when the options are built without one.
+    #[builder(required, default = environment_token())]
     #[redact]
     pub token: Option<api::Secret>,
     /// Hugging Face search filter.
@@ -536,14 +536,16 @@ impl Deref for HuggingFaceRepositoryFiles {
 #[async_trait]
 impl HuggingFaceRepository for HuggingFaceRepositoryFiles {
     /// Resolve SHA-256 checksums for repository files by fetching `.sha256` sidecar files.
-    async fn checksums(&self, identifier: &str, revision: &str) -> ApiResult<HashMap<String, String>> {
+    async fn checksums(&self, identifier: &str, options: &Options) -> ApiResult<HashMap<String, String>> {
+        let revision = options.revision.as_str();
+        let headers = &auth_headers(options.token.as_ref());
         let candidates: Vec<_> = self
             .iter()
             .filter_map(|file| target_path_from_sidecar(&file.path).map(|target| (file.path.clone(), target)))
             .collect();
         let digests = join_all(candidates.into_iter().map(|(path, target)| async move {
             let url = format!("https://huggingface.co/{identifier}/resolve/{revision}/{path}");
-            let content = match http::get(url).headers(auth_headers()).send().await {
+            let content = match http::get(url).headers(headers.clone()).send().await {
                 | Ok(response) => response.text().await.ok(),
                 | Err(_) => None,
             };
@@ -564,7 +566,7 @@ impl HuggingFaceRepository for HuggingFaceRepositoryFiles {
             ..
         } = options;
         match (identifier.as_deref(), output.as_deref()) {
-            | (Some(identifier), Some(output)) => match self.checksums(identifier, revision).await {
+            | (Some(identifier), Some(output)) => match self.checksums(identifier, options).await {
                 | Ok(lookup) => match self.filter(filter.as_deref(), ignore.as_deref()) {
                     | Ok(files) => {
                         let selected_files = files.iter().map(|file| file.path.clone()).collect();
@@ -782,7 +784,7 @@ impl HuggingFaceRepositoryFiles {
                         .identifier(identifier)
                         .basename(basename)
                         .domain(&options.domain)
-                        .maybe_token(options.token.clone())
+                        .token(options.token.clone())
                         .limit(*search_limit)
                         .minimum_download_count(*minimum_download_count)
                         .interactive(*interactive)
@@ -834,6 +836,7 @@ impl ModelDetailsExt for ModelDetails {
         match search(search_options).await {
             | Ok(candidates) => {
                 let options = Options::init()
+                    .token(search_options.token.clone())
                     .identifier(&search_options.identifier)
                     .offline(offline)
                     .search_limit(search_options.limit)
@@ -862,22 +865,14 @@ impl ModelInfo {
         match options.identifier.as_deref() {
             | Some(identifier) => match Endpoint::from_template("huggingface::api").map(|endpoint| endpoint.with_domain(&options.domain)) {
                 | Ok(endpoint) => {
-                    let token = request_token(options.token.as_ref().map(|s| ExposeSecret::expose_secret(s) as &str));
-                    let params: Vec<Param> = vec![
-                        param!(TemplateValue, "identifier", identifier),
-                        param!(KeyValuePair, "expand", "baseModels"),
-                        param!(KeyValuePair, "expand", "cardData"),
-                        param!(KeyValuePair, "expand", "gguf"),
-                        param!(KeyValuePair, "expand", "siblings"),
-                        param!(KeyValuePair, "expand", "tags"),
-                    ]
-                    .into_iter()
-                    .chain((!token.is_empty()).then(|| {
-                        let authorization = format!("Bearer {token}");
-                        param!(Header, "Authorization", authorization.as_str())
-                    }))
-                    .chain(options.custom_params.iter().cloned())
-                    .collect();
+                    let params = ["baseModels", "cardData", "gguf", "siblings", "tags"]
+                        .into_iter()
+                        .fold(Params::new().with_required_template("identifier", identifier), |params, field| {
+                            params.with_keyvalue("expand", Some(field))
+                        })
+                        .with_auth_secret_maybe(options.token.as_ref(), None)
+                        .with_custom(&options.custom_params)
+                        .build();
                     let response = endpoint.invoke_response("model", Some(params)).await;
                     endpoint
                         .handle_response::<Self>(response)
@@ -1109,13 +1104,6 @@ impl HuggingFaceWeightsExt for Weights {
         })
     }
 }
-/// Build Hugging Face authorization headers using configured environment token values.
-pub fn auth_headers() -> HeaderMap {
-    Params::new()
-        .with_auth(first_env_var(&HUGGINGFACE_TOKEN_VARIABLE_NAMES).unwrap_or_default().as_str(), None)
-        .build()
-        .into_headers()
-}
 fn deserialize_base_models<'de, D>(deserializer: D) -> Result<Option<Vec<String>>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -1140,9 +1128,17 @@ pub(super) fn extract_sha256(content: &str) -> Option<String> {
         .find(|token| token.len() == 64 && token.chars().all(|character| character.is_ascii_hexdigit()))
         .map(|value| value.to_ascii_lowercase())
 }
+/// Build Hugging Face authorization headers for `token`, or no headers without one.
+pub fn auth_headers(token: Option<&api::Secret>) -> HeaderMap {
+    Params::new().with_auth_secret_maybe(token, None).build().into_headers()
+}
+/// Read the Hugging Face token from the process environment, for hosts and option builders to pass on.
+pub(crate) fn environment_token() -> Option<api::Secret> {
+    Environment::from_process().secret(&HUGGINGFACE_TOKEN_VARIABLE_NAMES)
+}
 /// Return whether a non-empty Hugging Face token is configured
 pub fn has_auth_token() -> bool {
-    first_env_var(&HUGGINGFACE_TOKEN_VARIABLE_NAMES).is_some()
+    environment_token().is_some()
 }
 fn is_quantized_base_model_tag(tag: &str, identifier: &str) -> bool {
     let mut parts = tag.splitn(3, ':');
@@ -1194,22 +1190,13 @@ pub fn parse_identifier(identifier: &str) -> ApiResult<(&str, &str)> {
 pub async fn repository_tree(options: &Options) -> ApiResult<HuggingFaceRepositoryFiles> {
     let template = "huggingface::api";
     let action = "tree";
-    let token = request_token(options.token.as_ref().map(|s| ExposeSecret::expose_secret(s) as &str));
-    let params: Vec<Param> = options
-        .identifier
-        .as_deref()
-        .map(|identifier| param!(TemplateValue, "identifier", identifier))
-        .into_iter()
-        .chain([
-            param!(TemplateValue, "revision", options.revision.as_str()),
-            param!(KeyValuePair, "recursive", "1"),
-        ])
-        .chain((!token.is_empty()).then(|| {
-            let authorization = format!("Bearer {token}");
-            param!(Header, "Authorization", authorization.as_str())
-        }))
-        .chain(options.custom_params.iter().cloned())
-        .collect();
+    let params = Params::new()
+        .with_template("identifier", options.identifier.as_deref())
+        .with_required_template("revision", &options.revision)
+        .with_keyvalue("recursive", Some("1"))
+        .with_auth_secret_maybe(options.token.as_ref(), None)
+        .with_custom(&options.custom_params)
+        .build();
     match Endpoint::from_template(template).map(|endpoint| endpoint.with_domain(&options.domain)) {
         | Ok(endpoint) => {
             let response = endpoint.invoke_response(action, Some(params)).await;
@@ -1230,24 +1217,18 @@ pub async fn repository_tree(options: &Options) -> ApiResult<HuggingFaceReposito
         | Err(why) => Err(eyre!("Failed to configure Hugging Face API — {why}")),
     }
 }
-fn request_token(configured: Option<&str>) -> String {
-    configured
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToString::to_string)
-        .or_else(|| first_env_var(&HUGGINGFACE_TOKEN_VARIABLE_NAMES))
-        .unwrap_or_default()
-}
 /// Render a Hugging Face repository file URL from the embedded endpoint catalog.
 pub fn resolve_url(identifier: &str, revision: &str, path: &str) -> ApiResult<String> {
     Endpoint::from_template("huggingface::org").and_then(|endpoint| {
         endpoint.resource_url(
             "resolve",
-            Some(vec![
-                param!(TemplateValue, "identifier", identifier),
-                param!(TemplateValue, "revision", revision),
-                param!(TemplateValue, "path", path),
-            ]),
+            Some(
+                Params::new()
+                    .with_required_template("identifier", identifier)
+                    .with_required_template("revision", revision)
+                    .with_required_template("path", path)
+                    .build(),
+            ),
         )
     })
 }
@@ -1261,24 +1242,18 @@ pub async fn search(options: &SearchOptions) -> ApiResult<Candidates> {
         })),
         | basename => match Endpoint::from_template(template).map(|endpoint| endpoint.with_domain(&options.domain)) {
             | Ok(endpoint) => {
-                let token = request_token(options.token.as_ref().map(|s| ExposeSecret::expose_secret(s) as &str));
                 let limit = options.limit;
                 let limit_value = (limit < 1000).then(|| limit.to_string());
-                let params: Vec<Param> = vec![
-                    param!(KeyValuePair, "search", basename),
-                    param!(KeyValuePair, "filter", options.term.as_str()),
-                    param!(KeyValuePair, "sort", "downloads"),
-                    param!(KeyValuePair, "full", "true"),
-                    param!(KeyValuePair, "cardData", "true"),
-                ]
-                .into_iter()
-                .chain(limit_value.as_deref().map(|value| param!(KeyValuePair, "limit", value)))
-                .chain((!token.is_empty()).then(|| {
-                    let authorization = format!("Bearer {token}");
-                    param!(Header, "Authorization", authorization.as_str())
-                }))
-                .chain(options.custom_params.iter().cloned())
-                .collect();
+                let params = Params::new()
+                    .with_keyvalue("search", Some(basename))
+                    .with_keyvalue("filter", Some(&options.term))
+                    .with_keyvalue("sort", Some("downloads"))
+                    .with_keyvalue("full", Some("true"))
+                    .with_keyvalue("cardData", Some("true"))
+                    .with_keyvalue("limit", limit_value.as_deref())
+                    .with_auth_secret_maybe(options.token.as_ref(), None)
+                    .with_custom(&options.custom_params)
+                    .build();
                 let headers = params.clone().into_headers();
                 let mut models = Vec::new();
                 let mut visited = BTreeSet::new();

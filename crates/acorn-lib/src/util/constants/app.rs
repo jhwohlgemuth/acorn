@@ -51,7 +51,7 @@ pub const DAEMON_NAMESPACE: &str = "daemon";
 /// Default cache TTL in seconds (1 month = 30 days)
 pub const DEFAULT_CACHE_TTL_SECONDS: u64 = 30 * 24 * 60 * 60;
 /// Default CiteAs API domain.
-pub const DEFAULT_CITEAS_DOMAIN: &str = "citeas.org";
+pub const DEFAULT_CITEAS_DOMAIN: &str = "api.citeas.org";
 /// Default ACORN configuration filenames searched in the current working directory.
 pub const DEFAULT_CONFIG_FILENAMES: [&str; 6] = [".acorn.json", ".acorn.jsonc", ".acorn.yaml", ".acorn.yml", ".acorn.ron", ".acorn.toml"];
 /// Default Goose configuration path beneath the user's home directory on macOS and Linux.

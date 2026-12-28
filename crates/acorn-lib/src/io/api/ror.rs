@@ -21,11 +21,11 @@
 //!
 //! println!("ROR REST API is healthy: {}", api::ror::is_healthy().await);
 //! ```
-use crate::io::api::{ApiResult, Configuration, Param, Params, RemoteResource, TextResponse, INCLUDED_ENDPOINTS};
+use crate::io::api::{ApiResult, Configuration, Endpoint, NoFallback, Param, Params, TextResponse};
+use crate::io::http::{HttpService, ReqwestHttpService};
 use crate::util::constants::app::DEFAULT_ROR_DOMAIN;
 use crate::util::constants::env::{ROR_API_TOKEN, ROR_SERVER_HOST};
 use acorn_core::options::{ApiExtension, ApiOptions};
-use acorn_core::util::Searchable;
 use acorn_schema::pid::{PersistentIdentifierParse, ROR};
 use acorn_schema::validation::Validate;
 use bon::Builder;
@@ -404,10 +404,13 @@ impl From<Vec<SingleRecord>> for SearchResponse {
 /// println!("ROR API is healthy: {}", api::ror::is_healthy().await);
 /// ```
 pub async fn is_healthy() -> bool {
-    match status().await {
-        | Ok(StatusResponse { content, .. }) => content.eq_ignore_ascii_case("OK"),
-        | Err(_) => false,
-    }
+    is_healthy_with(&ReqwestHttpService::default()).await
+}
+/// Check API health through an injectable transport. ROR is healthy when its heartbeat text is "OK".
+pub(crate) async fn is_healthy_with(service: &(impl HttpService + Sync)) -> bool {
+    status_with(service)
+        .await
+        .is_ok_and(|status| status.content.trim().eq_ignore_ascii_case("OK"))
 }
 /// Get a single ROR record by identifier from options
 /// ### Note
@@ -421,24 +424,22 @@ pub async fn is_healthy() -> bool {
 /// let result: ApiResult<SingleRecord> = ror::record(&options).await;
 /// ```
 pub async fn record(options: &Options) -> ApiResult<SingleRecord> {
-    let value = options.identifier().unwrap_or_default().to_string();
-    if value.is_empty() || ROR::is_valid(&value) {
-        let name = "ROR";
-        let action = "search";
+    record_with(options, &ReqwestHttpService::default()).await
+}
+/// Get a single ROR record through an injectable transport.
+pub(crate) async fn record_with(options: &Options, service: &(impl HttpService + Sync)) -> ApiResult<SingleRecord> {
+    let value = options.identifier().unwrap_or_default();
+    if ROR::is_valid(value) {
         let params = Params::new()
-            .with_template("identifier", Some(&value))
+            .with_required_template("identifier", value)
             .with_custom(options.params())
             .build();
-        let data = Some(params);
-        match INCLUDED_ENDPOINTS.find_by_name(name) {
-            | Some(endpoint) => {
-                let response = endpoint.invoke(action, data).await;
-                endpoint.handle::<SingleRecord>(response)
-            }
-            | None => Err(eyre!("{name} API endpoint not found")),
+        match Endpoint::from_template("ror").map(|endpoint| endpoint.with_domain(options.domain())) {
+            | Ok(endpoint) => endpoint.fetch::<SingleRecord, NoFallback>(service, "search", params).await,
+            | Err(why) => Err(why),
         }
     } else {
-        Err(eyre!("Invalid ROR identifier: {}", &value))
+        Err(eyre!("Invalid ROR identifier: {value}"))
     }
 }
 /// Search the ROR API with given options containing query parameters and output fields
@@ -456,28 +457,25 @@ pub async fn record(options: &Options) -> ApiResult<SingleRecord> {
 /// let result: ApiResult<SearchResponse> = ror::search(&options).await;
 /// ```
 pub async fn search(options: &Options) -> ApiResult<SearchResponse> {
-    let name = "ROR";
-    let action = "search";
-    let params = Params::new().with_custom(options.params()).build();
-    let data = Some(params);
-    match INCLUDED_ENDPOINTS.find_by_name(name) {
-        | Some(endpoint) => {
-            let response = endpoint.invoke(action, data).await;
-            endpoint.handle::<SearchResponse>(response)
+    search_with(options, &ReqwestHttpService::default()).await
+}
+/// Search the ROR API through an injectable transport.
+pub(crate) async fn search_with(options: &Options, service: &(impl HttpService + Sync)) -> ApiResult<SearchResponse> {
+    match Endpoint::from_template("ror").map(|endpoint| endpoint.with_domain(options.domain())) {
+        | Ok(endpoint) => {
+            let params = options.params().to_vec();
+            endpoint.fetch::<SearchResponse, NoFallback>(service, "search", params).await
         }
-        | None => Err(eyre!("{name} API endpoint not found")),
+        | Err(why) => Err(why),
     }
 }
 /// Get status of ROR API
 pub async fn status() -> ApiResult<StatusResponse> {
-    let name = "ROR";
-    let action = "status";
-    let data = None;
-    match INCLUDED_ENDPOINTS.find_by_name(name) {
-        | Some(endpoint) => {
-            let response = endpoint.invoke(action, data).await;
-            endpoint.handle::<StatusResponse>(response)
-        }
-        | None => Err(eyre!("{name} API endpoint not found")),
+    status_with(&ReqwestHttpService::default()).await
+}
+pub(crate) async fn status_with(service: &(impl HttpService + Sync)) -> ApiResult<StatusResponse> {
+    match Endpoint::from_template("ror") {
+        | Ok(endpoint) => endpoint.fetch::<StatusResponse, NoFallback>(service, "status", Vec::new()).await,
+        | Err(why) => Err(why),
     }
 }

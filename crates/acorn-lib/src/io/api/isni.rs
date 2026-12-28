@@ -1,7 +1,7 @@
 //! International Standard Name Identifier public SRU API.
-use crate::io::api::{self, Configuration, Endpoint, Param, Params, RemoteResource, ResponseContent};
+use crate::io::api::{self, Configuration, EmptyField, Endpoint, Param, Params, ResponseContent};
+use crate::io::http::ReqwestHttpService;
 use crate::io::ApiResult;
-use crate::param;
 use crate::util::constants::app::DEFAULT_ISNI_DOMAIN;
 use crate::util::constants::env::{ISNI_API_TOKEN, ISNI_SERVER_HOST};
 use acorn_core::options::{ApiExtension, ApiOptions};
@@ -289,27 +289,36 @@ pub async fn record(options: &Options) -> ApiResult<Resolution> {
         | true => {
             let query = format!("pica.isn={requested}");
             let params = Params::new()
-                .with(param!(KeyValuePair, "version", SRU_VERSION))
-                .with(param!(KeyValuePair, "operation", SRU_OPERATION))
-                .with(param!(KeyValuePair, "query", query.as_str()))
-                .with(param!(KeyValuePair, "recordSchema", RECORD_SCHEMA))
-                .with(param!(KeyValuePair, "maximumRecords", MAXIMUM_RECORDS))
+                .with_keyvalue("version", Some(SRU_VERSION))
+                .with_keyvalue("operation", Some(SRU_OPERATION))
+                .with_keyvalue("query", Some(&query))
+                .with_keyvalue("recordSchema", Some(RECORD_SCHEMA))
+                .with_keyvalue("maximumRecords", Some(MAXIMUM_RECORDS))
                 .with_custom(options.params())
                 .build();
             match Endpoint::from_template("isni").map(|endpoint| endpoint.with_domain(&options.domain)) {
-                | Ok(endpoint) => match endpoint.invoke("record", Some(params)).await {
-                    | Ok(ResponseContent::Xml(raw_xml)) => api::parse_xml::<SearchRetrieveResponse>(&raw_xml)
-                        .map_err(|why| eyre!("ISNI registry returned invalid resolver metadata — {why}"))
-                        .and_then(|response| response.select(&requested))
-                        .and_then(EnquiryRecord::into_record)
-                        .map(|record| Resolution {
-                            raw_xml,
-                            record,
-                            requested_isni: requested,
-                        }),
-                    | Ok(_) => Err(eyre!("ISNI registry returned a non-XML response")),
-                    | Err(why) => Err(why),
-                },
+                | Ok(endpoint) => {
+                    let content = endpoint
+                        .send::<EmptyField, EmptyField>(&ReqwestHttpService::default(), "record", params)
+                        .await
+                        .and_then(|response| response.success("read ISNI record"))
+                        .and_then(api::response_content);
+                    match content {
+                        | Ok(ResponseContent::Xml(raw_xml)) => {
+                            let record = api::parse_xml::<SearchRetrieveResponse>(&raw_xml)
+                                .map_err(|why| eyre!("ISNI registry returned invalid resolver metadata — {why}"))
+                                .and_then(|response| response.select(&requested))
+                                .and_then(EnquiryRecord::into_record);
+                            record.map(|record| Resolution {
+                                raw_xml,
+                                record,
+                                requested_isni: requested,
+                            })
+                        }
+                        | Ok(_) => Err(eyre!("ISNI registry returned a non-XML response")),
+                        | Err(why) => Err(why),
+                    }
+                }
                 | Err(why) => Err(why),
             }
         }

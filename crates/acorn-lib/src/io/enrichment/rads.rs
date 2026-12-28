@@ -6,7 +6,7 @@ use super::{
     ResearchActivityMetadata, ResearchOutput, ResearchOutputMetadata, StreamExt, String, StringConversion, ToCitations, ToString, TypedIdentifier,
     Vec, Website, DEFAULT_ORCID_SCHEMA_URI, DOI, ORCID,
 };
-use crate::io::api::orcid;
+use crate::io::api::{citeas, orcid};
 use crate::util::constants::app::ENRICHMENT_FIELDS;
 use itertools::Itertools;
 
@@ -111,6 +111,7 @@ impl Enrich<()> for ResearchActivity {
         Ok((self.clone(), None))
     }
     async fn enrich_citeas(&self) -> ApiResult<(Self, Option<String>, Vec<String>)> {
+        let options = &citeas::Options::from_env();
         let (data, failures) = stream::iter(self.publication_identifiers())
             .fold((self.clone(), Vec::new()), |(data, failures), identifier| async move {
                 match data.meta.outputs.as_ref().is_some_and(|outputs| {
@@ -119,7 +120,7 @@ impl Enrich<()> for ResearchActivity {
                         .any(|output| output.doi.as_ref().is_some_and(|doi| DOI::format(doi) == DOI::format(&identifier)))
                 }) {
                     | true => (data, failures),
-                    | false => match PublicationIdentifierType::from(identifier.as_str()).to_citations().await {
+                    | false => match PublicationIdentifierType::from(identifier.as_str()).to_citations(options).await {
                         | Ok(citations) => {
                             let metadata = citations.metadata;
                             let output = ResearchOutput::init()

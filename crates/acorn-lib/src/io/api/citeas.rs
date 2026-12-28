@@ -3,12 +3,11 @@
 //!
 //! See <https://citeas.org/api> for more information
 use crate::analyzer::host::discovery::CitationFormat;
-use crate::io::api::{ApiResult, Configuration, Param, Params, RemoteResource, INCLUDED_ENDPOINTS};
-use crate::param;
+use crate::io::api::{ApiResult, Configuration, Endpoint, NoFallback, Param, Params};
+use crate::io::http::{HttpService, ReqwestHttpService};
 use crate::util::constants::app::DEFAULT_CITEAS_DOMAIN;
 use crate::util::constants::env::{CITEAS_API_TOKEN, CITEAS_SERVER_HOST};
 use acorn_core::options::{ApiExtension, ApiOptions};
-use acorn_core::util::Searchable;
 use acorn_schema::pid::{Arxiv, PersistentIdentifier, PublicationIdentifierType, DOI};
 use async_trait::async_trait;
 use color_eyre::eyre::eyre;
@@ -20,8 +19,8 @@ pub type Options = ApiOptions<Extension, Param>;
 /// Trait for things that can be converted to citations.
 #[async_trait]
 pub trait ToCitations {
-    /// Convert to `Citations`
-    async fn to_citations(&self) -> ApiResult<Citations>;
+    /// Look up `Citations` through CiteAs, using the settings and custom parameters in `options`
+    async fn to_citations(&self, options: &Options) -> ApiResult<Citations>;
 }
 /// Author object
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -160,8 +159,8 @@ pub struct StatusResponse {
 }
 #[async_trait]
 impl ToCitations for Arxiv {
-    async fn to_citations(&self) -> ApiResult<Citations> {
-        PublicationIdentifierType::from(self).to_citations().await
+    async fn to_citations(&self, options: &Options) -> ApiResult<Citations> {
+        PublicationIdentifierType::from(self).to_citations(options).await
     }
 }
 impl Citations {
@@ -180,8 +179,8 @@ impl Citations {
 #[async_trait]
 impl ToCitations for DOI {
     /// Convert a [`DOI`] to a [`Citations`]
-    async fn to_citations(&self) -> ApiResult<Citations> {
-        PublicationIdentifierType::from(self).to_citations().await
+    async fn to_citations(&self, options: &Options) -> ApiResult<Citations> {
+        PublicationIdentifierType::from(self).to_citations(options).await
     }
 }
 impl ApiExtension for Extension {
@@ -197,7 +196,7 @@ impl ApiExtension for Extension {
 }
 #[async_trait]
 impl ToCitations for PublicationIdentifierType {
-    async fn to_citations(&self) -> ApiResult<Citations> {
+    async fn to_citations(&self, options: &Options) -> ApiResult<Citations> {
         let value = match self {
             | Self::Doi(doi) => Some(doi.to_string()),
             | Self::Arxiv(arxiv) => Some(arxiv.url()),
@@ -206,8 +205,11 @@ impl ToCitations for PublicationIdentifierType {
         match value {
             | Some(value) => {
                 let identifier = urlencoding::encode(&value);
-                let options = Options::from_env().with_params(vec![param!(TemplateValue, "identifier", identifier.as_ref())]);
-                search(&options).await
+                let params = Params::new()
+                    .with_required_template("identifier", &identifier)
+                    .with_custom(options.params())
+                    .build();
+                search(&options.clone().with_params(params)).await
             }
             | None => Err(eyre!("Unsupported publication identifier")),
         }
@@ -221,10 +223,13 @@ impl ToCitations for PublicationIdentifierType {
 /// println!("CiteAs API is healthy: {}", api::citeas::is_healthy().await);
 /// ```
 pub async fn is_healthy() -> bool {
-    match status().await {
-        | Ok(StatusResponse { msg, .. }) => msg.eq_ignore_ascii_case("Don't panic"),
-        | Err(_) => false,
-    }
+    is_healthy_with(&ReqwestHttpService::default()).await
+}
+/// Check API health through an injectable transport. CiteAs is healthy when its message is "Don't panic".
+pub(crate) async fn is_healthy_with(service: &(impl HttpService + Sync)) -> bool {
+    status_with(service)
+        .await
+        .is_ok_and(|status| status.msg.eq_ignore_ascii_case("Don't panic"))
 }
 /// Perform search on CiteAs API
 ///
@@ -241,30 +246,27 @@ pub async fn is_healthy() -> bool {
 /// let citations = citeas::search(&options).await;
 /// ```
 pub async fn search(options: &Options) -> ApiResult<Citations> {
-    let name = "CiteAs";
-    let action = "record";
-    let params = Params::new().with_custom(options.params()).build();
-    let data = Some(params);
-    match INCLUDED_ENDPOINTS.find_by_name(name) {
-        | Some(endpoint) => {
-            let response = endpoint.invoke(action, data).await;
-            endpoint.handle::<Citations>(response)
+    search_with(options, &ReqwestHttpService::default()).await
+}
+/// Perform search on CiteAs API through an injectable transport.
+pub(crate) async fn search_with(options: &Options, service: &(impl HttpService + Sync)) -> ApiResult<Citations> {
+    match Endpoint::from_template("citeas").map(|endpoint| endpoint.with_domain(options.domain())) {
+        | Ok(endpoint) => {
+            let params = options.params().to_vec();
+            endpoint.fetch::<Citations, NoFallback>(service, "record", params).await
         }
-        | None => Err(eyre!("{name} API endpoint not found")),
+        | Err(why) => Err(why),
     }
 }
 /// Get status of CiteAs API
 ///
 /// See `https://citeas.org/api#api-status-object` for more information
 pub async fn status() -> ApiResult<StatusResponse> {
-    let name = "CiteAs";
-    let action = "status";
-    let data = None;
-    match INCLUDED_ENDPOINTS.find_by_name(name) {
-        | Some(endpoint) => {
-            let response = endpoint.invoke(action, data).await;
-            endpoint.handle::<StatusResponse>(response)
-        }
-        | None => Err(eyre!("{name} API endpoint not found")),
+    status_with(&ReqwestHttpService::default()).await
+}
+pub(crate) async fn status_with(service: &(impl HttpService + Sync)) -> ApiResult<StatusResponse> {
+    match Endpoint::from_template("citeas") {
+        | Ok(endpoint) => endpoint.fetch::<StatusResponse, NoFallback>(service, "status", Vec::new()).await,
+        | Err(why) => Err(why),
     }
 }

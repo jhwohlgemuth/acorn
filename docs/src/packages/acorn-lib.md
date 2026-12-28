@@ -19,6 +19,37 @@ The library also provides building blocks for optional AI-enabled applications:
 
 These APIs complement ACORN's deterministic schema and artifact workflows; applications decide when and how a model is invoked.
 
+## API clients
+
+`io::api` holds one client contract and a small module for each provider. The shared contract owns everything that is the same for every provider, and a provider module keeps only its own types, rules and policy.
+
+| Concern | Owner |
+| --- | --- |
+| Hosts, methods and URL templates | `crates/acorn-lib/assets/constants/application.json`, read with `Endpoint::from_template` |
+| Building a request, and checking its operation and required values before anything is sent | `Endpoint` and `Params` |
+| Credentials and host overrides | `Environment`, read once by the host and passed to `Configuration::from_environment` |
+| HTTP status, response parsing and error text | `RemoteResource::handle_response_or` |
+| Which statuses are acceptable, what counts as healthy, paging and limits | The provider module |
+
+`Configuration::from_env` reads `.env` and the process environment once and returns resolved options. Provider requests use those options and do not read the environment again, so a later change to a variable has no effect on options that already exist. Power Automate intake is the exception: folder routing names the variables it needs, and it looks them up when it handles a submission.
+
+```rust
+use acorn::io::api::{ror, Configuration, Environment};
+
+let environment = [("ROR_SERVER_HOST", "ror.example.org")].into_iter().collect::<Environment>();
+let options = ror::Options::from_environment(&environment);
+
+assert_eq!(options.domain, "ror.example.org");
+```
+
+An unacceptable status is always an error that carries an `HttpResponseError`, so callers can read the status code. Error text is limited in length, and credentials in it are masked. Health checks need both a successful status and a healthy response body.
+
+`raid::create_record` validates the metadata before it sends anything. The test that writes to RAiD is ignored by default and always uses the demo service, whatever `RAID_SERVER_HOST` says. To run it, set `ACORN_TEST_RAID_SANDBOX_TOKEN` to a demo service point token:
+
+```bash
+cargo test --package acorn-lib --lib test_create_record_sandbox -- --ignored
+```
+
 ## Runnable examples
 
 From the workspace root, run these offline examples without an agent or API credentials:

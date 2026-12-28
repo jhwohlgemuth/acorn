@@ -68,7 +68,7 @@ async fn test_citeas() {
     };
     let doi = DOI::from_string("10.11578/dc.20250604.1");
     if let Some(citeas::Citation { text, .. }) = PublicationIdentifierType::from(doi.clone())
-        .to_citations()
+        .to_citations(&citeas::Options::from_env())
         .await
         .unwrap()
         .match_style(CitationFormat::Apa)

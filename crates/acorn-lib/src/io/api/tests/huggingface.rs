@@ -1,19 +1,29 @@
 use crate::io::api::huggingface::{
-    extract_sha256, next_page, target_path_from_sidecar, Candidate, CandidateSelection, Candidates, Downloaded, HuggingFaceRepository,
+    auth_headers, extract_sha256, next_page, target_path_from_sidecar, Candidate, CandidateSelection, Candidates, Downloaded, HuggingFaceRepository,
     HuggingFaceRepositoryFile, HuggingFaceRepositoryFiles, HuggingFaceWeightsExt, ModelInfo, ModelInfoExtension, Options, RepositoryIdentifier,
     RepositoryResolution, SearchOptions,
 };
-use crate::io::api::Endpoint;
+use crate::io::api::{Endpoint, Secret};
 use crate::io::model::ContextLength;
+use crate::util::constants::env::HUGGINGFACE_TOKEN_VARIABLE_NAMES;
 use acorn_schema::agent::{ModelDetails, Weight, Weights};
 use acorn_schema::util::constants::app::DEFAULT_HUGGINGFACE_DOMAIN;
 use axum::http::{HeaderMap, HeaderValue};
+use secrecy::ExposeSecret;
 use serde_json::{json, Value};
 
 fn model(value: Value) -> ModelInfo {
     serde_json::from_value(value).unwrap()
 }
 
+#[test]
+fn test_auth_headers_come_only_from_the_token_given() {
+    temp_env::with_var(HUGGINGFACE_TOKEN_VARIABLE_NAMES[0], Some("process-token"), || {
+        let headers = auth_headers(Some(&Secret::from("fixture-token")));
+        assert_eq!(headers.get("authorization").unwrap(), "Bearer fixture-token");
+        assert!(auth_headers(None).is_empty());
+    });
+}
 #[test]
 fn test_base_models_accepts_legacy_current_and_null_shapes() {
     let legacy = model(json!({"id": "community/legacy", "baseModels": ["acme/base"]}));
@@ -198,6 +208,23 @@ fn test_next_page_rejects_cross_origin_link() {
     headers.insert("link", HeaderValue::from_static("<https://example.org/models?p=1>; rel=\"next\""));
     let endpoint = Endpoint::default().with_domain("huggingface.co");
     assert!(next_page(&headers, &endpoint).is_err());
+}
+#[test]
+fn test_options_fix_the_token_when_built() {
+    let exposed = |token: &Option<Secret>| token.as_ref().map(|value| ExposeSecret::expose_secret(value).to_string());
+    let build = || {
+        (
+            Options::init().build(),
+            SearchOptions::init().identifier("acme/model").basename("model").build(),
+        )
+    };
+    let (options, search) = temp_env::with_var(HUGGINGFACE_TOKEN_VARIABLE_NAMES[0], Some(" process-token "), build);
+    let explicit = temp_env::with_var(HUGGINGFACE_TOKEN_VARIABLE_NAMES[0], Some("process-token"), || {
+        Options::init().token(None).build()
+    });
+    assert_eq!(exposed(&options.token).as_deref(), Some("process-token"));
+    assert_eq!(exposed(&search.token).as_deref(), Some("process-token"));
+    assert_eq!(explicit.token.map(|_| ()), None);
 }
 #[test]
 fn test_repository_filter_preserves_resolved_identity_and_revision() {
