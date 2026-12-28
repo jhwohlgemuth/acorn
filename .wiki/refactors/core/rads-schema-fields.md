@@ -367,33 +367,11 @@ Today the 14 records in the sample bucket have no `rights`, and each has one DOI
 
 RSF-05 to RSF-10, with RSF-22, finish the first merge request, RSF-11 to RSF-14 the second and RSF-15 to RSF-18, with RSF-26 and RSF-21 before RSF-17 and RSF-24 and RSF-25 after it, the third. Each merge request lands whole. Every phase that changes a schema type also runs `make check-wasm`. Recheck the write set when a phase starts; snapshots that record a changed field change with it. IDs RSF-01, RSF-04, RSF-19 and RSF-20 covered old-name support and its removal, and were dropped before any work started.
 
-## RSF-13 — Accept RAiD metadata in the raid field
+## RSF-15 — Add the pid list
 
 - Status: ready
 - Budget: 5 active hours maximum
 - Prerequisites: none
-- Exact write set: `crates/acorn-schema/src/standard/rads/mod.rs`, `crates/acorn-schema/src/standard/rads/graph.rs`, `crates/acorn-schema/src/standard/rads/ontology/mod.rs`, `crates/acorn-schema/src/standard/rads/tests/mod.rs`, `crates/acorn-schema/src/standard/crosswalk/rads/mod.rs`, `crates/acorn-schema/src/standard/crosswalk/rads/datacite.rs`, `crates/acorn-schema/src/standard/crosswalk/rads/tests/mod.rs`, `crates/acorn-web/assets/examples/computing.json`, `crates/acorn-web/assets/examples/publications.json`, `crates/acorn-web/assets/examples/summary.json`, `crates/acorn-web/assets/examples/validation-review.json`
-- Primary integration lock: research-activity schema
-- Outcome: `raid` takes one value, as text or as an object with its owner and agency, and a record with the object exports to RAiD with default options.
-- Focused validation: Text and object forms; a list is rejected; an imported RAiD exports again with the same owner and agency; the text form gives a clear error in a strict export.
-- Handoff: Remove RSF-13.
-
-## RSF-14 — Document infrastructure and RAiD
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: RSF-13
-- Exact write set: `docs/src/concepts/acorn.md`, `docs/src/packages/acorn-schema.md`, `docs/src/concepts/persistent-identifiers.md`, `.wiki/_assets/standards-field-matrix.md`, `CHANGELOG.md`
-- Primary integration lock: Documentation generation
-- Outcome: Docs describe the two-part infrastructure field and the RAiD object, and the changelog lists the breaking changes.
-- Focused validation: Documentation links; `make lint` and `make test`.
-- Handoff: Remove RSF-14. The second merge request is complete; mark RSF-15 ready.
-
-## RSF-15 — Add the pid list
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: RSF-14
 - Exact write set: `crates/acorn-schema/src/standard/rads/mod.rs`, `crates/acorn-schema/src/standard/rads/common.rs`, `crates/acorn-schema/src/standard/rads/tests/mod.rs`, `crates/acorn-schema/src/pid/mod.rs`, `crates/acorn-schema/src/pid/tests.rs`
 - Primary integration lock: research-activity schema
 - Outcome: `pid` holds the activity's own identifiers as text or typed values in a stable order, and a bare RAiD is recognized by the rules above.

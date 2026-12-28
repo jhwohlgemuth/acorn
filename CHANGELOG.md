@@ -14,14 +14,20 @@ Research activity records use fewer `meta` fields. The old names are no longer r
 | `subjects` | `keywords`, which takes text and detailed terms in one list |
 | `access` | An entry in `rights`: `"open"`, or an object with `access` and, for an embargo, `embargoExpiry` |
 | `additionalType` | `type` on an entry in `organizations` |
+| `resources` | `infrastructure`, as a list of hardware or as its `requires` part |
+| A list of environments in `infrastructure` next to hardware | The `environments` part of `infrastructure` |
+| Several values in `raid` | One value; RAiDs of other activities go in `related` |
 
 - An embargoed record needs an `embargoExpiry` date, and `rights` holds at most one access condition.
 - A single word in `rights` is read as a license ID and text with spaces as a statement. Write a license choice such as `MIT OR Apache-2.0` as `{"rightsIdentifier": "MIT OR Apache-2.0"}`.
 - A blank keyword is an error.
+- Check results name hardware by its new path, such as `meta.infrastructure.requires[0]`.
 
 ### Features
 
 - `acorn check` warns about deprecated and unknown SPDX license IDs. Without a downloaded license list, it says that they were not checked.
+- `acorn check` warns about unknown hardware names and properties.
+- `raid` can hold the owner and agency of a RAiD, so a record exports to RAiD without extra options. An imported RAiD keeps them.
 - RAiD exports turn keywords into ANZSRC subjects and include the embargo date. They warn about keywords that RAiD does not list.
 - Errors in RADS lists name the position of each bad entry.
 

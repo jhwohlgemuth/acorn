@@ -183,7 +183,7 @@ The Rust projection in [`acorn-schema`](../packages/acorn-schema.md) converts ty
 | `meta.funders` with awards | `hasFunder`, `fundedBy`, `FundingAward`, `awardedBy`, `hasAwardPID` |
 | `meta.keywords` | `hasSubject` |
 | `meta.contributors`, `meta.organizations` and their roles | `hasContributor`, `hasOrganization`, `Participation`, `hasParticipationRole` |
-| `meta.resources` (required hardware), `meta.infrastructure` | `requiresResource`; `executesIn` with `ComputeEnvironment` |
+| `meta.infrastructure.requires`, `meta.infrastructure.environments` | `requiresResource`; `executesIn` with `ComputeEnvironment` |
 | `sections` mission, challenge, focus, approach and impact | `ResearchStatement` with `hasStatementKind` |
 | `logbook` activity entries and discovery records | `ResearchEvent` with category, type, state and origin; `DiscoveryEvidence` |
 

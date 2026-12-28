@@ -58,7 +58,7 @@ The December 14 inventory had 45 ready phases and no active implementation locks
 | --- | --- | --- |
 | DCK-18 | [Create RevealJS presentations from projects, plans and Epics](features/revealjs-presentations.md) | OCI artifact contract |
 | BWP-05 | [Browser workspace runtime performance](refactors/browser-performance.md) | CI/build |
-| RSF-13 | [Simplify the RADS schema fields](refactors/core/rads-schema-fields.md) | research-activity schema |
+| RSF-15 | [Simplify the RADS schema fields](refactors/core/rads-schema-fields.md) | research-activity schema |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |
 | MUD-01 | [Use Maud for generated reports and document markup](refactors/maud-rendering/index.md) | Workspace graph |
 | DPID-01 | [Add read-only dPID research-object support](features/dpid-research-object-support.md) | dPID fixtures |

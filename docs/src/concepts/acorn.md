@@ -30,7 +30,24 @@ An entry in `meta.organizations` can say what kind of organization it is with `t
 "rights": ["CC-BY-4.0", { "access": "embargoed", "embargoExpiry": "2027-06-30", "rights": "Released with the final report" }]
 ```
 
-A license choice such as `MIT OR Apache-2.0` contains spaces, so write it as `{ "rightsIdentifier": "MIT OR Apache-2.0" }`. `acorn check` warns about license IDs that are deprecated or missing from the [SPDX license list](https://spdx.org/licenses/). It reads the list from the local database, which ACORN fills the first time it runs online. Without that list, it says that the IDs were not checked and the record still passes.
+A license choice such as `MIT OR Apache-2.0` contains spaces, so write it as `{ "rightsIdentifier": "MIT OR Apache-2.0" }`. `acorn check` warns about license IDs that are deprecated or missing from the [SPDX license list](https://spdx.org/licenses/). It reads the list from the local database, which ACORN fills the first time it runs online. Without that list, it says that the IDs were not checked. None of these messages fails the record.
+
+`meta.infrastructure` says what the work runs on. A list of hardware names is what the activity needs, and a list of environments is where it ran. A record with both uses two parts:
+
+```json
+"infrastructure": {
+  "requires": ["CPU", { "GPU": { "vendor": "NVIDIA", "count": 8, "memory": "80GB" } }],
+  "environments": [
+    {
+      "identifier": "cluster-a",
+      "name": "Cluster A",
+      "platforms": [{ "identifier": "gpu-node", "name": "GPU node", "resources": ["CPU", "GPU"] }]
+    }
+  ]
+}
+```
+
+ACORN keeps hardware names that it does not know, because a custom name can be right, and ignores properties that the hardware does not have. `acorn check` warns about both, so a typing mistake such as `GPUU` is easy to find. The record still passes.
 
 Context-aware operation does not mean that ACORN knows facts absent from its inputs or that it has consciousness. Missing or unsupported information remains missing until a person or a defined provider supplies it. This boundary lets context reveal documented connections and gaps without turning an inference into project data.
 
@@ -47,7 +64,7 @@ Lifecycle: box "Lifecycle" bold "classification · archive · draft · status" i
 Identifiers: box "Identifiers" bold "identifier · doi · books · patents" italic "publications · raid · ror" italic wid 2.7in ht 0.68in rad 0.08in fill 0xE8F1FB thickness 0 at Lifecycle+(0,-0.7in)
 Content: box "Content" bold "media · websites" italic "keywords · spatial · rights" italic wid 2.7in ht 0.68in rad 0.08in fill 0xE8F1FB thickness 0 at Lifecycle+(0,-1.4in)
 Technology: box "Technology" bold wid 2.7in ht 0.62in rad 0.08in fill 0xE8F1FB thickness 0 at Lifecycle+(0,-2.1in)
-Relationships: box "Relationships" bold "funders · partners · organizations" italic "related · resources" italic wid 2.7in ht 0.58in rad 0.08in fill 0xE8F1FB thickness 0 at Lifecycle+(0,-2.8in)
+Relationships: box "Relationships" bold "funders · partners · organizations" italic "related · infrastructure" italic wid 2.7in ht 0.58in rad 0.08in fill 0xE8F1FB thickness 0 at Lifecycle+(0,-2.8in)
 line from Root.s down until even with Metadata then to Metadata.w thick color 0x00662C
 line from Metadata.e to Lifecycle.w thick color 0x00662C
 line from Metadata.e right 0.3in then down until even with Identifiers then to Identifiers.w thick color 0x00662C
