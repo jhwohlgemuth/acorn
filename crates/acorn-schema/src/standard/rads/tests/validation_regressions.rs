@@ -1,5 +1,5 @@
 use crate::codec::DocumentCodec;
-use crate::standard::rads::ResearchActivity;
+use crate::standard::rads::{ResearchActivity, StructuredRights};
 use crate::validation::Validate;
 use acorn_core::util::MimeType;
 use serde_json::{json, Value};
@@ -344,7 +344,7 @@ fn test_prose_limits_count_characters() {
 }
 #[test]
 fn test_replaced_metadata_fields_are_unknown() {
-    for field in ["additionalType", "relatedResources", "spatialCoverage", "subjects"] {
+    for field in ["access", "additionalType", "relatedResources", "spatialCoverage", "subjects"] {
         let mut document = baseline();
         document["meta"][field] = json!("facility");
         let errors = ResearchActivity::decode(&document.to_string(), &MimeType::Json).unwrap_err();
@@ -352,6 +352,39 @@ fn test_replaced_metadata_fields_are_unknown() {
             errors.iter().any(|error| error.message.contains(&format!("unknown field `{field}`"))),
             "{field}: {errors:?}"
         );
+    }
+}
+#[test]
+fn test_rights_have_one_access_condition_and_embargoes_end() {
+    for (rights, expected) in [
+        (json!(["open", "MIT", "Copyright Example"]), None),
+        (json!({"access":"embargoed", "embargoExpiry":"2027-06-30"}), None),
+        (json!(["MIT", "open", {"rights":"Open", "access":"open"}]), Some("meta.rights[2].access")),
+        (json!("embargoed"), Some("meta.rights[0].embargoExpiry")),
+        (
+            json!([{"access":"embargoed", "embargoExpiry":"next year"}]),
+            Some("meta.rights[0].embargoExpiry"),
+        ),
+    ] {
+        let report = replace("/meta/rights", rights.clone()).validate();
+        let paths = report
+            .err()
+            .map(|report| report.iter().map(|issue| issue.path.clone()).collect::<Vec<_>>());
+        assert_eq!(paths, expected.map(|path| vec![path.to_string()]), "{rights}");
+    }
+}
+#[test]
+fn test_rights_text_names_access_a_license_or_a_statement() {
+    let rights = |text: &str| serde_json::to_value(StructuredRights::from(text.to_string())).unwrap();
+    for (text, expected) in [
+        ("open", json!({"access":"open"})),
+        (" embargoed ", json!({"access":"embargoed"})),
+        ("MIT", json!({"rightsIdentifier":"MIT"})),
+        ("LicenseRef-Internal", json!({"rightsIdentifier":"LicenseRef-Internal"})),
+        ("MIT OR Apache-2.0", json!({"rights":"MIT OR Apache-2.0"})),
+        ("Copyright Example", json!({"rights":"Copyright Example"})),
+    ] {
+        assert_eq!(rights(text), expected, "{text}");
     }
 }
 #[test]
@@ -364,6 +397,10 @@ fn test_text_entries_are_written_back_as_text() {
         (
             "/meta/related",
             json!(["calibration-study", {"identifier":{"value":"10.1038/nature12373"}, "relationType":"References"}]),
+        ),
+        (
+            "/meta/rights",
+            json!(["open", "CC-BY-4.0", "Copyright Example", {"rightsIdentifier":"MIT OR Apache-2.0"}]),
         ),
         ("/meta/spatial", json!(["Oak Ridge, Tennessee", "geo:35.9312,-84.3101"])),
     ] {

@@ -4,7 +4,7 @@
 //! key, and the rest of a JSON document can still be checked.
 use crate::pid::raid::SpatialCoverage;
 use crate::standard::modelkit::kitfile::{is_json_error, StrictValue};
-use crate::standard::rads::common::{ActivityOrganization, ControlledSubject, TypedRelatedResource};
+use crate::standard::rads::common::{ActivityOrganization, ControlledSubject, RightsAccess, StructuredRights, TypedRelatedResource};
 use crate::types::OneOrMany;
 use acorn_core::prelude::alloc::{format, String, Vec};
 use core::fmt;
@@ -123,6 +123,15 @@ impl PlainText for ControlledSubject {
 impl PlainText for SpatialCoverage {
     fn text(&self) -> &str {
         &self.id
+    }
+}
+impl PlainText for StructuredRights {
+    fn text(&self) -> &str {
+        match &self.access {
+            | Some(RightsAccess::Embargoed) => "embargoed",
+            | Some(RightsAccess::Open) => "open",
+            | None => self.rights_identifier.as_deref().or(self.rights.as_deref()).unwrap_or_default(),
+        }
     }
 }
 impl PlainText for TypedRelatedResource {

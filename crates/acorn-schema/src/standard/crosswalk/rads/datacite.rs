@@ -15,6 +15,7 @@ use crate::standard::rads::{
     ActivityDateType, ActivityOrganization, ControlledSubject, ResearchActivity, StructuredRights, TypedIdentifier, TypedRelatedResource,
 };
 use crate::util::constants::app::HANDLE_RESOLVER_URI;
+use crate::OneOrMany;
 use acorn_core::prelude::alloc::{format, vec, String, ToString, Vec};
 use core::iter::once;
 
@@ -333,11 +334,6 @@ impl ResearchActivity {
             Some("contact.email"),
             Some("contact.telephone"),
             Some("contact.url"),
-            self.meta
-                .access
-                .as_ref()
-                .and_then(|rights| rights.access.as_ref())
-                .map(|_| "meta.access.access"),
         ];
         let structural = self.sections.as_ref().map(|_| {
             ConversionWarning::simplified(
@@ -346,6 +342,13 @@ impl ResearchActivity {
                 "sections",
                 "RAD prose sections are flattened into typed DataCite descriptions",
             )
+        });
+        let access = self.meta.access().into_iter().flat_map(|(index, rights)| {
+            let fields = [Some("access"), rights.embargo_expiry.as_ref().map(|_| "embargoExpiry")];
+            fields
+                .into_iter()
+                .flatten()
+                .map(move |field| ConversionWarning::no_equivalent(RAD, DATACITE, format!("meta.rights[{index}].{field}")))
         });
         let logbook = self.logbook.as_ref().into_iter().flat_map(|logbook| {
             logbook
@@ -388,6 +391,7 @@ impl ResearchActivity {
             .chain(self.specific_organization_types())
             .map(|field| ConversionWarning::no_equivalent(RAD, DATACITE, field))
             .chain(structural)
+            .chain(access)
             .chain(logbook)
             .chain(patents)
             .chain(spatial)
@@ -704,21 +708,8 @@ impl ResearchActivity {
         Conversion::new((!items.is_empty()).then_some(items), warnings)
     }
     fn project_rights(&self) -> Vec<StructuredRights> {
-        self.meta
-            .rights
-            .as_ref()
-            .into_iter()
-            .flat_map(|values| values.iter().cloned())
-            .chain(self.meta.access.iter().cloned().filter_map(|mut rights| {
-                rights.access = None;
-                (rights.rights.is_some()
-                    || rights.rights_uri.is_some()
-                    || rights.rights_identifier.is_some()
-                    || rights.rights_identifier_scheme.is_some()
-                    || rights.scheme_uri.is_some())
-                .then_some(rights)
-            }))
-            .collect()
+        let rights = self.meta.rights.iter().flat_map(OneOrMany::iter);
+        rights.filter_map(StructuredRights::without_access).collect()
     }
 }
 impl TypedRelatedResource {

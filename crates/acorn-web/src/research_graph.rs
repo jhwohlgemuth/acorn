@@ -14,7 +14,7 @@ use acorn_schema::{
 use acorn_web::search::ui::SearchField;
 use acorn_web::{
     search::{SearchOptions, SearchPattern},
-    session::{FileSet, Workspace},
+    session::{self, FileSet, Workspace},
 };
 use alloc::{
     collections::{BTreeMap, BTreeSet, VecDeque},

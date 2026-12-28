@@ -5,6 +5,7 @@ use serde_json::Value;
 
 pub mod context;
 pub mod discovery;
+pub(crate) mod license;
 pub mod oci;
 pub mod render;
 pub mod runtime;

@@ -394,6 +394,7 @@ impl From<Rights> for Conversion<StructuredRights> {
                 rights_identifier_scheme: value.rights_identifier_scheme,
                 scheme_uri: value.scheme_uri,
                 access: None::<RightsAccess>,
+                embargo_expiry: None,
             },
             warnings,
         )
@@ -401,11 +402,14 @@ impl From<Rights> for Conversion<StructuredRights> {
 }
 impl From<StructuredRights> for Conversion<Rights> {
     fn from(value: StructuredRights) -> Self {
-        let warnings = value
-            .access
-            .as_ref()
-            .map(|_| vec![ConversionWarning::no_equivalent(RAD_OUTPUT, DATACITE, "rightsList[].access")])
-            .unwrap_or_default();
+        let warnings = [
+            value.access.as_ref().map(|_| "rightsList[].access"),
+            value.embargo_expiry.as_ref().map(|_| "rightsList[].embargoExpiry"),
+        ]
+        .into_iter()
+        .flatten()
+        .map(|field| ConversionWarning::no_equivalent(RAD_OUTPUT, DATACITE, field))
+        .collect();
         Self::new(
             Rights {
                 rights: value.rights,

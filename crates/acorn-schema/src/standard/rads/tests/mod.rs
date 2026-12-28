@@ -454,11 +454,10 @@ fn test_datacite_aligned_metadata_fixture_supports_simple_and_detailed_forms() {
     let metadata = &canonical["meta"];
     assert!(metadata.get("dates").is_none());
     assert!(metadata.get("typedDates").is_some());
-    for field in ["contributors", "funders", "languages", "rights"] {
+    for field in ["contributors", "funders", "languages"] {
         assert!(metadata[field].as_array().expect("metadata field should be an array")[0].is_object());
     }
-    assert!(metadata["access"].is_object());
-    for field in ["keywords", "organizations", "related", "spatial"] {
+    for field in ["keywords", "organizations", "related", "rights", "spatial"] {
         assert_eq!(metadata[field], source["meta"][field], "{field} should be written back as authored");
     }
 }
@@ -792,7 +791,7 @@ fn test_invalid_datacite_aligned_metadata_fixture_reports_nested_errors() {
         "meta.spatial[1].schemaUri",
         "meta.rights[1].rightsUri",
         "meta.rights[1].schemeUri",
-        "meta.access.rightsUri",
+        "meta.rights[2].rightsUri",
     ]
     .into_iter()
     .for_each(|expected| assert!(paths.contains(&expected), "missing validation path {expected}: {paths:?}"));
@@ -1446,8 +1445,7 @@ fn test_metadata_aliases_and_flattened_values_use_canonical_fields() {
     metadata.insert("languages".to_string(), serde_json::json!([" eng ", {"id": "fra", "schemaUri": null}]));
     metadata.insert("keywords".to_string(), serde_json::json!(" Climate change "));
     metadata.insert("spatial".to_string(), serde_json::json!(" US-TN "));
-    metadata.insert("rights".to_string(), serde_json::json!(" Copyright Example "));
-    metadata.insert("access".to_string(), serde_json::json!("open"));
+    metadata.insert("rights".to_string(), serde_json::json!([" Copyright Example ", " open "]));
     let parsed: ResearchActivityMetadata =
         serde_json::from_value(serde_json::Value::Object(metadata.clone())).expect("aliases and flattened values should deserialize");
     assert_eq!(parsed.typed_dates.as_ref().expect("dates").len(), 1);
@@ -1462,10 +1460,7 @@ fn test_metadata_aliases_and_flattened_values_use_canonical_fields() {
     assert_eq!(parsed.keywords[0].subject, "Climate change");
     assert_eq!(parsed.spatial.as_ref().expect("spatial coverage")[0].id, "US-TN");
     assert_eq!(parsed.rights.as_ref().expect("rights")[0].rights.as_deref(), Some("Copyright Example"));
-    assert!(matches!(
-        parsed.access.as_ref().and_then(|access| access.access.as_ref()),
-        Some(RightsAccess::Open)
-    ));
+    assert_eq!(parsed.access().map(|(index, _)| index), Some(1));
     let canonical = serde_json::to_value(parsed).expect("metadata should serialize canonically");
     for alias in ["dates", "sponsors"] {
         assert!(canonical.get(alias).is_none());

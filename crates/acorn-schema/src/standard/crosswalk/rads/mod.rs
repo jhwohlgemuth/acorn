@@ -670,14 +670,11 @@ impl Import for raid::Metadata {
             })
             .map(|_| ConversionWarning::no_equivalent(RAID_STANDARD, RAD, "alternateIdentifier[]"));
         let access_warnings = self.access.as_ref().into_iter().flat_map(|access| {
-            [
-                access.embargo_expiry.as_ref().map(|_| "access.embargoExpiry"),
-                access
-                    .statement
-                    .as_ref()
-                    .and_then(|statement| statement.language.as_ref())
-                    .map(|_| "access.statement.language"),
-            ]
+            [access
+                .statement
+                .as_ref()
+                .and_then(|statement| statement.language.as_ref())
+                .map(|_| "access.statement.language")]
             .into_iter()
             .flatten()
             .map(|field| ConversionWarning::no_equivalent(RAID_STANDARD, RAD, field))
@@ -921,7 +918,7 @@ impl raid::Metadata {
                             })
                             .collect::<Vec<_>>()
                     });
-                    let access = self.access.as_ref().map(StructuredRights::from);
+                    let rights = self.access.as_ref().map(StructuredRights::from);
                     let raid = self
                         .identifier
                         .as_ref()
@@ -954,7 +951,7 @@ impl raid::Metadata {
                         websites: websites.map(OneOrMany::Many),
                         keywords: self.import_keywords(),
                         spatial: self.spatial_coverage.as_ref().map(|values| OneOrMany::Many(values.clone())),
-                        access,
+                        rights: rights.map(OneOrMany::One),
                         ..ResearchActivityMetadata::default()
                     };
                     let activity = ResearchActivity {
@@ -989,34 +986,34 @@ impl Crosswalk<raid::Metadata> for ResearchActivity {
 }
 impl Export for ResearchActivity {
     fn export_access(&self, options: &RaidExportOptions) -> Result<Conversion<raid::Access>, CrosswalkError> {
-        let authored = self.meta.access.as_ref().or_else(|| {
-            self.meta
-                .rights
-                .as_ref()
-                .and_then(|rights| rights.iter().find(|right| right.access.is_some()))
-        });
-        match authored {
-            | Some(rights) => match &rights.access {
-                | Some(access) => Ok(Conversion::new(
+        match self.meta.access() {
+            | Some((index, rights)) => {
+                let embargoed = rights.access == Some(RightsAccess::Embargoed);
+                let id = if embargoed {
+                    AccessType::EmbargoedAccess
+                } else {
+                    AccessType::OpenAccess
+                };
+                let unexplained = (embargoed && rights.rights.is_none()).then(|| {
+                    ConversionWarning::approximated(
+                        RAD,
+                        RAID_STANDARD,
+                        format!("meta.rights[{index}].rights"),
+                        "RAiD requires a statement when access is not open",
+                    )
+                });
+                Ok(Conversion::new(
                     raid::Access {
-                        access_type: Some(
-                            raid::AccessIdentifier::init()
-                                .id(match access {
-                                    | RightsAccess::Open => AccessType::OpenAccess,
-                                    | RightsAccess::Embargoed => AccessType::EmbargoedAccess,
-                                })
-                                .build(),
-                        ),
-                        embargo_expiry: None,
+                        access_type: Some(raid::AccessIdentifier::init().id(id).build()),
+                        embargo_expiry: rights.embargo_expiry.clone(),
                         statement: rights.rights.as_ref().map(|text| raid::AccessStatement {
                             text: Some(text.clone()),
                             language: None,
                         }),
                     },
-                    Vec::new(),
-                )),
-                | None => Err(CrosswalkError::MissingRequiredField("meta.access.access".to_string())),
-            },
+                    unexplained.into_iter().collect(),
+                ))
+            }
             | None if options.allow_infer => Ok(Conversion::new(
                 raid::Access {
                     access_type: Some(raid::AccessIdentifier::init().id(AccessType::OpenAccess).build()),
@@ -1030,7 +1027,7 @@ impl Export for ResearchActivity {
                     "open access was inferred by explicit request",
                 )],
             )),
-            | None => Err(CrosswalkError::MissingRequiredField("meta.access".to_string())),
+            | None => Err(CrosswalkError::MissingRequiredField("meta.rights[access]".to_string())),
         }
     }
     fn export_contributors(&self, options: &RaidExportOptions, activity_date: &Date) -> Result<Conversion<Vec<raid::Contributor>>, CrosswalkError> {
@@ -1306,12 +1303,12 @@ impl Export for ResearchActivity {
             (!self.meta.technology.is_empty()).then_some("meta.technology"),
             self.meta.resources.as_ref().map(|_| "meta.resources"),
             self.meta.infrastructure.as_ref().map(|_| "meta.infrastructure"),
-            self.meta.rights.as_ref().map(|_| "meta.rights"),
         ];
         fields
             .into_iter()
             .flatten()
             .map(String::from)
+            .chain(self.unrepresented_rights())
             .chain(self.specific_organization_types())
             .map(|field| ConversionWarning::no_equivalent(RAD, RAID_STANDARD, field))
             .collect()
@@ -1558,25 +1555,20 @@ impl Export for ResearchActivity {
             (Vec::<raid::Subject>::new(), Vec::new()),
             |(mut subjects, mut warnings), (index, keyword)| {
                 let listed = keyword.anzsrc_subject();
+                let unlisted = keyword.value_uri.as_ref().unwrap_or(&keyword.subject);
                 let (id, schema_uri) = match &listed {
                     | Some(subject) => (subject.value_uri.clone(), Some(subject.scheme_uri.clone())),
-                    | None => (
-                        keyword.value_uri.clone().unwrap_or_else(|| keyword.subject.clone()),
-                        keyword.scheme_uri.clone(),
-                    ),
+                    | None => (unlisted.clone(), keyword.scheme_uri.clone()),
                 };
                 let text = raid::Keyword {
                     text: keyword.subject.clone(),
                     language: None,
                 };
+                let keyword = Some(vec![text.clone()]);
                 let shared = subjects.iter_mut().find(|subject| subject.id == id && subject.schema_uri == schema_uri);
                 match shared {
                     | Some(subject) => subject.keyword.get_or_insert_default().push(text),
-                    | None => subjects.push(raid::Subject {
-                        id,
-                        schema_uri,
-                        keyword: Some(vec![text]),
-                    }),
+                    | None => subjects.push(raid::Subject { id, schema_uri, keyword }),
                 }
                 if listed.is_none() {
                     warnings.push(ConversionWarning::approximated(
@@ -1717,8 +1709,9 @@ impl From<&raid::Access> for StructuredRights {
             rights_uri: None,
             rights_identifier: None,
             rights_identifier_scheme: None,
-            scheme_uri: value.access_type.as_ref().map(|access| access.schema_uri.clone()),
+            scheme_uri: None,
             access,
+            embargo_expiry: value.embargo_expiry.clone(),
         }
     }
 }

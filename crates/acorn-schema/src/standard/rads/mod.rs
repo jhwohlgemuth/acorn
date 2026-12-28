@@ -468,24 +468,22 @@ pub struct ResearchActivityMetadata {
     )]
     #[schemars(with = "Option<OneOrMany<StringOrStructured<SpatialCoverage>>>")]
     pub spatial: Option<OneOrMany<SpatialCoverage>>,
-    /// Structured rights (SPDX `rightsIdentifier` etc. via `validate_license` parity).
+    /// Licenses, rights statements and at most one access condition.
+    ///
+    /// Plain text is `open` or `embargoed` for access, any other single word for a license ID, and otherwise a rights statement.
     ///
     /// ### Examples
-    /// - Simple: `"rights": ["Copyright Example Organization"]`
-    /// - Detailed: `"rights": [{"rightsIdentifier": "CC-BY-4.0", "rightsIdentifierScheme": "SPDX"}]`
+    /// - Simple: `"rights": ["open", "CC-BY-4.0", "Copyright Example Organization"]`
+    /// - Detailed: `"rights": [{"rightsIdentifier": "MIT OR Apache-2.0"}, {"rights": "Under review", "access": "embargoed", "embargoExpiry": "2027-06-30"}]`
     #[builder(into)]
     #[validate(nested)]
-    #[serde(default, deserialize_with = "deserialize_string_or_structured_vec")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_string_or_structured_vec",
+        serialize_with = "serialize_optional_entries"
+    )]
     #[schemars(with = "Option<OneOrMany<StringOrStructured<StructuredRights>>>")]
     pub rights: Option<OneOrMany<StructuredRights>>,
-    /// Structured access statement (e.g. `open`, `embargoed`).
-    ///
-    /// ### Examples
-    /// - Simple: `"access": "open"`
-    /// - Detailed: `"access": {"rights": "Open access", "access": "open"}`
-    #[validate(nested)]
-    #[serde(default, deserialize_with = "deserialize_string_or_structured")]
-    pub access: Option<StructuredRights>,
 }
 /// Linked data (e.g., JSON-LD) context for metadata.
 ///
@@ -558,9 +556,6 @@ pub struct ResearchActivityMetadataContext {
     /// Structured rights
     #[serde(default = "default_rights_context")]
     pub rights: String,
-    /// Structured access
-    #[serde(default = "default_access_context")]
-    pub access: String,
 }
 /// Research activity prose components that describe the activity using natural language
 #[skip_serializing_none]
@@ -818,6 +813,21 @@ impl ResearchActivity {
             .filter(|(_, organization)| !organization.organization_type.is_organization())
             .map(|(index, _)| format!("meta.organizations[{index}].type"))
     }
+    /// Paths of licenses and statements in `rights` that RAiD, which stores only the access condition, has no field for.
+    pub(crate) fn unrepresented_rights(&self) -> impl Iterator<Item = String> + '_ {
+        let access = self.meta.access().map(|(index, _)| index);
+        let rights = self.meta.rights.iter().flat_map(OneOrMany::iter).enumerate();
+        rights.flat_map(move |(index, rights)| {
+            let fields = [
+                rights.rights.as_ref().filter(|_| access != Some(index)).map(|_| "rights"),
+                rights.rights_uri.as_ref().map(|_| "rightsUri"),
+                rights.rights_identifier.as_ref().map(|_| "rightsIdentifier"),
+                rights.rights_identifier_scheme.as_ref().map(|_| "rightsIdentifierScheme"),
+                rights.scheme_uri.as_ref().map(|_| "schemeUri"),
+            ];
+            fields.into_iter().flatten().map(move |field| format!("meta.rights[{index}].{field}"))
+        })
+    }
     fn is_valid(&self, _context: &()) -> Result<(), ValidationReport> {
         let activity_classification = self.meta.classification.clone().unwrap_or_default();
         let classification_error = self
@@ -877,6 +887,13 @@ impl ResearchActivity {
                     .flat_map(OneOrMany::iter)
                     .map(|computation| computation.identifier.as_str()),
             );
+        let rights = self.meta.rights.iter().flat_map(OneOrMany::iter).enumerate();
+        for (index, _) in rights.filter(|(_, rights)| rights.access.is_some()).skip(1) {
+            report.add(
+                format!("meta.rights[{index}].access"),
+                ValidationError::new("unique").with_message("Research activity data has at most one access condition"),
+            );
+        }
         for (index, entry) in self.logbook.iter().flat_map(|logbook| &logbook.entries).enumerate() {
             if entry.project_id() != self.meta.identifier {
                 report.add(
@@ -1246,6 +1263,11 @@ impl ResearchActivityMetadata {
                 })
         })
     }
+    /// Return the entry of `rights` that holds the access condition, with its position.
+    pub fn access(&self) -> Option<(usize, &StructuredRights)> {
+        let rights = self.rights.iter().flat_map(OneOrMany::iter).enumerate();
+        rights.into_iter().find(|(_, rights)| rights.access.is_some())
+    }
     /// Return the text of each keyword once, leaving out models from the ACORN catalog.
     pub fn topics(&self) -> Vec<String> {
         let keywords = self.distinct_keywords().into_iter().map(|(_, keyword)| keyword);
@@ -1298,7 +1320,6 @@ impl Default for ResearchActivityMetadataContext {
             .languages(dcterms("language"))
             .spatial(dcterms("spatial"))
             .rights(dcterms("rights"))
-            .access(dcterms("accessRights"))
             .build()
     }
 }
@@ -1368,7 +1389,8 @@ impl From<String> for StructuredRights {
         match value.trim() {
             | "open" => Self::init().access(RightsAccess::Open).build(),
             | "embargoed" => Self::init().access(RightsAccess::Embargoed).build(),
-            | value => Self::init().rights(value.to_string()).build(),
+            | value if value.is_empty() || value.contains(char::is_whitespace) => Self::init().rights(value.to_string()).build(),
+            | value => Self::init().rights_identifier(value.to_string()).build(),
         }
     }
 }
@@ -1409,9 +1431,6 @@ impl From<Vocabulary> for VocabularyKind {
             | Vocabulary::Technology => Self::Technology,
         }
     }
-}
-fn default_access_context() -> String {
-    dcterms("accessRights")
 }
 fn default_contributors_context() -> String {
     schema_org("contributor")

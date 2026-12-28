@@ -232,13 +232,14 @@ pub struct DatedOrganizationRole {
     #[serde(default, deserialize_with = "option_string_trim")]
     pub end_date: Option<String>,
 }
-/// Structured rights and access statement
+/// License, rights statement or access condition
 ///
 /// Covers DataCite `rightsList` / `rights` (`rightsURI`, `rightsIdentifier` SPDX) and RAiD `access` / `license` with `validate_license` parity.
 #[skip_serializing_none]
 #[derive(Builder, Clone, Debug, Deserialize, JsonSchema, Serialize, Validate)]
 #[builder(start_fn = init, on(String, into))]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[validate(schema(function = "StructuredRights::is_valid", skip_on_field_errors = false))]
 pub struct StructuredRights {
     /// Rights statement text
     #[serde(default, deserialize_with = "option_string_trim")]
@@ -258,8 +259,12 @@ pub struct StructuredRights {
     #[validate(url)]
     #[serde(default, deserialize_with = "option_string_trim")]
     pub scheme_uri: Option<String>,
-    /// Access statement (e.g. `open`, `embargoed`)
+    /// Access condition (e.g. `open`, `embargoed`)
     pub access: Option<RightsAccess>,
+    /// Date (`YYYY-MM-DD`) on which an embargo ends, required when access is `embargoed`
+    #[validate(date)]
+    #[serde(default, deserialize_with = "option_string_trim")]
+    pub embargo_expiry: Option<String>,
 }
 /// Typed activity date with explicit `dateType` semantics.
 #[skip_serializing_none]
@@ -373,6 +378,32 @@ impl DatedAgentRole {
 impl DatedOrganizationRole {
     fn is_valid(&self, _context: &()) -> Result<(), ValidationReport> {
         validate_role_dates(self.start_date.as_deref(), self.end_date.as_deref())
+    }
+}
+impl StructuredRights {
+    /// Return the entry without its access condition, unless nothing else is left.
+    pub(crate) fn without_access(&self) -> Option<Self> {
+        let rights = Self {
+            access: None,
+            embargo_expiry: None,
+            ..self.clone()
+        };
+        let texts = [
+            &rights.rights,
+            &rights.rights_uri,
+            &rights.rights_identifier,
+            &rights.rights_identifier_scheme,
+            &rights.scheme_uri,
+        ];
+        let empty = texts.into_iter().all(Option::is_none);
+        (!empty).then_some(rights)
+    }
+    fn is_valid(&self, _context: &()) -> Result<(), ValidationReport> {
+        let missing = ValidationError::new("required").with_message("Embargoed access requires the date on which the embargo ends");
+        match (&self.access, &self.embargo_expiry) {
+            | (Some(RightsAccess::Embargoed), None) => Err(ValidationReport::from_error("embargoExpiry", missing)),
+            | _ => Ok(()),
+        }
     }
 }
 impl TypedIdentifier {

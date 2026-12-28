@@ -180,7 +180,7 @@ fn crosswalk_ready_activity() -> ResearchActivity {
             ])),
             contributors: Some(OneOrMany::One(contributor)),
             organizations: Some(OneOrMany::One(organization)),
-            access: Some(StructuredRights::init().access(RightsAccess::Open).build()),
+            rights: Some(OneOrMany::One(StructuredRights::init().access(RightsAccess::Open).build())),
             ..ResearchActivityMetadata::default()
         },
         title: "Workflow crosswalk activity".to_string(),

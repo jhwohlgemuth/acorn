@@ -39,7 +39,7 @@ RAD typed identifiers dispatch to these validators using their declared scheme: 
 
 RAD validation also checks required contact and prose text, award identifiers, nested ASPECT data, and ISO 639-3 language codes against an embedded snapshot of the [ISO 639-3 registry](https://iso639-3.sil.org/). Web locations require HTTP or HTTPS with a nonempty host. Role end dates cannot precede their start dates; geographic boxes require south latitude to be at or below north latitude, while longitude bounds may cross the antimeridian. Environment and computation identifiers must be unique within a record, platform identifiers within an environment, and logbook entries must reference their containing activity.
 
-Validation paths use serialized field names, such as `contact.givenName` and `meta.relatedResources`. JSON decoding collects independent errors without treating omitted optional fields as missing. Prose limits count Unicode characters. RAD YAML output uses ordinary mappings for enum values, including hardware resources, so encoded records can be read back without custom YAML tags.
+Validation paths use serialized field names, such as `contact.givenName` and `meta.related[0].identifier.value`. JSON decoding collects independent errors without treating omitted optional fields as missing. Prose limits count Unicode characters. RAD YAML output uses ordinary mappings for enum values, including hardware resources, so encoded records can be read back without custom YAML tags.
 
 ## Computation complexity
 

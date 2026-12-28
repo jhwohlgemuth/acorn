@@ -387,16 +387,13 @@ impl Crosswalk<DublinCoreDocument> for ResearchOutput {
                         };
                         property(name, DublinCoreValue::literal(&value.description, value.language.as_deref(), None))
                     }))
-                    .chain(
-                        self.rights_list
-                            .iter()
-                            .flatten()
-                            .filter_map(|value| match (&value.rights_uri, &value.rights) {
-                                | (Some(value), _) => Some(property("rights", DublinCoreValue::Resource(DublinCoreResource::iri(value.clone())))),
-                                | (_, Some(value)) => Some(property("rights", DublinCoreValue::literal(value, None, None))),
-                                | _ => None,
-                            }),
-                    )
+                    .chain(self.rights_list.iter().flatten().filter_map(|value| {
+                        match (&value.rights_uri, value.rights.as_ref().or(value.rights_identifier.as_ref())) {
+                            | (Some(value), _) => Some(property("rights", DublinCoreValue::Resource(DublinCoreResource::iri(value.clone())))),
+                            | (_, Some(value)) => Some(property("rights", DublinCoreValue::literal(value, None, None))),
+                            | _ => None,
+                        }
+                    }))
                     .chain(self.related_identifiers.iter().flatten().map(|value| {
                         let predicate = Relation::from_relation_type(&value.relation_type).to_string();
                         let value = match value.identifier.value.contains(':') {

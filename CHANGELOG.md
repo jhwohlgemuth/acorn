@@ -1,5 +1,29 @@
 # CHANGELOG 🌱
 > Wisdom is knowledge of things that don't change, intelligence is the knowledge of things that do
 
+## Unreleased
+
+### Breaking changes
+
+Research activity records use fewer `meta` fields. The old names are no longer read, so edit existing records as shown.
+
+| Old field | Replacement |
+| --- | --- |
+| `spatialCoverage` | `spatial` |
+| `relatedResources` | `related` |
+| `subjects` | `keywords`, which takes text and detailed terms in one list |
+| `access` | An entry in `rights`: `"open"`, or an object with `access` and, for an embargo, `embargoExpiry` |
+| `additionalType` | `type` on an entry in `organizations` |
+
+- An embargoed record needs an `embargoExpiry` date, and `rights` holds at most one access condition.
+- A single word in `rights` is read as a license ID and text with spaces as a statement. Write a license choice such as `MIT OR Apache-2.0` as `{"rightsIdentifier": "MIT OR Apache-2.0"}`.
+- A blank keyword is an error.
+
+### Features
+
+- `acorn check` warns about deprecated and unknown SPDX license IDs. Without a downloaded license list, it says that they were not checked.
+- RAiD exports turn keywords into ANZSRC subjects and include the embargo date. They warn about keywords that RAiD does not list.
+- Errors in RADS lists name the position of each bad entry.
+
 ## [0.7.1](https://code.ornl.gov/research-enablement/acorn/compare/v0.7.0..v0.7.1) - 2026-11-26
 

@@ -4,6 +4,7 @@
 //!
 use super::{
     context::{AnalysisContext, ExecutionOptions},
+    license::{license_checks, LicenseCatalog},
     service::{check_fair_for, check_prose_for, check_quality_for, check_readability_for, Analysis, SchemaCheck},
     vale::{self, try_parse_vale_output, Vale, ValeConfig},
 };
@@ -171,8 +172,7 @@ impl_schema_check!(
     dcat::Dataset,
     DublinCoreDocument,
     invenio::Record,
-    huwise::Dataset,
-    ResearchActivity
+    huwise::Dataset
 );
 pub(super) struct AcreStandard;
 #[derive(Clone, Copy)]
@@ -1122,6 +1122,16 @@ impl Analysis for Text {
     }
     fn output_path(path: &Path, _data: &Self) -> PathBuf {
         standard_project_folder("check", None).join(path.to_path_buf().file_name_with_parent())
+    }
+}
+impl SchemaCheck for ResearchActivity {
+    fn check_schema_path(path: &PathBuf) -> Option<BoxFuture<'static, CheckBatch>> {
+        let document = Self::read(path);
+        let uri = path.file_name_with_parent();
+        let licenses = document
+            .as_ref()
+            .map_or_else(|_| CheckBatch::empty(), |data| license_checks(data, || LicenseCatalog::read(None), &uri));
+        Some(check_schema_path(path.clone(), document).map(|checks| checks.combine(licenses)).boxed())
     }
 }
 #[async_trait]

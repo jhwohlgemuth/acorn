@@ -14,6 +14,24 @@ RAD can begin as a draft and become stricter as it matures. Input may omit `meta
 
 List-shaped metadata is also permissive at the authoring boundary. `keywords`, `technology`, and every optional metadata vector accept either one item or an array. ACORN normalizes a single item to a one-item array. For optional vectors, an omitted or `null` value means absent, while `[]` remains explicitly empty. Canonical JSON, YAML, ZON, and Markdown output uses arrays; empty `keywords` and `technology` fields are omitted.
 
+Three lists take plain text, detailed objects or both in one list. Text keeps a record short, and an object adds what text cannot say.
+
+| Field | Text | Object |
+| --- | --- | --- |
+| `meta.keywords` | A term from the ACORN keyword vocabulary, such as `biology` | A term from another scheme, with `subject`, `subjectScheme` and `valueUri` |
+| `meta.related` | The identifier of another research activity | An `identifier` with its scheme, and a `relationType` |
+| `meta.rights` | `open` or `embargoed`, one license ID such as `CC-BY-4.0`, or a statement with spaces | `rightsIdentifier`, `rightsUri`, `rights`, `access` and `embargoExpiry` |
+
+An entry in `meta.organizations` can say what kind of organization it is with `type`, which defaults to `organization`.
+
+`meta.rights` holds at most one entry with an access condition. An embargo needs a date, so it is written as an object:
+
+```json
+"rights": ["CC-BY-4.0", { "access": "embargoed", "embargoExpiry": "2027-06-30", "rights": "Released with the final report" }]
+```
+
+A license choice such as `MIT OR Apache-2.0` contains spaces, so write it as `{ "rightsIdentifier": "MIT OR Apache-2.0" }`. `acorn check` warns about license IDs that are deprecated or missing from the [SPDX license list](https://spdx.org/licenses/). It reads the list from the local database, which ACORN fills the first time it runs online. Without that list, it says that the IDs were not checked and the record still passes.
+
 Context-aware operation does not mean that ACORN knows facts absent from its inputs or that it has consciousness. Missing or unsupported information remains missing until a person or a defined provider supplies it. This boundary lets context reveal documented connections and gaps without turning an inference into project data.
 
 > [!NOTE]
@@ -27,9 +45,9 @@ Root: box wid 0.72in ht 0.72in rad 0.08in fill none thickness 0
 Metadata: box "Metadata" bold wid 1.0in ht 0.52in rad 0.08in fill 0xE8F1FB thickness 0 at Root+(0.84in,-1.0in)
 Lifecycle: box "Lifecycle" bold "classification · archive · draft · status" italic wid 2.7in ht 0.58in rad 0.08in fill 0xE8F1FB thickness 0 at Metadata+(2.45in,0)
 Identifiers: box "Identifiers" bold "identifier · doi · books · patents" italic "publications · raid · ror" italic wid 2.7in ht 0.68in rad 0.08in fill 0xE8F1FB thickness 0 at Lifecycle+(0,-0.7in)
-Content: box "Content" bold "additionalType · media · websites" italic "keywords" italic wid 2.7in ht 0.68in rad 0.08in fill 0xE8F1FB thickness 0 at Lifecycle+(0,-1.4in)
+Content: box "Content" bold "media · websites" italic "keywords · spatial · rights" italic wid 2.7in ht 0.68in rad 0.08in fill 0xE8F1FB thickness 0 at Lifecycle+(0,-1.4in)
 Technology: box "Technology" bold wid 2.7in ht 0.62in rad 0.08in fill 0xE8F1FB thickness 0 at Lifecycle+(0,-2.1in)
-Relationships: box "Relationships" bold "sponsors · partners · related · resources" italic wid 2.7in ht 0.58in rad 0.08in fill 0xE8F1FB thickness 0 at Lifecycle+(0,-2.8in)
+Relationships: box "Relationships" bold "funders · partners · organizations" italic "related · resources" italic wid 2.7in ht 0.58in rad 0.08in fill 0xE8F1FB thickness 0 at Lifecycle+(0,-2.8in)
 line from Root.s down until even with Metadata then to Metadata.w thick color 0x00662C
 line from Metadata.e to Lifecycle.w thick color 0x00662C
 line from Metadata.e right 0.3in then down until even with Identifiers then to Identifiers.w thick color 0x00662C

@@ -61,7 +61,7 @@ fn datacite_project_activity() -> ResearchActivity {
             )),
             organizations: Some(OneOrMany::One(publisher)),
             related: Some(OneOrMany::One(rrid_related_resource())),
-            access: Some(StructuredRights::init().access(RightsAccess::Open).build()),
+            rights: Some(OneOrMany::One(StructuredRights::init().access(RightsAccess::Open).build())),
             ..ResearchActivityMetadata::default()
         },
         title: "DataCite Project activity".to_string(),
@@ -106,7 +106,7 @@ fn raid_ready_activity() -> ResearchActivity {
                 .date("2026-09-17T12:30:00-04:00".to_string())
                 .build()])),
             contributors: Some(OneOrMany::Many(vec![contributor])),
-            access: Some(StructuredRights::init().access(RightsAccess::Open).build()),
+            rights: Some(OneOrMany::One(StructuredRights::init().access(RightsAccess::Open).build())),
             ..ResearchActivityMetadata::default()
         },
         title: "RAiD crosswalk activity".to_string(),
@@ -1199,7 +1199,7 @@ fn test_research_activity_datacite_project_crosswalk_is_deposit_ready_and_warnin
         .iter()
         .any(|related| related.related_identifier_type == Some(datacite::RelatedIdentifierType::Arxiv)));
     assert!(record.attributes.rights_list.is_none());
-    assert!(warnings.iter().any(|warning| warning.field == "meta.access.access"));
+    assert!(warnings.iter().any(|warning| warning.field == "meta.rights[0].access"));
     assert!(warnings.iter().any(|warning| warning.field == "meta.patents[0]"));
     assert!(warnings.iter().any(|warning| warning.field == "meta.status"));
     assert!(warnings.iter().all(|warning| warning.from == "rad" && warning.to == "datacite"));
@@ -1279,6 +1279,41 @@ fn test_research_activity_exports_report_specific_organization_types() {
         assert_eq!(dropped[0].field, field);
         assert_eq!(dropped[0].loss_type, FieldLossType::NoEquivalent);
     }
+}
+#[test]
+fn test_research_activity_embargo_survives_raid_and_is_reported_for_datacite() {
+    let embargo = json!({"rights":"Under review", "access":"embargoed", "embargoExpiry":"2027-06-30"});
+    let activity = with_metadata(raid_ready_activity(), "rights", json!([embargo, "CC-BY-4.0"]));
+    let (metadata, warnings) = activity.to_raid(&RaidExportOptions::default()).unwrap();
+    let access = serde_json::to_value(metadata.access.as_ref().unwrap()).unwrap();
+    assert_eq!(access["embargoExpiry"], "2027-06-30");
+    assert_eq!(access["statement"]["text"], "Under review");
+    let fields = |warnings: Vec<ConversionWarning>| {
+        let fields = warnings
+            .into_iter()
+            .map(|warning| warning.field)
+            .filter(|field| field.starts_with("meta.rights"));
+        fields.collect::<Vec<_>>()
+    };
+    assert_eq!(fields(warnings), ["meta.rights[1].rightsIdentifier"]);
+    let options = RaidImportOptions {
+        contact: Some(raid_contact()),
+        identifier: Some("raid-crosswalk".to_string()),
+        contributor_names: BTreeMap::from([("https://orcid.org/0000-0002-1825-0097".to_string(), "Jane Doe".to_string())]),
+        ..RaidImportOptions::default()
+    };
+    let (imported, _) = metadata.to_research_activity(&options).unwrap();
+    assert_eq!(serde_json::to_value(&imported.meta).unwrap()["rights"], json!([embargo]));
+    let activity = with_metadata(activity, "rights", json!({"access":"embargoed", "embargoExpiry":"2027-06-30"}));
+    let (_, warnings) = activity.to_raid(&RaidExportOptions::default()).unwrap();
+    assert_eq!(fields(warnings), ["meta.rights[0].rights"], "RAiD requires a statement");
+    let project = with_metadata(datacite_project_activity(), "rights", json!([embargo, "MIT", "open to all"]));
+    let (record, warnings) = project.to_datacite_project().unwrap();
+    let rights = serde_json::to_value(record.attributes.rights_list.unwrap()).unwrap();
+    assert_eq!(rights.as_array().map(Vec::len), Some(3));
+    assert_eq!(rights[1]["rightsIdentifier"], "MIT");
+    assert_eq!(rights[2]["rights"], "open to all");
+    assert_eq!(fields(warnings), ["meta.rights[0].access", "meta.rights[0].embargoExpiry"]);
 }
 #[test]
 fn test_research_activity_keywords_become_raid_subjects() {
@@ -1471,10 +1506,10 @@ fn test_research_activity_raid_crosswalk_is_strict_and_warning_aware() {
         Err(CrosswalkError::MissingRequiredField(field)) if field == "typedDates[StartDate]"
     ));
     let mut missing_access = raid_ready_activity();
-    missing_access.meta.access = None;
+    missing_access.meta.rights = None;
     assert!(matches!(
         missing_access.to_raid(&RaidExportOptions::default()),
-        Err(CrosswalkError::MissingRequiredField(field)) if field == "meta.access"
+        Err(CrosswalkError::MissingRequiredField(field)) if field == "meta.rights[access]"
     ));
     let mut missing_leader = raid_ready_activity();
     missing_leader.meta.contributors = None;

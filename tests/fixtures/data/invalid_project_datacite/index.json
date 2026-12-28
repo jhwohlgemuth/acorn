@@ -94,12 +94,12 @@
         "rightsUri": "not a URL",
         "rightsIdentifierScheme": "SPDX",
         "schemeUri": "not a URL"
+      },
+      {
+        "rights": "Invalid access metadata",
+        "rightsUri": "not a URL"
       }
-    ],
-    "access": {
-      "rights": "Invalid access metadata",
-      "rightsUri": "not a URL"
-    }
+    ]
   },
   "title": "Invalid DataCite-aligned Research Activity",
   "subtitle": "Invalid nested metadata for validation testing",

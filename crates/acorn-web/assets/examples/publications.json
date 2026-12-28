@@ -348,14 +348,13 @@
         "rightsUri": "https://creativecommons.org/licenses/by/4.0/",
         "rightsIdentifier": "CC-BY-4.0",
         "rightsIdentifierScheme": "SPDX",
-        "schemeUri": "https://spdx.org/licenses/",
+        "schemeUri": "https://spdx.org/licenses/"
+      },
+      {
+        "rights": "Open access",
         "access": "open"
       }
     ],
-    "access": {
-      "rights": "Open access",
-      "access": "open"
-    },
     "spatial": [
       "US-TN",
       {

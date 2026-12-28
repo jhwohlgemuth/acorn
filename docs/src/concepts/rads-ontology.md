@@ -181,7 +181,7 @@ The Rust projection in [`acorn-schema`](../packages/acorn-schema.md) converts ty
 | `meta.raid`; `meta.doi`, `meta.handle`, `meta.swhid`, `meta.ror` | `hasActivityPID`; `referencesPID` (a mention, not ownership) |
 | `meta.outputs` with creators, contributors, DOI, alternate identifiers, funding and subjects | `ResearchOutput`, `outputCreatedByPerson`/`Organization`/`Agent`, `outputContributor`, `hasOutputPID`, `outputFunding`, `outputAssignedSubject` |
 | `meta.funders` with awards | `hasFunder`, `fundedBy`, `FundingAward`, `awardedBy`, `hasAwardPID` |
-| `meta.subjects` | `hasSubject` |
+| `meta.keywords` | `hasSubject` |
 | `meta.contributors`, `meta.organizations` and their roles | `hasContributor`, `hasOrganization`, `Participation`, `hasParticipationRole` |
 | `meta.resources` (required hardware), `meta.infrastructure` | `requiresResource`; `executesIn` with `ComputeEnvironment` |
 | `sections` mission, challenge, focus, approach and impact | `ResearchStatement` with `hasStatementKind` |
