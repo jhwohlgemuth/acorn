@@ -39,8 +39,8 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 | Skill bundle and evaluation | skill catalogs/manifests, package scripts, release hashes, `.waza.yaml`, `tests/skills/`, skill CI | The skill catalog (`scripts/package-skills.py`) is frozen; Waza consumes its skill declaration, and browser, Desktop and release integration share one catalog owner. |
 | assistant service boundary | `crates/acorn-web/assistant/` contract, schema, decision records and conformance suite | Implemented and accepted on 2026-12-26; CPL-04 extends the agent list. |
 | assistant service crate | `crates/acorn-assistant/` config, server and provider modules | Implemented 2026-12-25; no open phase holds it. |
-| browser dashboard | `crates/acorn-web/src/dashboard/`, dashboard rules in `assets/app.css`, `assets/dashboard-layout.js`, `assets/edit-dashboard-tiles.js`, and `scripts/dashboard-checks.mjs` | Accepted on 2026-12-26. Further dashboard work landed in `730bf783` (2026-12-27). RSF-06 and RSF-21 edit its data module. Serialize `app.css` edits with MTH, and `workspace.rs` and `pages-smoke.mjs` edits with other browser work. Edits to `app.css` also own the files that `design-system/build.mjs` writes. |
-| browser sample data | `crates/acorn-web/assets/examples/` and `crates/acorn-web/src/sample.rs` | RSF-24 and RSF-25 take turns. The dashboard, portfolio and browser smoke tests show these records, so coordinate changes with dashboard work. |
+| browser dashboard | `crates/acorn-web/src/dashboard/`, dashboard rules in `assets/app.css`, `assets/dashboard-layout.js`, `assets/edit-dashboard-tiles.js`, and `scripts/dashboard-checks.mjs` | Accepted on 2026-12-26. Further dashboard work landed in `730bf783` (2026-12-27). Serialize `app.css` edits with MTH, and `workspace.rs` and `pages-smoke.mjs` edits with other browser work. Edits to `app.css` also own the files that `design-system/build.mjs` writes. |
+| browser sample data | `crates/acorn-web/assets/examples/` and `crates/acorn-web/src/sample.rs` | The dashboard, portfolio and browser smoke tests show these records, so coordinate changes with dashboard work. |
 | map model staging | `crates/acorn-web/geospatial/vite.config.ts` model copying and `Assets/Models/runtime.json` | Stages 35 drone GLBs and their renders (accepted 2026-12-22); serialize `vite.config.ts` edits with BWP-08 and FBQ build work. |
 | geospatial CZML overlay | `crates/acorn-web/geospatial/src/czml.tsx`, its tests and CZML smoke fixtures | Catalog models and GPX conversion accepted 2026-12-22; serialize with BWA-03 route acceptance. |
 | RADS template catalog | `crates/acorn-web/assets/templates/` catalog, template files and illustrations | Serializes with TPL-06 acceptance. |
@@ -58,7 +58,6 @@ The December 14 inventory had 45 ready phases and no active implementation locks
 | --- | --- | --- |
 | DCK-18 | [Create RevealJS presentations from projects, plans and Epics](features/revealjs-presentations.md) | OCI artifact contract |
 | BWP-05 | [Browser workspace runtime performance](refactors/browser-performance.md) | CI/build |
-| RSF-24 | [Simplify the RADS schema fields](refactors/core/rads-schema-fields.md) | browser sample data |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |
 | MUD-01 | [Use Maud for generated reports and document markup](refactors/maud-rendering/index.md) | Workspace graph |
 | DPID-01 | [Add read-only dPID research-object support](features/dpid-research-object-support.md) | dPID fixtures |

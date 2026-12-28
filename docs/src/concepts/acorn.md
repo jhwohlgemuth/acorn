@@ -30,6 +30,8 @@ An entry in `meta.organizations` can say what kind of organization it is with `t
 "rights": ["CC-BY-4.0", { "access": "embargoed", "embargoExpiry": "2027-06-30", "rights": "Released with the final report" }]
 ```
 
+RAiD knows only `open` and `embargoed` access. A restricted or closed record leaves `access` out and explains how to get access in a statement, with a `LicenseRef-` ID if it has its own terms.
+
 A license choice such as `MIT OR Apache-2.0` contains spaces, so write it as `{ "rightsIdentifier": "MIT OR Apache-2.0" }`. `acorn check` warns about license IDs that are deprecated or missing from the [SPDX license list](https://spdx.org/licenses/). It reads the list from the local database, which ACORN fills the first time it runs online. Without that list, it says that the IDs were not checked. None of these messages fails the record.
 
 `meta.infrastructure` says what the work runs on. A list of hardware names is what the activity needs, and a list of environments is where it ran. A record with both uses two parts:
@@ -61,7 +63,7 @@ scale = 0.72
 Root: box wid 0.72in ht 0.72in rad 0.08in fill none thickness 0
 Metadata: box "Metadata" bold wid 1.0in ht 0.52in rad 0.08in fill 0xE8F1FB thickness 0 at Root+(0.84in,-1.0in)
 Lifecycle: box "Lifecycle" bold "classification · archive · draft · status" italic wid 2.7in ht 0.58in rad 0.08in fill 0xE8F1FB thickness 0 at Metadata+(2.45in,0)
-Identifiers: box "Identifiers" bold "identifier · doi · books · patents" italic "publications · raid · ror" italic wid 2.7in ht 0.68in rad 0.08in fill 0xE8F1FB thickness 0 at Lifecycle+(0,-0.7in)
+Identifiers: box "Identifiers" bold "identifier · pid · raid" italic "outputs" italic wid 2.7in ht 0.68in rad 0.08in fill 0xE8F1FB thickness 0 at Lifecycle+(0,-0.7in)
 Content: box "Content" bold "media · websites" italic "keywords · spatial · rights" italic wid 2.7in ht 0.68in rad 0.08in fill 0xE8F1FB thickness 0 at Lifecycle+(0,-1.4in)
 Technology: box "Technology" bold wid 2.7in ht 0.62in rad 0.08in fill 0xE8F1FB thickness 0 at Lifecycle+(0,-2.1in)
 Relationships: box "Relationships" bold "funders · partners · organizations" italic "related · infrastructure" italic wid 2.7in ht 0.58in rad 0.08in fill 0xE8F1FB thickness 0 at Lifecycle+(0,-2.8in)
