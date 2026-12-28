@@ -14,7 +14,7 @@
 use crate::codec::DocumentCodec;
 use crate::enrichment::Provider;
 use crate::hardware::Resource;
-use crate::infrastructure::ComputeEnvironment;
+use crate::infrastructure::{ComputeEnvironment, Infrastructure};
 use crate::namespaces::{activity_streams, bibo, codemeta, dcat, dcterms, schema_org, DEFAULT_RAID_SCHEMA_URI, DEFAULT_ROR_SCHEMA_URI};
 use crate::pid::raid::{Language, SpatialCoverage};
 use crate::pid::{Handle, PersistentIdentifierConvert, PersistentIdentifierParse, PublicationIdentifierType, SWHID};
@@ -72,7 +72,7 @@ use serde_with::skip_serializing_none;
 
 pub mod aspect;
 pub mod common;
-mod entry;
+pub(crate) mod entry;
 pub mod graph;
 mod graph_rdf;
 pub mod logbook;
@@ -361,22 +361,18 @@ pub struct ResearchActivityMetadata {
     #[builder(into)]
     #[serde(default, deserialize_with = "deserialize_optional_one_or_many_strings")]
     pub partners: Option<OneOrMany<String>>,
-    /// Hardware/compute resource requirements
-    /// ### Note
-    /// Selected components should reflect the minimum hardware/compute resources required to perform the research activity
+    /// Hardware that the research activity requires and compute environments that it uses.
+    ///
+    /// Requirements should reflect the minimum needed to perform the research activity.
     ///
     /// ### Example
     /// For an AI/ML workflow that requires at least one GPU to perform training that cannot be executed on a CPU alone,
-    /// the resources attribute should include GPU, but need not include CPU
+    /// the requirements should include GPU, but need not include CPU
     #[builder(into)]
     #[validate(nested)]
-    #[serde(default, deserialize_with = "deserialize_optional_one_or_many")]
-    pub resources: Option<OneOrMany<Resource>>,
-    /// Configured compute environments used by this research activity.
-    #[builder(into)]
-    #[validate(nested)]
-    #[serde(default, deserialize_with = "deserialize_optional_one_or_many")]
-    pub infrastructure: Option<OneOrMany<ComputeEnvironment>>,
+    #[eserde(compat)]
+    #[serde(default)]
+    pub infrastructure: Option<Infrastructure>,
     /// Structured activity dates (e.g. StartDate, EndDate, Created, Updated) with explicit date types.
     ///
     /// Distinct from `Changelog` entry timestamps and RAiD registry `metadata` timestamps; see `.wiki/_assets/standards-field-matrix.md` Validity Levels.
@@ -527,9 +523,7 @@ pub struct ResearchActivityMetadataContext {
     pub technology: String,
     /// Partners
     pub partners: String,
-    /// Hardware/compute resource requirements
-    pub resources: String,
-    /// Configured compute environments
+    /// Hardware requirements and compute environments
     #[serde(default = "default_infrastructure_context")]
     pub infrastructure: String,
     /// Structured activity dates
@@ -872,12 +866,8 @@ impl ResearchActivity {
             .err()
             .unwrap_or_default()
             .unique_identifiers(
-                "meta.infrastructure",
-                self.meta
-                    .infrastructure
-                    .iter()
-                    .flat_map(OneOrMany::iter)
-                    .map(|environment| environment.identifier.as_str()),
+                "meta.infrastructure.environments",
+                self.meta.environments().iter().map(|environment| environment.identifier.as_str()),
             )
             .unique_identifiers(
                 "aspect.computation",
@@ -911,13 +901,8 @@ impl ResearchActivity {
             .enumerate();
         for (computation_index, computation) in computations {
             for (profile_index, profile) in computation.profiles.iter().flat_map(OneOrMany::iter).enumerate() {
-                let environment = self
-                    .meta
-                    .infrastructure
-                    .as_ref()
-                    .into_iter()
-                    .flat_map(OneOrMany::iter)
-                    .find(|environment| environment.identifier == profile.environment);
+                let mut environments = self.meta.environments().iter();
+                let environment = environments.find(|environment| environment.identifier == profile.environment);
                 match environment {
                     | None => report.add(
                         format!("aspect.computation[{computation_index}].profiles[{profile_index}].environment"),
@@ -1268,6 +1253,14 @@ impl ResearchActivityMetadata {
         let rights = self.rights.iter().flat_map(OneOrMany::iter).enumerate();
         rights.into_iter().find(|(_, rights)| rights.access.is_some())
     }
+    /// Return the compute environments that the research activity uses.
+    pub fn environments(&self) -> &[ComputeEnvironment] {
+        self.infrastructure.as_ref().map_or(&[], |infrastructure| &infrastructure.environments)
+    }
+    /// Return the hardware that the research activity requires.
+    pub fn requirements(&self) -> &[Resource] {
+        self.infrastructure.as_ref().map_or(&[], |infrastructure| &infrastructure.requires)
+    }
     /// Return the text of each keyword once, leaving out models from the ACORN catalog.
     pub fn topics(&self) -> Vec<String> {
         let keywords = self.distinct_keywords().into_iter().map(|(_, keyword)| keyword);
@@ -1310,7 +1303,6 @@ impl Default for ResearchActivityMetadataContext {
             .keywords(dcat("keyword"))
             .technology(schema_org("DefinedTerm"))
             .partners(schema_org("Text"))
-            .resources(schema_org("DefinedTerm"))
             .infrastructure(default_infrastructure_context())
             .typed_dates(dcterms("date"))
             .contributors(schema_org("contributor"))

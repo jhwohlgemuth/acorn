@@ -367,22 +367,11 @@ Today the 14 records in the sample bucket have no `rights`, and each has one DOI
 
 RSF-05 to RSF-10, with RSF-22, finish the first merge request, RSF-11 to RSF-14 the second and RSF-15 to RSF-18, with RSF-26 and RSF-21 before RSF-17 and RSF-24 and RSF-25 after it, the third. Each merge request lands whole. Every phase that changes a schema type also runs `make check-wasm`. Recheck the write set when a phase starts; snapshots that record a changed field change with it. IDs RSF-01, RSF-04, RSF-19 and RSF-20 covered old-name support and its removal, and were dropped before any work started.
 
-## RSF-11 — Split infrastructure into requires and environments
+## RSF-12 — Warn about unknown hardware
 
 - Status: ready
 - Budget: 5 active hours maximum
 - Prerequisites: none
-- Exact write set: `crates/acorn-schema/src/infrastructure.rs`, `crates/acorn-schema/src/tests/infrastructure.rs`, `crates/acorn-schema/src/hardware/tests/mod.rs`, `crates/acorn-schema/src/standard/rads/mod.rs`, `crates/acorn-schema/src/standard/rads/ontology/mod.rs`, `crates/acorn-schema/src/standard/rads/ontology/tests.rs`, `crates/acorn-schema/src/standard/rads/tests/mod.rs`, `crates/acorn-schema/src/standard/rads/tests/validation_regressions.rs`, `crates/acorn-schema/src/standard/crosswalk/rads/mod.rs`, `crates/acorn-schema/src/standard/crosswalk/rads/datacite.rs`, `crates/acorn-schema/src/standard/crosswalk/rads/tests/mod.rs`, `crates/acorn-lib/src/analyzer/host/runtime/mod.rs`, `crates/acorn-lib/src/analyzer/host/service/tests/mod.rs`, `crates/acorn-export/src/deck/activity/mod.rs`, `crates/acorn-web/src/tests/operations_wasm.rs`, `crates/acorn-web/scripts/parity-smoke.mjs`, `crates/acorn-web/assets/examples/computing.json`, `crates/acorn-web/assets/examples/validation-review.json`, `tests/fixtures/data/valid_project/index.json`, `tests/fixtures/data/valid_project/index.jsonc`, `tests/fixtures/data/invalid_project_b/index.yaml`, `tests/fixtures/schema/rads/valid.yaml`, `fuzz/corpus/research_activity/valid_project.json`, `fuzz/corpus/research_activity/invalid_project_b.yaml`
-- Primary integration lock: research-activity schema
-- Outcome: One field records what an activity needs and where it ran, without mixing the two facts, and `resources` no longer exists as a field of its own.
-- Focused validation: `cargo nextest run -p acorn-schema infrastructure rads`; a bare hardware list, a bare environment list, a mixed list and duplicate environments; the ontology triples and GPU check give the same answers as before.
-- Handoff: Remove RSF-11 and mark RSF-12 ready.
-
-## RSF-12 — Warn about unknown hardware
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: RSF-11
 - Exact write set: `crates/acorn-schema/src/hardware/mod.rs`, `crates/acorn-schema/src/hardware/tests/mod.rs`, `crates/acorn-analysis/src/check.rs`, `crates/acorn-analysis/src/tests/mod.rs`, `crates/acorn-lib/src/analyzer/host/runtime/mod.rs`, `crates/acorn-lib/src/analyzer/host/runtime/tests/mod.rs`
 - Primary integration lock: Analyzer/check contract
 - Outcome: An unknown hardware name or property is reported as a warning with its path, and the record still passes.

@@ -499,7 +499,6 @@ fn test_validation_example_keeps_a_focused_mix_of_issues() {
         "meta.languages",
         "meta.organizations",
         "meta.outputs",
-        "meta.resources",
         "meta.rights",
         "meta.typedDates",
         "meta.websites",

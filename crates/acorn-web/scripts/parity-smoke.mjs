@@ -1736,7 +1736,7 @@ try {
         await validation.getByRole("button", { name: actionLabels[tool], exact: true }).click();
         await validation.locator(".results .status.invalid").waitFor();
         const paths = await validation.locator(".diagnostics strong").allTextContents();
-        for (const expected of ["aspect.data[0].Real.license", "contact.givenName", "contact.url", "meta.languages[0].id", "meta.organizations[0].roles[0].endDate", "meta.infrastructure[1].identifier", "sections.impact[0]", "logbook.entries[0].projectId"]) {
+        for (const expected of ["aspect.data[0].Real.license", "contact.givenName", "contact.url", "meta.languages[0].id", "meta.organizations[0].roles[0].endDate", "meta.infrastructure.environments[1].identifier", "sections.impact[0]", "logbook.entries[0].projectId"]) {
             assert.ok(paths.includes(expected), `${tool}: missing ${expected} in ${paths.join(", ")}`);
         }
         assert.equal(await validation.locator(".acorn-celebration").count(), 0);

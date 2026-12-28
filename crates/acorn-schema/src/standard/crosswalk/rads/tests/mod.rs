@@ -1235,7 +1235,7 @@ fn test_research_activity_datacite_project_crosswalk_rejects_missing_or_ambiguou
 fn test_research_activity_infrastructure_is_reported_as_local_only() {
     let environment = infrastructure_environment();
     let mut datacite = datacite_project_activity();
-    datacite.meta.infrastructure = Some(OneOrMany::One(environment.clone()));
+    datacite.meta.infrastructure = Some(vec![environment.clone()].into());
     let (_, warnings) = datacite.to_datacite_project().expect("DataCite project conversion should succeed");
     assert!(warnings.iter().any(|warning| {
         warning.field == "meta.infrastructure"
@@ -1244,7 +1244,7 @@ fn test_research_activity_infrastructure_is_reported_as_local_only() {
             && warning.to == "datacite"
     }));
     let mut raid = raid_ready_activity();
-    raid.meta.infrastructure = Some(OneOrMany::One(environment));
+    raid.meta.infrastructure = Some(vec![environment].into());
     let (_, warnings) = raid.to_raid(&RaidExportOptions::default()).expect("RAiD conversion should succeed");
     assert!(warnings.iter().any(|warning| {
         warning.field == "meta.infrastructure" && warning.loss_type == FieldLossType::NoEquivalent && warning.from == "rad" && warning.to == "raid"

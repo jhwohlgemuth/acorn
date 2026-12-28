@@ -222,12 +222,12 @@ fn test_identifiers_are_unique_in_their_scope() {
         (
             "/meta/infrastructure",
             json!([environment.clone(), environment.clone()]),
-            "meta.infrastructure[1].identifier",
+            "meta.infrastructure.environments[1].identifier",
         ),
         (
             "/meta/infrastructure",
             json!([{"identifier":"env", "name":"Env", "platforms":[platform.clone(),platform]}]),
-            "meta.infrastructure[0].platforms[1].identifier",
+            "meta.infrastructure.environments[0].platforms[1].identifier",
         ),
         (
             "/aspect",
@@ -244,6 +244,52 @@ fn test_identifiers_are_unique_in_their_scope() {
     let mut other = environment.clone();
     other["identifier"] = json!("other-environment");
     assert!(replace("/meta/infrastructure", json!([environment, other])).validate().is_ok());
+}
+#[test]
+fn test_infrastructure_holds_hardware_environments_or_both() {
+    let environment = json!({"identifier":"cluster", "name":"Cluster", "platforms":[{"identifier":"node", "name":"Node", "resources":["CPU"]}]});
+    let written = |value: Value| {
+        let activity = replace("/meta/infrastructure", value);
+        assert!(activity.validate().is_ok());
+        let counts = (activity.meta.requirements().len(), activity.meta.environments().len());
+        let first = serde_json::to_value(&activity).unwrap()["meta"]["infrastructure"].clone();
+        let second = serde_json::to_value(replace("/meta/infrastructure", first.clone())).unwrap();
+        assert_eq!(second["meta"]["infrastructure"], first);
+        (counts, first)
+    };
+    for (value, counts) in [
+        (json!("GPU"), (1, 0)),
+        (json!(["CPU", {"GPU":{"count":4}}, "custom-chip"]), (3, 0)),
+        (environment.clone(), (0, 1)),
+        (json!([environment]), (0, 1)),
+        (json!({"requires":"CPU", "environments":environment}), (1, 1)),
+        (json!({"requires":["CPU", "GPU"]}), (2, 0)),
+        (json!([]), (0, 0)),
+    ] {
+        assert_eq!(written(value.clone()).0, counts, "{value}");
+    }
+    let text = json!(["CPU", "Quantum", "custom-chip"]);
+    assert_eq!(written(text.clone()).1, text);
+    assert_eq!(written(json!({"requires":text})).1, text);
+    let both = written(json!({"requires":["CPU"], "environments":[environment]})).1;
+    assert_eq!(both["requires"], json!(["CPU"]));
+    assert_eq!(both["environments"][0]["identifier"], "cluster");
+    for (value, message) in [
+        (json!(["CPU", environment]), "use `requires` and `environments` for both"),
+        (json!({"requires":[environment]}), "requires: list hardware here"),
+        (json!({"environments":["CPU"]}), "environments: list environments here"),
+        (json!({"requires":["CPU"], "enviroments":[]}), "unknown field `enviroments`"),
+        (json!({"requires":["CPU", 4]}), "requires[1]"),
+        (json!([{"identifier":"cluster", "platforms":[]}]), "missing field `name`"),
+    ] {
+        let mut document = baseline();
+        document["meta"]["infrastructure"] = value.clone();
+        let error = ResearchActivity::decode(&document.to_string(), &MimeType::Json).unwrap_err();
+        assert!(format!("{error:?}").contains(message), "{value}: {error:?}");
+    }
+    let mut document = baseline();
+    document["meta"]["resources"] = json!(["CPU"]);
+    assert!(ResearchActivity::decode(&document.to_string(), &MimeType::Json).is_err());
 }
 #[test]
 fn test_language_codes_use_the_registry() {

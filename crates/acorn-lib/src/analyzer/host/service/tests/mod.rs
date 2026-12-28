@@ -17,7 +17,7 @@ async fn test_analysis_dispatches_compute_checks_with_supplied_gpu_inventory() {
         "/../../tests/fixtures/analyzer/fair/metadata-minimal-rad.json"
     )))
     .expect("RAD fixture should be valid JSON");
-    activity["meta"]["resources"] = serde_json::json!([{"GPU": {"count": 2}}]);
+    activity["meta"]["infrastructure"] = serde_json::json!([{"GPU": {"count": 2}}]);
     write(&path, serde_json::to_vec(&activity).expect("RAD fixture should serialize")).expect("RAD fixture should be written");
     let inventory = gpu::Inventory::new(vec![gpu::Device {
         identifier: "gpu-0".to_string(),
@@ -34,7 +34,10 @@ async fn test_analysis_dispatches_compute_checks_with_supplied_gpu_inventory() {
 
     assert_eq!(result.status, ExecutionStatus::Executed);
     assert_eq!(result.checks.len(), 1);
-    assert_eq!(result.checks.as_slice()[0].locator.as_deref(), Some("resources[0].count"));
+    assert_eq!(
+        result.checks.as_slice()[0].locator.as_deref(),
+        Some("meta.infrastructure.requires[0].count")
+    );
     assert!(result.checks.as_slice()[0].is_failure());
 }
 #[tokio::test]

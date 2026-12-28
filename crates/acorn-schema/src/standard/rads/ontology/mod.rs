@@ -177,7 +177,7 @@ impl<'a> Writer<'a, '_> {
     }
     fn context(&mut self, activity: &Node) {
         let record = self.record.activity;
-        for (i, resource) in record.meta.resources.iter().flat_map(|v| v.iter()).enumerate() {
+        for (i, resource) in record.meta.requirements().iter().enumerate() {
             let (label, required) = match resource {
                 | Resource::ASIC { required, .. } => ("ASIC", required),
                 | Resource::CPU { required, .. } => ("CPU", required),
@@ -193,7 +193,7 @@ impl<'a> Writer<'a, '_> {
                 | Resource::TPU { required, .. } => ("TPU", required),
             };
             if *required != Some(false) {
-                let field = format!("meta.resources[{i}]");
+                let field = format!("meta.infrastructure.requires[{i}]");
                 let node = self.node("ResearchResource", field.clone());
                 self.link(activity, "requiresResource", &node, &field);
                 self.text(&node, "resource_resourceId", &node.iri, "");
@@ -201,8 +201,8 @@ impl<'a> Writer<'a, '_> {
                 self.term(&node, "hasResourceType", "HardwareResourceType", "");
             }
         }
-        for (i, env) in record.meta.infrastructure.iter().flat_map(|v| v.iter()).enumerate() {
-            let field = format!("meta.infrastructure[{i}]");
+        for (i, env) in record.meta.environments().iter().enumerate() {
+            let field = format!("meta.infrastructure.environments[{i}]");
             let node = self.node("ComputeEnvironment", field.clone());
             self.link(activity, "executesIn", &node, &field);
             self.text(&node, "resource_resourceId", &env.identifier, "identifier");

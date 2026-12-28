@@ -1,5 +1,6 @@
 use super::*;
 use crate::hardware::Resource;
+use crate::infrastructure::ComputeEnvironment;
 use crate::standard::rads::ResearchActivity;
 use serde_json::json;
 use std::path::PathBuf;
@@ -170,7 +171,7 @@ fn test_hybrid_computation_round_trip_and_validation() {
     assert_eq!(serialized.pointer("/profiles/impedance/duration"), Some(&json!(60000)));
     assert_eq!(serialized.pointer("/profiles/impedance/volume"), Some(&json!("1MB")));
     assert_eq!(serialized.pointer("/profiles/impedance/bandwidth"), Some(&json!("16KB")));
-    let environment = serde_json::from_value(json!({
+    let environment: ComputeEnvironment = serde_json::from_value(json!({
         "identifier": "lab", "name": "Lab", "platforms": [
             {"identifier": "host", "name": "Host", "resources": "CPU"},
             {"identifier": "qpu", "name": "QPU", "resources": "Quantum"}

@@ -504,66 +504,68 @@
       "swh:1:dir:d198bc9d7a6bcf6db04f476d29314f157507d505",
       "swh:1:cnt:4d99d2d18326621ccdd70f5ea66c2e2ac236ad8b"
     ],
-    "resources": [
-      {
-        "CPU": {
-          "architecture": "x86_64",
-          "cores": 64,
-          "threads": 128,
-          "memory": "256GB"
-        }
-      },
-      {
-        "GPU": {
-          "architecture": "Hopper",
-          "compute_capability": 9.0,
-          "count": 8,
-          "memory": 80,
-          "vendor": "NVIDIA"
-        }
-      },
-      {
-        "TPU": {
-          "architecture": "TPU v4",
-          "count": 8,
-          "memory": "256GB"
-        }
-      },
-      {
-        "FPGA": {
-          "architecture": "Versal",
-          "count": 2
-        }
-      }
-    ],
-    "infrastructure": [
-      {
-        "identifier": "environment-0",
-        "name": "Reference CPU workflow",
-        "platforms": [
-          {
-            "identifier": "platform-0",
-            "name": "Reference CPU workflow",
-            "resources": [
-              "CPU"
-            ]
+    "infrastructure": {
+      "requires": [
+        {
+          "CPU": {
+            "architecture": "x86_64",
+            "cores": 64,
+            "threads": 128,
+            "memory": "256GB"
           }
-        ]
-      },
-      {
-        "identifier": "environment-1",
-        "name": "Accelerated ensemble workflow",
-        "platforms": [
-          {
-            "identifier": "platform-1",
-            "name": "Accelerated ensemble workflow",
-            "resources": [
-              "GPU"
-            ]
+        },
+        {
+          "GPU": {
+            "architecture": "Hopper",
+            "compute_capability": 9.0,
+            "count": 8,
+            "memory": 80,
+            "vendor": "NVIDIA"
           }
-        ]
-      }
-    ]
+        },
+        {
+          "TPU": {
+            "architecture": "TPU v4",
+            "count": 8,
+            "memory": "256GB"
+          }
+        },
+        {
+          "FPGA": {
+            "architecture": "Versal",
+            "count": 2
+          }
+        }
+      ],
+      "environments": [
+        {
+          "identifier": "environment-0",
+          "name": "Reference CPU workflow",
+          "platforms": [
+            {
+              "identifier": "platform-0",
+              "name": "Reference CPU workflow",
+              "resources": [
+                "CPU"
+              ]
+            }
+          ]
+        },
+        {
+          "identifier": "environment-1",
+          "name": "Accelerated ensemble workflow",
+          "platforms": [
+            {
+              "identifier": "platform-1",
+              "name": "Accelerated ensemble workflow",
+              "resources": [
+                "GPU"
+              ]
+            }
+          ]
+        }
+      ]
+    }
   },
   "title": "Reproducible Watershed Simulation",
   "sections": {

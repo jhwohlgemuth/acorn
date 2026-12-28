@@ -47,7 +47,7 @@ fn requirement_checks(index: usize, resource: &Resource, inventory: &gpu::Invent
 }
 fn dimension_check(index: usize, label: &str, state: gpu::RequirementState, is_required: bool, uri: Option<String>) -> Check {
     let field = label.replace(' ', "_");
-    let locator = format!("resources[{index}].{field}");
+    let locator = format!("meta.infrastructure.requires[{index}].{field}");
     let (success, severity, message) = match state {
         | gpu::RequirementState::Satisfied => (
             true,

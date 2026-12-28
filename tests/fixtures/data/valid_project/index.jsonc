@@ -49,7 +49,7 @@
       "Geospatial Data Abstraction Lib",
       "rs "
     ],
-    "resources": [
+    "infrastructure": [
       "Quantum",
       "Neuromorphic",
       "ASIC",

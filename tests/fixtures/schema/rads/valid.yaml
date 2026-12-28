@@ -16,7 +16,7 @@ meta:
   technology:
     - React.js
     - rs
-  resources:
+  infrastructure:
     - Quantum
     - GPU:
         architecture: Ampere

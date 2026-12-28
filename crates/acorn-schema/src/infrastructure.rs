@@ -1,24 +1,27 @@
 //! Portable descriptions of compute platforms, facilities, and environments.
 //!
 //! These values describe an observed configuration. They are distinct from
-//! [`ResearchActivityMetadata::resources`](crate::standard::rads::ResearchActivityMetadata::resources),
-//! which records minimum compute requirements. This module composes hardware
+//! [`Infrastructure::requires`], which records what an activity needs. This module composes hardware
 //! resources with standards and OCP authority records without exposing
 //! management endpoints, credentials, hostnames, serial numbers, or control
 //! operations.
 use crate::hardware::Resource;
 use crate::standard::ocp::{ManagementProfileClaim, Recognition, RecognitionProgram};
+use crate::standard::rads::entry::{deserialize_entries, read_object};
 use crate::standard::StandardsClaim;
 use crate::types::{deserialize_optional_one_or_many, deserialize_optional_one_or_many_strings};
 use crate::validation::{Validate, ValidationReport};
 use crate::OneOrMany;
-use acorn_core::prelude::alloc::{format, String};
+use acorn_core::prelude::alloc::{format, String, Vec};
 use acorn_core::validation::ValidationError;
 use alloc::collections::BTreeSet;
 use bon::Builder;
 use derive_more::Display;
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::de::Error;
+use serde::ser::SerializeMap;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde_json::{Map, Value};
 use serde_trim::{option_string_trim, string_trim};
 use serde_with::skip_serializing_none;
 use strum::EnumIter;
@@ -215,6 +218,46 @@ pub struct ComputePlatform {
     #[serde(default, deserialize_with = "deserialize_optional_one_or_many")]
     pub management_profile_claims: Option<OneOrMany<ManagementProfileClaim>>,
 }
+/// What a research activity needs to run and where it ran.
+///
+/// A plain list holds one of the two. Text and objects keyed by a hardware name are requirements, and objects with an
+/// `identifier` are environments. An object with `requires` and `environments` holds both.
+#[derive(Builder, Clone, Debug, Default, JsonSchema, Validate)]
+#[builder(start_fn = init)]
+#[schemars(with = "InfrastructureSchema")]
+pub struct Infrastructure {
+    /// Minimum hardware required to perform the research activity.
+    #[builder(default, into)]
+    #[validate(nested)]
+    pub requires: Vec<Resource>,
+    /// Configured compute environments used by the research activity.
+    #[builder(default, into)]
+    #[validate(nested)]
+    pub environments: Vec<ComputeEnvironment>,
+}
+#[derive(JsonSchema)]
+#[schemars(untagged)]
+#[allow(dead_code)]
+enum InfrastructureSchema {
+    Environments(OneOrMany<ComputeEnvironment>),
+    Parts {
+        requires: Option<OneOrMany<HardwareSchema>>,
+        environments: Option<OneOrMany<ComputeEnvironment>>,
+    },
+    Requires(OneOrMany<HardwareSchema>),
+}
+#[derive(JsonSchema)]
+#[schemars(untagged)]
+#[allow(dead_code)]
+enum HardwareSchema {
+    Name(String),
+    Resource(Resource),
+}
+enum Entry {
+    Environment(ComputeEnvironment),
+    Hardware(Resource),
+    Parts(Infrastructure),
+}
 impl ComputeEnvironment {
     fn is_valid(&self, _context: &()) -> Result<(), ValidationReport> {
         ValidationReport::empty("platforms", self.platforms.is_empty())
@@ -237,6 +280,121 @@ impl ComputePlatform {
             .duplicate_claims(&self.standards_claims)
             .invalid_recognition_scopes(&self.recognitions, RecognitionProgram::is_platform_recognition)
             .finish()
+    }
+}
+impl<'de> Deserialize<'de> for Entry {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Value::deserialize(deserializer).and_then(|value| match value {
+            | Value::Object(fields) => {
+                let is_parts = ["requires", "environments"].iter().any(|key| fields.contains_key(*key));
+                let is_hardware = fields.len() == 1 && ["identifier", "name", "platforms"].iter().all(|key| !fields.contains_key(*key));
+                let entry = match (is_parts, is_hardware) {
+                    | (true, _) => Infrastructure::from_parts(fields).map(Self::Parts),
+                    | (false, true) => read_object(fields).map(Self::Hardware),
+                    | (false, false) => read_object(fields).map(Self::Environment),
+                };
+                entry.map_err(D::Error::custom)
+            }
+            | value => Resource::deserialize(value).map(Self::Hardware).map_err(D::Error::custom),
+        })
+    }
+}
+impl From<String> for Entry {
+    fn from(value: String) -> Self {
+        Self::Hardware(Resource::from(value))
+    }
+}
+impl Infrastructure {
+    fn from_parts(mut fields: Map<String, Value>) -> Result<Self, serde_json::Error> {
+        const ENVIRONMENTS: &str = "environments: list environments here and put hardware in `requires`";
+        const REQUIRES: &str = "requires: list hardware here and put environments in `environments`";
+        let requires = Self::part("requires", fields.remove("requires").unwrap_or_default());
+        let environments = Self::part("environments", fields.remove("environments").unwrap_or_default());
+        let unknown = fields
+            .keys()
+            .next()
+            .map(|field| format!("unknown field `{field}`, expected `requires` or `environments`"));
+        match (unknown, requires, environments) {
+            | (None, Ok(requires), Ok(_)) if !requires.environments.is_empty() => Err(serde_json::Error::custom(REQUIRES)),
+            | (None, Ok(_), Ok(environments)) if !environments.requires.is_empty() => Err(serde_json::Error::custom(ENVIRONMENTS)),
+            | (None, Ok(Self { requires, .. }), Ok(Self { environments, .. })) => Ok(Self { environments, requires }),
+            | (Some(message), _, _) => Err(serde_json::Error::custom(message)),
+            | (None, Err(why), _) | (None, _, Err(why)) => Err(why),
+        }
+    }
+    fn part(name: &str, value: Value) -> Result<Self, serde_json::Error> {
+        let values = match value {
+            | Value::Array(values) => values,
+            | Value::Null => Vec::new(),
+            | value => Vec::from([value]),
+        };
+        let entries = values.into_iter().enumerate().map(|(index, value)| {
+            let entry = Entry::deserialize(value);
+            entry.map_err(|why| serde_json::Error::custom(format!("{name}[{index}]: {why}")))
+        });
+        entries.collect::<Result<Vec<_>, _>>().and_then(Self::try_from)
+    }
+}
+impl<'de> Deserialize<'de> for Infrastructure {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserialize_entries::<D, Entry>(deserializer).and_then(|entries| Self::try_from(entries).map_err(D::Error::custom))
+    }
+}
+impl From<Vec<ComputeEnvironment>> for Infrastructure {
+    fn from(environments: Vec<ComputeEnvironment>) -> Self {
+        Self {
+            environments,
+            requires: Vec::new(),
+        }
+    }
+}
+impl From<Vec<Resource>> for Infrastructure {
+    fn from(requires: Vec<Resource>) -> Self {
+        Self {
+            environments: Vec::new(),
+            requires,
+        }
+    }
+}
+impl Serialize for Infrastructure {
+    /// Write a plain list when only one part has entries, and hardware as text when its name says everything.
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let requires = self.requires.iter().map(Resource::to_entry).collect::<Result<Vec<_>, _>>();
+        match (requires, self.environments.is_empty()) {
+            | (Ok(requires), true) => serializer.collect_seq(requires),
+            | (Ok(requires), false) if requires.is_empty() => serializer.collect_seq(&self.environments),
+            | (Ok(requires), false) => {
+                let map = serializer.serialize_map(Some(2));
+                let map = map.and_then(|mut map| map.serialize_entry("requires", &requires).map(|()| map));
+                let map = map.and_then(|mut map| map.serialize_entry("environments", &self.environments).map(|()| map));
+                map.and_then(SerializeMap::end)
+            }
+            | (Err(why), _) => Err(serde::ser::Error::custom(why)),
+        }
+    }
+}
+impl TryFrom<Vec<Entry>> for Infrastructure {
+    type Error = serde_json::Error;
+    fn try_from(entries: Vec<Entry>) -> Result<Self, Self::Error> {
+        const MIXED: &str = "a list holds hardware or environments; use `requires` and `environments` for both";
+        let is_single = entries.len() == 1;
+        let parts = entries.into_iter().try_fold(Self::default(), |mut parts, entry| match entry {
+            | Entry::Environment(environment) => {
+                parts.environments.push(environment);
+                Ok(parts)
+            }
+            | Entry::Hardware(resource) => {
+                parts.requires.push(resource);
+                Ok(parts)
+            }
+            | Entry::Parts(whole) if is_single => Ok(whole),
+            | Entry::Parts(_) => Err(MIXED),
+        });
+        match parts {
+            | Ok(parts) if is_single || parts.requires.is_empty() || parts.environments.is_empty() => Ok(parts),
+            | Ok(_) => Err(serde_json::Error::custom(MIXED)),
+            | Err(why) => Err(serde_json::Error::custom(why)),
+        }
     }
 }
 impl Platform {

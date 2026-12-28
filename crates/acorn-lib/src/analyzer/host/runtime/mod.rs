@@ -985,9 +985,7 @@ impl Analysis for ResearchActivity {
                 .map(|path| {
                     let uri = path.file_name_with_parent();
                     match Self::read(path) {
-                        | Ok(data) => data.meta.resources.as_ref().map_or_else(CheckBatch::empty, |resources| {
-                            check_gpu_requirements(resources.as_slice(), inventory, Some(uri))
-                        }),
+                        | Ok(data) => check_gpu_requirements(data.meta.requirements(), inventory, Some(uri)),
                         | Err(why) => CheckCategory::Compute.failure_checks(why, Some(uri)),
                     }
                 })

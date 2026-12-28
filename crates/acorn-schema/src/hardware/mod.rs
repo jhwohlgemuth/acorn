@@ -1937,6 +1937,11 @@ impl<'de> Deserialize<'de> for Resource {
         deserializer.deserialize_any(ResourceVisitor)
     }
 }
+impl From<String> for Resource {
+    fn from(name: String) -> Self {
+        Self::deserialize(serde_json::Value::String(name.clone())).unwrap_or(Self::Other(name))
+    }
+}
 impl Resource {
     fn is_spark(&self) -> bool {
         match self {
@@ -1956,6 +1961,18 @@ impl Resource {
             | Resource::GPU { name: Some(name), .. } => Some(name.to_lowercase().replace(' ', "")),
             | _ => None,
         }
+    }
+    /// Hardware as an entry in a list of requirements: its name alone when nothing else is known about it.
+    pub(crate) fn to_entry(&self) -> Result<serde_json::Value, serde_json::Error> {
+        serde_json::to_value(self).and_then(|object| {
+            let key = object.as_object().and_then(|fields| fields.keys().next());
+            let name = if let Self::Other(name) = self { Some(name) } else { key };
+            let name = name.cloned().unwrap_or_default();
+            serde_json::to_value(Self::from(name.clone())).map(|plain| match plain == object {
+                | true => serde_json::Value::String(name),
+                | false => object,
+            })
+        })
     }
     /// Returns compute value (major, minor) which defines the hardware features and supported instructions for each NVIDIA GPU architecture
     ///

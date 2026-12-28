@@ -362,64 +362,66 @@
       "https://ror.org/01qz5mb56xxx",
       "https://ror.org/042nb2s44"
     ],
-    "resources": [
-      {
-        "GPU": {
-          "architecture": "Hopper",
-          "vendor": "AMD",
-          "count": 4
-        }
-      },
-      {
-        "GPU": {
-          "architecture": "Ampere",
-          "vendor": "NVIDIA",
-          "count": 8
-        }
-      }
-    ],
-    "infrastructure": [
-      {
-        "identifier": "duplicate-environment",
-        "name": "Example environment",
-        "platforms": [
-          {
-            "identifier": "duplicate-platform",
-            "name": "Example platform",
-            "resources": [
-              "CPU"
-            ]
-          },
-          {
-            "identifier": "duplicate-platform",
-            "name": "Example platform copy",
-            "resources": [
-              "GPU"
-            ]
+    "infrastructure": {
+      "requires": [
+        {
+          "GPU": {
+            "architecture": "Hopper",
+            "vendor": "AMD",
+            "count": 4
           }
-        ]
-      },
-      {
-        "identifier": "secondary-environment",
-        "name": "Example environment",
-        "platforms": [
-          {
-            "identifier": "duplicate-platform",
-            "name": "Example platform",
-            "resources": [
-              "CPU"
-            ]
-          },
-          {
-            "identifier": "secondary-gpu-platform",
-            "name": "Example platform copy",
-            "resources": [
-              "GPU"
-            ]
+        },
+        {
+          "GPU": {
+            "architecture": "Ampere",
+            "vendor": "NVIDIA",
+            "count": 8
           }
-        ]
-      }
-    ]
+        }
+      ],
+      "environments": [
+        {
+          "identifier": "duplicate-environment",
+          "name": "Example environment",
+          "platforms": [
+            {
+              "identifier": "duplicate-platform",
+              "name": "Example platform",
+              "resources": [
+                "CPU"
+              ]
+            },
+            {
+              "identifier": "duplicate-platform",
+              "name": "Example platform copy",
+              "resources": [
+                "GPU"
+              ]
+            }
+          ]
+        },
+        {
+          "identifier": "secondary-environment",
+          "name": "Example environment",
+          "platforms": [
+            {
+              "identifier": "duplicate-platform",
+              "name": "Example platform",
+              "resources": [
+                "CPU"
+              ]
+            },
+            {
+              "identifier": "secondary-gpu-platform",
+              "name": "Example platform copy",
+              "resources": [
+                "GPU"
+              ]
+            }
+          ]
+        }
+      ]
+    }
   },
   "title": "RAD validation workshop: intentionally flawed metadata",
   "sections": {

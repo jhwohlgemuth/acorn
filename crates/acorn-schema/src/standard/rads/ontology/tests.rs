@@ -28,7 +28,7 @@ fn record<'a>(source: &'a str, activity: &'a ResearchActivity) -> GraphRecord<'a
 #[test]
 fn test_classification_and_resources_preserve_scope() {
     let mut input = activity();
-    input.meta.resources = Some(OneOrMany::One(Resource::Other("Accelerator".to_string())));
+    input.meta.infrastructure = Some(vec![Resource::Other("Accelerator".to_string())].into());
     input.meta.typed_dates = Some(OneOrMany::One(
         TypedActivityDate::init()
             .date_type(ActivityDateType::StartDate)

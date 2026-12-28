@@ -494,13 +494,13 @@ fn test_deserialize_metadata_with_empty_cpu_and_gpu() {
         "status": "active",
         "keywords": [],
         "technology": [],
-        "resources": [
+        "infrastructure": [
             { "CPU": {} },
             { "GPU": {} }
         ]
     }"#;
     let meta: ResearchActivityMetadata = serde_json::from_str(json).expect("should deserialize empty CPU and GPU");
-    let resources = meta.resources.expect("resources should be present");
+    let resources = meta.infrastructure.expect("infrastructure should be present").requires;
     assert_eq!(resources.len(), 2);
     assert!(matches!(
         &resources[0],
@@ -536,7 +536,7 @@ fn test_deserialize_metadata_with_gpu_resources() {
         "status": "active",
         "keywords": [],
         "technology": [],
-        "resources": [
+        "infrastructure": [
             {
                 "GPU": {
                     "architecture": "Hopper",
@@ -550,7 +550,7 @@ fn test_deserialize_metadata_with_gpu_resources() {
     }"#;
     let meta: ResearchActivityMetadata = serde_json::from_str(json).expect("should deserialize GPU resources");
     assert_eq!(meta.identifier, "ml-training");
-    let resources = meta.resources.expect("resources should be present");
+    let resources = meta.infrastructure.expect("infrastructure should be present").requires;
     assert_eq!(resources.len(), 1);
     assert!(matches!(
         &resources[0],
@@ -574,7 +574,7 @@ fn test_deserialize_metadata_with_mixed_resources() {
         "status": "active",
         "keywords": [],
         "technology": [],
-        "resources": [
+        "infrastructure": [
             {
                 "CPU": {
                     "architecture": "x86_64",
@@ -595,7 +595,7 @@ fn test_deserialize_metadata_with_mixed_resources() {
         ]
     }"#;
     let meta: ResearchActivityMetadata = serde_json::from_str(json).expect("should deserialize mixed resources");
-    let resources = meta.resources.expect("resources should be present");
+    let resources = meta.infrastructure.expect("infrastructure should be present").requires;
     assert_eq!(resources.len(), 4);
     assert!(matches!(
         &resources[0],
@@ -630,7 +630,7 @@ fn test_deserialize_metadata_with_partial_gpu_fields() {
         "status": "active",
         "keywords": [],
         "technology": [],
-        "resources": [
+        "infrastructure": [
             {
                 "GPU": {
                     "memory": 24
@@ -639,7 +639,7 @@ fn test_deserialize_metadata_with_partial_gpu_fields() {
         ]
     }"#;
     let meta: ResearchActivityMetadata = serde_json::from_str(json).expect("should deserialize partial GPU fields");
-    let resources = meta.resources.expect("resources should be present");
+    let resources = meta.infrastructure.expect("infrastructure should be present").requires;
     assert!(matches!(
         &resources[0],
         Resource::GPU {
@@ -665,10 +665,10 @@ fn test_deserialize_metadata_with_string_cpu_and_gpu() {
         "status": "active",
         "keywords": [],
         "technology": [],
-        "resources": ["CPU", "GPU"]
+        "infrastructure": ["CPU", "GPU"]
     }"#;
     let meta: ResearchActivityMetadata = serde_json::from_str(json).expect("should deserialize string CPU and GPU");
-    let resources = meta.resources.expect("resources should be present");
+    let resources = meta.infrastructure.expect("infrastructure should be present").requires;
     assert_eq!(resources.len(), 2);
     assert!(matches!(
         &resources[0],
@@ -704,10 +704,10 @@ fn test_deserialize_metadata_with_unit_resources() {
         "status": "active",
         "keywords": [],
         "technology": [],
-        "resources": ["Quantum", "Neuromorphic", "NPU", "ASIC", "DSP", "unique-hardware"]
+        "infrastructure": ["Quantum", "Neuromorphic", "NPU", "ASIC", "DSP", "unique-hardware"]
     }"#;
     let meta: ResearchActivityMetadata = serde_json::from_str(json).expect("should deserialize unit resource variants");
-    let resources = meta.resources.expect("resources should be present");
+    let resources = meta.infrastructure.expect("infrastructure should be present").requires;
     assert_eq!(resources.len(), 6);
     assert!(matches!(resources[0], Resource::Quantum(_)));
     assert!(matches!(resources[1], Resource::Neuromorphic { .. }));
@@ -1512,7 +1512,6 @@ fn test_metadata_optional_vectors_accept_one_or_many_values() {
         ("publications", serde_json::json!("https://example.com/publication")),
         ("raid", serde_json::json!("10.1234/raid.example")),
         ("related", serde_json::json!("related-activity")),
-        ("resources", serde_json::json!("CPU")),
         ("rights", serde_json::json!("Copyright Example")),
         ("ror", serde_json::json!("https://ror.org/01qz5mb56")),
         ("spatial", serde_json::json!("US-TN")),
@@ -1564,7 +1563,7 @@ fn test_metadata_patent_and_raid_validation() {
 fn test_metadata_resources_roundtrip() {
     let meta = ResearchActivityMetadata::init()
         .identifier("roundtrip-test".to_string())
-        .resources(vec![Resource::GPU {
+        .infrastructure(vec![Resource::GPU {
             architecture: None,
             backend: None,
             compute_capability: None,
@@ -1577,7 +1576,7 @@ fn test_metadata_resources_roundtrip() {
         .build();
     let json = serde_json::to_string(&meta).expect("serialization should succeed");
     let parsed: ResearchActivityMetadata = serde_json::from_str(&json).expect("deserialization should succeed");
-    let resources = parsed.resources.expect("resources should survive roundtrip");
+    let resources = parsed.infrastructure.expect("infrastructure should survive roundtrip").requires;
     assert_eq!(resources.len(), 1);
     assert!(matches!(
         &resources[0],
@@ -1623,7 +1622,7 @@ fn test_metadata_validates_nested_resource_vendor() {
         .expect_err("resource should reject an architecture/vendor mismatch");
     assert!(direct.iter().any(|issue| issue.path == "vendor" && issue.error.code == "vendor_mismatch"));
     let activity = ResearchActivity {
-        meta: ResearchActivityMetadata::init().resources(vec![invalid_resource]).build(),
+        meta: ResearchActivityMetadata::init().infrastructure(vec![invalid_resource]).build(),
         ..ResearchActivity::default()
     };
     let nested = activity
@@ -1631,7 +1630,7 @@ fn test_metadata_validates_nested_resource_vendor() {
         .expect_err("complete RAD validation should retain nested resource validation");
     assert!(nested
         .iter()
-        .any(|issue| issue.path == "meta.resources[0].vendor" && issue.error.code == "vendor_mismatch"));
+        .any(|issue| issue.path == "meta.infrastructure.requires[0].vendor" && issue.error.code == "vendor_mismatch"));
 }
 #[test]
 fn test_metadata_validates_publication_identifiers() {
@@ -1646,7 +1645,7 @@ fn test_metadata_validates_publication_identifiers() {
 fn test_metadata_with_minimal_resources() {
     let meta = ResearchActivityMetadata::init()
         .identifier("quantum-project".to_string())
-        .resources(vec![
+        .infrastructure(vec![
             Resource::Quantum(Box::new(QuantumResource::init().build())),
             Resource::FPGA {
                 architecture: None,
@@ -1658,7 +1657,7 @@ fn test_metadata_with_minimal_resources() {
             },
         ])
         .build();
-    let resources = meta.resources.expect("resources should be present");
+    let resources = meta.infrastructure.expect("infrastructure should be present").requires;
     assert_eq!(resources.len(), 2);
     assert!(matches!(resources[0], Resource::Quantum(_)));
     assert!(matches!(resources[1], Resource::FPGA { .. }));
@@ -1667,7 +1666,7 @@ fn test_metadata_with_minimal_resources() {
 fn test_metadata_with_resources() {
     let meta = ResearchActivityMetadata::init()
         .identifier("gpu-project".to_string())
-        .resources(vec![
+        .infrastructure(vec![
             Resource::GPU {
                 architecture: Some(GpuArchitecture::Ampere),
                 backend: None,
@@ -1690,7 +1689,7 @@ fn test_metadata_with_resources() {
         ])
         .build();
     assert_eq!(meta.identifier, "gpu-project");
-    let resources = meta.resources.expect("resources should be present");
+    let resources = meta.infrastructure.expect("infrastructure should be present").requires;
     assert_eq!(resources.len(), 2);
     assert!(matches!(
         &resources[0],
@@ -1710,7 +1709,7 @@ fn test_metadata_with_resources() {
 #[test]
 fn test_metadata_without_resources() {
     let meta = ResearchActivityMetadata::init().identifier("basic-project".to_string()).build();
-    assert!(meta.resources.is_none());
+    assert!(meta.infrastructure.is_none());
 }
 #[test]
 fn test_one_or_many_license_preserves_wire_shape() {

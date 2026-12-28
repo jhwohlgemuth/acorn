@@ -20,7 +20,7 @@ meta:
     - astro
     - react
     - rs
-  resources:
+  infrastructure:
     - TPU
     - NPU
     - DPU

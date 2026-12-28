@@ -154,7 +154,7 @@ impl<'de> MapAccess<'de> for Fields {
     }
 }
 /// Read a list of entries, or one entry without brackets. A missing list is empty.
-pub(super) fn deserialize_entries<'de, D, T>(deserializer: D) -> Result<Vec<T>, D::Error>
+pub(crate) fn deserialize_entries<'de, D, T>(deserializer: D) -> Result<Vec<T>, D::Error>
 where
     D: Deserializer<'de>,
     T: DeserializeOwned + From<String>,
@@ -178,6 +178,10 @@ where
     deserializer
         .deserialize_any(Entries(PhantomData))
         .map(|values| values.map(OneOrMany::from))
+}
+/// Read an object, naming the field in which an error occurs.
+pub(crate) fn read_object<T: DeserializeOwned>(fields: serde_json::Map<String, Value>) -> Result<T, serde_json::Error> {
+    T::deserialize(MapAccessDeserializer::new(Fields::from(fields)))
 }
 /// Write a list of entries, using plain text for each one that reading its text alone would restore.
 pub(super) fn serialize_entries<S, T>(values: &[T], serializer: S) -> Result<S::Ok, S::Error>

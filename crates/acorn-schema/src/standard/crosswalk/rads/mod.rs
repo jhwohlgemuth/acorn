@@ -1301,7 +1301,6 @@ impl Export for ResearchActivity {
             (self.meta.ror.is_some() && !options.allow_infer).then_some("meta.ror"),
             self.meta.media.as_ref().map(|_| "meta.media"),
             (!self.meta.technology.is_empty()).then_some("meta.technology"),
-            self.meta.resources.as_ref().map(|_| "meta.resources"),
             self.meta.infrastructure.as_ref().map(|_| "meta.infrastructure"),
         ];
         fields
