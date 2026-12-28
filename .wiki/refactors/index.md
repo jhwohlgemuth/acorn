@@ -7,7 +7,8 @@ Currency reviewed 2026-12-01; scope, checks and blockers are in the [portfolio r
 - [Use Maud for generated reports and document markup](maud-rendering/index.md) — Qualify one release, replace report HTML and CLI Percy composition, and migrate ASPECT SVG with escaping, XML and PDF parity; retain Dioxus and runtime templates.
 - [Browser workspace runtime performance](browser-performance.md) — The Rust operation path and compact ROR index are measured. Build-profile, WASM-size and caching work remain.
 - [Centralize Rust subprocess construction through cmd! and args!](command-macro-convergence.md) — Prepared macro forms and direct process/argv migrations remain; rebaseline call-site inventory.
-- [Complete structured research-activity enrichment](core/research-activity-enrichment-integration.md) — Typed contributor/date/funding merge policy and provider/consumer integration remain.
+- [Simplify the RADS schema fields](core/rads-schema-fields.md) — Accept plain text or detail in each field, replace overlapping fields outright with no support for old names, and restore the SPDX license check. RSF-02 and RSF-23 are ready.
+- [Complete structured research-activity enrichment](core/research-activity-enrichment-integration.md) — Typed contributor/date/funding merge policy and provider/consumer integration remain, after RSF-17.
 - [Harden container creation on remote Docker hosts](core/remote-create-container-targets.md) — Whole-attempt runner/GPU/container preflight and rollback remain; desktop bot staging is a narrower accepted contract.
 - [Complete the shared API client contract](api/shared-client-contract.md) — Provider inventory/shared client contract and bounded migrations remain.
 - [Establish the CLI composition boundary](core/cli-composition-boundary.md) — Parser/startup/request/dispatch/exit composition remains coupled; desktop DTOs do not close it.

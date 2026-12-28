@@ -3,7 +3,7 @@ type: Plan
 title: "Add read-only dPID research-object support"
 description: "Recognize dPIDs, resolve immutable versions and manifests, import resolver RO-Crate metadata into RAD, and preserve identity and provenance boundaries without adding minting or key custody."
 created: "2026-09-09"
-updated: "2026-12-23"
+updated: "2026-12-27"
 difficulty: high
 impact: high
 package: [acorn-schema, acorn-lib, acorn-cli]
@@ -62,7 +62,7 @@ RO-Crate 1.1 expects a `Dataset` root that links its parts ([data entities](http
 - **Version:** `vN` with `N` of at least 1. Do not accept the resolver's zero-based numeric index as identifier syntax.
 - **Component path:** a locator inside one selected version, never a project identity. Reject empty segments, dot segments, encoded separators, queries, fragments, user information and lookalike hosts.
 - **Project identity key:** `dpid:<root>`. Every version and path of a root shares it. Never merge projects by owner, registry ID, CID or path.
-- **Storage:** add `ResearchActivityMetadata.identifiers`, an optional list of `TypedIdentifier`, instead of a `dpid` field. Omit it when empty so existing documents keep their shape.
+- **Storage:** use the `meta.pid` list from [the RADS field changes](../refactors/core/rads-schema-fields.md) (RSF-15) instead of a `dpid` field. It replaces the separate `identifiers` list that DPID-05 proposed, so that phase was dropped on 2026-12-27.
 
 ## Resolution and trust
 
@@ -77,7 +77,7 @@ RO-Crate 1.1 expects a `Dataset` root that links its parts ([data entities](http
 
 | Source | RAD destination | Rule |
 | --- | --- | --- |
-| Normalized source dPID | `meta.identifiers` | Keep the exact version; the root supplies the merge key. |
+| Normalized source dPID | `meta.pid` | Keep the exact version; the root supplies the merge key. |
 | Root `name`, `description` | Title and description | Map non-empty values only. |
 | Root `creator` or `author` | Contributors and organizations | Follow local graph references. An empty list stays empty. |
 | Root `license` | Rights | Keep the URI and label; warn when RAD cannot express it exactly. |
@@ -126,14 +126,15 @@ Missing optional values do not fail an import. A missing root entity, a missing 
 | A root changes between discovery and import. | High | Resolve history and the exact JSON-LD as one workflow and persist the selection. |
 | The gateway returns the wrong version's graph and ACORN cannot tell. | Medium | Request exact versions only, record the request, and make no integrity claim. A separate plan would have to fetch and verify the manifest itself. |
 | Root, version and path forms split or merge projects wrongly. | High | Use one parser and one identity key, and test discovery and transfer against the same cases. |
-| The general identifier field conflicts with other schema work. | Medium | Hold the research-activity schema lock and update the [standards field matrix](../_assets/standards-field-matrix.md) in the same change. |
+| The shared `pid` list lands late and holds up storage and import. | Medium | Fixtures, the identifier, registration, decoding and version history (DPID-01 to DPID-04, DPID-07 and DPID-10) don't need it. |
 
 # Related plans
 
+- [Simplify the RADS schema fields](../refactors/core/rads-schema-fields.md) adds the `pid` list. DPID-06 and DPID-08 wait for RSF-15.
 - [RADS v1 reasoning](rads-ontology-reasoning.md) also edits `ontology/mod.rs`. Serialize DPID-04 with its vocabulary phases.
 - [Research-activity enrichment](../refactors/core/research-activity-enrichment-integration.md) holds the discovery candidate merge lock. Serialize DPID-13 and DPID-14 with it.
 - [Shared API client contract](../refactors/api/shared-client-contract.md) owns provider conventions. DPID-10 follows the contract in force when it starts.
-- [Persistent names for research activities](rad-activity-identifiers.md) derives names without a new RAD field, so it neither blocks this plan nor uses `meta.identifiers`.
+- [Persistent names for research activities](rad-activity-identifiers.md) derives names without a new RAD field, so it neither blocks this plan nor uses `meta.pid`.
 
 No phase may add an IPFS client, Ceramic SDK, blockchain RPC, wallet, DID driver or nanopublication library.
 
@@ -181,24 +182,13 @@ No phase may add an IPFS client, Ceramic SDK, blockchain RPC, wallet, DID driver
 - Primary integration lock: PID schema
 - Outcome: `PID::DPID` works in discovery, normalization, typed-identifier checks and project classification, and its identity key is `dpid:<root>`.
 - Focused validation: `cargo nextest run -p acorn-schema pid`; `cargo nextest run -p acorn-schema rads`; `make check-wasm`; existing ontology output is unchanged for documents without a dPID.
-- Handoff: Remove DPID-04 and mark DPID-05 and DPID-10 ready.
-
-## DPID-05 — Add general activity identifiers
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: DPID-04
-- Exact write set: `crates/acorn-schema/src/standard/rads/mod.rs`, `crates/acorn-schema/src/standard/rads/tests/mod.rs`, `crates/acorn-schema/src/standard/rads/tests/snapshots/`, `.wiki/_assets/standards-field-matrix.md`
-- Primary integration lock: research-activity schema
-- Outcome: Research activity metadata accepts an optional, deterministically ordered list of typed identifiers.
-- Focused validation: `cargo nextest run -p acorn-schema standard`; old documents round-trip unchanged; duplicates collapse; several versions of one dPID and unrecognized named schemes are kept.
-- Handoff: Remove DPID-05 and mark DPID-06 ready.
+- Handoff: Remove DPID-04 and mark DPID-10 ready, and DPID-06 when RSF-15 is also done.
 
 ## DPID-06 — Persist the dPID root key
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: DPID-05
+- Prerequisites: DPID-04, RSF-15
 - Exact write set: `crates/acorn-lib/src/io/config/transfer.rs`, `crates/acorn-lib/src/io/config/tests/mod.rs`
 - Primary integration lock: database transfer identity
 - Outcome: Transferring a bucket stores one `dpid:<root>` project key from the general identifier list and keeps every existing key.
@@ -220,7 +210,7 @@ No phase may add an IPFS client, Ceramic SDK, blockchain RPC, wallet, DID driver
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: DPID-05, DPID-07
+- Prerequisites: DPID-04, DPID-07, RSF-15
 - Exact write set: `crates/acorn-schema/src/standard/crosswalk/rocrate/mod.rs`, `crates/acorn-schema/src/standard/crosswalk/rocrate/tests.rs`, `crates/acorn-schema/src/standard/crosswalk/mod.rs` (module declaration only)
 - Primary integration lock: portable standards schema
 - Outcome: A decoded graph and its source dPID become a research activity with identifier, title, description, keywords and rights, plus structured warnings.

@@ -4,7 +4,7 @@ title: "Discovery and Enrichment"
 code: E-DEN
 description: "Coordinate deterministic discovery and reviewed enrichment so ACORN resolves as much RAD evidence as possible without an agent and uses agents for bounded ambiguity."
 created: "2026-12-09"
-updated: "2026-12-19"
+updated: "2026-12-27"
 difficulty: mixed
 impact: critical
 package: [acorn-schema, acorn-lib, acorn-cli, acorn-desktop]
@@ -61,6 +61,7 @@ Agents are optional capability enhancers:
 
 # Dependencies and boundaries
 
+- Automatic and structured enrichment both wait for [the RADS field changes](../../refactors/core/rads-schema-fields.md) to finish at RSF-17. Captions and image similarity don't use those fields and can proceed.
 - FastEmbed and other multimodal runtimes are native-only unless a later plan proves a safe server boundary; do not add them to `acorn-wasm` or portable schema crates.
 - A deterministic enrichment path must work without any configured agent, external model, or credentialed inference endpoint.
 - A browser page may display reviewed caption and alternative-text metadata, but it must not load native ONNX or model weights.

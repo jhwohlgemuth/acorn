@@ -25,6 +25,7 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 | Host authentication capability | `acorn-host/src/auth/`, ACRE auth profile translation | SPD establishes the reusable interface first; headless HCI-02/03/04 extend it after accepted SPD-26. Shared files serialize with API/configuration and intake owners. |
 | HTTP transport | shared request, redirect, retry, response-bound, and redaction code | Provider work consumes policy and does not fork it. |
 | Schema roots | PID/research-activity/standards module indexes, validation and shared fixtures | One schema integration owner; codec leaves use dedicated fixtures. |
+| research-activity schema | `crates/acorn-schema/src/standard/rads/` (`mod.rs`, `common.rs`), `crosswalk/rads/` and their tests | RSF owns field shapes until RSF-17. Serialize with AID-02/04, DPID-04, HIL, CAP-03 and RDO-26, which edit the same files. |
 | Planning contract | `acorn_schema::planning` values, parser/projections, `.wiki` source semantics, Plan Network edge vocabulary | Values and projections are implemented and frozen; changes to `crates/acorn-schema/src/planning/` must update WASM and UI consumers together. |
 | CLI interactive controls | `acorn-cli/src/io/interactive/`, OAuth presentation and shared renderer tests | SharePoint SPD-13 serializes renderer changes; preserve current callers and machine-readable stdout. |
 | CLI contract | `src/cli/`, `main.rs`, dispatch roots and generated help | Command leaves avoid syntax registration until the CLI owner integrates once. |
@@ -38,7 +39,8 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 | Skill bundle and evaluation | skill catalogs/manifests, package scripts, release hashes, `.waza.yaml`, `tests/skills/`, skill CI | The skill catalog (`scripts/package-skills.py`) is frozen; Waza consumes its skill declaration, and browser, Desktop and release integration share one catalog owner. |
 | assistant service boundary | `crates/acorn-web/assistant/` contract, schema, decision records and conformance suite | Implemented and accepted on 2026-12-26; CPL-04 extends the agent list. |
 | assistant service crate | `crates/acorn-assistant/` config, server and provider modules | Implemented 2026-12-25; no open phase holds it. |
-| browser dashboard | `crates/acorn-web/src/dashboard/`, dashboard rules in `assets/app.css`, `assets/dashboard-layout.js`, `assets/edit-dashboard-tiles.js`, and `scripts/dashboard-checks.mjs` | Accepted on 2026-12-26; no open phase holds it. Serialize `app.css` edits with MTH, and `workspace.rs` and `pages-smoke.mjs` edits with other browser work. Edits to `app.css` also own the files that `design-system/build.mjs` writes. |
+| browser dashboard | `crates/acorn-web/src/dashboard/`, dashboard rules in `assets/app.css`, `assets/dashboard-layout.js`, `assets/edit-dashboard-tiles.js`, and `scripts/dashboard-checks.mjs` | Accepted on 2026-12-26. The owner is working on the dashboard in a separate environment (2026-12-27); RSF-06 and RSF-21 wait for that work to land. Serialize `app.css` edits with MTH, and `workspace.rs` and `pages-smoke.mjs` edits with other browser work. Edits to `app.css` also own the files that `design-system/build.mjs` writes. |
+| browser sample data | `crates/acorn-web/assets/examples/` and `crates/acorn-web/src/sample.rs` | RSF-24 and RSF-25 take turns after RSF-17. The dashboard, portfolio and browser smoke tests show these records, so coordinate changes with dashboard work. |
 | map model staging | `crates/acorn-web/geospatial/vite.config.ts` model copying and `Assets/Models/runtime.json` | Stages 35 drone GLBs and their renders (accepted 2026-12-22); serialize `vite.config.ts` edits with BWP-08 and FBQ build work. |
 | geospatial CZML overlay | `crates/acorn-web/geospatial/src/czml.tsx`, its tests and CZML smoke fixtures | Catalog models and GPX conversion accepted 2026-12-22; serialize with BWA-03 route acceptance. |
 | RADS template catalog | `crates/acorn-web/assets/templates/` catalog, template files and illustrations | Serializes with TPL-06 acceptance. |
@@ -56,6 +58,8 @@ The December 14 inventory had 45 ready phases and no active implementation locks
 | --- | --- | --- |
 | DCK-18 | [Create RevealJS presentations from projects, plans and Epics](features/revealjs-presentations.md) | OCI artifact contract |
 | BWP-05 | [Browser workspace runtime performance](refactors/browser-performance.md) | CI/build |
+| RSF-02 | [Simplify the RADS schema fields](refactors/core/rads-schema-fields.md) | research-activity schema |
+| RSF-23 | [Simplify the RADS schema fields](refactors/core/rads-schema-fields.md) | Schema roots |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |
 | MUD-01 | [Use Maud for generated reports and document markup](refactors/maud-rendering/index.md) | Workspace graph |
 | DPID-01 | [Add read-only dPID research-object support](features/dpid-research-object-support.md) | dPID fixtures |
@@ -72,7 +76,6 @@ The December 14 inventory had 45 ready phases and no active implementation locks
 | BLZ-01 | [Coordinate incremental builds and reload development](refactors/blaze-development-pilot/index.md) | Blaze pilot tooling |
 | CLI-01 | [Establish the CLI composition boundary](refactors/core/cli-composition-boundary.md) | CLI syntax and generated help |
 | RCC-01 | [Harden container creation on remote Docker hosts](refactors/core/remote-create-container-targets.md) | create-runner workflow |
-| ENR-01 | [Complete structured research-activity enrichment](refactors/core/research-activity-enrichment-integration.md) | discovery candidate merge |
 | ACDM-16 | [macOS acornd bundle, activation, and SSH acceptance](features/acornd-macos.md) | CI/build |
 | AUD-03 | [Resolve workspace dependency audit findings](refactors/workspace-dependency-audit.md) | CI/build |
 | COV-04 | [Close high-value CLI coverage gaps](testing/cli-coverage.md) | serve command tests |
@@ -95,7 +98,6 @@ The December 14 inventory had 45 ready phases and no active implementation locks
 | ORN-03 | [Ontology-aligned knowledge concepts and nanopublications](features/knowledge-graph-concepts.md) | linked-data adapter |
 | RDO-03 | [RADS v1 reference checks](features/rads-ontology-reasoning.md) | RADS vocabulary |
 | RDO-06 | [RADS v1 reference checks](features/rads-ontology-reasoning.md) | ontology reasoning |
-| AEN-01 | [Compose automatic RAD enrichment with optional agents](features/automatic-rad-enrichment.md) | enrichment capability contract |
 
 ## Acceptance and external systems
 
@@ -126,6 +128,8 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Accept and publish macOS and Linux desktop releases](features/acorn-browser-workspace/desktop-release/index.md) | DRP-01 (planned) | shared Install route and release presentation |
 | [Accept and publish the Windows desktop app](features/acorn-browser-workspace/windows-desktop/index.md) | DWN-01 (planned) | Windows daemon control adapter |
 | [Automated image caption enrichment](features/automated-caption-enrichment.md) | CAP-01 (blocked) | research-activity media schema contract |
+| [Compose automatic RAD enrichment with optional agents](features/automatic-rad-enrichment.md) | AEN-01 (planned; needs RSF-17) | enrichment capability contract |
+| [Complete structured research-activity enrichment](refactors/core/research-activity-enrichment-integration.md) | ENR-01 (planned; needs RSF-17) | discovery candidate merge |
 | [Discovery and Enrichment](features/discovery-enrichment/index.md) | Coordination only | Child phases own locks |
 | [Ontology, Reasoning, and Nanopublications](features/ontology-reasoning/index.md) | Coordination only | `acorn_schema::knowledge` (ORN-02) supplies the shared types and RDO-06 owns the evaluator. RDO-13 owns [proposal typestate](features/rads-ontology-reasoning.md#assertion-lifecycle) under the enrichment lock. RDO-14 consumes it under the CLI lock. Serialize ORN-04/05 module registration, ORN-06 graph edits with RDO-18–20 and RDO-23–26, ORN-07 CLI edits with RDO-12–16 and AEN/ENR workflow changes with RDO-13. |
 | [Install and operate the acornd background service](features/acornd-service.md) | ACD-23 (planned) | Documentation generation |
