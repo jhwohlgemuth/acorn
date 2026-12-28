@@ -5,7 +5,7 @@
 //! resources with standards and OCP authority records without exposing
 //! management endpoints, credentials, hostnames, serial numbers, or control
 //! operations.
-use crate::hardware::Resource;
+use crate::hardware::{Resource, UnknownHardware};
 use crate::standard::ocp::{ManagementProfileClaim, Recognition, RecognitionProgram};
 use crate::standard::rads::entry::{deserialize_entries, read_object};
 use crate::standard::StandardsClaim;
@@ -287,7 +287,7 @@ impl<'de> Deserialize<'de> for Entry {
         Value::deserialize(deserializer).and_then(|value| match value {
             | Value::Object(fields) => {
                 let is_parts = ["requires", "environments"].iter().any(|key| fields.contains_key(*key));
-                let is_hardware = fields.len() == 1 && ["identifier", "name", "platforms"].iter().all(|key| !fields.contains_key(*key));
+                let is_hardware = Infrastructure::is_hardware(&fields);
                 let entry = match (is_parts, is_hardware) {
                     | (true, _) => Infrastructure::from_parts(fields).map(Self::Parts),
                     | (false, true) => read_object(fields).map(Self::Hardware),
@@ -322,6 +322,9 @@ impl Infrastructure {
             | (None, Err(why), _) | (None, _, Err(why)) => Err(why),
         }
     }
+    fn is_hardware(fields: &Map<String, Value>) -> bool {
+        fields.len() == 1 && ["identifier", "name", "platforms"].iter().all(|key| !fields.contains_key(*key))
+    }
     fn part(name: &str, value: Value) -> Result<Self, serde_json::Error> {
         let values = match value {
             | Value::Array(values) => values,
@@ -333,6 +336,28 @@ impl Infrastructure {
             entry.map_err(|why| serde_json::Error::custom(format!("{name}[{index}]: {why}")))
         });
         entries.collect::<Result<Vec<_>, _>>().and_then(Self::try_from)
+    }
+    /// Unknown hardware names and properties in the `infrastructure` of a source record.
+    ///
+    /// This reads the source because an unknown property no longer exists in the value read from it.
+    pub fn unknown_hardware(source: &Value) -> Vec<UnknownHardware> {
+        let is_requirement = |entry: &&Value| entry.as_object().is_none_or(Self::is_hardware);
+        let has_parts = ["requires", "environments"].iter().any(|part| source.get(part).is_some());
+        let (requires, environments) = match has_parts {
+            | true => (listed(source.get("requires")), listed(source.get("environments"))),
+            | false => listed(Some(source)).into_iter().partition(is_requirement),
+        };
+        let requires = requires.into_iter().enumerate();
+        let requires = requires.flat_map(|(index, entry)| Resource::unknown_parts(entry, &format!("meta.infrastructure.requires[{index}]")));
+        let platforms = environments.into_iter().enumerate().flat_map(|(index, environment)| {
+            let platforms = listed(environment.get("platforms")).into_iter().enumerate();
+            platforms.map(move |(platform, value)| (format!("meta.infrastructure.environments[{index}].platforms[{platform}]"), value))
+        });
+        let installed = platforms.flat_map(|(path, platform)| {
+            let resources = listed(platform.get("resources")).into_iter().enumerate();
+            resources.flat_map(move |(index, entry)| Resource::unknown_parts(entry, &format!("{path}.resources[{index}]")))
+        });
+        requires.chain(installed).collect()
     }
 }
 impl<'de> Deserialize<'de> for Infrastructure {
@@ -488,5 +513,13 @@ impl ValidationReport {
                     })
             }),
         )
+    }
+}
+/// Entries of a source value that holds one entry or a list of them.
+fn listed(value: Option<&Value>) -> Vec<&Value> {
+    match value {
+        | Some(Value::Array(values)) => values.iter().collect(),
+        | Some(Value::Null) | None => Vec::new(),
+        | Some(value) => Vec::from([value]),
     }
 }

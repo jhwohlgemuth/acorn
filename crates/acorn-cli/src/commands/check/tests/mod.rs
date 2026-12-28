@@ -341,6 +341,24 @@ async fn test_check_terse_mode() -> Result<()> {
     assert!(result.is_ok(), "Check in terse mode should succeed");
     Ok(())
 }
+#[test]
+fn test_check_unknown_hardware_is_shown_and_passes() {
+    let source = std::fs::read_to_string(fixture_path("data/valid_project/index.json")).expect("read fixture");
+    let mut record = serde_json::from_str::<serde_json::Value>(&source).expect("parse fixture");
+    record["meta"]["infrastructure"] = serde_json::json!(["GPUU", { "GPU": { "cuont": 4 } }]);
+    let skip = "prose,link,crosswalk,quality,readability,fair";
+    let output = Command::cargo_bin("acorn")
+        .expect("resolve acorn binary")
+        .args(["--offline", "--no-local-database", "check", "--output", "json", "--skip", skip])
+        .write_stdin(record.to_string())
+        .output()
+        .expect("run check with standard input");
+    let (stdout, stderr) = (String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+    assert!(output.status.success(), "{stdout}{stderr}");
+    for expected in ["GPUU", "meta.infrastructure.requires[0]", "meta.infrastructure.requires[1].cuont"] {
+        assert!(stdout.contains(expected), "{expected} is missing: {stdout}{stderr}");
+    }
+}
 #[tokio::test]
 async fn test_check_valid_highlight() -> Result<()> {
     let path = Some(fixture_path("data/valid_highlight/index.json"));

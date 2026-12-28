@@ -1137,6 +1137,28 @@ pub enum Resource {
     /// Unknown, unspecified, or otherwise unclassified resource
     Other(String),
 }
+/// Part of a hardware entry that ACORN does not know. Reading the entry keeps an unknown name and drops an unknown property.
+#[derive(Clone, Debug, Display, Eq, PartialEq)]
+pub enum UnknownHardware {
+    /// Name that is not a known kind of hardware.
+    #[display("Hardware '{name}' is not a known kind; it is kept as a custom name")]
+    Name {
+        /// Name in the record.
+        name: String,
+        /// Location in the record.
+        path: String,
+    },
+    /// Property that the kind of hardware does not have.
+    #[display("{kind} has no property '{name}'; its value is ignored")]
+    Property {
+        /// Kind of hardware.
+        kind: String,
+        /// Name of the property in the record.
+        name: String,
+        /// Location in the record.
+        path: String,
+    },
+}
 /// Sensor modalities for hardware resources
 #[derive(Clone, Debug, Display, Deserialize, PartialEq, Serialize, JsonSchema)]
 pub enum SensorModality {
@@ -1921,6 +1943,10 @@ impl<'de> Deserialize<'de> for Resource {
                                 | Err(why) => Err(why),
                             }
                         }
+                        | "Other" => {
+                            let name = map.next_value::<serde_json::Value>();
+                            name.map(|name| Resource::Other(name.as_str().unwrap_or("Other").to_string()))
+                        }
                         | other => {
                             let next_value_result: Result<serde::de::IgnoredAny, M::Error> = map.next_value();
                             match next_value_result {
@@ -1962,6 +1988,10 @@ impl Resource {
             | _ => None,
         }
     }
+    /// Whether this kind of hardware has a property. Only a property that exists refuses a value of the wrong type.
+    fn has_property(kind: &str, property: &str) -> bool {
+        Self::deserialize(serde_json::json!({ kind: { property: [[[]]] } })).is_err()
+    }
     /// Hardware as an entry in a list of requirements: its name alone when nothing else is known about it.
     pub(crate) fn to_entry(&self) -> Result<serde_json::Value, serde_json::Error> {
         serde_json::to_value(self).and_then(|object| {
@@ -1973,6 +2003,25 @@ impl Resource {
                 | false => object,
             })
         })
+    }
+    /// Unknown names and properties in one hardware entry of a source record.
+    pub(crate) fn unknown_parts(entry: &serde_json::Value, path: &str) -> Vec<UnknownHardware> {
+        let object = entry.as_object().and_then(|fields| fields.iter().next());
+        let properties = object.and_then(|(kind, value)| value.as_object().map(|properties| (kind, properties)));
+        let path = path.to_string();
+        match (Self::deserialize(entry), properties) {
+            | (Ok(Self::Other(name)), _) => Vec::from([UnknownHardware::Name { name, path }]),
+            | (Ok(_), Some((kind, properties))) => {
+                let unknown = properties.keys().filter(|property| !Self::has_property(kind, property));
+                let unknown = unknown.map(|property| UnknownHardware::Property {
+                    kind: kind.clone(),
+                    name: property.clone(),
+                    path: format!("{path}.{property}"),
+                });
+                unknown.collect()
+            }
+            | _ => Vec::new(),
+        }
     }
     /// Returns compute value (major, minor) which defines the hardware features and supported instructions for each NVIDIA GPU architecture
     ///

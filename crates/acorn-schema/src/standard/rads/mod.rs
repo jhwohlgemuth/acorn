@@ -11,9 +11,9 @@
 //! use acorn_schema::research_activity::ResearchActivity;
 //! ```
 //!
-use crate::codec::DocumentCodec;
+use crate::codec::{decode_value, DocumentCodec};
 use crate::enrichment::Provider;
-use crate::hardware::Resource;
+use crate::hardware::{Resource, UnknownHardware};
 use crate::infrastructure::{ComputeEnvironment, Infrastructure};
 use crate::namespaces::{activity_streams, bibo, codemeta, dcat, dcterms, schema_org, DEFAULT_RAID_SCHEMA_URI, DEFAULT_ROR_SCHEMA_URI};
 use crate::pid::raid::{Language, SpatialCoverage};
@@ -946,6 +946,17 @@ impl ResearchActivity {
             | (MimeType::Markdown, Some(MimeType::Toml)) => self.to_markdown_as(&MimeType::Toml),
             | _ => self.encode(format),
         }
+    }
+    /// Unknown hardware names and properties in the source text of a record. Text that cannot be read has none.
+    pub fn unknown_hardware(source: &str, format: &MimeType) -> Vec<UnknownHardware> {
+        let value = match (format, frontmatter_and_body(source).0) {
+            | (MimeType::Markdown, Some((format, front_matter))) => decode_value(&front_matter, &format),
+            | _ => decode_value(source, format),
+        };
+        let infrastructure = value
+            .ok()
+            .and_then(|mut value| value.pointer_mut("/meta/infrastructure").map(serde_json::Value::take));
+        infrastructure.map(|value| Infrastructure::unknown_hardware(&value)).unwrap_or_default()
     }
     /// Creates a new `ResearchActivity`
     pub fn new() -> Self {

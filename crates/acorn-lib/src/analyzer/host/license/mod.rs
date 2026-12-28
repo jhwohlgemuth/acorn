@@ -46,7 +46,7 @@ impl LicenseCatalog {
             .map(|(identifier, problem, rule)| {
                 check!(
                     CheckCategory::Schema,
-                    false,
+                    true,
                     context: identifier.to_string(),
                     message: format!("License {identifier} {problem}"),
                     severity: CheckSeverity::Warning,
@@ -90,7 +90,7 @@ impl LicenseUse<'_> {
             .collect()
     }
 }
-/// Warn about unknown and deprecated license IDs, or say once that they were not checked.
+/// Warn about unknown and deprecated license IDs without failing the record, or say once that they were not checked.
 ///
 /// The catalog is read only when the record names a license.
 pub(crate) fn license_checks(activity: &ResearchActivity, catalog: impl FnOnce() -> Option<LicenseCatalog>, uri: &str) -> CheckBatch {

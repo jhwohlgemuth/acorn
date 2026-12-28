@@ -367,17 +367,6 @@ Today the 14 records in the sample bucket have no `rights`, and each has one DOI
 
 RSF-05 to RSF-10, with RSF-22, finish the first merge request, RSF-11 to RSF-14 the second and RSF-15 to RSF-18, with RSF-26 and RSF-21 before RSF-17 and RSF-24 and RSF-25 after it, the third. Each merge request lands whole. Every phase that changes a schema type also runs `make check-wasm`. Recheck the write set when a phase starts; snapshots that record a changed field change with it. IDs RSF-01, RSF-04, RSF-19 and RSF-20 covered old-name support and its removal, and were dropped before any work started.
 
-## RSF-12 — Warn about unknown hardware
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: none
-- Exact write set: `crates/acorn-schema/src/hardware/mod.rs`, `crates/acorn-schema/src/hardware/tests/mod.rs`, `crates/acorn-analysis/src/check.rs`, `crates/acorn-analysis/src/tests/mod.rs`, `crates/acorn-lib/src/analyzer/host/runtime/mod.rs`, `crates/acorn-lib/src/analyzer/host/runtime/tests/mod.rs`
-- Primary integration lock: Analyzer/check contract
-- Outcome: An unknown hardware name or property is reported as a warning with its path, and the record still passes.
-- Focused validation: Test `GPUU`, `{"GPU": {"cuont": 4}}`, a deliberate custom name, every known name and nested environment resources.
-- Handoff: Remove RSF-12.
-
 ## RSF-13 — Accept RAiD metadata in the raid field
 
 - Status: ready
@@ -393,7 +382,7 @@ RSF-05 to RSF-10, with RSF-22, finish the first merge request, RSF-11 to RSF-14 
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: RSF-12, RSF-13
+- Prerequisites: RSF-13
 - Exact write set: `docs/src/concepts/acorn.md`, `docs/src/packages/acorn-schema.md`, `docs/src/concepts/persistent-identifiers.md`, `.wiki/_assets/standards-field-matrix.md`, `CHANGELOG.md`
 - Primary integration lock: Documentation generation
 - Outcome: Docs describe the two-part infrastructure field and the RAiD object, and the changelog lists the breaking changes.

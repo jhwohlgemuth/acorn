@@ -19,6 +19,7 @@ use acorn_macros::With;
 #[cfg(feature = "analysis")]
 use acorn_schema::codec::DocumentCodec;
 #[cfg(feature = "analysis")]
+use acorn_schema::hardware::UnknownHardware;
 use acorn_schema::pid::raid;
 #[cfg(feature = "analysis")]
 use acorn_schema::standard::crosswalk::mapping::{
@@ -412,6 +413,10 @@ impl Check {
     pub fn is_failure(&self) -> bool {
         !self.success && self.severity.is_failure()
     }
+    /// Returns whether this check is a warning that is reported without failing the record.
+    pub fn is_advisory(&self) -> bool {
+        self.success && matches!(self.severity, CheckSeverity::Warning)
+    }
     /// Returns a function that filters checks based on the given log level threshold
     pub fn is_visible_at(level: Option<u8>) -> impl Fn(&Check) -> bool {
         move |check: &Check| check.severity.is_visible_at(level)
@@ -614,6 +619,27 @@ impl CheckBatch {
                 | Err(error) => CheckCategory::Prose.failure_checks(error, Some(uri.to_string())),
             })
             .collect()
+    }
+    /// Warn about hardware names and properties that ACORN does not know, without failing the record.
+    pub fn unknown_hardware(source: &str, format: &MimeType, uri: &str) -> Self {
+        let unknown = ResearchActivity::unknown_hardware(source, format).into_iter().map(|unknown| {
+            let message = unknown.to_string();
+            let (name, path, rule) = match unknown {
+                | UnknownHardware::Name { name, path } => (name, path, "hardware.unknown-name"),
+                | UnknownHardware::Property { name, path, .. } => (name, path, "hardware.unknown-property"),
+            };
+            check!(
+                CheckCategory::Schema,
+                true,
+                context: name,
+                message: message,
+                severity: CheckSeverity::Warning,
+                uri: uri.to_string()
+            )
+            .with_locator(Some(path))
+            .with_rule_id(rule)
+        });
+        unknown.collect()
     }
     /// Combine two batches while preserving their left-to-right order.
     pub fn combine(self, other: Self) -> Self {

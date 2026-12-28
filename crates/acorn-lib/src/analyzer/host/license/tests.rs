@@ -43,7 +43,7 @@ fn test_license_checks_find_unknown_and_deprecated_ids() {
     ] {
         let checks = license_checks(&activity(rights.clone()), || LicenseCatalog::read(Some(path.clone())), "index.json");
         assert_eq!(findings(&checks), expected, "{rights}");
-        assert!(checks.iter().all(|check| check.is_failure()), "warnings are reported: {rights}");
+        assert!(checks.iter().all(|check| check.is_advisory()), "warnings are reported: {rights}");
     }
 }
 #[test]

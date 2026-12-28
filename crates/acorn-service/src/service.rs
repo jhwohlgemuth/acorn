@@ -72,6 +72,11 @@ impl AcornService {
                             VocabularyResolver::embedded,
                         )
                     };
+                    let hardware = if skip.contains(&CheckCategory::Schema) {
+                        CheckBatch::empty()
+                    } else {
+                        CheckBatch::unknown_hardware(&request.content, &request.format, source.unwrap_or("input"))
+                    };
                     let fair = if skip.contains(&CheckCategory::Fair) {
                         Ok(Vec::new())
                     } else {
@@ -101,7 +106,7 @@ impl AcornService {
                         };
                         let diagnostics = schema
                             .into_iter()
-                            .chain(vocabulary.into_iter().map(Diagnostic::from))
+                            .chain(hardware.combine(vocabulary).into_iter().map(Diagnostic::from))
                             .chain(fair)
                             .chain(readability.into_iter().map(|check| Diagnostic {
                                 path: Some("prose".to_string()),

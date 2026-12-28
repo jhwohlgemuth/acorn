@@ -484,7 +484,8 @@ fn failure_count(issues: &[Check]) -> usize {
     issues.iter().filter(|issue| issue.is_failure()).map(Check::issue_count).sum::<usize>()
 }
 fn filter_by_visibility(issues: &[Check], all: bool) -> CheckBatch {
-    issues.iter().filter(|issue| all || issue.is_failure()).cloned().collect()
+    let is_reported = |issue: &&Check| all || issue.is_failure() || issue.is_advisory();
+    issues.iter().filter(is_reported).cloned().collect()
 }
 fn handle(
     issues: &CheckBatch,

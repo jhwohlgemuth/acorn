@@ -9,8 +9,9 @@ use super::memory::{Memory, MemoryUnit};
 use super::vendor::Vendored;
 use super::{
     AcceleratorArchitecture, Architecture, CpuArchitecture, DspArchitecture, FpgaArchitecture, GpuArchitecture, QuantumResource, Regime, Resource,
-    SensorModality, Technology, Vendor,
+    SensorModality, Technology, UnknownHardware, Vendor,
 };
+use crate::infrastructure::Infrastructure;
 use crate::standard::rads::aspect::Modality as DataModality;
 use crate::standard::rads::ResearchActivityMetadata;
 use crate::validation::Validate;
@@ -1040,4 +1041,49 @@ fn test_sensor_modality_bridge_to_data_modality() {
     assert!(matches!(lidar, DataModality::Signal));
     let other: DataModality = SensorModality::Other("custom".to_string()).into();
     assert!(matches!(other, DataModality::Signal));
+}
+#[test]
+fn test_unknown_hardware_is_found_with_its_path() {
+    let found = |infrastructure: serde_json::Value| {
+        let unknown = Infrastructure::unknown_hardware(&infrastructure).into_iter();
+        let unknown = unknown.map(|unknown| match unknown {
+            | UnknownHardware::Name { name, path } | UnknownHardware::Property { name, path, .. } => format!("{path} {name}"),
+        });
+        unknown.collect::<Vec<_>>()
+    };
+    let known = [
+        "ASIC",
+        "CPU",
+        "DPU",
+        "DSP",
+        "FPGA",
+        "GPU",
+        "NPU",
+        "Neuromorphic",
+        "Quantum",
+        "Sensor",
+        "TPU",
+    ];
+    for kind in known {
+        let written = serde_json::to_value(Resource::from(kind.to_string())).unwrap();
+        assert!(written[kind].as_object().is_some_and(|properties| properties.len() > 1), "{written}");
+        assert!(found(serde_json::json!([kind, written])).is_empty(), "{written}");
+    }
+    let hardware = serde_json::json!(["GPUU", { "GPU": { "cuont": 4, "arch": "Hopper" } }, { "Other": "Wafer-scale engine" }]);
+    let expected = [
+        "meta.infrastructure.requires[0] GPUU",
+        "meta.infrastructure.requires[1].cuont cuont",
+        "meta.infrastructure.requires[2] Wafer-scale engine",
+    ];
+    assert_eq!(found(hardware.clone()), expected);
+    let environment = serde_json::json!({
+        "identifier": "lab",
+        "name": "Lab",
+        "platforms": [{ "identifier": "host", "name": "Host", "resources": ["CPU", { "CPU": { "coers": 8 } }] }]
+    });
+    let nested = "meta.infrastructure.environments[0].platforms[0].resources[1].coers coers";
+    assert_eq!(found(environment.clone()), [nested]);
+    let both = serde_json::json!({ "requires": hardware, "environments": [environment] });
+    assert_eq!(found(both), [expected.as_slice(), &[nested]].concat());
+    assert_eq!(found(serde_json::Value::Null), Vec::<String>::new());
 }

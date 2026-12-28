@@ -16,7 +16,7 @@ use crate::io::http::get;
 #[cfg(any(feature = "analysis", feature = "std"))]
 use crate::io::InputOutput;
 #[cfg(any(feature = "analysis", feature = "std"))]
-use crate::io::{download_binary, extract, standard_project_folder, ApiResult};
+use crate::io::{download_binary, extract, read_file, standard_project_folder, ApiResult};
 use crate::{
     analyzer::{
         check::{Check, CheckBatch, CheckCategory, CheckKind, CheckSeverity, ValidationReportExt},
@@ -39,7 +39,7 @@ use acorn_analysis::{check, check_err, check_ok};
 use acorn_cmd::{args, cmd, command_exists, CommandOutput};
 use acorn_core::{
     prelude::{Arc, HashMap},
-    util::{assets::EmbeddedAssets, SemanticVersion},
+    util::{assets::EmbeddedAssets, MimeType, SemanticVersion},
     Location, Repository,
 };
 use acorn_host::{
@@ -1129,7 +1129,12 @@ impl SchemaCheck for ResearchActivity {
         let licenses = document
             .as_ref()
             .map_or_else(|_| CheckBatch::empty(), |data| license_checks(data, || LicenseCatalog::read(None), &uri));
-        Some(check_schema_path(path.clone(), document).map(|checks| checks.combine(licenses)).boxed())
+        let hardware = read_file(path.clone()).map_or_else(
+            |_| CheckBatch::empty(),
+            |source| CheckBatch::unknown_hardware(&source, &MimeType::from_path_or_content(path, &source), &uri),
+        );
+        let advice = licenses.combine(hardware);
+        Some(check_schema_path(path.clone(), document).map(|checks| checks.combine(advice)).boxed())
     }
 }
 #[async_trait]
