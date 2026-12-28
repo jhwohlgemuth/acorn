@@ -6,10 +6,11 @@ use acorn_core::validation::ValidationError;
 use acorn_core::Location;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec;
+use core::any::type_name;
 use core::fmt;
 use itertools::Itertools;
 use schemars::JsonSchema;
-use serde::de::{Error as DeError, MapAccess, SeqAccess, Visitor};
+use serde::de::{Error as DeError, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 /// Kitfile manifest version supported by the pinned KitOps contract.
@@ -276,7 +277,10 @@ pub struct Prompt {
     #[validate(nested)]
     pub layer: LayerInfo,
 }
-struct StrictValue(Value);
+/// JSON-compatible value that rejects duplicate object keys.
+///
+/// In JSON, a rejected value is still read to its end, so the reader can continue with what follows it.
+pub(crate) struct StrictValue(pub(crate) Value);
 struct StrictValueVisitor;
 impl LayerInfo {
     fn authoring() -> Self {
@@ -382,7 +386,10 @@ impl<'de> Visitor<'de> for StrictValueVisitor {
             match values.next_element::<StrictValue>() {
                 | Ok(Some(value)) => sequence.push(value.0),
                 | Ok(None) => break Ok(StrictValue(Value::Array(sequence))),
-                | Err(why) => break Err(why),
+                | Err(why) => {
+                    while is_json_error::<A::Error>() && matches!(values.next_element::<IgnoredAny>(), Ok(Some(_))) {}
+                    break Err(why);
+                }
             }
         }
     }
@@ -390,12 +397,18 @@ impl<'de> Visitor<'de> for StrictValueVisitor {
         let mut object = serde_json::Map::new();
         loop {
             match values.next_entry::<String, StrictValue>() {
-                | Ok(Some((key, _))) if object.contains_key(&key) => break Err(A::Error::custom(format!("duplicate object key '{key}'"))),
+                | Ok(Some((key, _))) if object.contains_key(&key) => {
+                    while is_json_error::<A::Error>() && matches!(values.next_entry::<IgnoredAny, IgnoredAny>(), Ok(Some(_))) {}
+                    break Err(A::Error::custom(format!("duplicate object key '{key}'")));
+                }
                 | Ok(Some((key, value))) => {
                     object.insert(key, value.0);
                 }
                 | Ok(None) => break Ok(StrictValue(Value::Object(object))),
-                | Err(why) => break Err(why),
+                | Err(why) => {
+                    while is_json_error::<A::Error>() && matches!(values.next_entry::<IgnoredAny, IgnoredAny>(), Ok(Some(_))) {}
+                    break Err(why);
+                }
             }
         }
     }
@@ -795,6 +808,12 @@ impl fmt::Display for ModelKitError {
             | Self::Validation(report) => write!(formatter, "Invalid Kitfile — {report}"),
         }
     }
+}
+/// Return whether `E` is the JSON reader's error, the only reader here that can continue after a rejected value.
+///
+/// The YAML reader panics when it is asked for more after an error.
+pub(crate) fn is_json_error<E>() -> bool {
+    type_name::<E>() == type_name::<serde_json::Error>()
 }
 fn array<'a>(value: &'a Value, path: &str) -> Result<&'a Vec<Value>, ModelKitError> {
     value

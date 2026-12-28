@@ -34,6 +34,53 @@ use types::{Entry, FuzzyGate, ScoredCandidate};
 
 #[cfg(feature = "alloc")]
 const POLICY_REVISION: &str = "vocabulary-v2";
+/// Research Vocabularies Australia page of the ANZSRC 2020 Fields of Research, used as the RAiD subject scheme.
+#[cfg(feature = "alloc")]
+const FIELDS_OF_RESEARCH_SCHEME_URI: &str = "https://vocabs.ardc.edu.au/viewById/316";
+/// Prefix of every ANZSRC 2020 Fields of Research subject.
+#[cfg(feature = "alloc")]
+const FIELDS_OF_RESEARCH_URI: &str = "https://linked.data.gov.au/def/anzsrc-for/2020/";
+/// Research Vocabularies Australia page of the ANZSRC 2020 Socio-Economic Objectives, used as the RAiD subject scheme.
+#[cfg(feature = "alloc")]
+const SOCIO_ECONOMIC_OBJECTIVES_SCHEME_URI: &str = "https://vocabs.ardc.edu.au/viewById/317";
+/// Prefix of every ANZSRC 2020 Socio-Economic Objectives subject.
+#[cfg(feature = "alloc")]
+const SOCIO_ECONOMIC_OBJECTIVES_URI: &str = "https://linked.data.gov.au/def/anzsrc-seo/2020/";
+
+/// Subject in a published classification that a research keyword maps to.
+#[cfg(feature = "alloc")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct KeywordSubject {
+    /// URI of the classification that contains the subject.
+    pub scheme_uri: String,
+    /// URI of the subject.
+    pub value_uri: String,
+}
+#[cfg(feature = "alloc")]
+impl KeywordSubject {
+    /// Return the approved ANZSRC 2020 subject of a vocabulary keyword or one of its aliases.
+    ///
+    /// Matching is never fuzzy. A keyword outside the vocabulary, or without a close subject, returns `None`.
+    pub fn from_keyword(keyword: &str) -> Option<Self> {
+        let canonical = VocabularyKind::Keywords.resolve([keyword], VocabularyFuzzyMode::Off).into_iter().next();
+        canonical.and_then(|canonical| {
+            let rows = csv("subjects").into_iter();
+            rows.filter(|row| row.first() == Some(&canonical)).find_map(|row| {
+                match (row.get(1).map(|scheme| scheme.trim()), row.get(2).map(|code| code.trim())) {
+                    | (Some("FoR"), Some(code)) => Some(Self {
+                        scheme_uri: FIELDS_OF_RESEARCH_SCHEME_URI.to_string(),
+                        value_uri: format!("{FIELDS_OF_RESEARCH_URI}{code}"),
+                    }),
+                    | (Some("SEO"), Some(code)) => Some(Self {
+                        scheme_uri: SOCIO_ECONOMIC_OBJECTIVES_SCHEME_URI.to_string(),
+                        value_uri: format!("{SOCIO_ECONOMIC_OBJECTIVES_URI}{code}"),
+                    }),
+                    | _ => None,
+                }
+            })
+        })
+    }
+}
 
 #[cfg(feature = "alloc")]
 impl VocabularyKind {
@@ -508,6 +555,7 @@ pub(crate) fn from_asset(file_name: &str) -> Option<&'static str> {
         | "organization.json" => Some(include_str!("../../assets/constants/organization.json")),
         | "partners.csv" => Some(include_str!("../../assets/constants/partners.csv")),
         | "sponsors.csv" => Some(include_str!("../../assets/constants/sponsors.csv")),
+        | "subjects.csv" => Some(include_str!("../../assets/constants/subjects.csv")),
         | "technology.csv" => Some(include_str!("../../assets/constants/technology.csv")),
         | _ => None,
     }

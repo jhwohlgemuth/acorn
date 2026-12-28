@@ -365,35 +365,13 @@ Today the 14 records in the sample bucket have no `rights`, and each has one DOI
 
 # Execution phases
 
-RSF-02 to RSF-10, with RSF-22 and RSF-23, are the first merge request, RSF-11 to RSF-14 the second and RSF-15 to RSF-18, with RSF-26 and RSF-21 before RSF-17 and RSF-24 and RSF-25 after it, the third. Each merge request lands whole. Every phase that changes a schema type also runs `make check-wasm`. Recheck the write set when a phase starts; snapshots that record a changed field change with it. IDs RSF-01, RSF-04, RSF-19 and RSF-20 covered old-name support and its removal, and were dropped before any work started.
+RSF-05 to RSF-10, with RSF-22, finish the first merge request, RSF-11 to RSF-14 the second and RSF-15 to RSF-18, with RSF-26 and RSF-21 before RSF-17 and RSF-24 and RSF-25 after it, the third. Each merge request lands whole. Every phase that changes a schema type also runs `make check-wasm`. Recheck the write set when a phase starts; snapshots that record a changed field change with it. IDs RSF-01, RSF-04, RSF-19 and RSF-20 covered old-name support and its removal, and were dropped before any work started.
 
-## RSF-02 — Make detail fields optional
+## RSF-05 — Rename spatial and related, and move the organization type
 
 - Status: ready
 - Budget: 5 active hours maximum
 - Prerequisites: none
-- Exact write set: `crates/acorn-schema/src/standard/rads/common.rs`, `crates/acorn-schema/src/pid/raid/mod.rs`, `crates/acorn-schema/src/pid/raid/tests.rs`, `crates/acorn-schema/src/standard/rads/tests/validation_regressions.rs`
-- Primary integration lock: research-activity schema
-- Outcome: Contributors and organizations load without `affiliations` or `roles`, and a spatial entry loads with only an `id`.
-- Focused validation: `cargo nextest run -p acorn-schema validation_regressions raid`; the documented detailed examples parse; existing RAiD fixtures keep their results.
-- Handoff: Remove RSF-02 and mark RSF-03 ready.
-
-## RSF-03 — Name the entry and key in list errors
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: RSF-02
-- Exact write set: `crates/acorn-schema/src/standard/rads/mod.rs`, `crates/acorn-schema/src/standard/rads/tests/validation_regressions.rs`, `crates/acorn-lib/src/io/document/tests/mod.rs`
-- Primary integration lock: research-activity schema
-- Outcome: A bad entry in a text-or-object list is reported by its position and key instead of the generic untagged-enum message.
-- Focused validation: Test a misspelled key, a wrong type, a single value and a mixed list for every text-or-object field; line and column numbers remain in host errors.
-- Handoff: Remove RSF-03 and mark RSF-05 ready.
-
-## RSF-05 — Rename spatial and related, and move the organization type
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: RSF-03
 - Exact write set: `crates/acorn-schema/src/standard/rads/mod.rs`, `crates/acorn-schema/src/standard/rads/common.rs`, `crates/acorn-schema/src/types.rs`, `crates/acorn-schema/src/tests/mod.rs`, `crates/acorn-schema/src/standard/rads/graph.rs`, `crates/acorn-schema/src/standard/rads/tests/mod.rs`, `crates/acorn-schema/src/standard/rads/tests/graph.rs`, `crates/acorn-schema/src/standard/rads/tests/graph_rdf.rs`, `crates/acorn-schema/src/standard/rads/tests/validation_regressions.rs`, `crates/acorn-schema/src/standard/crosswalk/rrid.rs`, `crates/acorn-schema/src/standard/crosswalk/rads/mod.rs`, `crates/acorn-schema/src/standard/crosswalk/rads/datacite.rs`, `crates/acorn-schema/src/standard/crosswalk/rads/tests/mod.rs`, `crates/acorn-analysis/src/constants/fair.rs`, `crates/acorn-export/src/deck/activity/mod.rs`, `crates/acorn-service/src/tests/mod.rs`, `crates/acorn-web/src/geospatial.rs`, `crates/acorn-web/src/research_index.rs`, `crates/acorn-web/src/deck/tests.rs`, `crates/acorn-web/src/tests/mod.rs`, `crates/acorn-web/scripts/graph-sources-smoke.mjs`, `crates/acorn-web/assets/examples/computing.json`, `crates/acorn-web/assets/examples/publications.json`, `crates/acorn-web/assets/examples/summary.json`, `crates/acorn-web/assets/examples/validation-review.json`, `crates/acorn-web/assets/templates/drone-campaign/index.json`, `crates/acorn-web/assets/templates/drone-campaign/index.yaml`, `crates/acorn-web/assets/templates/drone-dataset/index.json`, `crates/acorn-web/assets/templates/drone-dataset/index.yaml`, `crates/acorn-web/assets/templates/multi-site-campaign/example-ridge.json`, `crates/acorn-web/assets/templates/multi-site-campaign/example-ridge.yaml`, `crates/acorn-web/assets/templates/multi-site-campaign/second-site.json`, `crates/acorn-web/assets/templates/multi-site-campaign/second-site.yaml`, `tests/fixtures/data/valid_project_datacite/index.json`, `tests/fixtures/data/invalid_project_datacite/index.json`
 - Primary integration lock: research-activity schema
 - Outcome: `spatial` and `related` replace the old names everywhere, the `related` alias is gone because it is now the field itself, and an `organizations` entry has a `type`, `organization` by default, in place of `meta.additionalType`, which no longer exists.
@@ -409,7 +387,7 @@ RSF-02 to RSF-10, with RSF-22 and RSF-23, are the first merge request, RSF-11 to
 - Primary integration lock: research-activity schema
 - Outcome: `keywords` holds text and detailed terms in one list, each term is exported to RAiD and DataCite once, and `subjects` no longer exists.
 - Focused validation: `cargo nextest run -p acorn-schema rads`; `cargo nextest run -p acorn-export activity`; text entries are written back as text; plain keywords are matched exactly as before; the Top topics tile, map, media captions and index show the same terms; the browser build and browser-test steps pass.
-- Handoff: Remove RSF-06 and mark RSF-07 ready, and RSF-22 when RSF-23 is also done.
+- Handoff: Remove RSF-06 and mark RSF-07 ready and RSF-22 ready.
 
 ## RSF-07 — Match detailed keywords by scheme
 
@@ -422,22 +400,11 @@ RSF-02 to RSF-10, with RSF-22 and RSF-23, are the first merge request, RSF-11 to
 - Focused validation: Test no scheme, `ACORN`, `ANZSRC`, ACORN and other value URIs, a duplicate created by a fix, and unchanged results for partners, technology and funders.
 - Handoff: Remove RSF-07.
 
-## RSF-23 — Add the keyword mapping
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: none
-- Exact write set: `crates/acorn-schema/assets/constants/subjects.csv` (new), `crates/acorn-schema/assets/constants/ANZSRC-NOTICE.md` (new), `crates/acorn-schema/src/vocabulary/mod.rs`, `crates/acorn-schema/src/vocabulary/tests.rs`, `crates/acorn-schema/src/util/assets/tests/mod.rs`
-- Primary integration lock: Schema roots
-- Outcome: The approved table is embedded data with a lookup that returns a keyword's subject URI and scheme.
-- Focused validation: `cargo nextest run -p acorn-schema vocabulary assets`; every term in `keywords.csv` has exactly one row; each code and label matches the published ANZSRC data; aliases resolve and near-misses don't; `make check-wasm`.
-- Handoff: Remove RSF-23 and mark RSF-22 ready when RSF-06 is also done.
-
 ## RSF-22 — Export every keyword as a RAiD subject
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: RSF-06, RSF-23
+- Prerequisites: RSF-06
 - Exact write set: `crates/acorn-schema/src/standard/crosswalk/rads/mod.rs`, `crates/acorn-schema/src/standard/crosswalk/rads/tests/mod.rs`, `crates/acorn-cli/src/commands/export/tests/mod.rs`
 - Primary integration lock: research-activity schema
 - Outcome: A RAiD export turns each keyword into a subject by the rules above and warns about each one that RAiD's rules don't accept.

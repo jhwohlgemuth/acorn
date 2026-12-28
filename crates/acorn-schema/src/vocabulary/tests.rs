@@ -348,6 +348,45 @@ fn test_fuzzy_gate_profiles_preserve_unit_policy() {
     assert_gate(gate(VocabularyKind::Organizations, 9, VocabularyFuzzyMode::Relaxed), 0.03, None, 0.90);
 }
 #[test]
+fn test_keyword_subjects_cover_the_vocabulary() {
+    let keywords = csv("keywords").into_iter().filter_map(|row| row.first().cloned()).collect::<Vec<_>>();
+    let subjects = csv("subjects");
+    let mapped = subjects.iter().filter_map(|row| row.first().cloned()).collect::<Vec<_>>();
+    assert_eq!(mapped, keywords, "every keyword needs exactly one row in subjects.csv, in the same order");
+    for row in &subjects {
+        let code = row.get(2).map(String::as_str).unwrap_or_default();
+        let known = match row.get(1).map(String::as_str) {
+            | Some("FoR" | "SEO") => matches!(code.len(), 2 | 4 | 6) && code.chars().all(|digit| digit.is_ascii_digit()),
+            | Some("") => code.is_empty(),
+            | _ => false,
+        };
+        assert!(known && row.len() == 3, "{row:?}");
+        assert_eq!(KeywordSubject::from_keyword(&row[0]).is_some(), !code.is_empty(), "{row:?}");
+    }
+    assert_eq!(subjects.iter().filter(|row| row[1].is_empty()).count(), 9);
+}
+#[test]
+fn test_keyword_subjects_use_exact_terms_and_aliases() {
+    let subject = |keyword: &str| KeywordSubject::from_keyword(keyword).map(|subject| (subject.value_uri, subject.scheme_uri));
+    let artificial_intelligence = Some((
+        "https://linked.data.gov.au/def/anzsrc-for/2020/4602".to_string(),
+        "https://vocabs.ardc.edu.au/viewById/316".to_string(),
+    ));
+    for keyword in ["artificial-intelligence", "ai", "AI", "Artificial Intelligence"] {
+        assert_eq!(subject(keyword), artificial_intelligence, "{keyword}");
+    }
+    assert_eq!(
+        subject("national-security"),
+        Some((
+            "https://linked.data.gov.au/def/anzsrc-seo/2020/140109".to_string(),
+            "https://vocabs.ardc.edu.au/viewById/317".to_string(),
+        ))
+    );
+    for keyword in ["", "artificial-inteligence", "machne learning", "hydrology", "uranium", "workflow"] {
+        assert_eq!(subject(keyword), None, "{keyword}");
+    }
+}
+#[test]
 fn test_keyword_before_after_pairs_are_retained() {
     [
         ("critical-infrastructure", "critical-infrastructure"),

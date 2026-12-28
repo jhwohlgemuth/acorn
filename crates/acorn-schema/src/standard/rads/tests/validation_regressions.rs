@@ -115,6 +115,91 @@ fn test_decode_reports_real_errors_without_missing_optional_fields() {
     assert!(errors.iter().all(|error| !error.message.contains("missing field")), "{errors:?}");
 }
 #[test]
+fn test_detail_fields_are_optional() {
+    for (pointer, value) in [
+        ("/meta/contributors", json!([{"name":"Doe, Jane"}])),
+        (
+            "/meta/contributors",
+            json!([{"name":"Doe, Jane", "identifiers":[{"value":"https://orcid.org/0000-0002-1825-0097", "scheme":"ORCID"}]}]),
+        ),
+        ("/meta/organizations", json!([{"name":"Example University"}])),
+        (
+            "/meta/organizations",
+            json!([{"name":"Oak Ridge National Laboratory", "identifiers":[{"value":"https://ror.org/01qz5mb56", "scheme":"ROR"}]}]),
+        ),
+        ("/meta/spatialCoverage", json!([{"id":"geo:35.9312,-84.3101"}])),
+    ] {
+        assert!(replace(pointer, value.clone()).validate().is_ok(), "{pointer}: {value}");
+    }
+}
+#[test]
+fn test_entry_errors_do_not_hide_later_errors() {
+    let mut document = baseline();
+    document["meta"]["rights"] = json!(["open", {"rightsIdentifer":"MIT", "extra":[{"nested":[1, 2]}]}, "MIT", {"rightsUri":4}]);
+    document["meta"]["websites"] = json!(42);
+    document["title"] = json!(42);
+    let errors = ResearchActivity::decode(&document.to_string(), &MimeType::Json).unwrap_err();
+    let paths = errors.iter().filter_map(|error| error.path.as_deref()).collect::<Vec<_>>();
+    assert_eq!(errors.len(), 3, "{errors:?}");
+    for path in ["meta.rights[1]", "meta.websites", "title"] {
+        assert!(paths.contains(&path), "{path}: {errors:?}");
+    }
+}
+#[test]
+fn test_entry_errors_name_the_position_and_key() {
+    for field in [
+        "contributors",
+        "funders",
+        "languages",
+        "organizations",
+        "relatedResources",
+        "rights",
+        "spatialCoverage",
+        "subjects",
+    ] {
+        for (value, path, message) in [
+            (
+                json!(["plain", {"mispelled":true}]),
+                format!("meta.{field}[1]"),
+                "unknown field `mispelled`",
+            ),
+            (
+                json!(["plain", 42]),
+                format!("meta.{field}[1]"),
+                "invalid type: integer `42`, expected text or an object",
+            ),
+            (json!({"mispelled":true}), format!("meta.{field}"), "unknown field `mispelled`"),
+            (json!(42), format!("meta.{field}"), "expected text, an object, or a list of them"),
+        ] {
+            let mut document = baseline();
+            document["meta"][field] = value;
+            let json = ResearchActivity::decode(&document.to_string(), &MimeType::Json).unwrap_err();
+            assert_eq!(json.len(), 1, "{json:?}");
+            assert_eq!(json[0].path.as_deref(), Some(path.as_str()), "{json:?}");
+            assert!(json[0].message.contains(message), "{json:?}");
+            let yaml = ResearchActivity::decode(&serde_norway::to_string(&document).unwrap(), &MimeType::Yaml).unwrap_err();
+            assert!(yaml[0].message.contains(message) && yaml[0].message.contains(&path), "{yaml:?}");
+            assert!(yaml[0].message.contains("line "), "{yaml:?}");
+        }
+        for value in [json!("plain"), json!(["plain"]), json!(null)] {
+            let mut document = baseline();
+            document["meta"][field] = value;
+            assert!(ResearchActivity::decode(&document.to_string(), &MimeType::Json).is_ok(), "{field}");
+        }
+    }
+    let mut document = baseline();
+    document["meta"]["rights"] = json!(["open", {"rightsUri":42}]);
+    let errors = ResearchActivity::decode(&document.to_string(), &MimeType::Json).unwrap_err();
+    assert!(errors[0].message.starts_with("rightsUri: invalid type"), "{errors:?}");
+    let duplicate = document
+        .to_string()
+        .replace("{\"rightsUri\":42}", "{\"access\":\"open\",\"access\":\"open\"}");
+    let errors = ResearchActivity::decode(&duplicate, &MimeType::Json).unwrap_err();
+    assert_eq!((errors.len(), errors[0].path.as_deref()), (1, Some("meta.rights[1]")), "{errors:?}");
+    let nested = "meta:\n  identifier: example\n  rights:\n    - open\n    - rights: [{a: 1, a: 2}, 3]\n    - MIT\ntitle: Example\n";
+    assert!(ResearchActivity::decode(nested, &MimeType::Yaml).is_err());
+}
+#[test]
 fn test_geographic_bounds_allow_antimeridian_but_not_reversed_latitudes() {
     for (south, north, valid) in [(50, 20, false), (20, 50, true), (20, 20, true)] {
         let activity = replace(

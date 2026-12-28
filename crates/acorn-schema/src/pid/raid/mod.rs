@@ -951,6 +951,7 @@ pub struct SpatialCoverage {
     pub schema_uri: Option<String>,
     /// Places of associated spatial coverage
     #[validate(nested)]
+    #[serde(default)]
     pub place: Vec<Place>,
 }
 /// Metadata schema block containing the subject area of the RAiD plus associated properties

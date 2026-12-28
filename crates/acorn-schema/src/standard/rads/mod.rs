@@ -51,6 +51,7 @@ pub use common::{
 use convert_case::{Case, Casing};
 use core::hash::{Hash, Hasher};
 use derive_more::Display;
+use entry::{deserialize_string_or_structured, deserialize_string_or_structured_vec, StringOrStructured};
 pub use logbook::{
     ActivityEntry, GraduationCandidate, GraduationCandidates, GraduationTarget, Logbook, LogbookCategory, LogbookDiscovery, LogbookEntry,
     LogbookEntryOrigin, LogbookError, LogbookEventType, LogbookState, LogbookUpdates, ProjectHealth, ProjectRisk, ReportingWindow,
@@ -61,12 +62,13 @@ pub use output::ResearchOutput;
 #[cfg(feature = "std")]
 use schemars::schema_for;
 use schemars::JsonSchema;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use serde_trim::{option_string_trim, string_trim, vec_string_trim};
 use serde_with::skip_serializing_none;
 
 pub mod aspect;
 pub mod common;
+mod entry;
 pub mod graph;
 mod graph_rdf;
 pub mod logbook;
@@ -75,12 +77,6 @@ pub mod ontology;
 pub mod output;
 pub mod s3a;
 type ValidationResult = core::result::Result<(), ValidationError>;
-#[derive(Deserialize, JsonSchema)]
-#[serde(untagged)]
-enum StringOrStructured<T> {
-    String(String),
-    Structured(T),
-}
 #[cfg(feature = "alloc")]
 #[derive(Clone, Copy, Debug, Display)]
 enum Vocabulary {
@@ -1406,32 +1402,6 @@ fn default_swhid_context() -> String {
 }
 fn default_typed_dates_context() -> String {
     dcterms("date")
-}
-fn deserialize_string_or_structured<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
-where
-    D: Deserializer<'de>,
-    T: Deserialize<'de> + From<String>,
-{
-    Option::<StringOrStructured<T>>::deserialize(deserializer).map(|value| {
-        value.map(|value| match value {
-            | StringOrStructured::String(value) => T::from(value),
-            | StringOrStructured::Structured(value) => value,
-        })
-    })
-}
-fn deserialize_string_or_structured_vec<'de, D, T>(deserializer: D) -> Result<Option<OneOrMany<T>>, D::Error>
-where
-    D: Deserializer<'de>,
-    T: Deserialize<'de> + From<String>,
-{
-    deserialize_optional_one_or_many(deserializer).map(|values| {
-        values.map(|values| {
-            values.map_items(|value| match value {
-                | StringOrStructured::String(value) => T::from(value),
-                | StringOrStructured::Structured(value) => value,
-            })
-        })
-    })
 }
 /// Custom validator function for [approach](Sections::approach)
 pub(crate) fn is_attribute_approach(value: &[String]) -> ValidationResult {

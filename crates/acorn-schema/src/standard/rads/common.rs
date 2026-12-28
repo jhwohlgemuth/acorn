@@ -85,14 +85,17 @@ pub struct ActivityContributor {
     /// Agent identifiers (ORCID, ISNI, etc.)
     #[validate(nested)]
     #[builder(default)]
+    #[serde(default)]
     pub identifiers: Vec<AgentIdentifier>,
     /// Affiliations as typed organization identifiers
     #[validate(nested)]
     #[builder(default)]
+    #[serde(default)]
     pub affiliations: Vec<TypedIdentifier>,
     /// Dated roles held during the activity
     #[validate(nested)]
     #[builder(default)]
+    #[serde(default)]
     pub roles: Vec<DatedAgentRole>,
 }
 /// Structured activity organization with identifiers and roles.
@@ -108,10 +111,12 @@ pub struct ActivityOrganization {
     /// Organization identifiers (ROR, etc.)
     #[validate(nested)]
     #[builder(default)]
+    #[serde(default)]
     pub identifiers: Vec<TypedIdentifier>,
     /// Dated roles within the activity
     #[validate(nested)]
     #[builder(default)]
+    #[serde(default)]
     pub roles: Vec<DatedOrganizationRole>,
 }
 /// Agent identifier supporting ORCID, ROR, ISNI and extensible schemes

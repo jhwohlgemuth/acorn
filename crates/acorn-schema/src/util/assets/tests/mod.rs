@@ -11,6 +11,7 @@ fn test_schema_asset_inventory_is_embedded_and_nonempty() {
         "organization.json",
         "partners.csv",
         "sponsors.csv",
+        "subjects.csv",
         "technology.csv",
     ] {
         assert!(
@@ -33,6 +34,7 @@ fn test_schema_assets_have_singular_filesystem_ownership() {
         "organization.json",
         "partners.csv",
         "sponsors.csv",
+        "subjects.csv",
         "technology.csv",
     ] {
         assert!(!lib_assets.join(name).exists(), "schema asset is duplicated by acorn-lib: {name}");
