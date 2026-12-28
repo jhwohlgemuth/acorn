@@ -2,7 +2,9 @@
 //!
 //! Each entry is read completely before it is interpreted. A bad entry is therefore reported at its own position and
 //! key, and the rest of a JSON document can still be checked.
+use crate::pid::raid::SpatialCoverage;
 use crate::standard::modelkit::kitfile::{is_json_error, StrictValue};
+use crate::standard::rads::common::{ActivityOrganization, TypedRelatedResource};
 use crate::types::OneOrMany;
 use acorn_core::prelude::alloc::{format, String, Vec};
 use core::fmt;
@@ -10,7 +12,7 @@ use core::marker::PhantomData;
 use schemars::JsonSchema;
 use serde::de::value::MapAccessDeserializer;
 use serde::de::{DeserializeOwned, DeserializeSeed, Error, IgnoredAny, IntoDeserializer, MapAccess, SeqAccess, Unexpected, Visitor};
-use serde::{Deserialize, Deserializer};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 /// JSON Schema of an entry that accepts plain text or an object.
@@ -20,6 +22,11 @@ use serde_json::Value;
 pub(super) enum StringOrStructured<T> {
     String(String),
     Structured(T),
+}
+/// Entry that is written as plain text when it holds nothing else.
+pub(super) trait PlainText: From<String> + Serialize {
+    /// Text that may stand for the whole entry.
+    fn text(&self) -> &str;
 }
 struct Entries<T>(PhantomData<T>);
 struct Entry<T>(T);
@@ -80,9 +87,10 @@ where
     }
     fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
         StrictValue::deserialize(MapAccessDeserializer::new(map)).and_then(|StrictValue(value)| match value {
-            | Value::Object(fields) => T::deserialize(MapAccessDeserializer::new(Fields::from(fields)))
-                .map(Entry)
-                .map_err(A::Error::custom),
+            | Value::Object(fields) => {
+                let entry = T::deserialize(MapAccessDeserializer::new(Fields::from(fields)));
+                entry.map(Entry).map_err(A::Error::custom)
+            }
             | _ => Err(A::Error::invalid_type(Unexpected::Map, &self)),
         })
     }
@@ -100,6 +108,21 @@ impl From<serde_json::Map<String, Value>> for Fields {
             current: None,
             remaining: fields.into_iter(),
         }
+    }
+}
+impl PlainText for ActivityOrganization {
+    fn text(&self) -> &str {
+        &self.name
+    }
+}
+impl PlainText for SpatialCoverage {
+    fn text(&self) -> &str {
+        &self.id
+    }
+}
+impl PlainText for TypedRelatedResource {
+    fn text(&self) -> &str {
+        &self.identifier.value
     }
 }
 impl<'de> MapAccess<'de> for Fields {
@@ -133,4 +156,23 @@ where
     deserializer
         .deserialize_any(Entries(PhantomData))
         .map(|values| values.map(OneOrMany::from))
+}
+/// Write a list of entries, using plain text for each one that reading its text alone would restore.
+pub(super) fn serialize_entries<S, T>(values: &Option<OneOrMany<T>>, serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+    T: PlainText,
+{
+    let entries = values.iter().flat_map(OneOrMany::iter).map(|value| {
+        let plain = serde_json::to_value(T::from(String::from(value.text())));
+        serde_json::to_value(value).map(|object| match plain {
+            | Ok(plain) if plain == object => Value::String(String::from(value.text())),
+            | _ => object,
+        })
+    });
+    match (values, entries.collect::<Result<Vec<_>, _>>()) {
+        | (None, _) => serializer.serialize_none(),
+        | (Some(_), Ok(entries)) => serializer.collect_seq(entries),
+        | (Some(_), Err(why)) => Err(serde::ser::Error::custom(why)),
+    }
 }

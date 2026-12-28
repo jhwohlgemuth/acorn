@@ -46,8 +46,8 @@
         "roles": []
       }
     ],
-    "spatialCoverage": "Example Cove, Tennessee",
-    "relatedResources": [
+    "spatial": "Example Cove, Tennessee",
+    "related": [
       {
         "identifier": {
           "value": "example-ridge",

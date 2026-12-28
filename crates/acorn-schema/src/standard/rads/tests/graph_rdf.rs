@@ -24,7 +24,7 @@ fn test_turtle_coalesces_duplicate_relation_triples_and_keeps_reference() {
         .title("Research activity".to_string())
         .meta(ResearchActivityMetadata::init().identifier("project-one".to_string()).build())
         .build();
-    activity.meta.related_resources = Some(OneOrMany::Many(
+    activity.meta.related = Some(OneOrMany::Many(
         ["References", "IsRelatedTo"]
             .into_iter()
             .map(|relation| {

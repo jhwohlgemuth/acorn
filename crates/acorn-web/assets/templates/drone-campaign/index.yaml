@@ -26,7 +26,7 @@ meta:
     - value: https://ror.org/01qz5mb56
       scheme: ROR
     roles: []
-  spatialCoverage:
+  spatial:
   - id: geo:-0.1037,-77.5813
     place:
     - text: Coca River at the former San Rafael waterfall, Ecuador (fictional campaign)

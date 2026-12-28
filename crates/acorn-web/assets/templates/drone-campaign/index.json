@@ -46,7 +46,7 @@
         "roles": []
       }
     ],
-    "spatialCoverage": [
+    "spatial": [
       {
         "id": "geo:-0.1037,-77.5813",
         "place": [

@@ -26,8 +26,8 @@ meta:
     - value: https://ror.org/01qz5mb56
       scheme: ROR
     roles: []
-  spatialCoverage: Example Ridge, Tennessee
-  relatedResources:
+  spatial: Example Ridge, Tennessee
+  related:
   - identifier:
       value: second-site
       scheme: local

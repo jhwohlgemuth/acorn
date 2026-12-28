@@ -40,7 +40,7 @@ fn test_graph_keeps_unnamed_identity_source_local_and_is_order_independent() {
 fn test_graph_links_arxiv_publication_identifier_and_reference() {
     let mut first = activity("First activity", "project-one");
     let mut second = activity("Second activity", "project-two");
-    first.meta.related_resources = Some(OneOrMany::One(
+    first.meta.related = Some(OneOrMany::One(
         TypedRelatedResource::init()
             .identifier(TypedIdentifier::init().value("arXiv:2106.09685").scheme("arXiv").build())
             .relation_type("References")
@@ -67,7 +67,7 @@ fn test_graph_links_arxiv_publication_identifier_and_reference() {
 fn test_graph_resolves_explicit_relation_and_preserves_missing_target() {
     let mut first = activity("First activity", "project-one");
     let second = activity("Second activity", "project-two");
-    first.meta.related_resources = Some(OneOrMany::Many(vec![
+    first.meta.related = Some(OneOrMany::Many(vec![
         TypedRelatedResource::init()
             .identifier(crate::standard::rads::TypedIdentifier::init().value("b.json").build())
             .relation_type("References")

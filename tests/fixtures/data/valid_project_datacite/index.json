@@ -90,7 +90,7 @@
         ]
       }
     ],
-    "relatedResources": [
+    "related": [
       "related-activity",
       {
         "identifier": {
@@ -119,7 +119,7 @@
         "valueUri": "https://example.org/subjects/machine-learning"
       }
     ],
-    "spatialCoverage": [
+    "spatial": [
       "US-TN",
       {
         "id": "US-CA",

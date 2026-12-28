@@ -65,7 +65,7 @@ fn test_contact_collections_and_awards_reject_blank_text() {
             json!(" "),
             "meta.outputs[0].funding[0].awards[0].identifier",
         ),
-        ("/meta/spatialCoverage", json!([{"id":"", "place":[]}]), "meta.spatialCoverage[0].id"),
+        ("/meta/spatial", json!([{"id":"", "place":[]}]), "meta.spatial[0].id"),
     ] {
         let report = replace(pointer, value).validate().unwrap_err();
         assert!(report.iter().any(|issue| issue.path == path), "{pointer}: {report:?}");
@@ -127,7 +127,7 @@ fn test_detail_fields_are_optional() {
             "/meta/organizations",
             json!([{"name":"Oak Ridge National Laboratory", "identifiers":[{"value":"https://ror.org/01qz5mb56", "scheme":"ROR"}]}]),
         ),
-        ("/meta/spatialCoverage", json!([{"id":"geo:35.9312,-84.3101"}])),
+        ("/meta/spatial", json!([{"id":"geo:35.9312,-84.3101"}])),
     ] {
         assert!(replace(pointer, value.clone()).validate().is_ok(), "{pointer}: {value}");
     }
@@ -152,9 +152,9 @@ fn test_entry_errors_name_the_position_and_key() {
         "funders",
         "languages",
         "organizations",
-        "relatedResources",
+        "related",
         "rights",
-        "spatialCoverage",
+        "spatial",
         "subjects",
     ] {
         for (value, path, message) in [
@@ -290,6 +290,47 @@ fn test_logbook_status_updates_belong_to_the_containing_project() {
     }
 }
 #[test]
+fn test_organization_types_default_and_round_trip() {
+    let authored = json!([
+        "Example University",
+        {"name":"Example Company", "identifiers":[{"value":"https://ror.org/01qz5mb56", "scheme":"ROR"}]},
+        {"name":"Oak Ridge National Laboratory", "type":"ffrdc"},
+    ]);
+    let activity = replace("/meta/organizations", authored.clone());
+    let types = activity
+        .meta
+        .organizations
+        .iter()
+        .flat_map(|values| values.iter().map(|value| value.organization_type.to_string()));
+    assert_eq!(types.collect::<Vec<_>>(), ["organization", "organization", "FFRDC"]);
+    assert_eq!(serde_json::to_value(&activity).unwrap()["meta"]["organizations"], authored);
+    for name in [
+        "agency",
+        "center",
+        "consortium",
+        "directorate",
+        "division",
+        "facility",
+        "ffrdc",
+        "group",
+        "institute",
+        "office",
+        "organization",
+        "program",
+    ] {
+        assert!(
+            replace("/meta/organizations", json!([{"name":"Example", "type":name}]))
+                .validate()
+                .is_ok(),
+            "{name}"
+        );
+    }
+    let mut document = baseline();
+    document["meta"]["organizations"] = json!([{"name":"Example", "type":"universty"}]);
+    let errors = ResearchActivity::decode(&document.to_string(), &MimeType::Json).unwrap_err();
+    assert!(errors[0].message.starts_with("type: unknown variant `universty`"), "{errors:?}");
+}
+#[test]
 fn test_prose_limits_count_characters() {
     for (pointer, limit) in [
         ("/sections/approach", 150),
@@ -299,6 +340,31 @@ fn test_prose_limits_count_characters() {
     ] {
         assert!(replace(pointer, json!(["É".repeat(limit)])).validate().is_ok(), "{pointer}");
         assert!(replace(pointer, json!(["É".repeat(limit + 1)])).validate().is_err(), "{pointer}");
+    }
+}
+#[test]
+fn test_replaced_metadata_fields_are_unknown() {
+    for field in ["additionalType", "relatedResources", "spatialCoverage"] {
+        let mut document = baseline();
+        document["meta"][field] = json!("facility");
+        let errors = ResearchActivity::decode(&document.to_string(), &MimeType::Json).unwrap_err();
+        assert!(
+            errors.iter().any(|error| error.message.contains(&format!("unknown field `{field}`"))),
+            "{field}: {errors:?}"
+        );
+    }
+}
+#[test]
+fn test_text_entries_are_written_back_as_text() {
+    for (pointer, value) in [
+        (
+            "/meta/related",
+            json!(["calibration-study", {"identifier":{"value":"10.1038/nature12373"}, "relationType":"References"}]),
+        ),
+        ("/meta/spatial", json!(["Oak Ridge, Tennessee", "geo:35.9312,-84.3101"])),
+    ] {
+        let written = serde_json::to_value(replace(pointer, value.clone())).unwrap();
+        assert_eq!(written.pointer(pointer), Some(&value));
     }
 }
 #[test]

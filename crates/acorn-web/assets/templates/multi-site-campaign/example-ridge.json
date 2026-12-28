@@ -46,8 +46,8 @@
         "roles": []
       }
     ],
-    "spatialCoverage": "Example Ridge, Tennessee",
-    "relatedResources": [
+    "spatial": "Example Ridge, Tennessee",
+    "related": [
       {
         "identifier": {
           "value": "second-site",

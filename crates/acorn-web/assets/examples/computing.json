@@ -358,7 +358,7 @@
       "rights": "Open access",
       "access": "open"
     },
-    "spatialCoverage": [
+    "spatial": [
       "US-TN",
       {
         "id": "US-CA",
@@ -476,7 +476,7 @@
         "url": "https://example.org/watershed/reproduce"
       }
     ],
-    "relatedResources": [
+    "related": [
       {
         "identifier": {
           "value": "10.5072/acorn-calibration",

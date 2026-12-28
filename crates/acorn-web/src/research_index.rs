@@ -125,9 +125,8 @@ impl Activity {
             .map(str::to_lowercase)
             .unwrap_or_else(|| relative_path.to_lowercase());
         let project_id = format!("{source}{project_key}");
-        let related = ["related", "relatedResources"]
+        let related = many(&meta["related"])
             .into_iter()
-            .flat_map(|field| many(&meta[field]))
             .filter(|resource| {
                 resource
                     .get("category")

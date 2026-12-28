@@ -46,7 +46,7 @@
         "roles": []
       }
     ],
-    "spatialCoverage": "Coca River at the former San Rafael waterfall, Ecuador",
+    "spatial": "Coca River at the former San Rafael waterfall, Ecuador",
     "outputs": [
       {
         "title": "Example river orthomosaic",

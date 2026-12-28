@@ -16,7 +16,7 @@ const path = "activity.json";
 /** A record that shares its path, project identifier and ORNL's ROR with every other source. */
 const record = (title) => {
     const activity = structuredClone(seed);
-    for (const field of ["books", "contributors", "doi", "handle", "publications", "raid", "relatedResources"]) delete activity.meta[field];
+    for (const field of ["books", "contributors", "doi", "handle", "publications", "raid", "related"]) delete activity.meta[field];
     activity.meta.identifier = "shared-project";
     activity.meta.organizations = [seed.meta.organizations[0]];
     for (const entry of activity.logbook.entries) entry.projectId = activity.meta.identifier;

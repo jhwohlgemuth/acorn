@@ -299,7 +299,7 @@ fn add_record(
                 }
             });
         });
-    meta.related_resources
+    meta.related
         .as_ref()
         .into_iter()
         .flat_map(|values| values.iter())
@@ -324,7 +324,7 @@ fn add_record(
                 &activity,
                 &target,
                 record,
-                &format!("meta.relatedResources[{index}]"),
+                &format!("meta.related[{index}]"),
                 Some(&related.relation_type),
             );
         });

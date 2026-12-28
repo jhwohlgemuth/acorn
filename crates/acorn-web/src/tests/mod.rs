@@ -41,7 +41,7 @@ mod geospatial_tests {
             (
                 "campaign.json",
                 true,
-                json!({"title":"Survey","meta":{"subjects":[{"subject":"Ecology","subjectScheme":"Keywords"},drone,{"subject":"Other","subjectScheme":"ACORN model","valueUri":"acorn:drone/other"}],"spatialCoverage":[
+                json!({"title":"Survey","meta":{"subjects":[{"subject":"Ecology","subjectScheme":"Keywords"},drone,{"subject":"Other","subjectScheme":"ACORN model","valueUri":"acorn:drone/other"}],"spatial":[
                     {"id":"geo:35.9312,-84.3101","place":[{"text":"  "},{"text":" Oak Ridge test site "}]},
                     {"place":[{"text":"Place name only"}]},
                     {"id":"GEO:-90,180,12.5;crs=WGS84;u=30"},
@@ -58,14 +58,10 @@ mod geospatial_tests {
             (
                 "no-aircraft.json",
                 true,
-                json!({"title":"Plain","meta":{"subjects":[{"subjectScheme":"ACORN model","valueUri":"https://example.test/x.glb"}],"spatialCoverage":[{"id":"geo:10,20"}]}}),
+                json!({"title":"Plain","meta":{"subjects":[{"subjectScheme":"ACORN model","valueUri":"https://example.test/x.glb"}],"spatial":[{"id":"geo:10,20"}]}}),
             ),
             ("no-coverage.json", true, json!({"title":"Nowhere","meta":{}})),
-            (
-                "invalid.json",
-                false,
-                json!({"title":"Invalid","meta":{"spatialCoverage":[{"id":"geo:1,2"}]}}),
-            ),
+            ("invalid.json", false, json!({"title":"Invalid","meta":{"spatial":[{"id":"geo:1,2"}]}})),
         ]);
         let found = CampaignSites::from(&workspace);
         let model = Some("acorn:drone/dji-matrice-350-rtk".to_owned());
@@ -132,7 +128,7 @@ mod geospatial_tests {
         let found = CampaignSites::from(&site_workspace(&[(
             "many.json",
             true,
-            json!({"title":"Many","meta":{"spatialCoverage":coverage}}),
+            json!({"title":"Many","meta":{"spatial":coverage}}),
         )]));
         assert_eq!(found.sites.len(), SITE_LIMIT);
         assert_eq!(found.skipped.len(), 2);
@@ -144,12 +140,12 @@ mod geospatial_tests {
             (
                 "alpha.json",
                 true,
-                json!({"title":"Alpha survey","meta":{"identifier":"project-alpha","subjects":[{"subject":"DJI Matrice 350 RTK","subjectScheme":"ACORN model","valueUri":"acorn:drone/dji-matrice-350-rtk"}],"spatialCoverage":[{"id":"geo:35.93,-84.31","place":[{"text":"Oak Ridge test site"}]}]}}),
+                json!({"title":"Alpha survey","meta":{"identifier":"project-alpha","subjects":[{"subject":"DJI Matrice 350 RTK","subjectScheme":"ACORN model","valueUri":"acorn:drone/dji-matrice-350-rtk"}],"spatial":[{"id":"geo:35.93,-84.31","place":[{"text":"Oak Ridge test site"}]}]}}),
             ),
             (
                 "beta.json",
                 true,
-                json!({"title":"Beta transect","meta":{"identifier":"project-beta","spatialCoverage":[{"id":"geo:36,-83"},{"id":"geo:37,-82","place":[{"text":"Ridge line"}]}]}}),
+                json!({"title":"Beta transect","meta":{"identifier":"project-beta","spatial":[{"id":"geo:36,-83"},{"id":"geo:37,-82","place":[{"text":"Ridge line"}]}]}}),
             ),
         ]);
         let catalog = ResearchIndex::from(&workspace);
@@ -279,7 +275,7 @@ mod geospatial_tests {
             true,
             json!({"title":"Survey","meta":{
                 "subjects":{"subject":"DJI Matrice 350 RTK","subjectScheme":"ACORN model","valueUri":"acorn:drone/dji-matrice-350-rtk"},
-                "spatialCoverage":{"id":"geo:36.03,-84.16","place":[{"text":"Ridge"}]}
+                "spatial":{"id":"geo:36.03,-84.16","place":[{"text":"Ridge"}]}
             }}),
         )]);
         let found = CampaignSites::from(&workspace);
@@ -295,7 +291,7 @@ mod geospatial_tests {
         let workspace = site_workspace(&[(
             "index.json",
             true,
-            json!({"title":"Survey","meta":{"spatialCoverage":[{"id":"geo:1,2","place":[{"text":long}]}]}}),
+            json!({"title":"Survey","meta":{"spatial":[{"id":"geo:1,2","place":[{"text":long}]}]}}),
         )]);
         let sites = CampaignSites::from(&workspace).sites;
         assert_eq!(
@@ -312,7 +308,7 @@ mod geospatial_tests {
         let workspace = site_workspace(&[(
             "campaign.json",
             true,
-            json!({"title":"Survey","meta":{"identifier":"survey","ror":["01qz5mb56"],"subjects":[{"subjectScheme":"ACORN model","valueUri":"acorn:drone/dji-matrice-350-rtk"}],"spatialCoverage":[{"id":"geo:35.9312,-84.3101","place":[{"text":"Oak Ridge test site"}]}]}}),
+            json!({"title":"Survey","meta":{"identifier":"survey","ror":["01qz5mb56"],"subjects":[{"subjectScheme":"ACORN model","valueUri":"acorn:drone/dji-matrice-350-rtk"}],"spatial":[{"id":"geo:35.9312,-84.3101","place":[{"text":"Oak Ridge test site"}]}]}}),
         )]);
         let index: LocationIndex = serde_json::from_value(json!({
             "version":"fixture","date":"fixture","source":"fixture","sourceSha256":"fixture","license":"CC0-1.0",
@@ -896,7 +892,7 @@ mod research_graph_tests {
                 source: source.into(),
                 target: target.into(),
                 path: "sample.json".into(),
-                field: "relatedResources".into(),
+                field: "related".into(),
                 relation_type: None,
             })
             .collect();
@@ -926,7 +922,7 @@ mod research_graph_tests {
                 source: source.into(),
                 target: target.into(),
                 path: "sample.json".into(),
-                field: "relatedResources".into(),
+                field: "related".into(),
                 relation_type: None,
             })
             .collect();
@@ -1010,7 +1006,7 @@ mod research_graph_tests {
                 source: "0".into(),
                 target: "1".into(),
                 path: "sample.json".into(),
-                field: "relatedResources".into(),
+                field: "related".into(),
                 relation_type: None,
             };
             DIAGRAM_EDGE_LIMIT + 1
@@ -1063,7 +1059,7 @@ mod research_graph_tests {
                 source: source.into(),
                 target: target.into(),
                 path: "sample.json".into(),
-                field: "relatedResources".into(),
+                field: "related".into(),
                 relation_type: None,
             })
             .collect();
@@ -2368,7 +2364,7 @@ fn test_related_activities_and_source_links() {
             .collect(),
         skipped: 0,
     });
-    workspace.validations.insert("a.json".into(), json!({"valid":true,"value":{"title":"Alpha","meta":{"identifier":"alpha","organizations":[{"name":"Lab"}],"doi":"https://doi.org/10.1000/example","relatedResources":[{"identifier":{"value":"gamma"},"relationType":"Related"},{"identifier":{"value":"beta"},"relationType":"Related","category":"sponsors"}]}}}));
+    workspace.validations.insert("a.json".into(), json!({"valid":true,"value":{"title":"Alpha","meta":{"identifier":"alpha","organizations":[{"name":"Lab"}],"doi":"https://doi.org/10.1000/example","related":[{"identifier":{"value":"gamma"},"relationType":"Related"},{"identifier":{"value":"beta"},"relationType":"Related","category":"sponsors"}]}}}));
     workspace.validations.insert(
         "b.json".into(),
         json!({"valid":true,"value":{"title":"Beta","meta":{"identifier":"beta","organizations":[{"name":"Lab"}],"doi":"10.1000/example"}}}),

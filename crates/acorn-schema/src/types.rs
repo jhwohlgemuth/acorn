@@ -38,6 +38,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_repr::{Deserialize_repr, Serialize_repr};
 use serde_trim::{option_string_trim, string_trim};
 use serde_with::skip_serializing_none;
+use strum::EnumIs;
 
 /// ## Keywords
 /// > Core concepts related to the associated research activity
@@ -117,9 +118,13 @@ pub enum MediaObject {
     Video(VideoObject),
 }
 /// Organization sub type
-#[derive(Clone, Debug, Serialize, Deserialize, Display, Hash, PartialEq, PartialOrd, JsonSchema)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize, Display, EnumIs, Hash, PartialEq, PartialOrd, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum OrganizationType {
+    /// Organization of any kind, such as a university or company
+    #[default]
+    #[display("organization")]
+    Organization,
     /// Agency
     #[display("agency")]
     Agency,
@@ -991,7 +996,8 @@ impl OrganizationType {
             | OrganizationType::Agency
             | OrganizationType::Consortium
             | OrganizationType::Institute
-            | OrganizationType::Office => 4,
+            | OrganizationType::Office
+            | OrganizationType::Organization => 4,
             | OrganizationType::Directorate => 3,
             | OrganizationType::Division | OrganizationType::Center | OrganizationType::Program | OrganizationType::Facility => 2,
             | OrganizationType::Group => 1,

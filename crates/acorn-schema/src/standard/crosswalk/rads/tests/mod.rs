@@ -60,7 +60,7 @@ fn datacite_project_activity() -> ResearchActivity {
                     .build(),
             )),
             organizations: Some(OneOrMany::One(publisher)),
-            related_resources: Some(OneOrMany::One(rrid_related_resource())),
+            related: Some(OneOrMany::One(rrid_related_resource())),
             access: Some(StructuredRights::init().access(RightsAccess::Open).build()),
             ..ResearchActivityMetadata::default()
         },
@@ -1251,11 +1251,28 @@ fn test_research_activity_legacy_and_canonical_field_conflicts_are_rejected() {
     sponsors["meta"]["sponsors"] = json!(["Legacy Funder"]);
     let error = serde_json::from_value::<ResearchActivity>(sponsors).unwrap_err();
     assert!(error.to_string().contains("duplicate field `funders`"));
-    let mut related = serde_json::to_value(ResearchActivity::default()).unwrap();
-    related["meta"]["relatedResources"] = json!(["canonical-activity"]);
-    related["meta"]["related"] = json!(["legacy-activity"]);
-    let error = serde_json::from_value::<ResearchActivity>(related).unwrap_err();
-    assert!(error.to_string().contains("duplicate field `relatedResources`"));
+}
+#[test]
+fn test_research_activity_exports_report_specific_organization_types() {
+    let typed = |activity: ResearchActivity| {
+        let mut document = serde_json::to_value(activity).unwrap();
+        let organizations = document["meta"].as_object_mut().unwrap().entry("organizations").or_insert(json!([]));
+        let organizations = organizations.as_array_mut().unwrap();
+        organizations.push(json!("Example University"));
+        organizations.push(json!({"name":"Oak Ridge National Laboratory", "type":"ffrdc"}));
+        let field = format!("meta.organizations[{}].type", organizations.len() - 1);
+        (serde_json::from_value::<ResearchActivity>(document).unwrap(), field)
+    };
+    let (raid, raid_field) = typed(raid_ready_activity());
+    let (datacite, datacite_field) = typed(datacite_project_activity());
+    let (_, raid_warnings) = raid.to_raid(&RaidExportOptions::default()).unwrap();
+    let (_, datacite_warnings) = datacite.to_datacite_project().unwrap();
+    for (warnings, field) in [(raid_warnings, raid_field), (datacite_warnings, datacite_field)] {
+        let dropped = warnings.iter().filter(|warning| warning.field.ends_with("].type")).collect::<Vec<_>>();
+        assert_eq!(dropped.len(), 1, "{dropped:?}");
+        assert_eq!(dropped[0].field, field);
+        assert_eq!(dropped[0].loss_type, FieldLossType::NoEquivalent);
+    }
 }
 #[test]
 fn test_research_activity_raid_crosswalk_inference_is_explicit() {
@@ -1523,7 +1540,7 @@ fn test_rrid_crosswalk_preserves_relation_semantics_and_reports_local_category()
     assert_eq!(related.resource_type_general, Some(datacite::ResourceTypeGeneral::Software));
     assert_eq!(related.scheme_uri.as_deref(), Some("https://scicrunch.org/resolver"));
     assert_eq!(warnings.len(), 1);
-    assert_eq!(warnings[0].field, "relatedResources[].category");
+    assert_eq!(warnings[0].field, "related[].category");
     assert_eq!(warnings[0].loss_type, FieldLossType::NoEquivalent);
 }
 #[test]

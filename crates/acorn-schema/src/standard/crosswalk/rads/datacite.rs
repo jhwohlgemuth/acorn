@@ -23,7 +23,7 @@ const OUTPUT_FIELD_REBASE: [(&str, &str); 9] = [
     ("creators", "meta.contributors"),
     ("dates", "meta.typedDates"),
     ("funding", "meta.funders"),
-    ("relatedIdentifiers", "meta.relatedResources"),
+    ("relatedIdentifiers", "meta.related"),
     ("rightsList", "meta.rights"),
     ("subjects", "meta.subjects"),
     ("websites", "meta.websites"),
@@ -281,7 +281,7 @@ impl ResearchActivity {
         })
     }
     fn project_geo_locations(&self) -> Option<Vec<GeoLocation>> {
-        self.meta.spatial_coverage.as_ref().map(|values| {
+        self.meta.spatial.as_ref().map(|values| {
             values
                 .iter()
                 .map(|coverage| GeoLocation {
@@ -310,7 +310,6 @@ impl ResearchActivity {
             Some("meta.archive"),
             Some("meta.draft"),
             Some("meta.status"),
-            self.meta.additional_type.as_ref().map(|_| "meta.additionalType"),
             self.meta.media.as_ref().map(|_| "meta.media"),
             (!self.meta.technology.is_empty()).then_some("meta.technology"),
             self.meta.partners.as_ref().map(|_| "meta.partners"),
@@ -347,7 +346,7 @@ impl ResearchActivity {
                 .enumerate()
                 .map(|(index, _)| ConversionWarning::no_equivalent(RAD, DATACITE, format!("logbook.entries[{index}]")))
         });
-        let spatial = self.meta.spatial_coverage.as_ref().into_iter().flat_map(|values| {
+        let spatial = self.meta.spatial.as_ref().into_iter().flat_map(|values| {
             values
                 .iter()
                 .enumerate()
@@ -358,7 +357,7 @@ impl ResearchActivity {
                     ConversionWarning::simplified(
                         RAD,
                         DATACITE,
-                        format!("meta.spatialCoverage[{index}]"),
+                        format!("meta.spatial[{index}]"),
                         "the first authored place is retained without the RAiD place schema or language",
                     )
                 })
@@ -377,6 +376,8 @@ impl ResearchActivity {
             .into_iter()
             .chain(contact)
             .flatten()
+            .map(String::from)
+            .chain(self.specific_organization_types())
             .map(|field| ConversionWarning::no_equivalent(RAD, DATACITE, field))
             .chain(structural)
             .chain(logbook)
@@ -550,7 +551,7 @@ impl ResearchActivity {
         }
     }
     fn project_related(&self) -> Conversion<Vec<TypedRelatedResource>> {
-        let authored = self.meta.related_resources.as_ref().into_iter().flat_map(|values| values.iter().cloned());
+        let authored = self.meta.related.as_ref().into_iter().flat_map(|values| values.iter().cloned());
         let arxiv = self.meta.doi.as_ref().into_iter().flat_map(|values| {
             values
                 .iter()
@@ -610,7 +611,7 @@ impl ResearchActivity {
                     | None => warnings.push(ConversionWarning::omitted(
                         RAD,
                         DATACITE,
-                        format!("meta.relatedResources[{index}]"),
+                        format!("meta.related[{index}]"),
                         "DataCite related identifiers require an authored identifier scheme",
                     )),
                 }

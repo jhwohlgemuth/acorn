@@ -35,7 +35,7 @@ use crate::validation::{Validate, ValidationReport};
 use crate::vocabulary::{
     VocabularyError, VocabularyFormat, VocabularyFuzzyMode, VocabularyKind, VocabularyOptions, VocabularyReport, VocabularyResolver,
 };
-use crate::{ClassificationLevel, ContactPoint, ImageObject, Keyword, MediaObject, OneOrMany, OrganizationType, Other, Status, Website};
+use crate::{ClassificationLevel, ContactPoint, ImageObject, Keyword, MediaObject, OneOrMany, Other, Status, Website};
 use acorn_core::prelude::alloc::{format, vec, String, ToString, Vec};
 use acorn_core::util::{frontmatter_and_body, LinkedData, MarkdownDecode, MarkdownSupport, MimeType, ToProse, Unstructured};
 use acorn_core::validation::ValidationError;
@@ -51,7 +51,7 @@ pub use common::{
 use convert_case::{Case, Casing};
 use core::hash::{Hash, Hasher};
 use derive_more::Display;
-use entry::{deserialize_string_or_structured, deserialize_string_or_structured_vec, StringOrStructured};
+use entry::{deserialize_string_or_structured, deserialize_string_or_structured_vec, serialize_entries, StringOrStructured};
 pub use logbook::{
     ActivityEntry, GraduationCandidate, GraduationCandidates, GraduationTarget, Logbook, LogbookCategory, LogbookDiscovery, LogbookEntry,
     LogbookEntryOrigin, LogbookError, LogbookEventType, LogbookState, LogbookUpdates, ProjectHealth, ProjectRisk, ReportingWindow,
@@ -309,10 +309,6 @@ pub struct ResearchActivityMetadata {
     #[validate(each(ror))]
     #[serde(default, deserialize_with = "deserialize_optional_one_or_many_strings")]
     pub ror: Option<OneOrMany<String>>,
-    /// Type of associated research activity data when directly associated with an organization
-    #[eserde(compat)]
-    #[serde(default)]
-    pub additional_type: Option<OrganizationType>,
     /// Images, videos, and other media related to the associated research activity data
     #[builder(into)]
     #[validate(nested)]
@@ -398,10 +394,10 @@ pub struct ResearchActivityMetadata {
     ///
     /// ### Examples
     /// - Simple: `"organizations": ["Oak Ridge National Laboratory"]`
-    /// - Detailed: `"organizations": [{"name": "Oak Ridge National Laboratory", "identifiers": [{"value": "https://ror.org/01qz5mb56", "scheme": "ROR"}]}]`
+    /// - Detailed: `"organizations": [{"name": "Oak Ridge National Laboratory", "type": "ffrdc", "identifiers": [{"value": "https://ror.org/01qz5mb56", "scheme": "ROR"}]}]`
     #[builder(into)]
     #[validate(nested)]
-    #[serde(default, deserialize_with = "deserialize_string_or_structured_vec")]
+    #[serde(default, deserialize_with = "deserialize_string_or_structured_vec", serialize_with = "serialize_entries")]
     #[schemars(with = "Option<OneOrMany<StringOrStructured<ActivityOrganization>>>")]
     pub organizations: Option<OneOrMany<ActivityOrganization>>,
     /// Activity-level funders reusing structured output funding (funder name, ROR, award identifier/doi/url).
@@ -418,16 +414,14 @@ pub struct ResearchActivityMetadata {
     pub funders: Option<OneOrMany<Funding>>,
     /// Typed related resources (activities, objects) with identifier, relation and resource type.
     ///
-    /// Legacy `related` input is accepted as an alias and normalized to structured related resources.
-    ///
     /// ### Examples
-    /// - Simple: `"relatedResources": ["related-activity"]`
-    /// - Detailed: `"relatedResources": [{"identifier": {"value": "10.1038/nature12373", "scheme": "DOI"}, "relationType": "References"}]`
+    /// - Simple: `"related": ["related-activity"]`
+    /// - Detailed: `"related": [{"identifier": {"value": "10.1038/nature12373", "scheme": "DOI"}, "relationType": "References"}]`
     #[builder(into)]
     #[validate(nested)]
-    #[serde(alias = "related", default, deserialize_with = "deserialize_string_or_structured_vec")]
+    #[serde(default, deserialize_with = "deserialize_string_or_structured_vec", serialize_with = "serialize_entries")]
     #[schemars(with = "Option<OneOrMany<StringOrStructured<TypedRelatedResource>>>")]
-    pub related_resources: Option<OneOrMany<TypedRelatedResource>>,
+    pub related: Option<OneOrMany<TypedRelatedResource>>,
     /// Languages using RAiD `Language` (`id` 3-letter `eng`, `schemaUri` URL).
     ///
     /// Direct reuse of `crate::pid::raid::Language`; see `.wiki/_assets/standards-field-matrix.md` Language row.
@@ -453,13 +447,13 @@ pub struct ResearchActivityMetadata {
     /// Spatial coverage (repeated per location, do not duplicate organisational locations).
     ///
     /// ### Examples
-    /// - Simple: `"spatialCoverage": ["US-TN"]`
-    /// - Detailed: `"spatialCoverage": [{"id": "US-TN", "place": [{"text": "Oak Ridge", "language": null}]}]`
+    /// - Simple: `"spatial": ["US-TN"]`
+    /// - Detailed: `"spatial": [{"id": "US-TN", "place": [{"text": "Oak Ridge"}]}]`
     #[builder(into)]
     #[validate(nested)]
-    #[serde(default, deserialize_with = "deserialize_string_or_structured_vec")]
+    #[serde(default, deserialize_with = "deserialize_string_or_structured_vec", serialize_with = "serialize_entries")]
     #[schemars(with = "Option<OneOrMany<StringOrStructured<SpatialCoverage>>>")]
-    pub spatial_coverage: Option<OneOrMany<SpatialCoverage>>,
+    pub spatial: Option<OneOrMany<SpatialCoverage>>,
     /// Structured rights (SPDX `rightsIdentifier` etc. via `validate_license` parity).
     ///
     /// ### Examples
@@ -511,8 +505,6 @@ pub struct ResearchActivityMetadataContext {
     pub swhid: String,
     /// Research Organization Registry
     pub ror: String,
-    /// Additional type (for organizations)
-    pub additional_type: String,
     /// Images, videos, and other media
     pub media: String,
     /// Websites
@@ -541,8 +533,8 @@ pub struct ResearchActivityMetadataContext {
     #[serde(alias = "sponsors", default = "default_funders_context")]
     pub funders: String,
     /// Typed related resources
-    #[serde(alias = "related", default = "default_related_resources_context")]
-    pub related_resources: String,
+    #[serde(default = "default_related_context")]
+    pub related: String,
     /// Languages (`raid:Language`)
     #[serde(default = "default_languages_context")]
     pub languages: String,
@@ -550,8 +542,8 @@ pub struct ResearchActivityMetadataContext {
     #[serde(default = "default_subjects_context")]
     pub subjects: String,
     /// Spatial coverage
-    #[serde(default = "default_spatial_coverage_context")]
-    pub spatial_coverage: String,
+    #[serde(default = "default_spatial_context")]
+    pub spatial: String,
     /// Structured rights
     #[serde(default = "default_rights_context")]
     pub rights: String,
@@ -806,6 +798,13 @@ impl ResearchActivity {
             });
             images.map(str::trim).find(|url| !url.is_empty()).map(ToString::to_string)
         })
+    }
+    /// Paths of organization types that say more than the default, which RAiD and DataCite have no field for.
+    pub(crate) fn specific_organization_types(&self) -> impl Iterator<Item = String> + '_ {
+        let organizations = self.meta.organizations.iter().flat_map(OneOrMany::iter).enumerate();
+        organizations
+            .filter(|(_, organization)| !organization.organization_type.is_organization())
+            .map(|(index, _)| format!("meta.organizations[{index}].type"))
     }
     fn is_valid(&self, _context: &()) -> Result<(), ValidationReport> {
         let activity_classification = self.meta.classification.clone().unwrap_or_default();
@@ -1226,7 +1225,6 @@ impl Default for ResearchActivityMetadataContext {
             .raid(DEFAULT_RAID_SCHEMA_URI)
             .swhid(codemeta("identifier"))
             .ror(DEFAULT_ROR_SCHEMA_URI)
-            .additional_type(schema_org("additionalType"))
             .media(schema_org("MediaObject"))
             .websites(schema_org("WebSite"))
             .keywords(dcat("keyword"))
@@ -1238,10 +1236,10 @@ impl Default for ResearchActivityMetadataContext {
             .contributors(schema_org("contributor"))
             .organizations(schema_org("Organization"))
             .funders(codemeta("sponsor"))
-            .related_resources(dcterms("relation"))
+            .related(dcterms("relation"))
             .languages(dcterms("language"))
             .subjects(dcterms("subject"))
-            .spatial_coverage(dcterms("spatial"))
+            .spatial(dcterms("spatial"))
             .rights(dcterms("rights"))
             .access(dcterms("accessRights"))
             .build()
@@ -1385,13 +1383,13 @@ fn default_organizations_context() -> String {
 fn default_outputs_context() -> String {
     schema_org("CreativeWork")
 }
-fn default_related_resources_context() -> String {
+fn default_related_context() -> String {
     dcterms("relation")
 }
 fn default_rights_context() -> String {
     dcterms("rights")
 }
-fn default_spatial_coverage_context() -> String {
+fn default_spatial_context() -> String {
     dcterms("spatial")
 }
 fn default_subjects_context() -> String {

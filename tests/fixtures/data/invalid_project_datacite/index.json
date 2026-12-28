@@ -57,7 +57,7 @@
         ]
       }
     ],
-    "relatedResources": [
+    "related": [
       "",
       {
         "identifier": {
@@ -82,7 +82,7 @@
         "valueUri": "not a URL"
       }
     ],
-    "spatialCoverage": [
+    "spatial": [
       "US-TN",
       {
         "id": "US-CA",

@@ -266,7 +266,7 @@ impl<'a> ActivitySource<'a> {
             ("meta.infrastructure", meta.infrastructure.is_some()),
             ("meta.keywords", !meta.keywords.is_empty()),
             ("meta.raid", meta.raid.is_some()),
-            ("meta.relatedResources", meta.related_resources.is_some()),
+            ("meta.related", meta.related.is_some()),
             ("meta.resources", meta.resources.is_some()),
             ("meta.ror", meta.ror.is_some()),
             ("meta.technology", !meta.technology.is_empty()),

@@ -919,7 +919,7 @@ impl raid::Metadata {
                     let (contributors, contributor_warnings) =
                         self.import_contributors(options, contact_identifier.as_deref(), &contact).into_parts();
                     let ((organizations, funders, legacy_rors), organization_warnings) = self.import_organizations(options).into_parts();
-                    let (related_resources, related_warnings) = self.import_related().into_parts();
+                    let (related, related_warnings) = self.import_related().into_parts();
                     let (typed_dates, date_warnings) = self.import_dates().into_parts();
                     let (subjects, keywords) = self.import_subjects();
                     let websites = self.alternate_url.as_ref().map(|values| {
@@ -960,11 +960,11 @@ impl raid::Metadata {
                         organizations: (!organizations.is_empty()).then_some(organizations).map(OneOrMany::Many),
                         funders: (!funders.is_empty()).then_some(funders).map(OneOrMany::Many),
                         typed_dates: (!typed_dates.is_empty()).then_some(typed_dates).map(OneOrMany::Many),
-                        related_resources: (!related_resources.is_empty()).then_some(related_resources).map(OneOrMany::Many),
+                        related: (!related.is_empty()).then_some(related).map(OneOrMany::Many),
                         websites: websites.map(OneOrMany::Many),
                         keywords,
                         subjects: (!subjects.is_empty()).then_some(subjects).map(OneOrMany::Many),
-                        spatial_coverage: self.spatial_coverage.as_ref().map(|values| OneOrMany::Many(values.clone())),
+                        spatial: self.spatial_coverage.as_ref().map(|values| OneOrMany::Many(values.clone())),
                         access,
                         ..ResearchActivityMetadata::default()
                     };
@@ -1313,7 +1313,6 @@ impl Export for ResearchActivity {
             self.meta.publications.as_ref().map(|_| "meta.publications"),
             self.meta.swhid.as_ref().map(|_| "meta.swhid"),
             (self.meta.ror.is_some() && !options.allow_infer).then_some("meta.ror"),
-            self.meta.additional_type.as_ref().map(|_| "meta.additionalType"),
             self.meta.media.as_ref().map(|_| "meta.media"),
             (!self.meta.technology.is_empty()).then_some("meta.technology"),
             self.meta.resources.as_ref().map(|_| "meta.resources"),
@@ -1323,6 +1322,8 @@ impl Export for ResearchActivity {
         fields
             .into_iter()
             .flatten()
+            .map(String::from)
+            .chain(self.specific_organization_types())
             .map(|field| ConversionWarning::no_equivalent(RAD, RAID_STANDARD, field))
             .collect()
     }
@@ -1458,7 +1459,7 @@ impl Export for ResearchActivity {
         let mut related_objects = Vec::new();
         let mut warnings = Vec::new();
         self.meta
-            .related_resources
+            .related
             .as_ref()
             .into_iter()
             .flat_map(|values| values.iter())
@@ -1472,19 +1473,15 @@ impl Export for ResearchActivity {
                         | Err(_) => warnings.push(ConversionWarning::omitted(
                             RAD,
                             RAID_STANDARD,
-                            "relatedResources[].relationType",
+                            "related[].relationType",
                             "the relation is not in the RAiD related-activity vocabulary",
                         )),
                     }
                     if resource.relation_type_information.is_some() {
-                        warnings.push(ConversionWarning::no_equivalent(
-                            RAD,
-                            RAID_STANDARD,
-                            "relatedResources[].relationTypeInformation",
-                        ));
+                        warnings.push(ConversionWarning::no_equivalent(RAD, RAID_STANDARD, "related[].relationTypeInformation"));
                     }
                     if resource.category.is_some() {
-                        warnings.push(ConversionWarning::no_equivalent(RAD, RAID_STANDARD, "relatedResources[].category"));
+                        warnings.push(ConversionWarning::no_equivalent(RAD, RAID_STANDARD, "related[].category"));
                     }
                 } else if options.allow_infer {
                     match resource.resource_type_general.as_deref().map(ObjectType::from) {
@@ -1501,14 +1498,14 @@ impl Export for ResearchActivity {
                             warnings.push(ConversionWarning::approximated(
                                 RAD,
                                 RAID_STANDARD,
-                                "relatedResources[].category",
+                                "related[].category",
                                 "RAiD output category was inferred by explicit request",
                             ));
                         }
                         | None => warnings.push(ConversionWarning::omitted(
                             RAD,
                             RAID_STANDARD,
-                            "relatedResources[].resourceTypeGeneral",
+                            "related[].resourceTypeGeneral",
                             "the related resource type is not representable by RAiD",
                         )),
                     }
@@ -1516,7 +1513,7 @@ impl Export for ResearchActivity {
                     warnings.push(ConversionWarning::omitted(
                         RAD,
                         RAID_STANDARD,
-                        "relatedResources[]",
+                        "related[]",
                         "RAiD related objects require an explicit input/output/process category",
                     ));
                 }
@@ -1689,7 +1686,7 @@ impl ResearchActivity {
                                         organization: organizations,
                                         related_object,
                                         related_raid,
-                                        spatial_coverage: self.meta.spatial_coverage.as_ref().map(|values| values.iter().cloned().collect()),
+                                        spatial_coverage: self.meta.spatial.as_ref().map(|values| values.iter().cloned().collect()),
                                         subject: self.export_subjects(),
                                         traditional_knowledge_label: None,
                                     };

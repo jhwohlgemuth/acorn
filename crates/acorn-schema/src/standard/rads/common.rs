@@ -7,6 +7,7 @@ use crate::namespaces::{
     DEFAULT_ROR_SCHEMA_URI,
 };
 use crate::pid::PID;
+use crate::types::OrganizationType;
 use crate::util::constants::app::{HANDLE_RESOLVER_URI, RRID_SCHEMA_URI, SWHID_SCHEMA_URI};
 use crate::validation::{is_license, report_of, rules, validate_agent_identifier, IntoValidationReport, Validate, ValidationReport};
 use acorn_core::prelude::alloc::{String, Vec};
@@ -108,15 +109,19 @@ pub struct ActivityOrganization {
     #[validate(nonempty)]
     #[serde(deserialize_with = "string_trim")]
     pub name: String,
+    /// Kind of organization, `organization` unless stated
+    #[builder(default)]
+    #[serde(default, rename = "type", skip_serializing_if = "OrganizationType::is_organization")]
+    pub organization_type: OrganizationType,
     /// Organization identifiers (ROR, etc.)
     #[validate(nested)]
     #[builder(default)]
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub identifiers: Vec<TypedIdentifier>,
     /// Dated roles within the activity
     #[validate(nested)]
     #[builder(default)]
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub roles: Vec<DatedOrganizationRole>,
 }
 /// Agent identifier supporting ORCID, ROR, ISNI and extensible schemes

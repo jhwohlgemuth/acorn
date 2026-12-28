@@ -276,7 +276,7 @@ fn test_research_activity_rejects_invalid_identifiers_at_every_typed_location() 
     document["meta"]["contributors"] = serde_json::json!([{
         "name":"Example contributor", "identifiers":[identifier.clone()], "affiliations":[identifier.clone()], "roles":[]
     }]);
-    document["meta"]["relatedResources"] = serde_json::json!([{"identifier":identifier.clone(), "relationType":"References"}]);
+    document["meta"]["related"] = serde_json::json!([{"identifier":identifier.clone(), "relationType":"References"}]);
     document["meta"]["outputs"] = serde_json::json!([{
         "title":"Example output", "type":"dataset", "keywords":[], "alternateIdentifiers":[identifier.clone()],
         "relatedIdentifiers":[{"identifier":identifier, "relationType":"References"}]
@@ -310,7 +310,7 @@ fn test_research_activity_rejects_invalid_identifiers_at_every_typed_location() 
             "/meta/outputs/0/relatedIdentifiers/0/identifier/value",
             "meta.outputs[0].relatedIdentifiers[0].identifier.value",
         ),
-        ("/meta/relatedResources/0/identifier/value", "meta.relatedResources[0].identifier.value"),
+        ("/meta/related/0/identifier/value", "meta.related[0].identifier.value"),
         ("/meta/ror/0", "meta.ror[0]"),
     ] {
         let mut invalid = document.clone();

@@ -64,19 +64,17 @@ impl KeywordSubject {
     pub fn from_keyword(keyword: &str) -> Option<Self> {
         let canonical = VocabularyKind::Keywords.resolve([keyword], VocabularyFuzzyMode::Off).into_iter().next();
         canonical.and_then(|canonical| {
-            let rows = csv("subjects").into_iter();
-            rows.filter(|row| row.first() == Some(&canonical)).find_map(|row| {
-                match (row.get(1).map(|scheme| scheme.trim()), row.get(2).map(|code| code.trim())) {
-                    | (Some("FoR"), Some(code)) => Some(Self {
-                        scheme_uri: FIELDS_OF_RESEARCH_SCHEME_URI.to_string(),
-                        value_uri: format!("{FIELDS_OF_RESEARCH_URI}{code}"),
-                    }),
-                    | (Some("SEO"), Some(code)) => Some(Self {
-                        scheme_uri: SOCIO_ECONOMIC_OBJECTIVES_SCHEME_URI.to_string(),
-                        value_uri: format!("{SOCIO_ECONOMIC_OBJECTIVES_URI}{code}"),
-                    }),
+            let subject = csv("subjects").into_iter().find(|row| row.first() == Some(&canonical));
+            subject.and_then(|row| {
+                let scheme = match row.get(1).map(String::as_str) {
+                    | Some("FoR") => Some((FIELDS_OF_RESEARCH_SCHEME_URI, FIELDS_OF_RESEARCH_URI)),
+                    | Some("SEO") => Some((SOCIO_ECONOMIC_OBJECTIVES_SCHEME_URI, SOCIO_ECONOMIC_OBJECTIVES_URI)),
                     | _ => None,
-                }
+                };
+                scheme.zip(row.get(2)).map(|((scheme_uri, prefix), code)| Self {
+                    scheme_uri: scheme_uri.to_string(),
+                    value_uri: format!("{prefix}{code}"),
+                })
             })
         })
     }

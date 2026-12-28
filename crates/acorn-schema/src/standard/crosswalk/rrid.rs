@@ -62,14 +62,14 @@ impl Crosswalk<RelatedIdentifier> for TypedRelatedResource {
                 .value
                 .parse::<RRID>()
                 .map_err(|why| CrosswalkError::TransformationFailed {
-                    field: "relatedResources[].identifier.value".to_string(),
+                    field: "related[].identifier.value".to_string(),
                     reason: why.to_string(),
                 })
                 .and_then(|identifier| {
                     self.relation_type
                         .parse::<RelationType>()
                         .map_err(|why| CrosswalkError::TransformationFailed {
-                            field: "relatedResources[].relationType".to_string(),
+                            field: "related[].relationType".to_string(),
                             reason: why.to_string(),
                         })
                         .and_then(|relation_type| {
@@ -77,7 +77,7 @@ impl Crosswalk<RelatedIdentifier> for TypedRelatedResource {
                                 .as_deref()
                                 .map(|value| {
                                     value.parse::<ResourceTypeGeneral>().map_err(|why| CrosswalkError::TransformationFailed {
-                                        field: "relatedResources[].resourceTypeGeneral".to_string(),
+                                        field: "related[].resourceTypeGeneral".to_string(),
                                         reason: why.to_string(),
                                     })
                                 })
@@ -90,7 +90,7 @@ impl Crosswalk<RelatedIdentifier> for TypedRelatedResource {
                                             vec![ConversionWarning::no_equivalent(
                                                 CrosswalkSchema::Rad,
                                                 CrosswalkSchema::DataCite,
-                                                "relatedResources[].category",
+                                                "related[].category",
                                             )]
                                         })
                                         .unwrap_or_default();
@@ -107,7 +107,7 @@ impl Crosswalk<RelatedIdentifier> for TypedRelatedResource {
                         })
                 }),
             | false => Err(CrosswalkError::TransformationFailed {
-                field: "relatedResources[].identifier.scheme".to_string(),
+                field: "related[].identifier.scheme".to_string(),
                 reason: "RRID crosswalk requires identifier scheme RRID".to_string(),
             }),
         }

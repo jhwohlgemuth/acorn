@@ -106,8 +106,8 @@ pub struct SkippedSite {
     pub reason: String,
 }
 impl From<&Workspace> for CampaignSites {
-    /// Read `meta.spatialCoverage` of every validated record. Entries without an identifier are place names only and are
-    /// ignored; identifiers that are not valid `geo:` URIs are skipped with a reason.
+    /// Read `meta.spatial` of every validated record. A plain text entry is an identifier. Entries without one are place
+    /// names only and are ignored; identifiers that are not valid `geo:` URIs are skipped with a reason.
     fn from(workspace: &Workspace) -> Self {
         let (sites, skipped) = workspace
             .activities()
@@ -132,12 +132,12 @@ impl From<&Workspace> for CampaignSites {
                     .filter(|text| !text.is_empty())
                     .map(str::to_owned);
                 value
-                    .pointer("/meta/spatialCoverage")
+                    .pointer("/meta/spatial")
                     .map(many)
                     .unwrap_or_default()
                     .into_iter()
                     .enumerate()
-                    .filter_map(|(position, coverage)| coverage.get("id").and_then(Value::as_str).map(|id| (position, id, coverage)))
+                    .filter_map(|(position, coverage)| coverage.get("id").unwrap_or(coverage).as_str().map(|id| (position, id, coverage)))
                     .map(|(position, id, coverage)| {
                         let place = coverage
                             .get("place")

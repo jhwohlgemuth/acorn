@@ -29,13 +29,7 @@ pub const PUBLISHER_NAMES: [&str; 2] = ["publisher", "repository"];
 /// Metadata names that describe qualified relationships.
 pub const QUALIFIED_RELATION_NAMES: [&str; 2] = ["qualifiedRelation", "relationType"];
 /// Metadata names that describe relationships to other resources.
-pub const RELATION_NAMES: [&str; 5] = [
-    "related_identifiers",
-    "related_object",
-    "relatedIdentifiers",
-    "relatedResources",
-    "relation",
-];
+pub const RELATION_NAMES: [&str; 5] = ["related_identifiers", "related_object", "relatedIdentifiers", "related", "relation"];
 /// Metadata names that describe retention policies.
 pub const RETENTION_NAMES: [&str; 2] = ["retention", "tombstone"];
 /// Metadata names that contain subjects, keywords, or classifications.
