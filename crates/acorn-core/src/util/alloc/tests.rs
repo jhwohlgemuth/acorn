@@ -364,6 +364,28 @@ fn test_parse_options_strict_jsonc_enforces_shared_syntax() {
     });
 }
 #[test]
+fn test_redaction_masks_quoted_json_keys() {
+    [
+        r#"{"token":"hidden-1","message":"kept"}"#,
+        r#"{"message":"kept","client_secret": "hidden with spaces"#,
+        r#"{"message":"kept","refresh_token":"hid\"den"#,
+        r#"{"message":"kept","Authorization":"Bearer hidden"}"#,
+        r#"{"message":"kept","cookie":["hidden-1","hidden-2"#,
+        r#"{"message":"kept","detail":"{\"token\":\"hidden\"}"#,
+        r#"{"message":"kept","apiKey":12345hidden}"#,
+    ]
+    .into_iter()
+    .for_each(|source| {
+        let redacted = redact_sensitive_text(source);
+        assert!(!redacted.contains("hid"), "{redacted}");
+        assert!(!redacted.contains("den"), "{redacted}");
+        assert!(redacted.contains("kept"), "{redacted}");
+        assert_eq!(redacted, redact_sensitive_text(&redacted));
+    });
+    let harmless = r#"{"max_tokens":100,"message":"token limit reached"}"#;
+    assert_eq!(redact_sensitive_text(harmless), harmless);
+}
+#[test]
 fn test_semantic_version_extracts_prefixed_version() {
     assert_eq!(
         SemanticVersion::extract("// @acorn-exec-v0.2.0", EXEC_HEADER_PREFIX),

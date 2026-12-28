@@ -6,9 +6,10 @@
 //!
 //! ### Get API status
 //! ```ignore
-//! use acorn_lib::io::api;
+//! use acorn_lib::io::api::orcid::{is_healthy, Options};
+//! use acorn_lib::io::api::Configuration;
 //!
-//! println!("ORCiD REST API is healthy: {}", api::orcid::is_healthy().await);
+//! println!("ORCiD REST API is healthy: {}", is_healthy(&Options::from_env()).await);
 //! ```
 //!
 //! ### Search for last names of people affiliated with Lyrasis and ORNL
@@ -296,19 +297,20 @@ impl From<SearchResult> for SearchResponse {
         }
     }
 }
-/// Check if API is healthy
+/// Check if the API at the configured host is healthy
 /// ### Example
 /// ```ignore
-/// use acorn_lib::io::api;
+/// use acorn_lib::io::api::orcid::{is_healthy, Options};
+/// use acorn_lib::io::api::Configuration;
 ///
-/// println!("ORCiD API is healthy: {}", api::orcid::is_healthy().await);
+/// println!("ORCiD API is healthy: {}", is_healthy(&Options::from_env()).await);
 /// ```
-pub async fn is_healthy() -> bool {
-    is_healthy_with(&ReqwestHttpService::default()).await
+pub async fn is_healthy(options: &Options) -> bool {
+    is_healthy_with(options, &ReqwestHttpService::default()).await
 }
 /// Check API health through an injectable transport. ORCiD is healthy when it reports its overall status as OK.
-pub(crate) async fn is_healthy_with(service: &(impl HttpService + Sync)) -> bool {
-    status_with(service).await.is_ok_and(|status| status.overall)
+pub(crate) async fn is_healthy_with(options: &Options, service: &(impl HttpService + Sync)) -> bool {
+    status_with(options, service).await.is_ok_and(|status| status.overall)
 }
 /// Construct query string for ORCiD API search endpoint
 pub fn query_string(query_pairs: Vec<(&str, &str)>, field_list: Vec<&str>, query_fields: Vec<&str>) -> String {
@@ -380,17 +382,20 @@ pub(crate) async fn search_with(options: &Options, service: &(impl HttpService +
             endpoint
                 .handle_response_or::<SearchResponse, NoFallback>(response, is_success)
                 .map(|response| response.value)
-                .map_err(|why| why.wrap_err("Failed to read ORCID search"))
+                .map_err(|why| {
+                    let message = format!("Failed to read ORCID search — {why}");
+                    why.wrap_err(message)
+                })
         }
         | Err(why) => Err(why),
     }
 }
-/// Get status of ORCiD API
-pub async fn status() -> ApiResult<StatusResponse> {
-    status_with(&ReqwestHttpService::default()).await
+/// Get status of the ORCiD API at the configured host
+pub async fn status(options: &Options) -> ApiResult<StatusResponse> {
+    status_with(options, &ReqwestHttpService::default()).await
 }
-pub(crate) async fn status_with(service: &(impl HttpService + Sync)) -> ApiResult<StatusResponse> {
-    match Endpoint::from_template("orcid") {
+pub(crate) async fn status_with(options: &Options, service: &(impl HttpService + Sync)) -> ApiResult<StatusResponse> {
+    match Endpoint::from_template("orcid").map(|endpoint| endpoint.with_domain(options.domain())) {
         | Ok(endpoint) => endpoint.fetch::<StatusResponse, NoFallback>(service, "status", Vec::new()).await,
         | Err(why) => Err(why),
     }

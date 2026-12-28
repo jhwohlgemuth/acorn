@@ -1004,7 +1004,7 @@ pub struct Title {
     /// <div class="warning">Listed as "recommended" (optional) and "required"</div>
     ///
     /// [ISO 8601]: https://en.wikipedia.org/wiki/ISO_8601
-    #[validate(year)]
+    #[validate(custom(function = "is_year_or_date"))]
     pub end_date: Option<String>,
 }
 /// Metadata schema block containing information about the title type
@@ -1337,6 +1337,23 @@ fn has_start_date(value: &Date) -> Result<(), ValidationError> {
         | Some(start_date) if !start_date.trim().is_empty() => Ok(()),
         | _ => Err(ValidationError::new("date").with_message("Provide valid start date")),
     }
+}
+/// Check an ISO 8601 date whose month and day are optional. A planned end may lie in the future.
+fn is_year_or_date(value: &str) -> Result<(), ValidationError> {
+    let complete = match value.len() {
+        | 4 => format!("{value}-01-01"),
+        | 7 => format!("{value}-01"),
+        | _ => value.to_string(),
+    };
+    let is_separator = |index: usize| matches!(index, 4 | 7);
+    let has_shape = complete.len() == 10
+        && complete
+            .bytes()
+            .enumerate()
+            .all(|(index, byte)| if is_separator(index) { byte == b'-' } else { byte.is_ascii_digit() });
+    (has_shape && complete.parse::<jiff::civil::Date>().is_ok())
+        .then_some(())
+        .ok_or_else(|| ValidationError::new("date").with_message("Provide valid ISO 8601 date (e.g., YYYY, YYYY-MM or YYYY-MM-DD)"))
 }
 fn validate_contributor_identifier(value: &Contributor, _context: &()) -> Result<(), ValidationReport> {
     match (value.id.as_deref(), value.schema_uri.as_deref().map(|uri| uri.trim_end_matches('/'))) {

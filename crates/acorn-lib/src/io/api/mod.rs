@@ -89,7 +89,6 @@ pub mod webhooks;
 
 const MAXIMUM_DIAGNOSTIC_CHARACTERS: usize = 4096;
 const SENSITIVE_KEY_SUFFIXES: [&str; 7] = ["apikey", "authorization", "cookie", "password", "privatekey", "secret", "token"];
-
 lazy_static! {
     /// Vector of API endpoints used during the endeavor of scientific research, communication, and collaboration
     pub static ref INCLUDED_ENDPOINTS: Vec<Endpoint> = Constant::json::<ApplicationConfiguration>("application")
@@ -1015,12 +1014,6 @@ impl From<Repository> for Endpoint {
         value.location().into()
     }
 }
-impl fmt::Debug for Environment {
-    /// List variable names only, because any value may be a credential
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_set().entries(self.0.keys()).finish()
-    }
-}
 impl Environment {
     /// Return the first configured non-blank value in `names` precedence order, without surrounding whitespace
     pub fn first(&self, names: &[&str]) -> Option<&str> {
@@ -1054,6 +1047,12 @@ impl Environment {
     /// Return [`Environment::first`] as a secret
     pub fn secret(&self, names: &[&str]) -> Option<Secret> {
         self.first(names).map(Secret::from)
+    }
+}
+impl fmt::Debug for Environment {
+    /// List variable names only, because any value may be a credential
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_set().entries(self.0.keys()).finish()
     }
 }
 impl<K, V> FromIterator<(K, V)> for Environment
@@ -1450,6 +1449,24 @@ pub(crate) fn extract_template_keys(template: &str) -> Vec<String> {
 pub fn first_header<'a>(headers: &'a HeaderMap, names: &[&str]) -> Option<&'a str> {
     names.iter().filter_map(|name| headers.get(*name)).find_map(|value| value.to_str().ok())
 }
+/// Whether an HTTP status reports success
+pub(crate) fn is_success(status_code: u16) -> bool {
+    (200..=299).contains(&status_code)
+}
+fn mask_json(value: serde_json::Value) -> serde_json::Value {
+    let mask_entry = |(key, value): (String, serde_json::Value)| {
+        let normalized = key.replace(['-', '_'], "").to_ascii_lowercase();
+        let is_sensitive = SENSITIVE_KEY_SUFFIXES.iter().any(|suffix| normalized.ends_with(suffix));
+        let value = if is_sensitive { "[REDACTED]".into() } else { mask_json(value) };
+        (key, value)
+    };
+    match value {
+        | serde_json::Value::Array(items) => items.into_iter().map(mask_json).collect(),
+        | serde_json::Value::Object(entries) => entries.into_iter().map(mask_entry).collect(),
+        | serde_json::Value::String(text) => redact_sensitive_text(&text).into(),
+        | value => value,
+    }
+}
 /// Create a query string from a list of field values
 pub(crate) fn param_from_field_list<T: QueryField>(key: &str, separator: &str, fields: Vec<&str>) -> Option<String> {
     let values: Vec<String> = fields
@@ -1536,24 +1553,6 @@ pub(crate) fn param_from_query_pairs<T: QueryField + ValueValidator>(key: &str, 
         None
     } else {
         Some(format!("{}={}", key, values.join(separator)))
-    }
-}
-/// Whether an HTTP status reports success
-pub(crate) fn is_success(status_code: u16) -> bool {
-    (200..=299).contains(&status_code)
-}
-fn mask_json(value: serde_json::Value) -> serde_json::Value {
-    let mask_entry = |(key, value): (String, serde_json::Value)| {
-        let normalized = key.replace(['-', '_'], "").to_ascii_lowercase();
-        let is_sensitive = SENSITIVE_KEY_SUFFIXES.iter().any(|suffix| normalized.ends_with(suffix));
-        let value = if is_sensitive { "[REDACTED]".into() } else { mask_json(value) };
-        (key, value)
-    };
-    match value {
-        | serde_json::Value::Array(items) => items.into_iter().map(mask_json).collect(),
-        | serde_json::Value::Object(entries) => entries.into_iter().map(mask_entry).collect(),
-        | serde_json::Value::String(text) => redact_sensitive_text(&text).into(),
-        | value => value,
     }
 }
 pub(crate) fn parse_json<R>(content: &str) -> ApiResult<R>

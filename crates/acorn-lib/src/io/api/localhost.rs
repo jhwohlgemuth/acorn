@@ -61,8 +61,11 @@ impl Client {
                         | Ok(response) => match is_success(response.status_code) {
                             | true => decode(response.body, self.max_response_bytes),
                             | false => {
-                                let detail = diagnostic(&bounded_text(response.body, self.max_response_bytes));
-                                Err(eyre!(HttpResponseError::new(response.status_code, detail)).wrap_err("Localhost API request failed"))
+                                let detail = diagnostic(&String::from_utf8_lossy(&response.body));
+                                let detail = bounded_text(detail.into_bytes(), self.max_response_bytes);
+                                let error = HttpResponseError::new(response.status_code, detail);
+                                let message = format!("Localhost API request failed — {error}");
+                                Err(eyre!(error).wrap_err(message))
                             }
                         },
                         | Err(why) => Err(eyre!("Localhost API request failed — {why}")),

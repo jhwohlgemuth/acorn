@@ -5,10 +5,12 @@ use crate::io::api::huggingface::{
 };
 use crate::io::api::{Endpoint, Secret};
 use crate::io::model::ContextLength;
+use crate::test::server::TestServer;
 use crate::util::constants::env::HUGGINGFACE_TOKEN_VARIABLE_NAMES;
 use acorn_schema::agent::{ModelDetails, Weight, Weights};
 use acorn_schema::util::constants::app::DEFAULT_HUGGINGFACE_DOMAIN;
-use axum::http::{HeaderMap, HeaderValue};
+use axum::http::{HeaderMap, HeaderValue, Uri};
+use axum::Router;
 use secrecy::ExposeSecret;
 use serde_json::{json, Value};
 
@@ -36,6 +38,29 @@ fn test_base_models_accepts_legacy_current_and_null_shapes() {
     assert_eq!(current.base_models, Some(vec!["acme/base".to_string()]));
     assert_eq!(missing.base_models, None);
     assert!(current.is_declared_derivative_of("ACME/BASE"));
+}
+#[tokio::test]
+async fn test_checksums_come_from_the_configured_domain() {
+    let digest = "a".repeat(64);
+    let body = digest.clone();
+    let router = Router::new().fallback(move |headers: HeaderMap, uri: Uri| {
+        let authorized = headers.get("authorization").is_some_and(|value| value == "Bearer mirror-token");
+        let expected = authorized && uri.path() == "/acme/model/resolve/main/model.gguf.sha256";
+        let body = if expected { body.clone() } else { String::new() };
+        async move { body }
+    });
+    let server = TestServer::start(router).await.unwrap();
+    let options = Options::init().domain(&server.base_url).token(Some(Secret::from("mirror-token"))).build();
+    let files = vec![HuggingFaceRepositoryFile {
+        path: "model.gguf.sha256".to_string(),
+        size: None,
+    }];
+    let checksums = HuggingFaceRepositoryFiles::new("acme/model", "main", files)
+        .checksums("acme/model", &options)
+        .await
+        .unwrap();
+    server.stop().await.unwrap();
+    assert_eq!(checksums.get("model.gguf"), Some(&digest));
 }
 #[test]
 fn test_downloaded_into_resolution_uses_one_identifier() {

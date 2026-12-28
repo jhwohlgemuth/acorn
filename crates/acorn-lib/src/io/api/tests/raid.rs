@@ -3,13 +3,12 @@ use crate::io::api::raid::{create_record, create_record_with, record_with, servi
 use crate::io::api::{Configuration, Secret};
 use crate::io::http::{HttpMethod, HttpResponseError};
 use crate::test::utils::fixture_path;
-use acorn_schema::pid::raid::{Metadata, Title};
+use acorn_schema::pid::raid::Metadata;
 use serde_json::{json, Value};
 use std::env::var;
 use std::fs::read_to_string;
 
 const SANDBOX: &str = "api.demo.raid.org.au";
-
 fn fixture(name: &str) -> String {
     read_to_string(fixture_path("raid").join(name)).unwrap()
 }
@@ -19,13 +18,9 @@ fn metadata(name: &str) -> Metadata {
 /// Record a caller could submit: valid, and without the values RAiD assigns
 fn new_record() -> Metadata {
     let source = metadata("response_02.json");
-    let title = source
-        .title
-        .map(|titles| titles.into_iter().map(|title| Title { end_date: None, ..title }).collect());
     Metadata {
         identifier: None,
         metadata: None,
-        title,
         ..source
     }
 }
@@ -58,6 +53,15 @@ async fn test_create_record_reports_field_errors() {
     assert_eq!(status(&why), Some(400));
     assert!(why.to_string().contains("access.statement.language.schemaUri"), "{why}");
 }
+/// Creates a real record, so the host is fixed to the RAiD demo service whatever the environment says.
+#[tokio::test]
+#[ignore = "Writes to the RAiD demo service and requires ACORN_TEST_RAID_SANDBOX_TOKEN"]
+async fn test_create_record_sandbox() {
+    let token = var("ACORN_TEST_RAID_SANDBOX_TOKEN").unwrap();
+    let options = Options::with_token(Secret::from(token)).domain(SANDBOX).build();
+    let created = create_record(&with_metadata(new_record(), options)).await;
+    assert!(created.is_ok(), "{created:?}");
+}
 #[tokio::test]
 async fn test_create_record_sends_metadata_as_json() {
     let transport = Transport::replying(201, fixture("response_02.json"));
@@ -73,22 +77,6 @@ async fn test_create_record_sends_metadata_as_json() {
     assert_eq!(requests[0].headers.get("authorization").unwrap(), "Bearer fixture-raid-token");
     assert_eq!(body, expected);
     assert!(created.identifier.is_some());
-}
-/// Creates a real record, so the host is fixed to the RAiD demo service whatever the environment says.
-#[tokio::test]
-#[ignore = "Writes to the RAiD demo service and requires ACORN_TEST_RAID_SANDBOX_TOKEN"]
-async fn test_create_record_sandbox() {
-    let token = var("ACORN_TEST_RAID_SANDBOX_TOKEN").unwrap();
-    let options = Options::with_token(Secret::from(token)).domain(SANDBOX).build();
-    let created = create_record(&with_metadata(new_record(), options)).await;
-    assert!(created.is_ok(), "{created:?}");
-}
-#[tokio::test]
-async fn test_record_requires_a_token_before_any_request() {
-    let transport = Transport::replying(200, "[]");
-    let options = Options::with_token(Secret::from("  ")).domain("raid.example").build();
-    assert!(record_with(&options, &transport).await.is_err());
-    assert!(transport.requests().is_empty());
 }
 #[tokio::test]
 async fn test_record_reads_a_list_or_one_identifier() {
@@ -112,6 +100,13 @@ async fn test_record_reports_provider_status_without_the_token() {
     assert!(!format!("{unauthorized:?}").contains("fixture-raid-token"));
     assert_eq!(status(&missing), Some(404));
     assert!(record_with(&options(), &Transport::failing()).await.is_err());
+}
+#[tokio::test]
+async fn test_record_requires_a_token_before_any_request() {
+    let transport = Transport::replying(200, "[]");
+    let options = Options::with_token(Secret::from("  ")).domain("raid.example").build();
+    assert!(record_with(&options, &transport).await.is_err());
+    assert!(transport.requests().is_empty());
 }
 #[tokio::test]
 async fn test_service_point_reads_a_list_or_one_identifier() {

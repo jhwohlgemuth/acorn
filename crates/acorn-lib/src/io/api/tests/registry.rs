@@ -10,11 +10,17 @@ const ORCID_STATUS: &str = r#"{"tomcatUp":true,"dbConnectionOk":true,"readOnlyDb
 
 #[tokio::test]
 async fn test_citeas_health_requires_a_healthy_response() {
-    assert!(citeas::is_healthy_with(&Transport::replying(200, CITEAS_STATUS)).await);
-    assert!(!citeas::is_healthy_with(&Transport::replying(200, CITEAS_STATUS.replace("Don't panic", "Degraded"))).await);
-    assert!(!citeas::is_healthy_with(&Transport::replying(500, CITEAS_STATUS)).await);
-    assert!(!citeas::is_healthy_with(&Transport::replying(200, "not json")).await);
-    assert!(!citeas::is_healthy_with(&Transport::failing()).await);
+    assert!(citeas::is_healthy_with(&citeas::Options::default(), &Transport::replying(200, CITEAS_STATUS)).await);
+    assert!(
+        !citeas::is_healthy_with(
+            &citeas::Options::default(),
+            &Transport::replying(200, CITEAS_STATUS.replace("Don't panic", "Degraded"))
+        )
+        .await
+    );
+    assert!(!citeas::is_healthy_with(&citeas::Options::default(), &Transport::replying(500, CITEAS_STATUS)).await);
+    assert!(!citeas::is_healthy_with(&citeas::Options::default(), &Transport::replying(200, "not json")).await);
+    assert!(!citeas::is_healthy_with(&citeas::Options::default(), &Transport::failing()).await);
 }
 #[tokio::test]
 async fn test_citeas_search_uses_the_configured_host() {
@@ -27,17 +33,17 @@ async fn test_citeas_search_uses_the_configured_host() {
 }
 #[tokio::test]
 async fn test_orcid_health_requires_a_healthy_response() {
-    assert!(orcid::is_healthy_with(&Transport::replying(200, ORCID_STATUS)).await);
+    assert!(orcid::is_healthy_with(&orcid::Options::default(), &Transport::replying(200, ORCID_STATUS)).await);
     assert!(
-        !orcid::is_healthy_with(&Transport::replying(
-            200,
-            ORCID_STATUS.replace(r#""overallOk":true"#, r#""overallOk":false"#)
-        ))
+        !orcid::is_healthy_with(
+            &orcid::Options::default(),
+            &Transport::replying(200, ORCID_STATUS.replace(r#""overallOk":true"#, r#""overallOk":false"#))
+        )
         .await
     );
-    assert!(!orcid::is_healthy_with(&Transport::replying(503, ORCID_STATUS)).await);
-    assert!(!orcid::is_healthy_with(&Transport::replying(200, "{}")).await);
-    assert!(!orcid::is_healthy_with(&Transport::failing()).await);
+    assert!(!orcid::is_healthy_with(&orcid::Options::default(), &Transport::replying(503, ORCID_STATUS)).await);
+    assert!(!orcid::is_healthy_with(&orcid::Options::default(), &Transport::replying(200, "{}")).await);
+    assert!(!orcid::is_healthy_with(&orcid::Options::default(), &Transport::failing()).await);
 }
 #[tokio::test]
 async fn test_orcid_search_reports_error_status() {
@@ -45,13 +51,14 @@ async fn test_orcid_search_reports_error_status() {
         .await
         .unwrap_err();
     assert_eq!(why.downcast_ref::<HttpResponseError>().map(HttpResponseError::status_code), Some(429));
+    assert!(why.to_string().contains("HTTP 429: slow down"), "{why}");
 }
 #[tokio::test]
 async fn test_ror_health_requires_a_healthy_response() {
-    assert!(ror::is_healthy_with(&Transport::replying(200, "OK")).await);
-    assert!(!ror::is_healthy_with(&Transport::replying(200, "DEGRADED")).await);
-    assert!(!ror::is_healthy_with(&Transport::replying(500, "OK")).await);
-    assert!(!ror::is_healthy_with(&Transport::failing()).await);
+    assert!(ror::is_healthy_with(&ror::Options::default(), &Transport::replying(200, "OK")).await);
+    assert!(!ror::is_healthy_with(&ror::Options::default(), &Transport::replying(200, "DEGRADED")).await);
+    assert!(!ror::is_healthy_with(&ror::Options::default(), &Transport::replying(500, "OK")).await);
+    assert!(!ror::is_healthy_with(&ror::Options::default(), &Transport::failing()).await);
 }
 #[tokio::test]
 async fn test_ror_record_rejects_invalid_identifiers_without_a_request() {
@@ -68,4 +75,15 @@ async fn test_ror_record_uses_the_configured_host() {
     let options = ror::Options::default().with_domain("ror.example").with_identifier("01qz5mb56");
     let _ = ror::record_with(&options, &transport).await;
     assert_eq!(transport.requests()[0].url, "https://ror.example/v2/organizations/01qz5mb56");
+}
+#[tokio::test]
+async fn test_status_uses_the_configured_host() {
+    let transport = Transport::replying(200, "{}");
+    let _ = citeas::status_with(&citeas::Options::default().with_domain("citeas.example"), &transport).await;
+    let _ = orcid::status_with(&orcid::Options::default().with_domain("orcid.example"), &transport).await;
+    let _ = ror::status_with(&ror::Options::default().with_domain("ror.example"), &transport).await;
+    let urls = transport.requests().into_iter().map(|request| request.url).collect::<Vec<_>>();
+    assert!(urls[0].starts_with("https://citeas.example/"));
+    assert_eq!(urls[1], "https://orcid.example/v3.0/pubStatus");
+    assert_eq!(urls[2], "https://ror.example/v2/heartbeat");
 }

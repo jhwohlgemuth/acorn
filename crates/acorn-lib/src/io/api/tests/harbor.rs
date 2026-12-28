@@ -1,10 +1,17 @@
 use super::transport::Transport;
-use crate::io::api::harbor::{artifact_with, artifacts_with, endpoint, health_with, params, HarborError, Options};
+use crate::io::api::harbor::{artifact, artifact_with, artifacts_with, endpoint, health_with, params, HarborError, Options};
 use crate::io::api::{render, Environment, IntoHeaders, RemoteResource};
 use crate::io::config::{RegistryKind, RegistryProfile};
 use crate::param;
+use crate::test::server::TestServer;
+use axum::http::StatusCode;
+use axum::routing::any;
+use axum::Router;
 use urlencoding::encode;
 
+fn error(why: &color_eyre::eyre::Report) -> &HarborError {
+    why.downcast_ref::<HarborError>().unwrap()
+}
 fn profile() -> RegistryProfile {
     RegistryProfile {
         kind: RegistryKind::Harbor,
@@ -12,9 +19,6 @@ fn profile() -> RegistryProfile {
         plain_http: true,
         ..Default::default()
     }
-}
-fn error(why: &color_eyre::eyre::Report) -> &HarborError {
-    why.downcast_ref::<HarborError>().unwrap()
 }
 
 #[tokio::test]
@@ -33,6 +37,29 @@ async fn test_artifact_classifies_error_statuses() {
     let unexpected = failure(500, r#"{"token":"hidden-token"}"#).await;
     assert!(matches!(error(&unexpected), HarborError::Request(_)));
     assert!(!format!("{unexpected:?}").contains("hidden-token"));
+}
+/// Uses the real HTTP service, which retries a rejected credential without authentication
+#[tokio::test]
+async fn test_artifact_classifies_rejected_credentials() {
+    let environment = [("ACORN_TEST_HARBOR_SECRET", "expired")].into_iter().collect::<Environment>();
+    let classify = |status: StatusCode| {
+        let environment = &environment;
+        async move {
+            let router = Router::new().fallback(any(move || async move { status }));
+            let server = TestServer::start(router).await.unwrap();
+            let profile = RegistryProfile {
+                credential_env: Some("ACORN_TEST_HARBOR_SECRET".to_string()),
+                endpoint: server.base_url.clone(),
+                ..profile()
+            };
+            let options = Options::from_repository(&profile, "ai/model", environment).unwrap().with_reference("v1");
+            let why = artifact(&options).await.unwrap_err();
+            server.stop().await.unwrap();
+            why
+        }
+    };
+    assert!(matches!(error(&classify(StatusCode::UNAUTHORIZED).await), HarborError::Authentication));
+    assert!(matches!(error(&classify(StatusCode::FORBIDDEN).await), HarborError::Forbidden));
 }
 #[tokio::test]
 async fn test_artifact_requires_a_reference_before_any_request() {
@@ -76,14 +103,6 @@ fn test_missing_credential_names_the_variable() {
     assert!(why.to_string().contains("ACORN_TEST_HARBOR_SECRET"));
 }
 #[test]
-fn test_splits_nested_repository_and_encodes_path_segments() {
-    let (profile, environment) = (profile(), Environment::default());
-    let options = Options::from_repository(&profile, "ai/models/qwen", &environment).unwrap();
-    assert_eq!(options.project, "ai");
-    assert_eq!(encode(options.repository), "models%2Fqwen");
-    assert_eq!(encode("sha256:abc"), "sha256%3Aabc");
-}
-#[test]
 fn test_rejects_repository_without_project() {
     assert!(Options::from_repository(&profile(), "qwen", &Environment::default()).is_err());
 }
@@ -105,6 +124,14 @@ fn test_renders_artifact_requests_with_shared_api_resources() {
         request.as_deref(),
         Some("http://127.0.0.1:5000/api/v2.0/projects/ai/repositories/models%2Fqwen/artifacts/v1")
     );
+}
+#[test]
+fn test_splits_nested_repository_and_encodes_path_segments() {
+    let (profile, environment) = (profile(), Environment::default());
+    let options = Options::from_repository(&profile, "ai/models/qwen", &environment).unwrap();
+    assert_eq!(options.project, "ai");
+    assert_eq!(encode(options.repository), "models%2Fqwen");
+    assert_eq!(encode("sha256:abc"), "sha256%3Aabc");
 }
 #[test]
 fn test_uses_basic_auth_when_profile_has_a_username() {

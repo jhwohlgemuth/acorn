@@ -80,6 +80,12 @@ fn test_diagnostic_masks_credentials_in_text() {
     assert!(detail.contains("request failed"));
 }
 #[test]
+fn test_diagnostic_masks_credentials_in_truncated_json() {
+    let detail = diagnostic(r#"{"message":"down","token":"hidden-token","trace":"cut o"#);
+    assert!(!detail.contains("hidden-token"), "{detail}");
+    assert!(detail.contains("down"));
+}
+#[test]
 fn test_diagnostic_names_an_empty_body() {
     assert_eq!(diagnostic("  "), "no response detail");
 }

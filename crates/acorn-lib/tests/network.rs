@@ -53,7 +53,7 @@ async fn test_repository_gitlab() {
 #[tokio::test]
 #[ignore = "Requires internet connection and citeas.org to be up"]
 async fn test_citeas() {
-    let status = citeas::status().await;
+    let status = citeas::status(&citeas::Options::from_env()).await;
     assert!(status.is_ok());
     if let Ok(citeas::StatusResponse { documentation_url, .. }) = status {
         assert_eq!(documentation_url, "https://citeas.org/api");

@@ -215,19 +215,20 @@ impl ToCitations for PublicationIdentifierType {
         }
     }
 }
-/// Check if API is healthy
+/// Check if the API at the configured host is healthy
 /// ### Example
 /// ```ignore
-/// use acorn_lib::io::api;
+/// use acorn_lib::io::api::citeas::{is_healthy, Options};
+/// use acorn_lib::io::api::Configuration;
 ///
-/// println!("CiteAs API is healthy: {}", api::citeas::is_healthy().await);
+/// println!("CiteAs API is healthy: {}", is_healthy(&Options::from_env()).await);
 /// ```
-pub async fn is_healthy() -> bool {
-    is_healthy_with(&ReqwestHttpService::default()).await
+pub async fn is_healthy(options: &Options) -> bool {
+    is_healthy_with(options, &ReqwestHttpService::default()).await
 }
 /// Check API health through an injectable transport. CiteAs is healthy when its message is "Don't panic".
-pub(crate) async fn is_healthy_with(service: &(impl HttpService + Sync)) -> bool {
-    status_with(service)
+pub(crate) async fn is_healthy_with(options: &Options, service: &(impl HttpService + Sync)) -> bool {
+    status_with(options, service)
         .await
         .is_ok_and(|status| status.msg.eq_ignore_ascii_case("Don't panic"))
 }
@@ -258,14 +259,14 @@ pub(crate) async fn search_with(options: &Options, service: &(impl HttpService +
         | Err(why) => Err(why),
     }
 }
-/// Get status of CiteAs API
+/// Get status of the CiteAs API at the configured host
 ///
 /// See `https://citeas.org/api#api-status-object` for more information
-pub async fn status() -> ApiResult<StatusResponse> {
-    status_with(&ReqwestHttpService::default()).await
+pub async fn status(options: &Options) -> ApiResult<StatusResponse> {
+    status_with(options, &ReqwestHttpService::default()).await
 }
-pub(crate) async fn status_with(service: &(impl HttpService + Sync)) -> ApiResult<StatusResponse> {
-    match Endpoint::from_template("citeas") {
+pub(crate) async fn status_with(options: &Options, service: &(impl HttpService + Sync)) -> ApiResult<StatusResponse> {
+    match Endpoint::from_template("citeas").map(|endpoint| endpoint.with_domain(options.domain())) {
         | Ok(endpoint) => endpoint.fetch::<StatusResponse, NoFallback>(service, "status", Vec::new()).await,
         | Err(why) => Err(why),
     }

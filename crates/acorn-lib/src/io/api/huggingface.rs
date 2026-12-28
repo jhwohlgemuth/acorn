@@ -535,7 +535,9 @@ impl Deref for HuggingFaceRepositoryFiles {
 }
 #[async_trait]
 impl HuggingFaceRepository for HuggingFaceRepositoryFiles {
-    /// Resolve SHA-256 checksums for repository files by fetching `.sha256` sidecar files.
+    /// Resolve SHA-256 checksums for repository files by fetching `.sha256` sidecar files from the configured domain.
+    ///
+    /// The token in `options` is sent to that domain and nowhere else.
     async fn checksums(&self, identifier: &str, options: &Options) -> ApiResult<HashMap<String, String>> {
         let revision = options.revision.as_str();
         let headers = &auth_headers(options.token.as_ref());
@@ -544,9 +546,11 @@ impl HuggingFaceRepository for HuggingFaceRepositoryFiles {
             .filter_map(|file| target_path_from_sidecar(&file.path).map(|target| (file.path.clone(), target)))
             .collect();
         let digests = join_all(candidates.into_iter().map(|(path, target)| async move {
-            let url = format!("https://huggingface.co/{identifier}/resolve/{revision}/{path}");
-            let content = match http::get(url).headers(headers.clone()).send().await {
-                | Ok(response) => response.text().await.ok(),
+            let content = match file_url(&options.domain, identifier, revision, &path) {
+                | Ok(url) => match http::get(url).headers(headers.clone()).send().await {
+                    | Ok(response) => response.text().await.ok(),
+                    | Err(_) => None,
+                },
                 | Err(_) => None,
             };
             (target, content.as_deref().and_then(extract_sha256))
@@ -1104,6 +1108,10 @@ impl HuggingFaceWeightsExt for Weights {
         })
     }
 }
+/// Build Hugging Face authorization headers for `token`, or no headers without one.
+pub fn auth_headers(token: Option<&api::Secret>) -> HeaderMap {
+    Params::new().with_auth_secret_maybe(token, None).build().into_headers()
+}
 fn deserialize_base_models<'de, D>(deserializer: D) -> Result<Option<Vec<String>>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -1122,19 +1130,23 @@ where
         })
     })
 }
+/// Read the Hugging Face token from the process environment, for hosts and option builders to pass on.
+pub(crate) fn environment_token() -> Option<api::Secret> {
+    Environment::from_process().secret(&HUGGINGFACE_TOKEN_VARIABLE_NAMES)
+}
 pub(super) fn extract_sha256(content: &str) -> Option<String> {
     content
         .split_whitespace()
         .find(|token| token.len() == 64 && token.chars().all(|character| character.is_ascii_hexdigit()))
         .map(|value| value.to_ascii_lowercase())
 }
-/// Build Hugging Face authorization headers for `token`, or no headers without one.
-pub fn auth_headers(token: Option<&api::Secret>) -> HeaderMap {
-    Params::new().with_auth_secret_maybe(token, None).build().into_headers()
-}
-/// Read the Hugging Face token from the process environment, for hosts and option builders to pass on.
-pub(crate) fn environment_token() -> Option<api::Secret> {
-    Environment::from_process().secret(&HUGGINGFACE_TOKEN_VARIABLE_NAMES)
+fn file_url(domain: &str, identifier: &str, revision: &str, path: &str) -> ApiResult<String> {
+    let params = Params::new()
+        .with_required_template("identifier", identifier)
+        .with_required_template("revision", revision)
+        .with_required_template("path", path)
+        .build();
+    Endpoint::from_template("huggingface::org").and_then(|endpoint| endpoint.with_domain(domain).resource_url("resolve", Some(params)))
 }
 /// Return whether a non-empty Hugging Face token is configured
 pub fn has_auth_token() -> bool {
@@ -1219,18 +1231,7 @@ pub async fn repository_tree(options: &Options) -> ApiResult<HuggingFaceReposito
 }
 /// Render a Hugging Face repository file URL from the embedded endpoint catalog.
 pub fn resolve_url(identifier: &str, revision: &str, path: &str) -> ApiResult<String> {
-    Endpoint::from_template("huggingface::org").and_then(|endpoint| {
-        endpoint.resource_url(
-            "resolve",
-            Some(
-                Params::new()
-                    .with_required_template("identifier", identifier)
-                    .with_required_template("revision", revision)
-                    .with_required_template("path", path)
-                    .build(),
-            ),
-        )
-    })
+    file_url(DEFAULT_HUGGINGFACE_DOMAIN, identifier, revision, path)
 }
 /// Find repositories matching the search options, sorted by downloads.
 pub async fn search(options: &SearchOptions) -> ApiResult<Candidates> {

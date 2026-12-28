@@ -2103,9 +2103,15 @@ pub fn merge_unique_by<T>(left: impl IntoIterator<Item = T>, right: impl IntoIte
 }
 /// Mask bearer tokens, credential assignments, and URL user info, queries, and fragments in free-form text.
 ///
+/// Quoted JSON keys are masked as well, including in JSON that is cut off, malformed or escaped inside a string.
+///
 /// This uses only allocation-backed utilities, so callers can redact diagnostics without host services.
 pub fn redact_sensitive_text(value: &str) -> String {
     let masked = [
+        (
+            r#"(?is)(\\*"[^"\\]*(?:api[_-]?key|authorization|cookie|password|private[_-]?key|secret|token)\\*"\s*:\s*)(?:[\[{].*|\\+"[^"]*"?|"(?:[^"\\]|\\.?)*"?|[^\s,}\]"]+)"#,
+            r#"${1}"[REDACTED]""#,
+        ),
         (r"(?i)\b(Bearer\s+)\S+", "${1}[REDACTED]"),
         (
             r"(?i)\b((?:api[_-]?key|access[_-]?token|password|secret|token)\s*[:=]\s*)[^\s&,;]+",

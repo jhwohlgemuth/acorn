@@ -1,17 +1,22 @@
 use super::super::localhost::{self, Client};
+use crate::io::http::HttpResponseError;
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::thread;
 
 fn one_response(body: Vec<u8>) -> (String, thread::JoinHandle<()>) {
+    one_response_with("200 OK", body)
+}
+fn one_response_with(status: &str, body: Vec<u8>) -> (String, thread::JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("listener");
     let endpoint = format!("http://{}", listener.local_addr().expect("address"));
+    let status = status.to_string();
     let server = thread::spawn(move || {
         let (mut stream, _) = listener.accept().expect("accept");
         let mut request = [0_u8; 4096];
         let _ = stream.read(&mut request);
         let headers = format!(
-            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
             body.len()
         );
         stream.write_all(headers.as_bytes()).expect("headers");
@@ -56,4 +61,19 @@ async fn test_rejects_streamed_response_above_limit() {
     let input = serde_json::json!({});
     assert!(client.post_json::<_, serde_json::Value>("/complete", &input).await.is_err());
     server.join().expect("server");
+}
+#[tokio::test]
+async fn test_reports_error_status_and_detail_without_credentials() {
+    let body = br#"{"message":"model failed","token":"hidden-token","trace":"a long trace"}"#.to_vec();
+    let (endpoint, server) = one_response_with("500 Internal Server Error", body);
+    let client = Client::new(endpoint).expect("client").with_max_response_bytes(60);
+    let why = client
+        .post_json::<_, serde_json::Value>("/complete", &serde_json::json!({}))
+        .await
+        .expect_err("server error");
+    server.join().expect("server");
+    assert_eq!(why.downcast_ref::<HttpResponseError>().map(HttpResponseError::status_code), Some(500));
+    assert!(why.to_string().contains("HTTP 500"), "{why}");
+    assert!(why.to_string().contains("model failed"), "{why}");
+    assert!(!format!("{why:?}").contains("hidden-token"), "{why:?}");
 }

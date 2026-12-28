@@ -17,9 +17,10 @@
 //!
 //! ### Get API status
 //! ```ignore
-//! use acorn_lib::io::api;
+//! use acorn_lib::io::api::ror::{is_healthy, Options};
+//! use acorn_lib::io::api::Configuration;
 //!
-//! println!("ROR REST API is healthy: {}", api::ror::is_healthy().await);
+//! println!("ROR REST API is healthy: {}", is_healthy(&Options::from_env()).await);
 //! ```
 use crate::io::api::{ApiResult, Configuration, Endpoint, NoFallback, Param, Params, TextResponse};
 use crate::io::http::{HttpService, ReqwestHttpService};
@@ -396,19 +397,20 @@ impl From<Vec<SingleRecord>> for SearchResponse {
             .build()
     }
 }
-/// Check if API is healthy
+/// Check if the API at the configured host is healthy
 /// ### Example
 /// ```ignore
-/// use acorn_lib::io::api;
+/// use acorn_lib::io::api::ror::{is_healthy, Options};
+/// use acorn_lib::io::api::Configuration;
 ///
-/// println!("ROR API is healthy: {}", api::ror::is_healthy().await);
+/// println!("ROR API is healthy: {}", is_healthy(&Options::from_env()).await);
 /// ```
-pub async fn is_healthy() -> bool {
-    is_healthy_with(&ReqwestHttpService::default()).await
+pub async fn is_healthy(options: &Options) -> bool {
+    is_healthy_with(options, &ReqwestHttpService::default()).await
 }
 /// Check API health through an injectable transport. ROR is healthy when its heartbeat text is "OK".
-pub(crate) async fn is_healthy_with(service: &(impl HttpService + Sync)) -> bool {
-    status_with(service)
+pub(crate) async fn is_healthy_with(options: &Options, service: &(impl HttpService + Sync)) -> bool {
+    status_with(options, service)
         .await
         .is_ok_and(|status| status.content.trim().eq_ignore_ascii_case("OK"))
 }
@@ -469,12 +471,12 @@ pub(crate) async fn search_with(options: &Options, service: &(impl HttpService +
         | Err(why) => Err(why),
     }
 }
-/// Get status of ROR API
-pub async fn status() -> ApiResult<StatusResponse> {
-    status_with(&ReqwestHttpService::default()).await
+/// Get status of the ROR API at the configured host
+pub async fn status(options: &Options) -> ApiResult<StatusResponse> {
+    status_with(options, &ReqwestHttpService::default()).await
 }
-pub(crate) async fn status_with(service: &(impl HttpService + Sync)) -> ApiResult<StatusResponse> {
-    match Endpoint::from_template("ror") {
+pub(crate) async fn status_with(options: &Options, service: &(impl HttpService + Sync)) -> ApiResult<StatusResponse> {
+    match Endpoint::from_template("ror").map(|endpoint| endpoint.with_domain(options.domain())) {
         | Ok(endpoint) => endpoint.fetch::<StatusResponse, NoFallback>(service, "status", Vec::new()).await,
         | Err(why) => Err(why),
     }
