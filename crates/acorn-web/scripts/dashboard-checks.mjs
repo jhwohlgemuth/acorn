@@ -492,7 +492,17 @@ export async function checkTouchDragging(browser, address) {
     const top = await page.evaluate(() => scrollY);
     await swipe(title, { x: title.x, y: title.y - 200 });
     await touch("touchEnd");
-    await page.waitForFunction((from) => scrollY > from + 50, top);
+    // Chromium on Linux keeps scrolling after the finger lifts, which would carry the handle away from where it is measured.
+    // Chromium on Windows may hold back `scrollend` until the next touch, so the page is at rest once it stays put for 15 frames.
+    await page.waitForFunction(async (from) => {
+        let [last, still] = [scrollY, 0];
+        while (still < 15) {
+            await new Promise(requestAnimationFrame);
+            still = scrollY > from + 50 && scrollY === last ? still + 1 : 0;
+            last = scrollY;
+        }
+        return true;
+    }, top);
     assert.deepEqual(await shownOrder(page), originalTiles, "A swipe outside a handle scrolls and moves no tile");
     const handle = await middle(page.getByRole("button", { name: "Drag Activities to reorder" }));
     const place = await page.locator('.dashboard-slot:has([data-tile-id="organizations"])').boundingBox();
