@@ -113,12 +113,12 @@ impl Day {
                 let month = Month::from(value);
                 u8::try_from(month).ok().map(|_| Self::Month(month))
             }
-            | [day_tens, day_ones, _, _, _] if day_tens.is_ascii_digit() && day_ones.is_ascii_digit() => value
-                .get(0..2)
-                .and_then(|value| value.parse::<u8>().ok())
-                .zip(value.get(2..5).map(Month::from))
-                .filter(|(_, month)| u8::try_from(*month).is_ok())
-                .map(|(day, month)| Self::Date { day, month }),
+            | [day_tens, day_ones, _, _, _] if day_tens.is_ascii_digit() && day_ones.is_ascii_digit() => {
+                let day = value.get(0..2).and_then(|value| value.parse::<u8>().ok());
+                day.zip(value.get(2..5).map(Month::from))
+                    .filter(|(_, month)| u8::try_from(*month).is_ok())
+                    .map(|(day, month)| Self::Date { day, month })
+            }
             | _ => None,
         }
     }

@@ -1,12 +1,12 @@
 //! Comparison operations for various similarity methods.
+use super::edit::truncated_similarity;
 use super::{
-    absolute_difference_similarity, character_ngrams, cologne_phonetic, cosine_similarity, damerau_levenshtein_distance, exact_similarity,
-    extended_jaccard_similarity, hamming_distance, jaccard_similarity, jaro_similarity, jaro_winkler_similarity, levenshtein_distance, metaphone,
-    monge_elkan_similarity, optimal_string_alignment_distance, overlap_coefficient, percentage_difference, percentage_difference_similarity,
-    prefix_similarity, preprocess_text, soft_tfidf_similarity, sorensen_dice_similarity, soundex, suffix_similarity, weighted_levenshtein_distance,
-    word_tokens, Comparison, ComparisonError, ComparisonOptions, EditCosts, NgramOptions, SimilarityDistance, SimilarityError,
-    SimilarityLimitParameters, SimilarityLimits, SimilarityMethod, SimilarityParameters, SimilarityPreprocessing, SimilarityScore,
-    SimilarityScoreSemantics, SimilarityTokenization, TfidfCorpus,
+    absolute_difference_similarity, character_ngrams, cosine_similarity, damerau_levenshtein_distance, exact_similarity, extended_jaccard_similarity,
+    hamming_distance, jaccard_similarity, jaro_similarity, jaro_winkler_similarity, levenshtein_distance, monge_elkan_similarity,
+    optimal_string_alignment_distance, overlap_coefficient, percentage_difference, percentage_difference_similarity, preprocess_text,
+    sorensen_dice_similarity, weighted_levenshtein_distance, word_tokens, Comparison, ComparisonError, ComparisonOptions, EditCosts, NaturalLanguage,
+    NgramOptions, SimilarityDistance, SimilarityError, SimilarityLimitParameters, SimilarityLimits, SimilarityMethod, SimilarityParameters,
+    SimilarityPreprocessing, SimilarityScore, SimilarityScoreSemantics, SimilarityTokenization, TfidfCorpus,
 };
 use crate::util::constants::app::{
     ABSOLUTE_DIFFERENCE_VARIANT, COLOGNE_PHONETIC_VARIANT, COSINE_VARIANT, DAMERAU_LEVENSHTEIN_VARIANT, EXACT_VARIANT, EXTENDED_JACCARD_VARIANT,
@@ -43,37 +43,50 @@ impl Comparison {
                     .map_err(ComparisonError::from);
                 corpus.and_then(|corpus| {
                     let result = match options.method {
-                        | SimilarityMethod::ExtendedJaccard => options.threshold().and_then(|threshold| {
-                            extended_jaccard_similarity(values.as_ref(), threshold, scorer, options.limits)
-                                .map(|score| (score, Some(threshold)))
-                                .map_err(ComparisonError::from)
-                        }),
-                        | SimilarityMethod::MongeElkan => options.check_absent(options.threshold, "threshold").and_then(|_| {
-                            monge_elkan_similarity(values.as_ref(), scorer, options.limits)
-                                .map(|score| (score, None))
-                                .map_err(ComparisonError::from)
-                        }),
-                        | SimilarityMethod::SoftTfidf => options.threshold().and_then(|threshold| {
-                            corpus
-                                .as_ref()
-                                .ok_or(ComparisonError::Similarity(SimilarityError::EmptyCorpus))
-                                .and_then(|corpus| {
-                                    soft_tfidf_similarity(corpus, values.as_ref(), threshold, scorer)
-                                        .map(|score| (score, Some(threshold)))
-                                        .map_err(ComparisonError::from)
-                                })
-                        }),
-                        | SimilarityMethod::TfidfCosine => options.check_absent(options.threshold, "threshold").and_then(|_| {
-                            corpus
-                                .as_ref()
-                                .ok_or(ComparisonError::Similarity(SimilarityError::EmptyCorpus))
-                                .and_then(|corpus| {
-                                    corpus
-                                        .similarity(values.as_ref())
-                                        .map(|score| (score, None))
-                                        .map_err(ComparisonError::from)
-                                })
-                        }),
+                        | SimilarityMethod::ExtendedJaccard => {
+                            let threshold = options.threshold();
+                            threshold.and_then(|threshold| {
+                                extended_jaccard_similarity(values.as_ref(), threshold, scorer, options.limits)
+                                    .map(|score| (score, Some(threshold)))
+                                    .map_err(ComparisonError::from)
+                            })
+                        }
+                        | SimilarityMethod::MongeElkan => {
+                            let compatible = options.check_absent(options.threshold, "threshold");
+                            compatible.and_then(|_| {
+                                monge_elkan_similarity(values.as_ref(), scorer, options.limits)
+                                    .map(|score| (score, None))
+                                    .map_err(ComparisonError::from)
+                            })
+                        }
+                        | SimilarityMethod::SoftTfidf => {
+                            let threshold = options.threshold();
+                            threshold.and_then(|threshold| {
+                                corpus
+                                    .as_ref()
+                                    .ok_or(ComparisonError::Similarity(SimilarityError::EmptyCorpus))
+                                    .and_then(|corpus| {
+                                        corpus
+                                            .soft_similarity(values.as_ref(), threshold, scorer)
+                                            .map(|score| (score, Some(threshold)))
+                                            .map_err(ComparisonError::from)
+                                    })
+                            })
+                        }
+                        | SimilarityMethod::TfidfCosine => {
+                            let compatible = options.check_absent(options.threshold, "threshold");
+                            compatible.and_then(|_| {
+                                corpus
+                                    .as_ref()
+                                    .ok_or(ComparisonError::Similarity(SimilarityError::EmptyCorpus))
+                                    .and_then(|corpus| {
+                                        corpus
+                                            .similarity(values.as_ref())
+                                            .map(|score| (score, None))
+                                            .map_err(ComparisonError::from)
+                                    })
+                            })
+                        }
                         | _ => unreachable!(),
                     };
                     result.map(|(score, threshold)| {
@@ -132,24 +145,10 @@ impl Comparison {
                 let left = *values.left();
                 let right = *values.right();
                 match options.method {
-                    | SimilarityMethod::AbsoluteDifference => absolute_difference_similarity(left, right, cutoff)
-                        .map(|score| {
-                            let parameters = SimilarityParameters {
-                                cutoff: Some(cutoff),
-                                ..SimilarityParameters::default()
-                            };
-                            Self::builder()
-                                .method(options.method)
-                                .variant(options.method.variant())
-                                .distance(SimilarityDistance::AbsoluteDifference((left - right).abs()))
-                                .score(score)
-                                .parameters(parameters)
-                                .build()
-                        })
-                        .map_err(ComparisonError::from),
-                    | SimilarityMethod::PercentageDifference => percentage_difference(left, right)
-                        .and_then(|distance| {
-                            percentage_difference_similarity(left, right, cutoff).map(|score| {
+                    | SimilarityMethod::AbsoluteDifference => {
+                        let score = absolute_difference_similarity(left, right, cutoff);
+                        score
+                            .map(|score| {
                                 let parameters = SimilarityParameters {
                                     cutoff: Some(cutoff),
                                     ..SimilarityParameters::default()
@@ -157,13 +156,33 @@ impl Comparison {
                                 Self::builder()
                                     .method(options.method)
                                     .variant(options.method.variant())
-                                    .distance(SimilarityDistance::PercentageDifference(distance))
+                                    .distance(SimilarityDistance::AbsoluteDifference((left - right).abs()))
                                     .score(score)
                                     .parameters(parameters)
                                     .build()
                             })
-                        })
-                        .map_err(ComparisonError::from),
+                            .map_err(ComparisonError::from)
+                    }
+                    | SimilarityMethod::PercentageDifference => {
+                        let distance = percentage_difference(left, right);
+                        distance
+                            .and_then(|distance| {
+                                percentage_difference_similarity(left, right, cutoff).map(|score| {
+                                    let parameters = SimilarityParameters {
+                                        cutoff: Some(cutoff),
+                                        ..SimilarityParameters::default()
+                                    };
+                                    Self::builder()
+                                        .method(options.method)
+                                        .variant(options.method.variant())
+                                        .distance(SimilarityDistance::PercentageDifference(distance))
+                                        .score(score)
+                                        .parameters(parameters)
+                                        .build()
+                                })
+                            })
+                            .map_err(ComparisonError::from)
+                    }
                     | _ => unreachable!(),
                 }
             })
@@ -178,15 +197,18 @@ impl Comparison {
             .and_then(|options| values.prepare(options).map(|values| (values, options)))
             .and_then(|(values, options)| {
                 let score = match options.method {
-                    | SimilarityMethod::ColognePhonetic => values
-                        .try_map(|value| cologne_phonetic(value.as_ref(), options.limits))
-                        .map(|values| values.left() == values.right()),
-                    | SimilarityMethod::Metaphone => values
-                        .try_map(|value| metaphone(value.as_ref(), options.limits))
-                        .map(|values| values.left() == values.right()),
-                    | SimilarityMethod::Soundex => values
-                        .try_map(|value| soundex(value.as_ref(), options.limits))
-                        .map(|values| values.left() == values.right()),
+                    | SimilarityMethod::ColognePhonetic => {
+                        let encodings = values.try_map(|value| value.as_ref().cologne_phonetic(options.limits));
+                        encodings.map(|values| values.left() == values.right())
+                    }
+                    | SimilarityMethod::Metaphone => {
+                        let encodings = values.try_map(|value| value.as_ref().metaphone(options.limits));
+                        encodings.map(|values| values.left() == values.right())
+                    }
+                    | SimilarityMethod::Soundex => {
+                        let encodings = values.try_map(|value| value.as_ref().soundex(options.limits));
+                        encodings.map(|values| values.left() == values.right())
+                    }
                     | _ => unreachable!(),
                 };
                 score
@@ -257,19 +279,28 @@ impl Comparison {
                 let maximum_length = left.chars().count().max(right.chars().count());
                 let parameters = options.text_parameters();
                 let result = match options.method {
-                    | SimilarityMethod::DamerauLevenshtein => damerau_levenshtein_distance(left, right, options.limits).and_then(|distance| {
-                        SimilarityScore::normalized(distance, maximum_length).map(|score| (Some(SimilarityDistance::EditCount(distance)), score))
-                    }),
+                    | SimilarityMethod::DamerauLevenshtein => {
+                        let distance = damerau_levenshtein_distance(left, right, options.limits);
+                        distance.and_then(|distance| {
+                            SimilarityScore::normalized(distance, maximum_length).map(|score| (Some(SimilarityDistance::EditCount(distance)), score))
+                        })
+                    }
                     | SimilarityMethod::Exact => exact_similarity(left, right, options.limits).map(|score| (None, score)),
-                    | SimilarityMethod::Hamming => hamming_distance(left, right, options.limits).and_then(|distance| {
-                        SimilarityScore::normalized(distance, maximum_length)
-                            .map(|score| (Some(SimilarityDistance::ScalarMismatchCount(distance)), score))
-                    }),
+                    | SimilarityMethod::Hamming => {
+                        let distance = hamming_distance(left, right, options.limits);
+                        distance.and_then(|distance| {
+                            SimilarityScore::normalized(distance, maximum_length)
+                                .map(|score| (Some(SimilarityDistance::ScalarMismatchCount(distance)), score))
+                        })
+                    }
                     | SimilarityMethod::Jaro => jaro_similarity(left, right, options.limits).map(|score| (None, score)),
                     | SimilarityMethod::JaroWinkler => jaro_winkler_similarity(left, right, options.limits).map(|score| (None, score)),
-                    | SimilarityMethod::Levenshtein => levenshtein_distance(left, right, options.limits).and_then(|distance| {
-                        SimilarityScore::normalized(distance, maximum_length).map(|score| (Some(SimilarityDistance::EditCount(distance)), score))
-                    }),
+                    | SimilarityMethod::Levenshtein => {
+                        let distance = levenshtein_distance(left, right, options.limits);
+                        distance.and_then(|distance| {
+                            SimilarityScore::normalized(distance, maximum_length).map(|score| (Some(SimilarityDistance::EditCount(distance)), score))
+                        })
+                    }
                     | SimilarityMethod::OptimalStringAlignment => {
                         optimal_string_alignment_distance(left, right, options.limits).and_then(|distance| {
                             SimilarityScore::normalized(distance, maximum_length).map(|score| (Some(SimilarityDistance::EditCount(distance)), score))
@@ -315,8 +346,10 @@ impl Comparison {
             .and_then(|(length, options)| values.prepare(options).map(|values| (values, length, options)))
             .and_then(|(values, length, options)| {
                 let score = match options.method {
-                    | SimilarityMethod::Prefix => prefix_similarity(values.left().as_ref(), values.right().as_ref(), length, options.limits),
-                    | SimilarityMethod::Suffix => suffix_similarity(values.left().as_ref(), values.right().as_ref(), length, options.limits),
+                    | SimilarityMethod::Prefix => {
+                        truncated_similarity(values.left().as_ref(), values.right().as_ref(), length, options.limits, false)
+                    }
+                    | SimilarityMethod::Suffix => truncated_similarity(values.left().as_ref(), values.right().as_ref(), length, options.limits, true),
                     | _ => unreachable!(),
                 };
                 score
@@ -393,48 +426,53 @@ impl From<SimilarityError> for ComparisonError {
 }
 impl ComparisonOptions {
     fn check_absent(self, option: Option<impl Sized>, name: &'static str) -> Result<Self, ComparisonError> {
-        match option.is_none() {
-            | true => Ok(self),
-            | false => Err(ComparisonError::IncompatibleOption {
+        if option.is_none() {
+            Ok(self)
+        } else {
+            Err(ComparisonError::IncompatibleOption {
                 method: self.method,
                 option: name,
-            }),
+            })
         }
     }
     fn check_default_edit_costs(self) -> Result<Self, ComparisonError> {
-        match self.edit_costs == EditCosts::default() {
-            | true => Ok(self),
-            | false => Err(ComparisonError::IncompatibleOption {
+        if self.edit_costs == EditCosts::default() {
+            Ok(self)
+        } else {
+            Err(ComparisonError::IncompatibleOption {
                 method: self.method,
                 option: "edit-costs",
-            }),
+            })
         }
     }
     fn check_default_limits(self) -> Result<Self, ComparisonError> {
-        match self.limits == SimilarityLimits::default() {
-            | true => Ok(self),
-            | false => Err(ComparisonError::IncompatibleOption {
+        if self.limits == SimilarityLimits::default() {
+            Ok(self)
+        } else {
+            Err(ComparisonError::IncompatibleOption {
                 method: self.method,
                 option: "max-input-scalars/--max-work-units/--max-collection-items",
-            }),
+            })
         }
     }
     fn check_raw(self) -> Result<Self, ComparisonError> {
-        match self.preprocessing == SimilarityPreprocessing::Raw {
-            | true => Ok(self),
-            | false => Err(ComparisonError::IncompatibleOption {
+        if self.preprocessing == SimilarityPreprocessing::Raw {
+            Ok(self)
+        } else {
+            Err(ComparisonError::IncompatibleOption {
                 method: self.method,
                 option: "preprocessing",
-            }),
+            })
         }
     }
     fn check_words(self) -> Result<Self, ComparisonError> {
-        match self.tokenization == SimilarityTokenization::Words {
-            | true => Ok(self),
-            | false => Err(ComparisonError::IncompatibleOption {
+        if self.tokenization == SimilarityTokenization::Words {
+            Ok(self)
+        } else {
+            Err(ComparisonError::IncompatibleOption {
                 method: self.method,
                 option: "ngram-width",
-            }),
+            })
         }
     }
     fn cutoff(self) -> Result<f64, ComparisonError> {
@@ -548,10 +586,10 @@ impl<'a> LeftRightCompare<'a> for ThisOrThat<&'a str> {
     fn prepare(self, options: ComparisonOptions) -> Result<ThisOrThat<Cow<'a, str>>, ComparisonError> {
         match options.preprocessing {
             | SimilarityPreprocessing::Raw => Ok(self.map(Cow::Borrowed)),
-            | preprocessing => self
-                .try_map(|value| preprocess_text(value, preprocessing, options.limits))
-                .map(|values| values.map(Cow::Owned))
-                .map_err(ComparisonError::from),
+            | preprocessing => {
+                let prepared = self.try_map(|value| preprocess_text(value, preprocessing, options.limits));
+                prepared.map(|values| values.map(Cow::Owned)).map_err(ComparisonError::from)
+            }
         }
     }
     fn tokenize(self, options: ComparisonOptions) -> Result<ThisOrThat<alloc::vec::Vec<alloc::string::String>>, ComparisonError> {
@@ -592,9 +630,12 @@ fn parse_vector(value: &str, operand: &'static str, limits: SimilarityLimits) ->
 }
 fn tokenize(value: &str, options: ComparisonOptions) -> Result<alloc::vec::Vec<alloc::string::String>, ComparisonError> {
     match options.tokenization {
-        | SimilarityTokenization::CharacterNgrams { width } => NgramOptions::new(width)
-            .and_then(|ngrams| character_ngrams(value, options.preprocessing, ngrams, options.limits))
-            .map_err(ComparisonError::from),
+        | SimilarityTokenization::CharacterNgrams { width } => {
+            let ngrams = NgramOptions::new(width);
+            ngrams
+                .and_then(|ngrams| character_ngrams(value, options.preprocessing, ngrams, options.limits))
+                .map_err(ComparisonError::from)
+        }
         | SimilarityTokenization::Words => word_tokens(value, options.preprocessing, options.limits).map_err(ComparisonError::from),
     }
 }

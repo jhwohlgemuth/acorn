@@ -65,7 +65,7 @@ impl fmt::Display for TerminalText<'_> {
         self.0
             .chars()
             .scan(Sequence::Text, |state, character| {
-                let (next, output) = step(*state, character);
+                let (next, output) = state.step(character);
                 *state = next;
                 Some(output)
             })
@@ -131,41 +131,43 @@ fn is_removed(character: char) -> bool {
     let layout = matches!(character, '\n' | '\t');
     bidi || (character.is_control() && !layout)
 }
-fn step(state: Sequence, character: char) -> (Sequence, Option<char>) {
-    match state {
-        | Sequence::Csi => match character {
-            | '\u{20}'..='\u{3F}' => (Sequence::Csi, None),
-            | '\u{40}'..='\u{7E}' => (Sequence::Text, None),
-            | _ => step(Sequence::Text, character),
-        },
-        | Sequence::Escape => match character {
-            | '[' => (Sequence::Csi, None),
-            | ']' | 'P' | 'X' | '^' | '_' => (Sequence::StringBody, None),
-            | '\u{20}'..='\u{2F}' => (Sequence::EscapeIntermediate, None),
-            | '\u{30}'..='\u{7E}' => (Sequence::Text, None),
-            | _ => step(Sequence::Text, character),
-        },
-        | Sequence::EscapeIntermediate => match character {
-            | '\u{20}'..='\u{2F}' => (Sequence::EscapeIntermediate, None),
-            | '\u{30}'..='\u{7E}' => (Sequence::Text, None),
-            | _ => step(Sequence::Text, character),
-        },
-        | Sequence::StringBody => match character {
-            | '\u{07}' | '\u{9C}' => (Sequence::Text, None),
-            | '\u{1B}' => (Sequence::StringEscape, None),
-            | _ => (Sequence::StringBody, None),
-        },
-        | Sequence::StringEscape => match character {
-            | '\\' => (Sequence::Text, None),
-            | _ => step(Sequence::Escape, character),
-        },
-        | Sequence::Text => match character {
-            | '\u{1B}' => (Sequence::Escape, None),
-            | '\u{9B}' => (Sequence::Csi, None),
-            | '\u{90}' | '\u{98}' | '\u{9D}' | '\u{9E}' | '\u{9F}' => (Sequence::StringBody, None),
-            | _ if is_removed(character) => (Sequence::Text, None),
-            | _ => (Sequence::Text, Some(character)),
-        },
+impl Sequence {
+    fn step(self, character: char) -> (Self, Option<char>) {
+        match self {
+            | Sequence::Csi => match character {
+                | '\u{20}'..='\u{3F}' => (Sequence::Csi, None),
+                | '\u{40}'..='\u{7E}' => (Sequence::Text, None),
+                | _ => Sequence::Text.step(character),
+            },
+            | Sequence::Escape => match character {
+                | '[' => (Sequence::Csi, None),
+                | ']' | 'P' | 'X' | '^' | '_' => (Sequence::StringBody, None),
+                | '\u{20}'..='\u{2F}' => (Sequence::EscapeIntermediate, None),
+                | '\u{30}'..='\u{7E}' => (Sequence::Text, None),
+                | _ => Sequence::Text.step(character),
+            },
+            | Sequence::EscapeIntermediate => match character {
+                | '\u{20}'..='\u{2F}' => (Sequence::EscapeIntermediate, None),
+                | '\u{30}'..='\u{7E}' => (Sequence::Text, None),
+                | _ => Sequence::Text.step(character),
+            },
+            | Sequence::StringBody => match character {
+                | '\u{07}' | '\u{9C}' => (Sequence::Text, None),
+                | '\u{1B}' => (Sequence::StringEscape, None),
+                | _ => (Sequence::StringBody, None),
+            },
+            | Sequence::StringEscape => match character {
+                | '\\' => (Sequence::Text, None),
+                | _ => Sequence::Escape.step(character),
+            },
+            | Sequence::Text => match character {
+                | '\u{1B}' => (Sequence::Escape, None),
+                | '\u{9B}' => (Sequence::Csi, None),
+                | '\u{90}' | '\u{98}' | '\u{9D}' | '\u{9E}' | '\u{9F}' => (Sequence::StringBody, None),
+                | _ if is_removed(character) => (Sequence::Text, None),
+                | _ => (Sequence::Text, Some(character)),
+            },
+        }
     }
 }
 

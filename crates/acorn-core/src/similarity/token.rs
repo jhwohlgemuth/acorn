@@ -5,6 +5,7 @@ use crate::{
     ThisOrThat,
 };
 use alloc::collections::BTreeSet;
+use core::iter::repeat_n;
 use icu_casemap::CaseMapper;
 use icu_normalizer::ComposingNormalizer;
 
@@ -28,12 +29,13 @@ impl NgramOptions {
     }
     /// Configure distinct start and end boundary markers.
     pub fn with_boundary_markers(self, start: char, end: char) -> SimilarityResult<Self> {
-        match start == end {
-            | true => Err(SimilarityError::InvalidBoundaryMarkers),
-            | false => Ok(Self {
+        if start == end {
+            Err(SimilarityError::InvalidBoundaryMarkers)
+        } else {
+            Ok(Self {
                 boundaries: Some((start, end)),
                 ..self
-            }),
+            })
         }
     }
     /// Return the n-gram width.
@@ -58,28 +60,31 @@ pub fn character_ngrams(
         let scalars = prepared.chars().collect::<Vec<_>>();
         match (scalars.is_empty(), options.boundaries) {
             | (true, _) => Ok(Vec::new()),
-            | (false, Some((start, end))) => [start, end].into_iter().find(|marker| scalars.contains(marker)).map_or_else(
-                || {
-                    let padding = options.width.saturating_sub(1);
-                    padding
-                        .checked_mul(2)
-                        .and_then(|padding| scalars.len().checked_add(padding))
-                        .ok_or(SimilarityError::ArithmeticOverflow {
-                            operation: "padded n-gram size",
-                        })
-                        .and_then(|capacity| {
-                            check_ngram_work(capacity, options.width, limits).and_then(|_| {
-                                let padded = core::iter::repeat_n(start, padding)
-                                    .chain(scalars)
-                                    .chain(core::iter::repeat_n(end, padding))
-                                    .collect::<Vec<_>>();
-                                debug_assert_eq!(padded.len(), capacity);
-                                ngrams(&padded, options.width, limits)
+            | (false, Some((start, end))) => {
+                let collision = [start, end].into_iter().find(|marker| scalars.contains(marker));
+                collision.map_or_else(
+                    || {
+                        let padding = options.width.saturating_sub(1);
+                        let operation = "padded n-gram size";
+                        let err = SimilarityError::ArithmeticOverflow { operation };
+                        padding
+                            .checked_mul(2)
+                            .and_then(|padding| scalars.len().checked_add(padding))
+                            .ok_or(err)
+                            .and_then(|capacity| {
+                                check_ngram_work(capacity, options.width, limits).and_then(|_| {
+                                    let padded = repeat_n(start, padding)
+                                        .chain(scalars)
+                                        .chain(repeat_n(end, padding))
+                                        .collect::<Vec<_>>();
+                                    debug_assert_eq!(padded.len(), capacity);
+                                    ngrams(&padded, options.width, limits)
+                                })
                             })
-                        })
-                },
-                |marker| Err(SimilarityError::BoundaryMarkerCollision { marker }),
-            ),
+                    },
+                    |marker| Err(SimilarityError::BoundaryMarkerCollision { marker }),
+                )
+            }
             | (false, None) => ngrams(&scalars, options.width, limits),
         }
     })
@@ -123,10 +128,10 @@ pub fn overlap_coefficient<T: Ord>(left: &[T], right: &[T], limits: SimilarityLi
     checked_sets(left, right, limits).and_then(|values| match (values.left().is_empty(), values.right().is_empty()) {
         | (true, true) => Ok(SimilarityScore::ONE),
         | (true, false) | (false, true) => Ok(SimilarityScore::ZERO),
-        | (false, false) => as_score(
-            values.left().intersection(values.right()).count(),
-            values.left().len().min(values.right().len()),
-        ),
+        | (false, false) => {
+            let intersection = values.left().intersection(values.right()).count();
+            as_score(intersection, values.left().len().min(values.right().len()))
+        }
     })
 }
 /// Apply the selected explicit preprocessing without implicit punctuation changes.

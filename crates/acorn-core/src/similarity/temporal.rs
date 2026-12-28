@@ -60,29 +60,31 @@ impl FromStr for CalendarDate {
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         let parts = value.split('-').collect::<Vec<_>>();
         match parts.as_slice() {
-            | [year, month, day] => year
-                .parse::<i32>()
-                .map_err(|_| SimilarityError::InvalidDate)
-                .and_then(|year| month.parse::<u8>().map_err(|_| SimilarityError::InvalidDate).map(|month| (year, month)))
-                .and_then(|(year, month)| day.parse::<u8>().map_err(|_| SimilarityError::InvalidDate).map(|day| (year, month, day)))
-                .and_then(|(year, month, day)| Self::new(year, month, day)),
+            | [year, month, day] => {
+                let year = year.parse::<i32>().map_err(|_| SimilarityError::InvalidDate);
+                year.and_then(|year| month.parse::<u8>().map_err(|_| SimilarityError::InvalidDate).map(|month| (year, month)))
+                    .and_then(|(year, month)| day.parse::<u8>().map_err(|_| SimilarityError::InvalidDate).map(|day| (year, month, day)))
+                    .and_then(|(year, month, day)| Self::new(year, month, day))
+            }
             | _ => Err(SimilarityError::InvalidDate),
         }
     }
 }
-/// Compare ages at an explicit reference date using symmetric percentage difference.
-pub fn age_percentage_similarity(
-    left_birth: CalendarDate,
-    right_birth: CalendarDate,
-    reference: CalendarDate,
-    cutoff_percentage: f64,
-) -> SimilarityResult<SimilarityScore> {
-    let reference = reference.serial_day();
-    let left = reference - left_birth.serial_day();
-    let right = reference - right_birth.serial_day();
-    match left >= 0 && right >= 0 {
-        | true => percentage_difference_similarity(left as f64, right as f64, cutoff_percentage),
-        | false => Err(SimilarityError::DateAfterReference),
+impl CalendarDate {
+    /// Compare ages at an explicit reference date using symmetric percentage difference.
+    pub fn age_percentage_similarity(
+        self,
+        right_birth: CalendarDate,
+        reference: CalendarDate,
+        cutoff_percentage: f64,
+    ) -> SimilarityResult<SimilarityScore> {
+        let reference = reference.serial_day();
+        let left = reference - self.serial_day();
+        let right = reference - right_birth.serial_day();
+        match left >= 0 && right >= 0 {
+            | true => percentage_difference_similarity(left as f64, right as f64, cutoff_percentage),
+            | false => Err(SimilarityError::DateAfterReference),
+        }
     }
 }
 fn calendar_days_in_month(year: i32, month: u8) -> u8 {
@@ -94,35 +96,37 @@ fn calendar_days_in_month(year: i32, month: u8) -> u8 {
         | _ => 0,
     }
 }
-/// Compare calendar dates using a cutoff-based absolute day distance.
-pub fn day_distance_similarity(left: CalendarDate, right: CalendarDate, options: DateSimilarityOptions) -> SimilarityResult<SimilarityScore> {
-    match options.cutoff_days {
-        | 0 => Err(SimilarityError::InvalidCutoff),
-        | cutoff => {
-            let alternatives = core::iter::once(ThisOrThat::new(left, right))
-                .chain(
-                    options
-                        .swapped_day_month
-                        .then(|| left.swapped().map(|left| ThisOrThat::new(left, right)))
-                        .flatten(),
-                )
-                .chain(
-                    options
-                        .swapped_day_month
-                        .then(|| right.swapped().map(|right| ThisOrThat::new(left, right)))
-                        .flatten(),
-                )
-                .chain(
-                    options
-                        .swapped_day_month
-                        .then(|| left.swapped().zip(right.swapped()).map(ThisOrThat::from))
-                        .flatten(),
-                );
-            let distance = alternatives
-                .map(|values| values.left().serial_day().abs_diff(values.right().serial_day()))
-                .min()
-                .unwrap_or_default();
-            SimilarityScore::new((1.0 - distance as f64 / cutoff as f64).max(0.0))
+impl CalendarDate {
+    /// Compare calendar dates using a cutoff-based absolute day distance.
+    pub fn day_distance_similarity(self, right: CalendarDate, options: DateSimilarityOptions) -> SimilarityResult<SimilarityScore> {
+        match options.cutoff_days {
+            | 0 => Err(SimilarityError::InvalidCutoff),
+            | cutoff => {
+                let alternatives = core::iter::once(ThisOrThat::new(self, right))
+                    .chain(
+                        options
+                            .swapped_day_month
+                            .then(|| self.swapped().map(|left| ThisOrThat::new(left, right)))
+                            .flatten(),
+                    )
+                    .chain(
+                        options
+                            .swapped_day_month
+                            .then(|| right.swapped().map(|right| ThisOrThat::new(self, right)))
+                            .flatten(),
+                    )
+                    .chain(
+                        options
+                            .swapped_day_month
+                            .then(|| self.swapped().zip(right.swapped()).map(ThisOrThat::from))
+                            .flatten(),
+                    );
+                let distance = alternatives
+                    .map(|values| values.left().serial_day().abs_diff(values.right().serial_day()))
+                    .min()
+                    .unwrap_or_default();
+                SimilarityScore::new((1.0 - distance as f64 / cutoff as f64).max(0.0))
+            }
         }
     }
 }

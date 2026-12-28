@@ -47,18 +47,16 @@ use serde::Serialize;
 
 pub use alignment::{needleman_wunsch_score, smith_waterman_gotoh_score, smith_waterman_score, AffineGapScoring, AlignmentScoring};
 pub use comparison::compare;
-pub use corpus::{
-    cosine_similarity, extended_jaccard_similarity, monge_elkan_similarity, soft_tfidf_similarity, symmetric_monge_elkan_similarity, TfidfCorpus,
-};
+pub use corpus::{cosine_similarity, extended_jaccard_similarity, monge_elkan_similarity, symmetric_monge_elkan_similarity, TfidfCorpus};
 pub use edit::{
     damerau_levenshtein_distance, damerau_levenshtein_similarity, exact_similarity, hamming_distance, hamming_similarity, jaro_similarity,
     jaro_winkler_similarity, levenshtein_distance, levenshtein_similarity, optimal_string_alignment_distance, optimal_string_alignment_similarity,
-    prefix_similarity, suffix_similarity, weighted_levenshtein_distance, weighted_levenshtein_similarity, EditCosts,
+    weighted_levenshtein_distance, weighted_levenshtein_similarity, EditCosts,
 };
 pub use error::SimilarityError;
 pub use numeric::{absolute_difference_similarity, percentage_difference, percentage_difference_similarity};
-pub use phonetic::{cologne_phonetic, metaphone, soundex, NaturalLanguage};
-pub use temporal::{age_percentage_similarity, day_distance_similarity, CalendarDate, DateSimilarityOptions};
+pub use phonetic::NaturalLanguage;
+pub use temporal::{CalendarDate, DateSimilarityOptions};
 pub use token::{character_ngrams, jaccard_similarity, overlap_coefficient, preprocess_text, sorensen_dice_similarity, word_tokens, NgramOptions};
 
 mod alignment;
@@ -269,14 +267,14 @@ pub enum SimilarityScoreSemantics {
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case", tag = "kind")]
 pub enum SimilarityTokenization {
+    /// Unicode-whitespace-delimited words.
+    #[default]
+    Words,
     /// Unpadded character n-grams of the requested width.
     CharacterNgrams {
         /// Positive n-gram width.
         width: usize,
     },
-    /// Unicode-whitespace-delimited words.
-    #[default]
-    Words,
 }
 /// Structured result of one similarity comparison.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -420,23 +418,25 @@ impl SimilarityLimits {
         self.max_work_units
     }
     pub(crate) fn check_collection(self, actual: usize) -> SimilarityResult<()> {
-        match actual <= self.max_collection_items {
-            | true => Ok(()),
-            | false => Err(SimilarityError::CollectionLimitExceeded {
+        if actual <= self.max_collection_items {
+            Ok(())
+        } else {
+            Err(SimilarityError::CollectionLimitExceeded {
                 actual,
                 limit: self.max_collection_items,
-            }),
+            })
         }
     }
     pub(crate) fn check_input(self, value: &str, operand: &'static str) -> SimilarityResult<usize> {
         let actual = value.chars().count();
-        match actual <= self.max_input_scalars {
-            | true => Ok(actual),
-            | false => Err(SimilarityError::InputTooLong {
+        if actual <= self.max_input_scalars {
+            Ok(actual)
+        } else {
+            Err(SimilarityError::InputTooLong {
                 actual,
                 limit: self.max_input_scalars,
                 operand,
-            }),
+            })
         }
     }
     pub(crate) fn check_pair_work(self, left: usize, right: usize) -> SimilarityResult<()> {
@@ -445,12 +445,13 @@ impl SimilarityLimits {
             .and_then(|required| self.check_work(required))
     }
     pub(crate) fn check_work(self, required: usize) -> SimilarityResult<()> {
-        match required <= self.max_work_units {
-            | true => Ok(()),
-            | false => Err(SimilarityError::WorkLimitExceeded {
+        if required <= self.max_work_units {
+            Ok(())
+        } else {
+            Err(SimilarityError::WorkLimitExceeded {
                 limit: self.max_work_units,
                 required,
-            }),
+            })
         }
     }
 }

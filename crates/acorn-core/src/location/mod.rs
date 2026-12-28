@@ -311,9 +311,10 @@ impl Location {
         });
         let valid_repository = !repository.is_empty() && lowercase && valid_parts;
         let valid_reference = match (reference.is_empty(), digest_reference) {
-            | (true, false) => selected
-                .split_once('/')
-                .is_some_and(|(registry, repository)| registry.contains(':') && !repository.is_empty()),
+            | (true, false) => {
+                let registry_and_repository = selected.split_once('/');
+                registry_and_repository.is_some_and(|(registry, repository)| registry.contains(':') && !repository.is_empty())
+            }
             | (false, true) => digest(reference).is_ok(),
             | (false, false) => {
                 !reference.is_empty()
@@ -436,9 +437,10 @@ impl Location {
     /// Get the location scheme.
     pub fn scheme(&self) -> Scheme {
         match self {
-            | Self::Simple(value) => Uri::parse(value.as_str())
-                .map(|uri| Scheme::from(uri.scheme().as_str()))
-                .unwrap_or(Scheme::Unsupported),
+            | Self::Simple(value) => {
+                let parsed = Uri::parse(value.as_str());
+                parsed.map(|uri| Scheme::from(uri.scheme().as_str())).unwrap_or(Scheme::Unsupported)
+            }
             | Self::Detailed { scheme, .. } => scheme.clone(),
         }
     }
@@ -446,19 +448,22 @@ impl Location {
     pub fn uri(&self) -> Option<String> {
         match self {
             | Self::Simple(value) => Some(value.clone()),
-            | Self::Detailed { scheme, uri, .. } => Uri::parse(uri.as_str()).ok().map_or_else(
-                || Some(format!("{scheme}://{uri}")),
-                |parsed| {
-                    let authority = parsed.authority().map(|value| value.as_str().to_string());
-                    let path = parsed.path();
-                    let query = parsed.query().map(|value| format!("?{value}")).unwrap_or_default();
-                    let fragment = parsed.fragment().map(|value| format!("#{value}")).unwrap_or_default();
-                    Some(match authority {
-                        | Some(authority) if !authority.is_empty() => format!("{scheme}://{authority}{path}{query}{fragment}"),
-                        | _ => format!("{scheme}:{path}{query}{fragment}"),
-                    })
-                },
-            ),
+            | Self::Detailed { scheme, uri, .. } => {
+                let parsed = Uri::parse(uri.as_str()).ok();
+                parsed.map_or_else(
+                    || Some(format!("{scheme}://{uri}")),
+                    |parsed| {
+                        let authority = parsed.authority().map(|value| value.as_str().to_string());
+                        let path = parsed.path();
+                        let query = parsed.query().map(|value| format!("?{value}")).unwrap_or_default();
+                        let fragment = parsed.fragment().map(|value| format!("#{value}")).unwrap_or_default();
+                        Some(match authority {
+                            | Some(authority) if !authority.is_empty() => format!("{scheme}://{authority}{path}{query}{fragment}"),
+                            | _ => format!("{scheme}:{path}{query}{fragment}"),
+                        })
+                    },
+                )
+            }
         }
     }
 }
@@ -489,16 +494,18 @@ impl Repository {
         );
         let is_gitlab = configured.host() == location.host() && configured.port() == location.port();
         match (location.scheme(), host.as_deref()) {
-            | (Scheme::HTTP | Scheme::HTTPS, Some("github.com")) => Some(Self::GitHub {
-                location: Box::new(location),
-            }),
-            | (Scheme::HTTP | Scheme::HTTPS, Some("huggingface.co")) => Some(Self::HuggingFace {
-                location: Box::new(location),
-            }),
-            | (Scheme::HTTP | Scheme::HTTPS, Some(_)) if is_gitlab => Some(Self::GitLab {
-                id: None,
-                location: Box::new(location),
-            }),
+            | (Scheme::HTTP | Scheme::HTTPS, Some("github.com")) => {
+                let location = Box::new(location);
+                Some(Self::GitHub { location })
+            }
+            | (Scheme::HTTP | Scheme::HTTPS, Some("huggingface.co")) => {
+                let location = Box::new(location);
+                Some(Self::HuggingFace { location })
+            }
+            | (Scheme::HTTP | Scheme::HTTPS, Some(_)) if is_gitlab => {
+                let location = Box::new(location);
+                Some(Self::GitLab { id: None, location })
+            }
             | _ => None,
         }
     }
@@ -516,11 +523,14 @@ impl Repository {
             | Self::Git { .. } | Self::GitHub { .. } | Self::OCI { .. } => None,
             | Self::HuggingFace { location } => location.path().map(|path| path.trim_start_matches('/').to_string()),
             | Self::GitLab { id: Some(id), .. } => Some(id.to_string()),
-            | Self::GitLab { id: None, location } => location.path().and_then(|path| {
-                path.strip_prefix('/')
-                    .filter(|path| !path.is_empty())
-                    .map(|path| encode(path).to_string())
-            }),
+            | Self::GitLab { id: None, location } => {
+                let path = location.path();
+                path.and_then(|path| {
+                    path.strip_prefix('/')
+                        .filter(|path| !path.is_empty())
+                        .map(|path| encode(path).to_string())
+                })
+            }
         }
     }
     /// Return whether this is a GitLab repository.
@@ -546,27 +556,34 @@ impl Repository {
     /// Return the provider-native project path.
     pub fn project_path(&self) -> Option<String> {
         match self {
-            | Self::GitHub { location } | Self::HuggingFace { location } => location.path().and_then(|path| {
-                let mut segments = path.trim_matches('/').split('/');
-                segments
-                    .next()
-                    .zip(segments.next())
-                    .map(|(owner, repository)| format!("{owner}/{}", repository.trim_end_matches(".git")))
-            }),
+            | Self::GitHub { location } | Self::HuggingFace { location } => {
+                let path = location.path();
+                path.and_then(|path| {
+                    let mut segments = path.trim_matches('/').split('/');
+                    segments
+                        .next()
+                        .zip(segments.next())
+                        .map(|(owner, repository)| format!("{owner}/{}", repository.trim_end_matches(".git")))
+                })
+            }
             | Self::GitLab { id: Some(id), .. } => Some(id.to_string()),
-            | Self::GitLab { id: None, location } => location.path().and_then(|path| {
-                let project = path.trim_matches('/').split("/-/").next().unwrap_or_default().trim_end_matches(".git");
-                (project.split('/').count() >= 2).then(|| project.to_string())
-            }),
+            | Self::GitLab { id: None, location } => {
+                let path = location.path();
+                path.and_then(|path| {
+                    let project = path.trim_matches('/').split("/-/").next().unwrap_or_default().trim_end_matches(".git");
+                    (project.split('/').count() >= 2).then(|| project.to_string())
+                })
+            }
             | Self::Git { .. } | Self::OCI { .. } => None,
         }
     }
     /// Get a raw GitHub file URL.
     pub fn raw_url(&self, path: String, version: Option<&str>) -> Option<String> {
         match self {
-            | Self::GitHub { location } => location
-                .path()
-                .map(|value| format!("https://raw.githubusercontent.com{value}/{}/{path}", version.unwrap_or("main"))),
+            | Self::GitHub { location } => {
+                let repository_path = location.path();
+                repository_path.map(|value| format!("https://raw.githubusercontent.com{value}/{}/{path}", version.unwrap_or("main")))
+            }
             | _ => None,
         }
     }

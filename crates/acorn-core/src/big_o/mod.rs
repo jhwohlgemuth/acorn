@@ -11,9 +11,7 @@ use core::str::FromStr;
 
 mod compare;
 mod latex;
-pub use compare::{
-    compare_growth, compare_notation, Asymptotic, ComparisonError, ComparisonInput, ComparisonOutput, Dominance, GrowthAssumptions, SymbolGrowth,
-};
+pub use compare::{compare_growth, Asymptotic, ComparisonError, ComparisonInput, ComparisonOutput, Dominance, GrowthAssumptions, SymbolGrowth};
 pub use latex::LatexExpression;
 
 /// Maximum accepted notation length in bytes.
@@ -97,6 +95,39 @@ pub enum Term {
     },
     /// An ASCII identifier.
     Variable(String),
+}
+impl Term {
+    fn collect_variables(&self, variables: &mut BTreeSet<String>) {
+        match self {
+            | Self::Add(terms) | Self::Multiply(terms) => terms.iter().for_each(|term| term.collect_variables(variables)),
+            | Self::Constant(_) => {}
+            | Self::Divide(numerator, denominator) => {
+                numerator.collect_variables(variables);
+                denominator.collect_variables(variables);
+            }
+            | Self::Log(argument) | Self::Polylog(argument) | Self::OutputWork(argument) => argument.collect_variables(variables),
+            | Self::LogBase { base, argument } => {
+                variables.insert(base.clone());
+                argument.collect_variables(variables);
+            }
+            | Self::Power { base, exponent } => {
+                base.collect_variables(variables);
+                match exponent {
+                    | Exponent::Integer(_) | Exponent::Rational(_, _) => {}
+                    | Exponent::Variable(variable) => {
+                        variables.insert(variable.clone());
+                    }
+                    | Exponent::Difference(left, right) => {
+                        variables.insert(left.clone());
+                        variables.insert(right.clone());
+                    }
+                }
+            }
+            | Self::Variable(variable) => {
+                variables.insert(variable.clone());
+            }
+        }
+    }
 }
 /// A parsed Big-O expression and the notation from which it was produced.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -229,7 +260,7 @@ impl<'input> Parser<'input> {
             };
             closing_delimiter.map(|()| {
                 let mut variables = BTreeSet::new();
-                collect_variables(&root, &mut variables);
+                root.collect_variables(&mut variables);
                 Expression {
                     notation: self.input.to_string(),
                     root,
@@ -343,10 +374,12 @@ impl<'input> Parser<'input> {
                         }
                     })
             }
-            | Some(byte) if byte.is_ascii_digit() => self
-                .parse_positive_integer(ParseErrorKind::InvalidInteger)
-                .and_then(|value| self.node(offset, Term::Constant(value)))
-                .map(|term| (term, false)),
+            | Some(byte) if byte.is_ascii_digit() => {
+                let integer = self.parse_positive_integer(ParseErrorKind::InvalidInteger);
+                integer
+                    .and_then(|value| self.node(offset, Term::Constant(value)))
+                    .map(|term| (term, false))
+            }
             | Some(byte) if is_identifier_start(byte) && self.at_function("polylog") => {
                 self.advance("polylog".len());
                 self.parse_function_argument(depth, offset)
@@ -545,37 +578,6 @@ impl<'input> Parser<'input> {
     fn starts_primary(&self) -> bool {
         self.peek_byte()
             .is_some_and(|byte| byte == b'(' || byte.is_ascii_digit() || is_identifier_start(byte))
-    }
-}
-fn collect_variables(term: &Term, variables: &mut BTreeSet<String>) {
-    match term {
-        | Term::Add(terms) | Term::Multiply(terms) => terms.iter().for_each(|term| collect_variables(term, variables)),
-        | Term::Constant(_) => {}
-        | Term::Divide(numerator, denominator) => {
-            collect_variables(numerator, variables);
-            collect_variables(denominator, variables);
-        }
-        | Term::Log(argument) | Term::Polylog(argument) | Term::OutputWork(argument) => collect_variables(argument, variables),
-        | Term::LogBase { base, argument } => {
-            variables.insert(base.clone());
-            collect_variables(argument, variables);
-        }
-        | Term::Power { base, exponent } => {
-            collect_variables(base, variables);
-            match exponent {
-                | Exponent::Integer(_) | Exponent::Rational(_, _) => {}
-                | Exponent::Variable(variable) => {
-                    variables.insert(variable.clone());
-                }
-                | Exponent::Difference(left, right) => {
-                    variables.insert(left.clone());
-                    variables.insert(right.clone());
-                }
-            }
-        }
-        | Term::Variable(variable) => {
-            variables.insert(variable.clone());
-        }
     }
 }
 const fn is_identifier_continue(byte: u8) -> bool {

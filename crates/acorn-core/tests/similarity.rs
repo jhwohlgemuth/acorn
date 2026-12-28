@@ -166,19 +166,19 @@ fn test_binary_and_truncated_text_methods() {
 fn test_calendar_date_and_age_policies_are_explicit() {
     let first = "2024-01-03".parse::<CalendarDate>().expect("valid date");
     let second = "2024-03-01".parse::<CalendarDate>().expect("valid date");
-    let swapped = day_distance_similarity(
-        first,
-        second,
-        DateSimilarityOptions {
-            cutoff_days: 10,
-            swapped_day_month: true,
-        },
-    )
-    .expect("swapped date score");
+    let swapped = first
+        .day_distance_similarity(
+            second,
+            DateSimilarityOptions {
+                cutoff_days: 10,
+                swapped_day_month: true,
+            },
+        )
+        .expect("swapped date score");
     assert_eq!(swapped, SimilarityScore::ONE);
     let reference = "2025-01-01".parse::<CalendarDate>().expect("valid reference");
-    assert_eq!(age_percentage_similarity(first, first, reference, 10.0), Ok(SimilarityScore::ONE));
-    assert!(age_percentage_similarity(reference, reference, first, 10.0).is_err());
+    assert_eq!(first.age_percentage_similarity(first, reference, 10.0), Ok(SimilarityScore::ONE));
+    assert!(reference.age_percentage_similarity(reference, first, 10.0).is_err());
     assert!("2023-02-29".parse::<CalendarDate>().is_err());
     assert!("2024-02-29".parse::<CalendarDate>().is_ok());
     assert!("2024-02-31".parse::<CalendarDate>().is_err());
@@ -326,10 +326,17 @@ fn test_empty_and_unicode_inputs_use_scalar_semantics() {
 fn test_exact_prefix_and_suffix_comparisons() {
     let limits = SimilarityLimits::default();
     assert_eq!(exact_similarity("ACORN", "ACORN", limits), Ok(SimilarityScore::ONE));
-    assert_eq!(prefix_similarity("research", "resource", 3, limits), Ok(SimilarityScore::ONE));
-    assert_eq!(suffix_similarity("research", "search", 6, limits), Ok(SimilarityScore::ONE));
-    assert!(prefix_similarity("a", "a", 0, limits).is_err());
-    assert!(suffix_similarity("a", "a", 2, limits).is_err());
+    let prefix = ComparisonOptions::init().method(SimilarityMethod::Prefix).length(3).build();
+    let suffix = ComparisonOptions::init().method(SimilarityMethod::Suffix).length(6).build();
+    assert_eq!(
+        compare("research", "resource", prefix).map(|result| result.score),
+        Ok(SimilarityScore::ONE)
+    );
+    assert_eq!(compare("research", "search", suffix).map(|result| result.score), Ok(SimilarityScore::ONE));
+    let invalid_prefix = ComparisonOptions::init().method(SimilarityMethod::Prefix).length(0).build();
+    let invalid_suffix = ComparisonOptions::init().method(SimilarityMethod::Suffix).length(2).build();
+    assert!(compare("a", "a", invalid_prefix).is_err());
+    assert!(compare("a", "a", invalid_suffix).is_err());
 }
 #[test]
 fn test_extended_jaccard_rejects_fuzzy_token_collisions() {
@@ -455,7 +462,9 @@ fn test_hybrid_token_methods_preserve_direction_and_bounds() {
         0.75
     );
     let corpus = TfidfCorpus::new(&[left.clone(), right.clone()], limits).expect("explicit corpus");
-    assert!(soft_tfidf_similarity(&corpus, ThisOrThat::new(&left, &right), SimilarityScore::ONE, scorer).is_ok());
+    assert!(corpus
+        .soft_similarity(ThisOrThat::new(&left, &right), SimilarityScore::ONE, scorer)
+        .is_ok());
 }
 #[test]
 fn test_limits_reject_work_before_processing() {
@@ -566,15 +575,15 @@ fn test_numeric_validation_rejects_invalid_values() {
 fn test_phonetic_encodings_have_distinct_language_contracts() {
     let limits = SimilarityLimits::default();
     let owned = String::from("Smith");
-    assert_eq!(soundex("Robert", limits).as_deref(), Ok("R163"));
-    assert_eq!(soundex("Rupert", limits).as_deref(), Ok("R163"));
-    assert_eq!(soundex("Ashcraft", limits).as_deref(), Ok("A261"));
-    assert_eq!(soundex("Pfister", limits).as_deref(), Ok("P236"));
-    assert_eq!(soundex("Tymczak", limits).as_deref(), Ok("T522"));
-    assert_eq!(cologne_phonetic("Müller-Lüdenscheidt", limits).as_deref(), Ok("65752682"));
-    assert_eq!(cologne_phonetic("Breschnew", limits).as_deref(), Ok("17863"));
-    assert_eq!(metaphone("Smith", limits).as_deref(), Ok("SM0"));
-    assert_eq!(metaphone("phone", limits).as_deref(), Ok("FN"));
+    assert_eq!("Robert".soundex(limits).as_deref(), Ok("R163"));
+    assert_eq!("Rupert".soundex(limits).as_deref(), Ok("R163"));
+    assert_eq!("Ashcraft".soundex(limits).as_deref(), Ok("A261"));
+    assert_eq!("Pfister".soundex(limits).as_deref(), Ok("P236"));
+    assert_eq!("Tymczak".soundex(limits).as_deref(), Ok("T522"));
+    assert_eq!("Müller-Lüdenscheidt".cologne_phonetic(limits).as_deref(), Ok("65752682"));
+    assert_eq!("Breschnew".cologne_phonetic(limits).as_deref(), Ok("17863"));
+    assert_eq!("Smith".metaphone(limits).as_deref(), Ok("SM0"));
+    assert_eq!("phone".metaphone(limits).as_deref(), Ok("FN"));
     assert_eq!(owned.metaphone(limits).as_deref(), Ok("SM0"));
     assert_eq!("Smith".to_ascii(), vec!['S', 'M', 'I', 'T', 'H']);
     assert_eq!("Smith".cologne_code('X', None, None, true), "48");
@@ -668,11 +677,11 @@ fn test_soft_tfidf_normalization_is_l2_bounded() {
     let threshold = SimilarityScore::new(0.7).expect("valid threshold");
     let scorer = |left: &str, right: &str| jaro_winkler_similarity(left, right, limits);
     assert_eq!(
-        soft_tfidf_similarity(&corpus, ThisOrThat::new(&left, &right), threshold, scorer),
+        corpus.soft_similarity(ThisOrThat::new(&left, &right), threshold, scorer),
         jaro_winkler_similarity("alpha", "alfa", limits)
     );
     assert_eq!(
-        soft_tfidf_similarity(&corpus, ThisOrThat::new(&left, &left), SimilarityScore::ONE, scorer),
+        corpus.soft_similarity(ThisOrThat::new(&left, &left), SimilarityScore::ONE, scorer),
         Ok(SimilarityScore::ONE)
     );
 }

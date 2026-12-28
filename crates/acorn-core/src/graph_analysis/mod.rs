@@ -12,7 +12,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
 
-/// Most entities plus relationships [`analyze`] accepts, bounding memory rather than time.
+/// Most entities plus relationships [`GraphAnalysisRequest::analyze`] accepts, bounding memory rather than time.
 pub const ANALYSIS_ELEMENT_LIMIT: usize = 4_000_000;
 /// Breadth-first work, summed over components as entities × (entities + relationships), measured exactly.
 ///
@@ -92,7 +92,7 @@ struct Search {
     paths: Vec<f64>,
 }
 impl GraphAnalysisRequest {
-    /// Whether [`analyze`] accepts this request within [`ANALYSIS_ELEMENT_LIMIT`].
+    /// Whether [`Self::analyze`] accepts this request within [`ANALYSIS_ELEMENT_LIMIT`].
     pub fn within_budget(&self) -> bool {
         self.nodes.saturating_add(self.edges.len()) <= ANALYSIS_ELEMENT_LIMIT
     }
@@ -299,117 +299,120 @@ impl Search {
         reach
     }
 }
-/// Measure every entity and the whole graph, or explain why the request cannot be analyzed.
-pub fn analyze(request: &GraphAnalysisRequest) -> Result<GraphAnalysis, String> {
-    analyze_within(request, EXACT_WORK_LIMIT)
-}
-fn analyze_within(request: &GraphAnalysisRequest, exact_work_limit: u64) -> Result<GraphAnalysis, String> {
-    let in_range = request
-        .edges
-        .iter()
-        .all(|&(source, target)| source < request.nodes && target < request.nodes);
-    let within_budget = request.within_budget();
-    if in_range && within_budget {
-        Ok(measure(&Network::new(request.nodes, &request.edges), exact_work_limit))
-    } else if in_range {
-        Err(format!(
+impl GraphAnalysisRequest {
+    /// Measure every entity and the whole graph, or explain why the request cannot be analyzed.
+    pub fn analyze(&self) -> Result<GraphAnalysis, String> {
+        self.analyze_within(EXACT_WORK_LIMIT)
+    }
+    fn analyze_within(&self, exact_work_limit: u64) -> Result<GraphAnalysis, String> {
+        let in_range = self.edges.iter().all(|&(source, target)| source < self.nodes && target < self.nodes);
+        let within_budget = self.within_budget();
+        if in_range && within_budget {
+            Ok(Network::new(self.nodes, &self.edges).measure(exact_work_limit))
+        } else if in_range {
+            Err(format!(
             "Graph analysis is unavailable because {} entities and {} relationships exceed the analysis limit of {ANALYSIS_ELEMENT_LIMIT} entities and relationships combined.",
-            request.nodes,
-            request.edges.len()
+            self.nodes,
+            self.edges.len()
         ))
-    } else {
-        Err("The graph analysis request names an entity that does not exist.".into())
+        } else {
+            Err("The graph analysis request names an entity that does not exist.".into())
+        }
     }
 }
-fn measure(network: &Network, exact_work_limit: u64) -> GraphAnalysis {
-    let count = network.len();
-    let components = network.components();
-    let work = components.iter().map(|members| network.work(members)).fold(0_u64, u64::saturating_add);
-    let mut betweenness = vec![0.0_f64; count];
-    let mut distance_totals = vec![0.0_f64; count];
-    let mut component_sizes = vec![0_usize; count];
-    let mut component_weights = vec![1.0_f64; count];
-    let mut search = Search::new(count);
-    let mut diameter = 0_usize;
-    let mut ordered_pairs = 0.0_f64;
-    let mut path_total = 0.0_f64;
-    let mut sources = 0_usize;
-    for (index, members) in components.iter().enumerate() {
-        let chosen = sources_for(members, exact_work_limit, work, index);
-        let weight = members.len() as f64 / chosen.len().max(1) as f64;
-        for &source in &chosen {
-            let reach = search.run(network, source);
-            search.accumulate(network, source, weight, &mut betweenness);
-            for &node in &search.order {
-                if let (Some(total), Some(distance)) = (distance_totals.get_mut(node), search.distance.get(node)) {
-                    *total += *distance as f64;
+impl Network {
+    fn measure(&self, exact_work_limit: u64) -> GraphAnalysis {
+        let count = self.len();
+        let components = self.components();
+        let work = components.iter().map(|members| self.work(members)).fold(0_u64, u64::saturating_add);
+        let mut betweenness = vec![0.0_f64; count];
+        let mut distance_totals = vec![0.0_f64; count];
+        let mut component_sizes = vec![0_usize; count];
+        let mut component_weights = vec![1.0_f64; count];
+        let mut search = Search::new(count);
+        let mut diameter = 0_usize;
+        let mut ordered_pairs = 0.0_f64;
+        let mut path_total = 0.0_f64;
+        let mut sources = 0_usize;
+        for (index, members) in components.iter().enumerate() {
+            let chosen = sources_for(members, exact_work_limit, work, index);
+            let weight = members.len() as f64 / chosen.len().max(1) as f64;
+            for &source in &chosen {
+                let reach = search.run(self, source);
+                search.accumulate(self, source, weight, &mut betweenness);
+                for &node in &search.order {
+                    if let (Some(total), Some(distance)) = (distance_totals.get_mut(node), search.distance.get(node)) {
+                        *total += *distance as f64;
+                    }
+                }
+                path_total += weight * reach.distance_sum as f64;
+                diameter = diameter.max(reach.eccentricity);
+            }
+            if chosen.len() < members.len() {
+                // Double sweep: a search from the farthest entity found tightens the sampled lower bound.
+                let farthest = search.order.last().copied();
+                if let Some(farthest) = farthest {
+                    diameter = diameter.max(search.run(self, farthest).eccentricity);
                 }
             }
-            path_total += weight * reach.distance_sum as f64;
-            diameter = diameter.max(reach.eccentricity);
-        }
-        if chosen.len() < members.len() {
-            // Double sweep: a search from the farthest entity found tightens the sampled lower bound.
-            let farthest = search.order.last().copied();
-            if let Some(farthest) = farthest {
-                diameter = diameter.max(search.run(network, farthest).eccentricity);
+            for &node in members {
+                if let (Some(size), Some(scale)) = (component_sizes.get_mut(node), component_weights.get_mut(node)) {
+                    *size = members.len();
+                    *scale = weight;
+                }
             }
+            let size = members.len() as f64;
+            ordered_pairs += size * (size - 1.0);
+            sources = sources.saturating_add(chosen.len());
         }
-        for &node in members {
-            if let (Some(size), Some(scale)) = (component_sizes.get_mut(node), component_weights.get_mut(node)) {
-                *size = members.len();
-                *scale = weight;
-            }
-        }
-        let size = members.len() as f64;
-        ordered_pairs += size * (size - 1.0);
-        sources = sources.saturating_add(chosen.len());
-    }
-    let total = count as f64;
-    let betweenness_scale = if count > 2 { 1.0 / ((total - 1.0) * (total - 2.0)) } else { 1.0 };
-    let triangles = network.triangles();
-    let metrics: Vec<_> = (0..count)
-        .map(|node| {
-            let degree = network.neighbors(node).len() as f64;
-            let triangles = triangles.get(node).copied().unwrap_or_default() as f64;
-            let reached = component_sizes.get(node).copied().unwrap_or(1).saturating_sub(1) as f64;
-            let distances = component_weights.get(node).copied().unwrap_or(1.0) * distance_totals.get(node).copied().unwrap_or_default();
-            GraphMetrics {
-                betweenness: betweenness.get(node).copied().unwrap_or_default() * betweenness_scale,
-                closeness: if reached > 0.0 && distances > 0.0 {
+        let total = count as f64;
+        let betweenness_scale = if count > 2 { 1.0 / ((total - 1.0) * (total - 2.0)) } else { 1.0 };
+        let triangles = self.triangles();
+        let metrics: Vec<_> = (0..count)
+            .map(|node| {
+                let degree = self.neighbors(node).len() as f64;
+                let triangles = triangles.get(node).copied().unwrap_or_default() as f64;
+                let reached = component_sizes.get(node).copied().unwrap_or(1).saturating_sub(1) as f64;
+                let distances = component_weights.get(node).copied().unwrap_or(1.0) * distance_totals.get(node).copied().unwrap_or_default();
+                let betweenness = betweenness.get(node).copied().unwrap_or_default() * betweenness_scale;
+                let closeness = if reached > 0.0 && distances > 0.0 {
                     (reached / distances) * (reached / (total - 1.0))
                 } else {
                     0.0
-                },
-                clustering: if degree > 1.0 {
+                };
+                let clustering = if degree > 1.0 {
                     2.0 * triangles / (degree * (degree - 1.0))
                 } else {
                     0.0
-                },
-                degree: if count > 1 { degree / (total - 1.0) } else { 0.0 },
-            }
-        })
-        .collect();
-    let average_clustering = if count > 0 {
-        metrics.iter().map(|metrics| metrics.clustering).sum::<f64>() / total
-    } else {
-        0.0
-    };
-    let density = if count > 1 {
-        2.0 * network.edge_count() as f64 / (total * (total - 1.0))
-    } else {
-        0.0
-    };
-    GraphAnalysis {
-        metrics,
-        parameters: GraphParameters {
+                };
+                let degree = if count > 1 { degree / (total - 1.0) } else { 0.0 };
+                GraphMetrics {
+                    betweenness,
+                    closeness,
+                    clustering,
+                    degree,
+                }
+            })
+            .collect();
+        let average_clustering = if count > 0 {
+            metrics.iter().map(|metrics| metrics.clustering).sum::<f64>() / total
+        } else {
+            0.0
+        };
+        let density = if count > 1 {
+            2.0 * self.edge_count() as f64 / (total * (total - 1.0))
+        } else {
+            0.0
+        };
+        let parameters = GraphParameters {
             average_clustering,
             average_shortest_path: if ordered_pairs > 0.0 { path_total / ordered_pairs } else { 0.0 },
             components: components.len(),
             density,
             diameter,
             sources,
-        },
+        };
+        GraphAnalysis { metrics, parameters }
     }
 }
 /// Every member when the graph fits `limit`; otherwise a deterministic sample sized to this component's share.

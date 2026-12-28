@@ -159,7 +159,7 @@ impl fmt::Display for ComparisonError {
 impl GrowthAssumptions {
     /// Start with no classified symbols.
     pub fn new() -> Self {
-        Self::default()
+        Self(BTreeMap::new())
     }
     /// Infer classifications shared by a pair of parsed expressions.
     pub fn inferred_pair(values: ThisOrThat<&Expression>) -> Self {
@@ -225,30 +225,32 @@ pub fn compare_growth(values: ThisOrThat<&Expression>, assumptions: &GrowthAssum
         }
     }
 }
-/// Parse and compare two Big-O expressions under deterministic effective assumptions.
-///
-/// Original notation is preserved in the successful output.
-/// Ordinary symbols are inferred as growing, named logarithm bases are inferred as fixed, and explicit assumptions override those defaults.
-pub fn compare_notation(input: ComparisonInput) -> Result<ComparisonOutput, ComparisonError> {
-    let ComparisonInput { left, right, assumptions } = input;
-    match (Expression::parse(&left), Expression::parse(&right)) {
-        | (Err(error), _) => Err(ComparisonError::LeftParse(error)),
-        | (_, Err(error)) => Err(ComparisonError::RightParse(error)),
-        | (Ok(_), Ok(_)) if assumptions.len() > MAX_ASSUMPTIONS => Err(ComparisonError::TooManyAssumptions { count: assumptions.len() }),
-        | (Ok(left_expression), Ok(right_expression)) => {
-            let referenced = left_expression.variables().chain(right_expression.variables()).collect::<BTreeSet<_>>();
-            match assumptions.keys().find(|name| !referenced.contains(name.as_str())) {
-                | Some(name) => Err(ComparisonError::UnknownAssumption(name.clone())),
-                | None => {
-                    let effective = GrowthAssumptions::inferred_pair(ThisOrThat::new(&left_expression, &right_expression)).overlay(&assumptions);
-                    let dominance = compare_growth(ThisOrThat::new(&left_expression, &right_expression), &effective);
-                    let assumptions = effective.iter().map(|(name, growth)| (name.to_string(), growth)).collect();
-                    Ok(ComparisonOutput {
-                        left,
-                        right,
-                        dominance,
-                        assumptions,
-                    })
+impl ComparisonInput {
+    /// Parse and compare two Big-O expressions under deterministic effective assumptions.
+    ///
+    /// Original notation is preserved in the successful output.
+    /// Ordinary symbols are inferred as growing, named logarithm bases are inferred as fixed, and explicit assumptions override those defaults.
+    pub fn compare(self) -> Result<ComparisonOutput, ComparisonError> {
+        let Self { left, right, assumptions } = self;
+        match (Expression::parse(&left), Expression::parse(&right)) {
+            | (Err(error), _) => Err(ComparisonError::LeftParse(error)),
+            | (_, Err(error)) => Err(ComparisonError::RightParse(error)),
+            | (Ok(_), Ok(_)) if assumptions.len() > MAX_ASSUMPTIONS => Err(ComparisonError::TooManyAssumptions { count: assumptions.len() }),
+            | (Ok(left_expression), Ok(right_expression)) => {
+                let referenced = left_expression.variables().chain(right_expression.variables()).collect::<BTreeSet<_>>();
+                match assumptions.keys().find(|name| !referenced.contains(name.as_str())) {
+                    | Some(name) => Err(ComparisonError::UnknownAssumption(name.clone())),
+                    | None => {
+                        let effective = GrowthAssumptions::inferred_pair(ThisOrThat::new(&left_expression, &right_expression)).overlay(&assumptions);
+                        let dominance = compare_growth(ThisOrThat::new(&left_expression, &right_expression), &effective);
+                        let assumptions = effective.iter().map(|(name, growth)| (name.to_string(), growth)).collect();
+                        Ok(ComparisonOutput {
+                            left,
+                            right,
+                            dominance,
+                            assumptions,
+                        })
+                    }
                 }
             }
         }
@@ -294,11 +296,10 @@ fn maximum_total_power(terms: &[Monomial]) -> Option<Rational> {
                 .values()
                 .try_fold(Rational::ZERO, |total, factor| total.add(factor.power))
                 .map(|degree| match maximum {
-                    | Some(previous) => Some(if previous.compare(degree) == Ordering::Greater {
-                        previous
-                    } else {
-                        degree
-                    }),
+                    | Some(previous) => {
+                        let greater = previous.compare(degree) == Ordering::Greater;
+                        Some(if greater { previous } else { degree })
+                    }
                     | None => Some(degree),
                 })
         })
@@ -306,27 +307,35 @@ fn maximum_total_power(terms: &[Monomial]) -> Option<Rational> {
 }
 fn normalize(term: &Term, assumptions: &GrowthAssumptions) -> Option<Vec<Monomial>> {
     match term {
-        | Term::Add(terms) => terms.iter().try_fold(Vec::new(), |mut result, term| {
-            normalize(term, assumptions).and_then(|more| {
-                result.extend(more);
-                (result.len() <= MAX_TERMS).then_some(result)
+        | Term::Add(terms) => {
+            let empty_sum = Vec::new();
+            terms.iter().try_fold(empty_sum, |mut result, term| {
+                normalize(term, assumptions).and_then(|more| {
+                    result.extend(more);
+                    (result.len() <= MAX_TERMS).then_some(result)
+                })
             })
-        }),
+        }
         | Term::Constant(_) => Some(vec![Monomial::default()]),
-        | Term::Divide(numerator, denominator) => normalize(denominator, assumptions)
-            .filter(|terms| terms.len() == 1)
-            .and_then(|mut terms| terms.pop())
-            .and_then(|term| term.power(Rational::NEG_ONE))
-            .and_then(|reciprocal| normalize(numerator, assumptions).and_then(|terms| product(terms, vec![reciprocal]))),
+        | Term::Divide(numerator, denominator) => {
+            let denominator_terms = normalize(denominator, assumptions);
+            denominator_terms
+                .filter(|terms| terms.len() == 1)
+                .and_then(|mut terms| terms.pop())
+                .and_then(|term| term.power(Rational::NEG_ONE))
+                .and_then(|reciprocal| normalize(numerator, assumptions).and_then(|terms| product(terms, vec![reciprocal])))
+        }
         | Term::Log(argument) => normalize_log(argument, assumptions),
-        | Term::LogBase { base, argument } => assumptions
-            .get(base)
-            .is_some_and(|growth| growth.is_fixed_log_base())
-            .then(|| normalize_log(argument, assumptions))
-            .flatten(),
-        | Term::Multiply(terms) => terms.iter().try_fold(vec![Monomial::default()], |acc, term| {
-            normalize(term, assumptions).and_then(|right| product(acc, right))
-        }),
+        | Term::LogBase { base, argument } => {
+            let fixed_base = assumptions.get(base).is_some_and(|growth| growth.is_fixed_log_base());
+            fixed_base.then(|| normalize_log(argument, assumptions)).flatten()
+        }
+        | Term::Multiply(terms) => {
+            let identity = vec![Monomial::default()];
+            terms
+                .iter()
+                .try_fold(identity, |acc, term| normalize(term, assumptions).and_then(|right| product(acc, right)))
+        }
         | Term::OutputWork(argument) => normalize(argument, assumptions),
         | Term::Polylog(argument) => match argument.as_ref() {
             | Term::Variable(name) if assumptions.get(name).is_some_and(|growth| growth.is_growing()) => {
@@ -356,25 +365,28 @@ fn normalize(term: &Term, assumptions: &GrowthAssumptions) -> Option<Vec<Monomia
                 (left_is_non_growing && right_is_non_growing && base_is_constant).then(|| vec![Monomial::default()])
             }
         },
-        | Term::Variable(name) => assumptions.get(name).map(|growth| match growth {
-            | SymbolGrowth::Growing => {
-                let degree = Degree {
-                    power: Rational::ONE,
-                    ..Degree::default()
-                };
-                let factor = Monomial::factor(name, degree);
-                vec![factor]
-            }
-            | SymbolGrowth::FixedPositive | SymbolGrowth::FixedLogBase => vec![Monomial::default()],
-            | SymbolGrowth::ShrinkingPositive => {
-                let degree = Degree {
-                    power: Rational::NEG_ONE,
-                    ..Degree::default()
-                };
-                let factor = Monomial::factor(name, degree);
-                vec![factor]
-            }
-        }),
+        | Term::Variable(name) => {
+            let growth = assumptions.get(name);
+            growth.map(|growth| match growth {
+                | SymbolGrowth::Growing => {
+                    let degree = Degree {
+                        power: Rational::ONE,
+                        ..Degree::default()
+                    };
+                    let factor = Monomial::factor(name, degree);
+                    vec![factor]
+                }
+                | SymbolGrowth::FixedPositive | SymbolGrowth::FixedLogBase => vec![Monomial::default()],
+                | SymbolGrowth::ShrinkingPositive => {
+                    let degree = Degree {
+                        power: Rational::NEG_ONE,
+                        ..Degree::default()
+                    };
+                    let factor = Monomial::factor(name, degree);
+                    vec![factor]
+                }
+            })
+        }
     }
 }
 fn normalize_raised(base: &Term, exponent: Rational, assumptions: &GrowthAssumptions) -> Option<Vec<Monomial>> {

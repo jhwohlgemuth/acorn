@@ -22,9 +22,10 @@ impl TfidfCorpus {
     where
         Document: AsRef<[String]>,
     {
-        match documents.is_empty() {
-            | true => Err(SimilarityError::EmptyCorpus),
-            | false => limits.check_collection(documents.len()).and_then(|()| {
+        if documents.is_empty() {
+            Err(SimilarityError::EmptyCorpus)
+        } else {
+            limits.check_collection(documents.len()).and_then(|()| {
                 documents
                     .iter()
                     .try_fold(
@@ -55,7 +56,7 @@ impl TfidfCorpus {
                             limits,
                         })
                     })
-            }),
+            })
         }
     }
     /// Return the number of documents used to prepare the corpus.
@@ -69,9 +70,10 @@ impl TfidfCorpus {
     /// Compare two token sequences with L2-normalized TF-IDF cosine similarity.
     pub fn similarity(&self, values: ThisOrThat<&OneOrMany<String>>) -> SimilarityResult<SimilarityScore> {
         let (left, right) = values.into_parts();
-        match left == right && !left.is_empty() {
-            | true => Ok(SimilarityScore::ONE),
-            | false => self.unit_weights(left).and_then(|left| {
+        if left == right && !left.is_empty() {
+            Ok(SimilarityScore::ONE)
+        } else {
+            self.unit_weights(left).and_then(|left| {
                 self.unit_weights(right).and_then(|right| {
                     let score = left
                         .iter()
@@ -79,15 +81,16 @@ impl TfidfCorpus {
                         .sum::<f64>();
                     SimilarityScore::new(score)
                 })
-            }),
+            })
         }
     }
     fn unit_weights(&self, tokens: &OneOrMany<String>) -> SimilarityResult<BTreeMap<String, f64>> {
-        self.limits.check_collection(tokens.len()).and_then(|()| match tokens.is_empty() {
-            | true => Err(SimilarityError::UndefinedScore {
-                reason: "zero TF-IDF weight",
-            }),
-            | false => {
+        self.limits.check_collection(tokens.len()).and_then(|()| {
+            if tokens.is_empty() {
+                Err(SimilarityError::UndefinedScore {
+                    reason: "zero TF-IDF weight",
+                })
+            } else {
                 let counts = tokens.iter().fold(BTreeMap::<String, usize>::new(), |mut counts, token| {
                     let count = counts.entry(token.clone()).or_default();
                     *count = count.saturating_add(1);
@@ -104,11 +107,12 @@ impl TfidfCorpus {
                     })
                     .collect::<BTreeMap<_, _>>();
                 let norm = square_root(weights.values().map(|weight| weight * weight).sum());
-                match norm > 0.0 && norm.is_finite() {
-                    | true => Ok(weights.into_iter().map(|(token, weight)| (token, weight / norm)).collect()),
-                    | false => Err(SimilarityError::UndefinedScore {
+                if norm > 0.0 && norm.is_finite() {
+                    Ok(weights.into_iter().map(|(token, weight)| (token, weight / norm)).collect())
+                } else {
+                    Err(SimilarityError::UndefinedScore {
                         reason: "zero TF-IDF weight",
-                    }),
+                    })
                 }
             }
         })
@@ -160,12 +164,13 @@ pub fn cosine_similarity(values: ThisOrThat<&OneOrMany<f64>>, limits: Similarity
     limits
         .check_collection(left.len())
         .and_then(|()| limits.check_collection(right.len()))
-        .and(match left.len() == right.len() {
-            | true => Ok(()),
-            | false => Err(SimilarityError::UnequalVectorLengths {
+        .and(if left.len() == right.len() {
+            Ok(())
+        } else {
+            Err(SimilarityError::UnequalVectorLengths {
                 left: left.len(),
                 right: right.len(),
-            }),
+            })
         })
         .and_then(|()| limits.check_work(left.len()))
         .and_then(|()| {
@@ -213,11 +218,14 @@ where
         .and_then(|()| match (left.is_empty(), right.is_empty()) {
             | (true, true) => Ok(SimilarityScore::ONE),
             | (true, false) | (false, true) => Ok(SimilarityScore::ZERO),
-            | (false, false) => best_matches(ThisOrThat::new(left, right), threshold, scorer).and_then(|matches| {
-                let intersection = matches.iter().map(|(_, _, score)| score.value()).sum::<f64>();
-                let denominator = left.len() as f64 + right.len() as f64 - intersection;
-                SimilarityScore::new(intersection / denominator)
-            }),
+            | (false, false) => {
+                let matches = best_matches(ThisOrThat::new(left, right), threshold, scorer);
+                matches.and_then(|matches| {
+                    let intersection = matches.iter().map(|(_, _, score)| score.value()).sum::<f64>();
+                    let denominator = left.len() as f64 + right.len() as f64 - intersection;
+                    SimilarityScore::new(intersection / denominator)
+                })
+            }
         })
 }
 fn hash_token(hash: u64, token: &str) -> u64 {
@@ -239,9 +247,8 @@ where
         .and_then(|()| match (left.is_empty(), right.is_empty()) {
             | (true, true) => Ok(SimilarityScore::ONE),
             | (true, false) | (false, true) => Ok(SimilarityScore::ZERO),
-            | (false, false) => left
-                .iter()
-                .try_fold(0.0, |total, left| {
+            | (false, false) => {
+                let scores = left.iter().try_fold(0.0, |total, left| {
                     right
                         .iter()
                         .map(|right| scorer(left, right))
@@ -252,46 +259,49 @@ where
                             })
                         })
                         .map(|best| total + best.value())
-                })
-                .and_then(|total| SimilarityScore::new(total / left.len() as f64)),
+                });
+                scores.and_then(|total| SimilarityScore::new(total / left.len() as f64))
+            }
         })
 }
-/// Calculate Soft TF-IDF with unique thresholded token matches and explicit corpus weights.
-pub fn soft_tfidf_similarity<F>(
-    corpus: &TfidfCorpus,
-    values: ThisOrThat<&OneOrMany<String>>,
-    threshold: SimilarityScore,
-    scorer: F,
-) -> SimilarityResult<SimilarityScore>
-where
-    F: Fn(&str, &str) -> SimilarityResult<SimilarityScore>,
-{
-    let (left, right) = values.into_parts();
-    corpus.limits.check_pair_work(left.len(), right.len()).and_then(|()| {
-        corpus.unit_weights(left).and_then(|left_weights| {
-            corpus.unit_weights(right).and_then(|right_weights| {
-                let left_tokens = left_weights.keys().cloned().collect::<Vec<_>>();
-                let right_tokens = right_weights.keys().cloned().collect::<Vec<_>>();
-                let tokens = ThisOrThat::new(OneOrMany::from(left_tokens), OneOrMany::from(right_tokens));
-                best_matches(tokens.as_ref(), threshold, scorer).and_then(|matches| {
-                    matches
-                        .into_iter()
-                        .try_fold(0.0, |total, (left_index, right_index, score)| {
-                            tokens
-                                .left()
-                                .get(left_index)
-                                .and_then(|left| left_weights.get(left))
-                                .zip(tokens.right().get(right_index).and_then(|right| right_weights.get(right)))
-                                .map(|(left, right)| total + left * right * score.value())
-                                .ok_or(SimilarityError::ArithmeticOverflow {
-                                    operation: "Soft TF-IDF indexing",
-                                })
-                        })
-                        .and_then(SimilarityScore::new)
+impl TfidfCorpus {
+    /// Calculate Soft TF-IDF with unique thresholded token matches and explicit corpus weights.
+    pub fn soft_similarity<F>(
+        &self,
+        values: ThisOrThat<&OneOrMany<String>>,
+        threshold: SimilarityScore,
+        scorer: F,
+    ) -> SimilarityResult<SimilarityScore>
+    where
+        F: Fn(&str, &str) -> SimilarityResult<SimilarityScore>,
+    {
+        let (left, right) = values.into_parts();
+        self.limits.check_pair_work(left.len(), right.len()).and_then(|()| {
+            self.unit_weights(left).and_then(|left_weights| {
+                self.unit_weights(right).and_then(|right_weights| {
+                    let left_tokens = left_weights.keys().cloned().collect::<Vec<_>>();
+                    let right_tokens = right_weights.keys().cloned().collect::<Vec<_>>();
+                    let tokens = ThisOrThat::new(OneOrMany::from(left_tokens), OneOrMany::from(right_tokens));
+                    best_matches(tokens.as_ref(), threshold, scorer).and_then(|matches| {
+                        matches
+                            .into_iter()
+                            .try_fold(0.0, |total, (left_index, right_index, score)| {
+                                tokens
+                                    .left()
+                                    .get(left_index)
+                                    .and_then(|left| left_weights.get(left))
+                                    .zip(tokens.right().get(right_index).and_then(|right| right_weights.get(right)))
+                                    .map(|(left, right)| total + left * right * score.value())
+                                    .ok_or(SimilarityError::ArithmeticOverflow {
+                                        operation: "Soft TF-IDF indexing",
+                                    })
+                            })
+                            .and_then(SimilarityScore::new)
+                    })
                 })
             })
         })
-    })
+    }
 }
 /// Calculate the mean of both directional Monge-Elkan scores.
 pub fn symmetric_monge_elkan_similarity<F>(

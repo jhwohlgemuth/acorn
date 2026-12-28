@@ -2,8 +2,8 @@
 extern crate alloc;
 
 use acorn_core::big_o::{
-    compare_growth, compare_notation, Asymptotic, ComparisonError, ComparisonInput, Dominance, Exponent, Expression, GrowthAssumptions,
-    LatexExpression, ParseErrorKind, SymbolGrowth, Term, MAX_INPUT_BYTES, MAX_NESTING_DEPTH,
+    compare_growth, Asymptotic, ComparisonError, ComparisonInput, Dominance, Exponent, Expression, GrowthAssumptions, LatexExpression,
+    ParseErrorKind, SymbolGrowth, Term, MAX_INPUT_BYTES, MAX_NESTING_DEPTH,
 };
 use acorn_core::ThisOrThat;
 use alloc::collections::BTreeMap;
@@ -233,33 +233,36 @@ fn test_asymptotic_symbol_roles_do_not_depend_on_comparison_partners() {
 }
 #[test]
 fn test_compare_notation_infers_and_overrides_assumptions() {
-    let inferred = compare_notation(ComparisonInput {
+    let inferred = ComparisonInput {
         left: "O(log_a(n))".to_string(),
         right: "O(n)".to_string(),
         assumptions: BTreeMap::new(),
-    })
+    }
+    .compare()
     .expect("infer ordinary symbols and named logarithm bases");
     assert_eq!(inferred.dominance, Dominance::Right);
     assert_eq!(
         inferred.assumptions,
         BTreeMap::from([("a".to_string(), SymbolGrowth::FixedLogBase), ("n".to_string(), SymbolGrowth::Growing)])
     );
-    let overridden = compare_notation(ComparisonInput {
+    let overridden = ComparisonInput {
         left: "O(n)".to_string(),
         right: "O(1)".to_string(),
         assumptions: BTreeMap::from([("n".to_string(), SymbolGrowth::FixedPositive)]),
-    })
+    }
+    .compare()
     .expect("explicit assumptions override inference");
     assert_eq!(overridden.dominance, Dominance::Equivalent);
     assert_eq!(overridden.assumptions.get("n"), Some(&SymbolGrowth::FixedPositive));
 }
 #[test]
 fn test_compare_notation_preserves_contract_and_serialization() {
-    let output = compare_notation(ComparisonInput {
+    let output = ComparisonInput {
         left: " O(n^2) ".to_string(),
         right: "O(n log n)".to_string(),
         assumptions: BTreeMap::new(),
-    })
+    }
+    .compare()
     .expect("compare canonical fixture expressions");
     assert_eq!(output.left, " O(n^2) ");
     assert_eq!(output.right, "O(n log n)");
@@ -276,49 +279,54 @@ fn test_compare_notation_preserves_contract_and_serialization() {
 }
 #[test]
 fn test_compare_notation_rejects_invalid_inputs_and_limits() {
-    let invalid_left = compare_notation(ComparisonInput {
+    let invalid_left = ComparisonInput {
         left: "O(n - m)".to_string(),
         right: "O(n)".to_string(),
         assumptions: BTreeMap::new(),
-    })
+    }
+    .compare()
     .expect_err("reject invalid left notation");
     assert!(matches!(&invalid_left, ComparisonError::LeftParse(error) if error.offset() == 4));
     assert_eq!(
         invalid_left.to_string(),
         "invalid left Big-O expression: unexpected token in Big-O expression at byte 4"
     );
-    let invalid_right = compare_notation(ComparisonInput {
+    let invalid_right = ComparisonInput {
         left: "O(n)".to_string(),
         right: "O(n - m)".to_string(),
         assumptions: BTreeMap::new(),
-    })
+    }
+    .compare()
     .expect_err("reject invalid right notation");
     assert!(matches!(invalid_right, ComparisonError::RightParse(error) if error.offset() == 4));
-    let unknown = compare_notation(ComparisonInput {
+    let unknown = ComparisonInput {
         left: "O(n)".to_string(),
         right: "O(n^2)".to_string(),
         assumptions: BTreeMap::from([("z".to_string(), SymbolGrowth::Growing), ("a".to_string(), SymbolGrowth::FixedPositive)]),
-    })
+    }
+    .compare()
     .expect_err("reject assumptions for unreferenced symbols");
     assert_eq!(unknown, ComparisonError::UnknownAssumption("a".to_string()));
     let assumptions = (0..64)
         .map(|index| (format!("symbol_{index:02}"), SymbolGrowth::Growing))
         .collect::<BTreeMap<_, _>>();
-    let at_limit = compare_notation(ComparisonInput {
+    let at_limit = ComparisonInput {
         left: "O(n)".to_string(),
         right: "O(n^2)".to_string(),
         assumptions,
-    })
+    }
+    .compare()
     .expect_err("validate assumptions after accepting the count boundary");
     assert!(matches!(at_limit, ComparisonError::UnknownAssumption(_)));
     let assumptions = (0..65)
         .map(|index| (format!("symbol_{index:02}"), SymbolGrowth::Growing))
         .collect::<BTreeMap<_, _>>();
-    let over_limit = compare_notation(ComparisonInput {
+    let over_limit = ComparisonInput {
         left: "O(n)".to_string(),
         right: "O(n^2)".to_string(),
         assumptions,
-    })
+    }
+    .compare()
     .expect_err("reject too many assumptions before symbol validation");
     assert_eq!(over_limit, ComparisonError::TooManyAssumptions { count: 65 });
 }
@@ -331,11 +339,12 @@ fn test_compare_notation_returns_every_dominance() {
         ("O(n)", "O(m)", Dominance::Incomparable),
         ("O(polylog(n))", "O(log(n)^2)", Dominance::Undetermined),
     ] {
-        let output = compare_notation(ComparisonInput {
+        let output = ComparisonInput {
             left: left.to_string(),
             right: right.to_string(),
             assumptions: BTreeMap::new(),
-        })
+        }
+        .compare()
         .expect("valid comparison is a successful analytical outcome");
         assert_eq!(output.dominance, dominance, "{left} versus {right}");
     }

@@ -142,12 +142,15 @@ pub fn exact_similarity(left: &str, right: &str, limits: SimilarityLimits) -> Si
 /// Calculate Hamming distance over Unicode scalar values.
 pub fn hamming_distance(left: &str, right: &str, limits: SimilarityLimits) -> SimilarityResult<usize> {
     limits.check_input(left, "left").and_then(|left_len| {
-        limits.check_input(right, "right").and_then(|right_len| match left_len == right_len {
-            | true => Ok(left.chars().zip(right.chars()).filter(|(left, right)| left != right).count()),
-            | false => Err(SimilarityError::UnequalLengths {
-                left: left_len,
-                right: right_len,
-            }),
+        limits.check_input(right, "right").and_then(|right_len| {
+            if left_len == right_len {
+                Ok(left.chars().zip(right.chars()).filter(|(left, right)| left != right).count())
+            } else {
+                Err(SimilarityError::UnequalLengths {
+                    left: left_len,
+                    right: right_len,
+                })
+            }
         })
     })
 }
@@ -248,12 +251,12 @@ fn optimal_string_alignment(left: &[char], right: &[char]) -> usize {
         for (column_index, column_scalar) in columns.iter().enumerate() {
             let substitution = previous[column_index] + usize::from(row_scalar != column_scalar);
             current[column_index + 1] = (current[column_index] + 1).min(previous[column_index + 1] + 1).min(substitution);
-            if row_index > 0
+            let transposition = row_index > 0
                 && column_index > 0
                 && row_scalar != column_scalar
                 && row_scalar == &columns[column_index - 1]
-                && column_scalar == &rows[row_index - 1]
-            {
+                && column_scalar == &rows[row_index - 1];
+            if transposition {
                 current[column_index + 1] = current[column_index + 1].min(previous_two[column_index - 1] + 1);
             }
         }
@@ -275,35 +278,32 @@ pub fn optimal_string_alignment_similarity(left: &str, right: &str, limits: Simi
         )
     })
 }
-/// Compare the first requested number of Unicode scalar values for exact equality.
-pub fn prefix_similarity(left: &str, right: &str, count: usize, limits: SimilarityLimits) -> SimilarityResult<SimilarityScore> {
-    truncated_similarity(left, right, count, limits, false)
-}
-/// Compare the last requested number of Unicode scalar values for exact equality.
-pub fn suffix_similarity(left: &str, right: &str, count: usize, limits: SimilarityLimits) -> SimilarityResult<SimilarityScore> {
-    truncated_similarity(left, right, count, limits, true)
-}
-fn truncated_similarity(left: &str, right: &str, count: usize, limits: SimilarityLimits, reverse: bool) -> SimilarityResult<SimilarityScore> {
+pub(super) fn truncated_similarity(
+    left: &str,
+    right: &str,
+    count: usize,
+    limits: SimilarityLimits,
+    reverse: bool,
+) -> SimilarityResult<SimilarityScore> {
     limits.check_input(left, "left").and_then(|left_len| {
-        limits
-            .check_input(right, "right")
-            .and_then(|right_len| match count > 0 && count <= left_len && count <= right_len {
-                | true => {
-                    let equal = match reverse {
-                        | true => left.chars().rev().take(count).eq(right.chars().rev().take(count)),
-                        | false => left.chars().take(count).eq(right.chars().take(count)),
-                    };
-                    Ok(match equal {
-                        | true => SimilarityScore::ONE,
-                        | false => SimilarityScore::ZERO,
-                    })
-                }
-                | false => Err(SimilarityError::InvalidTruncationLength {
+        limits.check_input(right, "right").and_then(|right_len| {
+            if count > 0 && count <= left_len && count <= right_len {
+                let equal = match reverse {
+                    | true => left.chars().rev().take(count).eq(right.chars().rev().take(count)),
+                    | false => left.chars().take(count).eq(right.chars().take(count)),
+                };
+                Ok(match equal {
+                    | true => SimilarityScore::ONE,
+                    | false => SimilarityScore::ZERO,
+                })
+            } else {
+                Err(SimilarityError::InvalidTruncationLength {
                     left: left_len,
                     requested: count,
                     right: right_len,
-                }),
-            })
+                })
+            }
+        })
     })
 }
 /// Calculate directional weighted Levenshtein distance with positive edit costs.

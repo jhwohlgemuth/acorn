@@ -309,13 +309,6 @@ impl<T> OneOrMany<T> {
             | Self::Many(values) => OneOrMany::Many(values.into_iter().map(transform).collect()),
         }
     }
-    /// Transform every contained item while preserving the one-or-many shape.
-    pub fn map_items<U, F>(self, transform: F) -> OneOrMany<U>
-    where
-        F: FnMut(T) -> U,
-    {
-        self.map(transform)
-    }
 }
 impl<T> From<(T, T)> for ThisOrThat<T> {
     fn from((left, right): (T, T)) -> Self {

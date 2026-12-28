@@ -1,4 +1,4 @@
-use super::{analyze, analyze_within, GraphAnalysisRequest, ANALYSIS_ELEMENT_LIMIT};
+use super::{GraphAnalysisRequest, ANALYSIS_ELEMENT_LIMIT};
 #[cfg(not(target_arch = "wasm32"))]
 use rustworkx_core::{
     centrality::{betweenness_centrality, closeness_centrality, degree_centrality},
@@ -29,7 +29,7 @@ fn test_analysis_deduplicates_links_and_measures_bridge_nodes() {
         edges: vec![(0, 1), (1, 2), (2, 0), (2, 3), (1, 0), (0, 0)],
         nodes: 4,
     };
-    let analysis = analyze(&request).unwrap();
+    let analysis = request.analyze().unwrap();
     let metric = |index: usize| analysis.metrics.get(index).copied().unwrap();
     let (a, c, d) = (metric(0), metric(2), metric(3));
     assert!(close(a.clustering, 1.0));
@@ -47,7 +47,7 @@ fn test_analysis_deduplicates_links_and_measures_bridge_nodes() {
 fn test_analysis_matches_rustworkx_scores() {
     for (seed, nodes, edges) in [(1, 2, 1), (2, 12, 10), (3, 40, 55), (4, 90, 70), (5, 150, 400)] {
         let request = sample(seed, nodes, edges);
-        let analysis = analyze(&request).unwrap();
+        let analysis = request.analyze().unwrap();
         let mut network = UnGraph::<(), ()>::new_undirected();
         let indices: Vec<_> = (0..nodes).map(|_| network.add_node(())).collect();
         let mut pairs: Vec<_> = request
@@ -79,7 +79,7 @@ fn test_analysis_measures_reachable_paths() {
         edges: vec![(0, 1), (1, 2), (2, 3)],
         nodes: 5,
     };
-    let parameters = analyze(&request).unwrap().parameters;
+    let parameters = request.analyze().unwrap().parameters;
     assert_eq!(parameters.diameter, 3);
     assert_eq!(parameters.components, 2);
     assert!(close(parameters.average_shortest_path, 5.0 / 3.0));
@@ -92,8 +92,8 @@ fn test_analysis_rejects_unknown_entities_and_excess_size() {
         edges: vec![(0, 2)],
         nodes: 2,
     };
-    assert!(analyze(&unknown).is_err());
-    let empty = analyze(&GraphAnalysisRequest::default()).unwrap();
+    assert!(unknown.analyze().is_err());
+    let empty = GraphAnalysisRequest::default().analyze().unwrap();
     assert!(empty.metrics.is_empty());
     assert_eq!(empty.parameters.components, 0);
     let large = GraphAnalysisRequest {
@@ -101,7 +101,7 @@ fn test_analysis_rejects_unknown_entities_and_excess_size() {
         nodes: ANALYSIS_ELEMENT_LIMIT + 1,
     };
     assert!(!large.within_budget());
-    assert!(analyze(&large).unwrap_err().contains("4000001 entities"));
+    assert!(large.analyze().unwrap_err().contains("4000001 entities"));
 }
 #[test]
 fn test_analysis_samples_large_components_and_stays_exact_for_small_ones() {
@@ -109,8 +109,8 @@ fn test_analysis_samples_large_components_and_stays_exact_for_small_ones() {
     let mut edges: Vec<_> = (0..399).map(|index| (index, index + 1)).collect();
     edges.extend([(400, 401), (401, 402), (402, 400)]);
     let request = GraphAnalysisRequest { edges, nodes: 403 };
-    let exact = analyze(&request).unwrap();
-    let sampled = analyze_within(&request, 10_000).unwrap();
+    let exact = request.analyze().unwrap();
+    let sampled = request.analyze_within(10_000).unwrap();
     assert_eq!(exact.parameters.sources, 403);
     assert!(sampled.parameters.sources < 100);
     assert_eq!(sampled.parameters.components, exact.parameters.components);
@@ -139,13 +139,13 @@ fn test_analysis_samples_large_components_and_stays_exact_for_small_ones() {
     let measured = exact.metrics.get(200).unwrap().closeness;
     let relative = (middle - measured).abs() / measured;
     assert!(relative < 0.15, "closeness error {relative}");
-    assert_eq!(sampled, analyze_within(&request, 10_000).unwrap());
+    assert_eq!(sampled, request.analyze_within(10_000).unwrap());
 }
 #[test]
 fn test_analysis_scales_far_beyond_the_diagram() {
     let request = sample(7, 1_500, 2_500);
     assert!(request.within_budget());
-    let analysis = analyze(&request).unwrap();
+    let analysis = request.analyze().unwrap();
     assert_eq!(analysis.metrics.len(), 1_500);
     assert!(analysis.parameters.diameter > 0);
 }

@@ -176,15 +176,3 @@ pub trait NaturalLanguage: AsRef<str> {
 }
 impl NaturalLanguage for &str {}
 impl NaturalLanguage for String {}
-/// Encode German-language text with the Cologne phonetics rules.
-pub fn cologne_phonetic(value: &str, limits: SimilarityLimits) -> SimilarityResult<String> {
-    value.cologne_phonetic(limits)
-}
-/// Encode English-language text with Lawrence Philips' original Metaphone rules.
-pub fn metaphone(value: &str, limits: SimilarityLimits) -> SimilarityResult<String> {
-    value.metaphone(limits)
-}
-/// Encode English-language text with American Soundex.
-pub fn soundex(value: &str, limits: SimilarityLimits) -> SimilarityResult<String> {
-    value.soundex(limits)
-}

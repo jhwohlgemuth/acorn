@@ -46,14 +46,13 @@ fn render_term(term: &Term) -> String {
         | Term::LogBase { base, argument } => {
             format!(r"\log_{{{}}}\left({}\right)", render_identifier(base), render_term(argument))
         }
-        | Term::Multiply(terms) => terms
-            .iter()
-            .map(|term| match term {
+        | Term::Multiply(terms) => {
+            let factors = terms.iter().map(|term| match term {
                 | Term::Add(_) => format!(r"\left({}\right)", render_term(term)),
                 | _ => render_term(term),
-            })
-            .collect::<Vec<_>>()
-            .join(r" \cdot "),
+            });
+            factors.collect::<Vec<_>>().join(r" \cdot ")
+        }
         | Term::OutputWork(argument) => format!(r"W_{{\mathrm{{out}}}}\left({}\right)", render_term(argument)),
         | Term::Polylog(argument) => format!(r"\operatorname{{polylog}}\left({}\right)", render_term(argument)),
         | Term::Power { base, exponent } => {

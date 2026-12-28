@@ -1,8 +1,8 @@
 #![allow(clippy::arithmetic_side_effects, clippy::expect_used, missing_docs)]
 use acorn_core::similarity::{
-    character_ngrams, cologne_phonetic, damerau_levenshtein_distance, jaccard_similarity, jaro_winkler_similarity, levenshtein_distance, metaphone,
-    monge_elkan_similarity, needleman_wunsch_score, optimal_string_alignment_distance, soft_tfidf_similarity, soundex, word_tokens, AlignmentScoring,
-    NgramOptions, SimilarityLimits, SimilarityPreprocessing, SimilarityScore, TfidfCorpus,
+    character_ngrams, damerau_levenshtein_distance, jaccard_similarity, jaro_winkler_similarity, levenshtein_distance, monge_elkan_similarity,
+    needleman_wunsch_score, optimal_string_alignment_distance, word_tokens, AlignmentScoring, NaturalLanguage, NgramOptions, SimilarityLimits,
+    SimilarityPreprocessing, SimilarityScore, TfidfCorpus,
 };
 use acorn_core::{OneOrMany, ThisOrThat};
 use core::hint::black_box;
@@ -78,7 +78,11 @@ fn bench_hybrid(criterion: &mut Criterion) {
         bencher.iter(|| monge_elkan_similarity(black_box(ThisOrThat::new(&left, &right)), scorer, limits).expect("bounded comparison"))
     });
     group.bench_function("soft_tfidf_nested", |bencher| {
-        bencher.iter(|| soft_tfidf_similarity(&corpus, black_box(ThisOrThat::new(&left, &right)), threshold, scorer).expect("bounded comparison"))
+        bencher.iter(|| {
+            corpus
+                .soft_similarity(black_box(ThisOrThat::new(&left, &right)), threshold, scorer)
+                .expect("bounded comparison")
+        })
     });
     group.finish();
 }
@@ -86,13 +90,13 @@ fn bench_phonetic(criterion: &mut Criterion) {
     let limits = SimilarityLimits::default();
     let mut group = criterion.benchmark_group("similarity.phonetic");
     group.bench_function("cologne", |bencher| {
-        bencher.iter(|| cologne_phonetic(black_box("Müller-Lüdenscheidt"), limits).expect("bounded encoding"))
+        bencher.iter(|| black_box("Müller-Lüdenscheidt").cologne_phonetic(limits).expect("bounded encoding"))
     });
     group.bench_function("metaphone", |bencher| {
-        bencher.iter(|| metaphone(black_box("Schneider"), limits).expect("bounded encoding"))
+        bencher.iter(|| black_box("Schneider").metaphone(limits).expect("bounded encoding"))
     });
     group.bench_function("soundex", |bencher| {
-        bencher.iter(|| soundex(black_box("Ashcraft"), limits).expect("bounded encoding"))
+        bencher.iter(|| black_box("Ashcraft").soundex(limits).expect("bounded encoding"))
     });
     group.finish();
 }

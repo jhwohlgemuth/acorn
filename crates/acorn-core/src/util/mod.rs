@@ -29,11 +29,12 @@ impl From<ChecksumAlgorithm> for &'static Algorithm {
 #[cfg(feature = "digest")]
 impl From<&'static Algorithm> for ChecksumAlgorithm {
     fn from(algorithm: &'static Algorithm) -> Self {
-        match (
+        let algorithm_matches = (
             ::core::ptr::eq(algorithm, &SHA1_FOR_LEGACY_USE_ONLY),
             ::core::ptr::eq(algorithm, &SHA384),
             ::core::ptr::eq(algorithm, &SHA512),
-        ) {
+        );
+        match algorithm_matches {
             | (true, _, _) => Self::Sha1,
             | (_, true, _) => Self::Sha384,
             | (_, _, true) => Self::Sha512,
