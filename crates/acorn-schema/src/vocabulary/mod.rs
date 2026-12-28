@@ -66,16 +66,32 @@ impl KeywordSubject {
         canonical.and_then(|canonical| {
             let subject = csv("subjects").into_iter().find(|row| row.first() == Some(&canonical));
             subject.and_then(|row| {
-                let scheme = match row.get(1).map(String::as_str) {
-                    | Some("FoR") => Some((FIELDS_OF_RESEARCH_SCHEME_URI, FIELDS_OF_RESEARCH_URI)),
-                    | Some("SEO") => Some((SOCIO_ECONOMIC_OBJECTIVES_SCHEME_URI, SOCIO_ECONOMIC_OBJECTIVES_URI)),
+                let prefix = match row.get(1).map(String::as_str) {
+                    | Some("FoR") => Some(FIELDS_OF_RESEARCH_URI),
+                    | Some("SEO") => Some(SOCIO_ECONOMIC_OBJECTIVES_URI),
                     | _ => None,
                 };
-                scheme.zip(row.get(2)).map(|((scheme_uri, prefix), code)| Self {
-                    scheme_uri: scheme_uri.to_string(),
-                    value_uri: format!("{prefix}{code}"),
-                })
+                prefix
+                    .zip(row.get(2))
+                    .and_then(|(prefix, code)| Self::from_value_uri(&format!("{prefix}{code}")))
             })
+        })
+    }
+    /// Return the ANZSRC 2020 subject that a URI names, with the URI of its classification.
+    pub fn from_value_uri(value_uri: &str) -> Option<Self> {
+        [
+            (FIELDS_OF_RESEARCH_URI, FIELDS_OF_RESEARCH_SCHEME_URI),
+            (SOCIO_ECONOMIC_OBJECTIVES_URI, SOCIO_ECONOMIC_OBJECTIVES_SCHEME_URI),
+        ]
+        .into_iter()
+        .find(|(prefix, _)| {
+            value_uri
+                .strip_prefix(prefix)
+                .is_some_and(|code| !code.is_empty() && code.chars().all(|digit| digit.is_ascii_digit()))
+        })
+        .map(|(_, scheme_uri)| Self {
+            scheme_uri: scheme_uri.to_string(),
+            value_uri: value_uri.to_string(),
         })
     }
 }

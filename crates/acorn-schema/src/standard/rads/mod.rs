@@ -33,9 +33,10 @@ use crate::util::constants::{MAX_LENGTH_APPROACH, MAX_LENGTH_CAPABILIY, MAX_LENG
 use crate::validation::{Validate, ValidationReport};
 #[cfg(feature = "alloc")]
 use crate::vocabulary::{
-    VocabularyError, VocabularyFormat, VocabularyFuzzyMode, VocabularyKind, VocabularyOptions, VocabularyReport, VocabularyResolver,
+    VocabularyError, VocabularyFormat, VocabularyFuzzyMode, VocabularyKind, VocabularyOptions, VocabularyReport, VocabularyResolution,
+    VocabularyResolver,
 };
-use crate::{ClassificationLevel, ContactPoint, ImageObject, Keyword, MediaObject, OneOrMany, Other, Status, Website};
+use crate::{ClassificationLevel, ContactPoint, ImageObject, MediaObject, OneOrMany, Other, Status, Website};
 use acorn_core::prelude::alloc::{format, vec, String, ToString, Vec};
 use acorn_core::util::{frontmatter_and_body, LinkedData, MarkdownDecode, MarkdownSupport, MimeType, ToProse, Unstructured};
 use acorn_core::validation::ValidationError;
@@ -51,7 +52,10 @@ pub use common::{
 use convert_case::{Case, Casing};
 use core::hash::{Hash, Hasher};
 use derive_more::Display;
-use entry::{deserialize_string_or_structured, deserialize_string_or_structured_vec, serialize_entries, StringOrStructured};
+use entry::{
+    deserialize_entries, deserialize_string_or_structured, deserialize_string_or_structured_vec, serialize_entries, serialize_optional_entries,
+    StringOrStructured,
+};
 pub use logbook::{
     ActivityEntry, GraduationCandidate, GraduationCandidates, GraduationTarget, Logbook, LogbookCategory, LogbookDiscovery, LogbookEntry,
     LogbookEntryOrigin, LogbookError, LogbookEventType, LogbookState, LogbookUpdates, ProjectHealth, ProjectRisk, ReportingWindow,
@@ -320,13 +324,21 @@ pub struct ResearchActivityMetadata {
     #[validate(nested)]
     #[serde(default, deserialize_with = "deserialize_optional_one_or_many")]
     pub websites: Option<OneOrMany<Website>>,
-    /// Keywords related to the associated research activity data
+    /// Keywords related to the associated research activity data, as text or with the scheme and URIs that identify each term
     ///
-    /// See [Keyword]
-    #[builder(default = Vec::<String>::new())]
-    #[serde(default, deserialize_with = "deserialize_one_or_many_strings", skip_serializing_if = "Vec::is_empty")]
-    #[schemars(with = "Option<OneOrMany<String>>")]
-    pub keywords: Vec<Keyword>,
+    /// ### Examples
+    /// - Simple: `"keywords": ["machine learning"]`
+    /// - Detailed: `"keywords": [{"subject": "machine learning", "subjectScheme": "ANZSRC", "valueUri": "https://linked.data.gov.au/def/anzsrc-for/2020/4611"}]`
+    #[builder(default)]
+    #[validate(nested)]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_entries",
+        serialize_with = "serialize_entries",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    #[schemars(with = "Option<OneOrMany<StringOrStructured<ControlledSubject>>>")]
+    pub keywords: Vec<ControlledSubject>,
     /// Software, programmings languages, and digital resources (e.g., tools, libraries, frameworks, data) related to the associated research activity data
     /// ### Examples
     /// - Rust
@@ -397,7 +409,11 @@ pub struct ResearchActivityMetadata {
     /// - Detailed: `"organizations": [{"name": "Oak Ridge National Laboratory", "type": "ffrdc", "identifiers": [{"value": "https://ror.org/01qz5mb56", "scheme": "ROR"}]}]`
     #[builder(into)]
     #[validate(nested)]
-    #[serde(default, deserialize_with = "deserialize_string_or_structured_vec", serialize_with = "serialize_entries")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_string_or_structured_vec",
+        serialize_with = "serialize_optional_entries"
+    )]
     #[schemars(with = "Option<OneOrMany<StringOrStructured<ActivityOrganization>>>")]
     pub organizations: Option<OneOrMany<ActivityOrganization>>,
     /// Activity-level funders reusing structured output funding (funder name, ROR, award identifier/doi/url).
@@ -419,7 +435,11 @@ pub struct ResearchActivityMetadata {
     /// - Detailed: `"related": [{"identifier": {"value": "10.1038/nature12373", "scheme": "DOI"}, "relationType": "References"}]`
     #[builder(into)]
     #[validate(nested)]
-    #[serde(default, deserialize_with = "deserialize_string_or_structured_vec", serialize_with = "serialize_entries")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_string_or_structured_vec",
+        serialize_with = "serialize_optional_entries"
+    )]
     #[schemars(with = "Option<OneOrMany<StringOrStructured<TypedRelatedResource>>>")]
     pub related: Option<OneOrMany<TypedRelatedResource>>,
     /// Languages using RAiD `Language` (`id` 3-letter `eng`, `schemaUri` URL).
@@ -434,16 +454,6 @@ pub struct ResearchActivityMetadata {
     #[serde(default, deserialize_with = "deserialize_string_or_structured_vec")]
     #[schemars(with = "Option<OneOrMany<StringOrStructured<Language>>>")]
     pub languages: Option<OneOrMany<Language>>,
-    /// Controlled subjects with scheme and value URIs (maps `Keyword` → DataCite `Subject` / RAiD `subject`).
-    ///
-    /// ### Examples
-    /// - Simple: `"subjects": ["machine learning"]`
-    /// - Detailed: `"subjects": [{"subject": "machine learning", "subjectScheme": "ACORN", "valueUri": "https://example.org/subjects/machine-learning"}]`
-    #[builder(into)]
-    #[validate(nested)]
-    #[serde(default, deserialize_with = "deserialize_string_or_structured_vec")]
-    #[schemars(with = "Option<OneOrMany<StringOrStructured<ControlledSubject>>>")]
-    pub subjects: Option<OneOrMany<ControlledSubject>>,
     /// Spatial coverage (repeated per location, do not duplicate organisational locations).
     ///
     /// ### Examples
@@ -451,7 +461,11 @@ pub struct ResearchActivityMetadata {
     /// - Detailed: `"spatial": [{"id": "US-TN", "place": [{"text": "Oak Ridge"}]}]`
     #[builder(into)]
     #[validate(nested)]
-    #[serde(default, deserialize_with = "deserialize_string_or_structured_vec", serialize_with = "serialize_entries")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_string_or_structured_vec",
+        serialize_with = "serialize_optional_entries"
+    )]
     #[schemars(with = "Option<OneOrMany<StringOrStructured<SpatialCoverage>>>")]
     pub spatial: Option<OneOrMany<SpatialCoverage>>,
     /// Structured rights (SPDX `rightsIdentifier` etc. via `validate_license` parity).
@@ -538,9 +552,6 @@ pub struct ResearchActivityMetadataContext {
     /// Languages (`raid:Language`)
     #[serde(default = "default_languages_context")]
     pub languages: String,
-    /// Controlled subjects
-    #[serde(default = "default_subjects_context")]
-    pub subjects: String,
     /// Spatial coverage
     #[serde(default = "default_spatial_context")]
     pub spatial: String,
@@ -677,7 +688,8 @@ impl From<&ResearchActivity> for Cff {
             tel: None,
             website: None,
         });
-        let keywords = if meta.keywords.is_empty() { None } else { Some(meta.keywords) };
+        let topics = meta.topics();
+        let keywords = (!topics.is_empty()).then_some(topics);
         let publication_identifiers = meta.doi.unwrap_or_default();
         let doi = match publication_identifiers.as_slice() {
             | [single] if PublicationIdentifierType::from(single.as_str()).is_doi() => Some(single.clone()),
@@ -1171,44 +1183,90 @@ impl ResearchActivityMetadata {
         #[cfg(not(feature = "alloc"))]
         self
     }
+    /// Return each keyword once, with its position in `keywords`.
+    ///
+    /// Text is left out when an entry with more detail has the same text.
+    pub fn distinct_keywords(&self) -> Vec<(usize, &ControlledSubject)> {
+        let keywords = &self.keywords;
+        let entries = keywords.iter().enumerate();
+        entries
+            .filter(|(index, keyword)| {
+                let repeated = keywords.iter().take(*index).any(|other| other == *keyword);
+                let detailed = keyword.is_plain() && keywords.iter().any(|other| !other.is_plain() && other.subject == keyword.subject);
+                !repeated && !detailed
+            })
+            .collect()
+    }
     /// Format controlled metadata fields and retain per-input resolution reports.
     #[cfg(feature = "alloc")]
     pub fn format_with_vocabulary_report(self, fuzzy: VocabularyFuzzyMode) -> Result<VocabularyFormat<Self>, VocabularyError> {
-        let keyword_values = self.keywords.clone();
+        let keyword_values = self
+            .keywords
+            .iter()
+            .map(|keyword| keyword.is_acorn_term().then(|| keyword.subject.clone()));
+        let keyword_values = keyword_values.enumerate().filter_map(|(index, value)| value.map(|value| (index, value)));
         let technology_values = self.technology.clone();
         let partner_values = self.partners.clone().map(OneOrMany::into_vec).unwrap_or_default();
-        let sponsor_values = self
+        let sponsor_values: Vec<String> = self
             .funders
             .as_ref()
             .map(|funders| funders.iter().map(|funder| funder.name.clone()).collect())
             .unwrap_or_default();
         Vocabulary::Keywords.resolve(keyword_values, fuzzy).and_then(|keywords| {
-            Vocabulary::Technology.resolve(technology_values, fuzzy).and_then(|technology| {
-                Vocabulary::Partners.resolve(partner_values, fuzzy).and_then(|partners| {
-                    Vocabulary::Sponsors.resolve(sponsor_values, fuzzy).map(|sponsors| {
-                        let funders = self.funders.clone().map(|funders| {
-                            funders
-                                .into_iter()
-                                .zip(sponsors.lossless_values())
-                                .map(|(funder, name)| Funding { name, ..funder })
-                                .collect::<Vec<_>>()
-                                .into()
-                        });
-                        let partner_values = partners.lossless_values();
-                        VocabularyFormat {
-                            reports: vec![keywords.clone(), technology.clone(), partners, sponsors],
-                            value: Self {
-                                funders,
-                                keywords: keywords.lossless_values(),
-                                partners: (!partner_values.is_empty()).then(|| partner_values.into()),
-                                technology: technology.lossless_values(),
-                                ..self
-                            },
-                        }
-                    })
+            Vocabulary::Technology
+                .resolve(technology_values.into_iter().enumerate(), fuzzy)
+                .and_then(|technology| {
+                    Vocabulary::Partners
+                        .resolve(partner_values.into_iter().enumerate(), fuzzy)
+                        .and_then(|partners| {
+                            Vocabulary::Sponsors
+                                .resolve(sponsor_values.into_iter().enumerate(), fuzzy)
+                                .map(|sponsors| {
+                                    let funders = self.funders.clone().map(|funders| {
+                                        funders
+                                            .into_iter()
+                                            .zip(sponsors.lossless_values())
+                                            .map(|(funder, name)| Funding { name, ..funder })
+                                            .collect::<Vec<_>>()
+                                            .into()
+                                    });
+                                    let partner_values = partners.lossless_values();
+                                    VocabularyFormat {
+                                        reports: vec![keywords.clone(), technology.clone(), partners, sponsors],
+                                        value: Self {
+                                            funders,
+                                            keywords: self.formatted_keywords(&keywords),
+                                            partners: (!partner_values.is_empty()).then(|| partner_values.into()),
+                                            technology: technology.lossless_values(),
+                                            ..self
+                                        },
+                                    }
+                                })
+                        })
                 })
-            })
         })
+    }
+    /// Return the text of each keyword once, leaving out models from the ACORN catalog.
+    pub fn topics(&self) -> Vec<String> {
+        let keywords = self.distinct_keywords().into_iter().map(|(_, keyword)| keyword);
+        let topics = keywords
+            .filter(|keyword| !keyword.is_catalog_model())
+            .map(|keyword| keyword.subject.clone());
+        topics.collect()
+    }
+    /// Apply the resolved text of ACORN terms, leave other keywords as they are and drop repeats.
+    #[cfg(feature = "alloc")]
+    fn formatted_keywords(&self, report: &VocabularyReport) -> Vec<ControlledSubject> {
+        let mut resolved = report.resolutions.iter().map(VocabularyResolution::lossless_value);
+        let keywords = self.keywords.iter().cloned().filter_map(|keyword| match keyword.is_acorn_term() {
+            | true => resolved.next().flatten().map(|subject| ControlledSubject { subject, ..keyword }),
+            | false => Some(keyword),
+        });
+        let formatted = Self {
+            keywords: keywords.collect(),
+            ..Self::default()
+        };
+        formatted.distinct_keywords().into_iter().map(|(_, keyword)| keyword.clone()).collect()
     }
 }
 impl Default for ResearchActivityMetadataContext {
@@ -1238,7 +1296,6 @@ impl Default for ResearchActivityMetadataContext {
             .funders(codemeta("sponsor"))
             .related(dcterms("relation"))
             .languages(dcterms("language"))
-            .subjects(dcterms("subject"))
             .spatial(dcterms("spatial"))
             .rights(dcterms("rights"))
             .access(dcterms("accessRights"))
@@ -1334,10 +1391,10 @@ impl Vocabulary {
             | Self::Technology => "meta.technology",
         }
     }
-    /// Resolve values according to the associated controlled vocabulary.
-    fn resolve(self, values: Vec<String>, fuzzy: VocabularyFuzzyMode) -> Result<VocabularyReport, VocabularyError> {
+    /// Resolve values, each with its position in the field, according to the associated controlled vocabulary.
+    fn resolve(self, values: impl IntoIterator<Item = (usize, String)>, fuzzy: VocabularyFuzzyMode) -> Result<VocabularyReport, VocabularyError> {
         let field = self.field();
-        let located = values.into_iter().enumerate().map(|(index, value)| (format!("{field}[{index}]"), value));
+        let located = values.into_iter().map(|(index, value)| (format!("{field}[{index}]"), value));
         VocabularyResolver::embedded(self.into())
             .and_then(|resolver| resolver.resolve_located(located, VocabularyOptions { fuzzy, ..Default::default() }))
     }
@@ -1391,9 +1448,6 @@ fn default_rights_context() -> String {
 }
 fn default_spatial_context() -> String {
     dcterms("spatial")
-}
-fn default_subjects_context() -> String {
-    dcterms("subject")
 }
 fn default_swhid_context() -> String {
     codemeta("identifier")

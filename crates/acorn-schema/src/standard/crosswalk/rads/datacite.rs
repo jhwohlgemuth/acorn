@@ -11,7 +11,9 @@ use crate::standard::datacite::{
     RelatedItemIdentifier, RelatedItemTitle, RelationType, ResourceTypeGeneral, Title, TitleType,
 };
 use crate::standard::rads::output::{Affiliation, Contributor, ResearchOutput};
-use crate::standard::rads::{ActivityDateType, ActivityOrganization, ResearchActivity, StructuredRights, TypedIdentifier, TypedRelatedResource};
+use crate::standard::rads::{
+    ActivityDateType, ActivityOrganization, ControlledSubject, ResearchActivity, StructuredRights, TypedIdentifier, TypedRelatedResource,
+};
 use crate::util::constants::app::HANDLE_RESOLVER_URI;
 use acorn_core::prelude::alloc::{format, vec, String, ToString, Vec};
 use core::iter::once;
@@ -25,7 +27,7 @@ const OUTPUT_FIELD_REBASE: [(&str, &str); 9] = [
     ("funding", "meta.funders"),
     ("relatedIdentifiers", "meta.related"),
     ("rightsList", "meta.rights"),
-    ("subjects", "meta.subjects"),
+    ("subjects", "meta.keywords"),
     ("websites", "meta.websites"),
 ];
 const PUBLISHER_ROLE: &str = "Publisher";
@@ -55,6 +57,12 @@ impl ResearchActivity {
             let related = self.project_related();
             let related_items = self.project_related_items();
             let rights = self.project_rights();
+            let (keywords, subjects): (Vec<_>, Vec<_>) = self
+                .meta
+                .distinct_keywords()
+                .into_iter()
+                .map(|(_, keyword)| keyword.clone())
+                .partition(ControlledSubject::is_plain);
             let output = ResearchOutput {
                 identifier: Some(self.meta.identifier.clone()),
                 doi: Some(doi),
@@ -72,7 +80,7 @@ impl ResearchActivity {
                 version: None,
                 rights_list: (!rights.is_empty()).then_some(rights),
                 descriptions: self.project_descriptions(),
-                subjects: self.meta.subjects.clone().map(|values| values.into_vec()),
+                subjects: (!subjects.is_empty()).then_some(subjects),
                 formats: None,
                 sizes: None,
                 geo_locations: self.project_geo_locations(),
@@ -80,7 +88,7 @@ impl ResearchActivity {
                 contributors: (!contributors.value.is_empty()).then_some(contributors.value),
                 funding: self.meta.funders.clone().map(|values| values.into_vec()),
                 websites: self.meta.websites.clone().map(|values| values.into_vec()),
-                keywords: self.meta.keywords.clone(),
+                keywords: keywords.into_iter().map(|keyword| keyword.subject).collect(),
                 access: None,
             };
             <ResearchOutput as Crosswalk<datacite::Record>>::crosswalk(&output).map(|(mut record, warnings)| {

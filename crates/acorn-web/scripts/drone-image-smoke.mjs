@@ -1,5 +1,5 @@
 // Drone project images (DRN-19): Portfolio and the details drawer offer catalog drone renders for a record with an
-// `ACORN model` subject. Usage: node crates/acorn-web/scripts/drone-image-smoke.mjs [public root | running origin] [base path]
+// `ACORN model` keyword. Usage: node crates/acorn-web/scripts/drone-image-smoke.mjs [public root | running origin] [base path]
 // An http(s) origin, such as a root-base dev server, is tested in place instead of serving a built public root.
 import assert from "node:assert/strict";
 import { mkdir, readFile, stat } from "node:fs/promises";
@@ -14,10 +14,10 @@ const output = resolve("target/drone-image");
 await mkdir(output, { recursive: true });
 const templates = new URL("../assets/templates/", import.meta.url);
 const campaign = JSON.parse(await readFile(new URL("drone-campaign/index.json", templates), "utf8"));
-campaign.meta.subjects = [{ subject: "DJI Matrice 350 RTK", subjectScheme: "ACORN model", valueUri: "acorn:drone/dji-matrice-350-rtk" }];
+campaign.meta.keywords = [{ subject: "DJI Matrice 350 RTK", subjectScheme: "ACORN model", valueUri: "acorn:drone/dji-matrice-350-rtk" }];
 const campaignText = `${JSON.stringify(campaign, null, 2)}\n`;
 const illustration = await readFile(new URL("illustrations/drone-survey-multirotor.svg", templates), "utf8");
-const plain = { ...campaign, title: "Ground transect", meta: { ...campaign.meta, identifier: "ground-transect", subjects: [] } };
+const plain = { ...campaign, title: "Ground transect", meta: { ...campaign.meta, identifier: "ground-transect", keywords: [] } };
 // Files in path order, as a restored workspace requires.
 const files = [
     { path: "flight/00.svg", content: illustration },

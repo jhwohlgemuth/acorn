@@ -367,39 +367,6 @@ Today the 14 records in the sample bucket have no `rights`, and each has one DOI
 
 RSF-05 to RSF-10, with RSF-22, finish the first merge request, RSF-11 to RSF-14 the second and RSF-15 to RSF-18, with RSF-26 and RSF-21 before RSF-17 and RSF-24 and RSF-25 after it, the third. Each merge request lands whole. Every phase that changes a schema type also runs `make check-wasm`. Recheck the write set when a phase starts; snapshots that record a changed field change with it. IDs RSF-01, RSF-04, RSF-19 and RSF-20 covered old-name support and its removal, and were dropped before any work started.
 
-## RSF-06 — Merge subjects into keywords
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: none
-- Exact write set: `crates/acorn-schema/src/standard/rads/mod.rs`, `crates/acorn-schema/src/standard/rads/common.rs`, `crates/acorn-schema/src/standard/rads/logbook.rs`, `crates/acorn-schema/src/standard/rads/ontology/mod.rs`, `crates/acorn-schema/src/standard/rads/tests/mod.rs`, `crates/acorn-schema/src/standard/rads/tests/toml.rs`, `crates/acorn-schema/src/tests/mod.rs`, `crates/acorn-schema/src/standard/crosswalk/rads/mod.rs`, `crates/acorn-schema/src/standard/crosswalk/rads/datacite.rs`, `crates/acorn-schema/src/standard/crosswalk/rads/tests/mod.rs`, `crates/acorn-analysis/src/check.rs`, `crates/acorn-lib/src/analyzer/fix/execution.rs`, `crates/acorn-lib/src/analyzer/host/discovery/mod.rs`, `crates/acorn-export/src/deck/activity/mod.rs`, `crates/acorn-export/src/deck/activity/tests.rs`, `crates/acorn-export/examples/render_deck.rs`, `crates/acorn-web/src/dashboard/data/mod.rs`, `crates/acorn-web/src/dashboard/data/tests.rs`, `crates/acorn-web/src/geospatial.rs`, `crates/acorn-web/src/media.rs`, `crates/acorn-web/src/research_index.rs`, `crates/acorn-web/src/workspace.rs`, `crates/acorn-web/src/tests/mod.rs`, `crates/acorn-web/scripts/drone-image-smoke.mjs`, `crates/acorn-web/assets/examples/computing.json`, `crates/acorn-web/assets/examples/publications.json`, `crates/acorn-web/assets/examples/summary.json`, `crates/acorn-web/assets/examples/validation-review.json`, `crates/acorn-web/assets/templates/drone-campaign/index.json`, `crates/acorn-web/assets/templates/drone-campaign/index.yaml`, `tests/fixtures/data/valid_project_datacite/index.json`, `tests/fixtures/data/invalid_project_datacite/index.json`
-- Primary integration lock: research-activity schema
-- Outcome: `keywords` holds text and detailed terms in one list, each term is exported to RAiD and DataCite once, and `subjects` no longer exists.
-- Focused validation: `cargo nextest run -p acorn-schema rads`; `cargo nextest run -p acorn-export activity`; text entries are written back as text; plain keywords are matched exactly as before; the Top topics tile, map, media captions and index show the same terms; the browser build and browser-test steps pass.
-- Handoff: Remove RSF-06 and mark RSF-07 ready and RSF-22 ready.
-
-## RSF-07 — Match detailed keywords by scheme
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: RSF-06
-- Exact write set: `crates/acorn-analysis/src/check.rs`, `crates/acorn-analysis/src/tests/mod.rs`, `crates/acorn-lib/src/analyzer/fix/execution.rs`, `crates/acorn-lib/src/analyzer/fix/tests.rs`, `crates/acorn-lib/src/analyzer/host/runtime/tests/mod.rs`
-- Primary integration lock: Analyzer/check contract
-- Outcome: The vocabulary check and its automatic fix handle detailed keywords by the rules above and change only `subject`.
-- Focused validation: Test no scheme, `ACORN`, `ANZSRC`, ACORN and other value URIs, a duplicate created by a fix, and unchanged results for partners, technology and funders.
-- Handoff: Remove RSF-07.
-
-## RSF-22 — Export every keyword as a RAiD subject
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: RSF-06
-- Exact write set: `crates/acorn-schema/src/standard/crosswalk/rads/mod.rs`, `crates/acorn-schema/src/standard/crosswalk/rads/tests/mod.rs`, `crates/acorn-cli/src/commands/export/tests/mod.rs`
-- Primary integration lock: research-activity schema
-- Outcome: A RAiD export turns each keyword into a subject by the rules above and warns about each one that RAiD's rules don't accept.
-- Focused validation: `cargo nextest run -p acorn-schema crosswalk`; a mapped term, its alias, an unmapped term and an unknown one; objects with an ANZSRC URI with and without `schemeUri`, the ACORN scheme, an unlisted scheme and no URI; two terms with one subject, and one term in both forms; a strict export fails on the warning; keywords survive export to RAiD and import back.
-- Handoff: Remove RSF-22.
-
 ## RSF-08 — Merge access into rights
 
 - Status: ready
@@ -426,7 +393,7 @@ RSF-05 to RSF-10, with RSF-22, finish the first merge request, RSF-11 to RSF-14 
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: RSF-07, RSF-09, RSF-22
+- Prerequisites: RSF-09
 - Exact write set: `docs/src/concepts/acorn.md`, `docs/src/packages/acorn-schema.md`, `docs/src/concepts/rads-ontology.md`, `.wiki/_assets/standards-field-matrix.md`, `CHANGELOG.md`, `crates/acorn-web/README.md`
 - Primary integration lock: Documentation generation
 - Outcome: Docs describe only the new fields, and the changelog lists each old name with its replacement as a breaking change.

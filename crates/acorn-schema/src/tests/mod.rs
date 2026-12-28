@@ -452,19 +452,57 @@ fn test_geonames() {
 #[test]
 fn test_metadata_formatting_applies_selected_fuzzy_policy() {
     let metadata = ResearchActivityMetadata {
-        keywords: vec!["automatin".to_string(), "unknown-value".to_string()],
+        keywords: ["automatin", "unknown-value"]
+            .map(|value| ControlledSubject::from(value.to_string()))
+            .to_vec(),
         ..ResearchActivityMetadata::default()
     };
     let strict = metadata
         .clone()
         .format_with_vocabulary_report(vocabulary::VocabularyFuzzyMode::Strict)
         .expect("strict vocabulary format");
-    assert_eq!(strict.value.keywords, ["automation", "unknown-value"]);
+    assert_eq!(strict.value.topics(), ["automation", "unknown-value"]);
     assert_eq!(strict.reports[0].resolutions[0].source_locator.as_deref(), Some("meta.keywords[0]"));
     let off = metadata
         .format_with_vocabulary_report(vocabulary::VocabularyFuzzyMode::Off)
         .expect("exact-only vocabulary format");
-    assert_eq!(off.value.keywords, ["automatin", "unknown-value"]);
+    assert_eq!(off.value.topics(), ["automatin", "unknown-value"]);
+}
+#[test]
+fn test_metadata_formatting_matches_only_acorn_keywords() {
+    let format = |keywords: serde_json::Value| {
+        let metadata: ResearchActivityMetadata = serde_json::from_value(serde_json::json!({"identifier":"keywords", "keywords":keywords})).unwrap();
+        let formatted = metadata.format_with_vocabulary_report(vocabulary::VocabularyFuzzyMode::Strict).unwrap();
+        let locators = formatted.reports[0]
+            .resolutions
+            .iter()
+            .filter_map(|resolution| resolution.source_locator.clone());
+        let locators = locators.collect::<Vec<_>>();
+        (serde_json::to_value(formatted.value).unwrap()["keywords"].clone(), locators)
+    };
+    let (keywords, locators) = format(serde_json::json!([
+        "AI",
+        {"subject":"AI", "subjectScheme":"ANZSRC"},
+        {"subject":"machne learning", "subjectScheme":"ACORN", "valueUri":"https://example.org/subjects/1"},
+        {"subject":"AI", "valueUri":"https://example.org/subjects/2"},
+        {"subject":"machne learning", "valueUri":"acorn:keyword/1"}
+    ]));
+    assert_eq!(
+        keywords,
+        serde_json::json!([
+            "artificial-intelligence",
+            {"subject":"AI", "subjectScheme":"ANZSRC"},
+            {"subject":"machine-learning", "subjectScheme":"ACORN", "valueUri":"https://example.org/subjects/1"},
+            {"subject":"AI", "valueUri":"https://example.org/subjects/2"},
+            {"subject":"machine-learning", "valueUri":"acorn:keyword/1"}
+        ])
+    );
+    assert_eq!(locators, ["meta.keywords[0]", "meta.keywords[2]", "meta.keywords[4]"]);
+    let (repeated, _) = format(serde_json::json!(["AI", "biology", "artificial-intelligence", {"subject":"biology", "subjectScheme":"ACORN"}]));
+    assert_eq!(
+        repeated,
+        serde_json::json!(["artificial-intelligence", {"subject":"biology", "subjectScheme":"ACORN"}])
+    );
 }
 #[test]
 fn test_ollama_identity_is_in_doctor_software_inventory() {

@@ -1349,7 +1349,14 @@ fn test_vocabulary_checks_classify_strict_and_relaxed_changes() {
 #[test]
 fn test_vocabulary_checks_cover_all_authored_rad_surfaces() {
     let mut data = ResearchActivity::read(fixture_path("data/valid_project/index.json")).expect("RAD fixture");
-    data.meta.keywords = vec!["alternative-fuel".to_string()];
+    data.meta.keywords = serde_json::from_value(serde_json::json!([
+        {"subject":"alternative-fuel"},
+        {"subject":"alternative-fuel", "subjectScheme":"ANZSRC"},
+        {"subject":"alternative-fuel", "valueUri":"https://example.org/fuel"},
+        {"subject":"alternative-fuel", "subjectScheme":"ACORN", "valueUri":"https://example.org/fuel"},
+        {"subject":"alternative-fuel", "valueUri":"acorn:keyword/fuel"}
+    ]))
+    .expect("keywords");
     data.meta.technology = vec!["airflo".to_string()];
     data.meta.partners = Some(vec!["Kitware, Inc.".to_string()].into());
     data.meta.funders = Some(vec![Funding::init().name("Scientific Discovery through Advanced Computign").build()].into());
@@ -1368,6 +1375,8 @@ fn test_vocabulary_checks_cover_all_authored_rad_surfaces() {
             "contact.organization",
             "meta.funders[0].name",
             "meta.keywords[0]",
+            "meta.keywords[3]",
+            "meta.keywords[4]",
             "meta.partners[0]",
             "meta.technology[0]",
         ])

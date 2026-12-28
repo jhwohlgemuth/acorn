@@ -41,7 +41,7 @@ mod geospatial_tests {
             (
                 "campaign.json",
                 true,
-                json!({"title":"Survey","meta":{"subjects":[{"subject":"Ecology","subjectScheme":"Keywords"},drone,{"subject":"Other","subjectScheme":"ACORN model","valueUri":"acorn:drone/other"}],"spatial":[
+                json!({"title":"Survey","meta":{"keywords":[{"subject":"Ecology","subjectScheme":"Keywords"},drone,{"subject":"Other","subjectScheme":"ACORN model","valueUri":"acorn:drone/other"}],"spatial":[
                     {"id":"geo:35.9312,-84.3101","place":[{"text":"  "},{"text":" Oak Ridge test site "}]},
                     {"place":[{"text":"Place name only"}]},
                     {"id":"GEO:-90,180,12.5;crs=WGS84;u=30"},
@@ -58,7 +58,7 @@ mod geospatial_tests {
             (
                 "no-aircraft.json",
                 true,
-                json!({"title":"Plain","meta":{"subjects":[{"subjectScheme":"ACORN model","valueUri":"https://example.test/x.glb"}],"spatial":[{"id":"geo:10,20"}]}}),
+                json!({"title":"Plain","meta":{"keywords":[{"subjectScheme":"ACORN model","valueUri":"https://example.test/x.glb"}],"spatial":[{"id":"geo:10,20"}]}}),
             ),
             ("no-coverage.json", true, json!({"title":"Nowhere","meta":{}})),
             ("invalid.json", false, json!({"title":"Invalid","meta":{"spatial":[{"id":"geo:1,2"}]}})),
@@ -140,7 +140,7 @@ mod geospatial_tests {
             (
                 "alpha.json",
                 true,
-                json!({"title":"Alpha survey","meta":{"identifier":"project-alpha","subjects":[{"subject":"DJI Matrice 350 RTK","subjectScheme":"ACORN model","valueUri":"acorn:drone/dji-matrice-350-rtk"}],"spatial":[{"id":"geo:35.93,-84.31","place":[{"text":"Oak Ridge test site"}]}]}}),
+                json!({"title":"Alpha survey","meta":{"identifier":"project-alpha","keywords":[{"subject":"DJI Matrice 350 RTK","subjectScheme":"ACORN model","valueUri":"acorn:drone/dji-matrice-350-rtk"}],"spatial":[{"id":"geo:35.93,-84.31","place":[{"text":"Oak Ridge test site"}]}]}}),
             ),
             (
                 "beta.json",
@@ -274,7 +274,7 @@ mod geospatial_tests {
             "field data/index.json",
             true,
             json!({"title":"Survey","meta":{
-                "subjects":{"subject":"DJI Matrice 350 RTK","subjectScheme":"ACORN model","valueUri":"acorn:drone/dji-matrice-350-rtk"},
+                "keywords":{"subject":"DJI Matrice 350 RTK","subjectScheme":"ACORN model","valueUri":"acorn:drone/dji-matrice-350-rtk"},
                 "spatial":{"id":"geo:36.03,-84.16","place":[{"text":"Ridge"}]}
             }}),
         )]);
@@ -308,7 +308,7 @@ mod geospatial_tests {
         let workspace = site_workspace(&[(
             "campaign.json",
             true,
-            json!({"title":"Survey","meta":{"identifier":"survey","ror":["01qz5mb56"],"subjects":[{"subjectScheme":"ACORN model","valueUri":"acorn:drone/dji-matrice-350-rtk"}],"spatial":[{"id":"geo:35.9312,-84.3101","place":[{"text":"Oak Ridge test site"}]}]}}),
+            json!({"title":"Survey","meta":{"identifier":"survey","ror":["01qz5mb56"],"keywords":[{"subjectScheme":"ACORN model","valueUri":"acorn:drone/dji-matrice-350-rtk"}],"spatial":[{"id":"geo:35.9312,-84.3101","place":[{"text":"Oak Ridge test site"}]}]}}),
         )]);
         let index: LocationIndex = serde_json::from_value(json!({
             "version":"fixture","date":"fixture","source":"fixture","sourceSha256":"fixture","license":"CC0-1.0",
@@ -563,7 +563,7 @@ mod media_tests {
     }
     #[test]
     fn test_drone_model_names_validated_drone_records() {
-        let drone = r#"{"title":"Flight","meta":{"subjects":[{"subject":"Ecology","subjectScheme":"Keywords"},{"subject":"Alpha","subjectScheme":"ACORN model","valueUri":"acorn:drone/alpha"}]}}"#;
+        let drone = r#"{"title":"Flight","meta":{"keywords":[{"subject":"Ecology","subjectScheme":"Keywords"},{"subject":"Alpha","subjectScheme":"ACORN model","valueUri":"acorn:drone/alpha"}]}}"#;
         assert_eq!(drone_workspace(drone, &[]).drone_models(RECORD), ["drone/alpha"]);
         let mut invalid = drone_workspace(drone, &[]);
         invalid.validations.insert(
@@ -571,9 +571,9 @@ mod media_tests {
             json!({"valid":false,"value":serde_json::from_str::<Value>(drone).expect("JSON")}),
         );
         assert_eq!(invalid.drone_models(RECORD), Vec::<String>::new(), "an invalid record offers no picker");
-        let keyword = r#"{"title":"Flight","meta":{"subjects":[{"subject":"Alpha","subjectScheme":"Keywords","valueUri":"acorn:drone/alpha"}]}}"#;
+        let keyword = r#"{"title":"Flight","meta":{"keywords":[{"subject":"Alpha","subjectScheme":"Keywords","valueUri":"acorn:drone/alpha"}]}}"#;
         assert_eq!(drone_workspace(keyword, &[]).drone_models(RECORD), Vec::<String>::new());
-        let malformed = r#"{"title":"Flight","meta":{"subjects":[{"subject":"Alpha","subjectScheme":"ACORN model","valueUri":"acorn:Drone/X"}]}}"#;
+        let malformed = r#"{"title":"Flight","meta":{"keywords":[{"subject":"Alpha","subjectScheme":"ACORN model","valueUri":"acorn:Drone/X"}]}}"#;
         assert_eq!(drone_workspace(malformed, &[]).drone_models(RECORD), Vec::<String>::new());
         assert_eq!(drone_workspace(drone, &[]).drone_models("missing/index.json"), Vec::<String>::new());
     }
@@ -606,7 +606,7 @@ mod media_tests {
     }
     #[test]
     fn test_drone_models_list_every_aircraft_once_in_record_order() {
-        let fleet = r#"{"title":"Flight","meta":{"subjects":[{"subjectScheme":"ACORN model","valueUri":"acorn:drone/bravo"},{"subjectScheme":"ACORN model","valueUri":"acorn:drone/alpha"},{"subjectScheme":"ACORN model","valueUri":"acorn:drone/bravo"}]}}"#;
+        let fleet = r#"{"title":"Flight","meta":{"keywords":[{"subjectScheme":"ACORN model","valueUri":"acorn:drone/bravo"},{"subjectScheme":"ACORN model","valueUri":"acorn:drone/alpha"},{"subjectScheme":"ACORN model","valueUri":"acorn:drone/bravo"}]}}"#;
         let own = drone_workspace(fleet, &[]).drone_models(RECORD);
         assert_eq!(own, ["drone/bravo", "drone/alpha"]);
         let renders = DroneRenders::from_manifest(&drone_manifest()).expect("manifest");

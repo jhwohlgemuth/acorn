@@ -751,11 +751,15 @@ fn test_vocabulary_fix_deduplicates_scalars_but_preserves_funder_records() {
         "../../../../../tests/fixtures/data/valid_project/index.json"
     ))
     .expect("research activity fixture");
-    data.meta.keywords = vec!["chemistrx".to_string(), "chemistry".to_string()];
+    data.meta.keywords =
+        serde_json::from_value(json!([{"subject":"chemistrx"}, {"subject":"chemistrx", "subjectScheme":"ANZSRC"}, {"subject":"chemistry"}]))
+            .expect("keywords");
     let data = apply_vocabulary_replacement(data, &VocabularyTarget::Keyword(0), "chemistrx", "chemistry").expect("keyword replacement");
     let funder_count = data.meta.funders.as_ref().map_or(0, |values| values.iter().count());
     let data = data.stable_deduplicate();
-    assert_eq!(data.meta.keywords, ["chemistry"]);
+    let keywords = json!([{"subject":"chemistry"}, {"subject":"chemistrx", "subjectScheme":"ANZSRC"}]);
+    assert_eq!(serde_json::to_value(&data.meta.keywords).expect("keywords"), keywords);
+    assert!(apply_vocabulary_replacement(data.clone(), &VocabularyTarget::Keyword(1), "chemistrx", "chemistry").is_err());
     assert_eq!(data.meta.funders.as_ref().map_or(0, |values| values.iter().count()), funder_count);
 }
 #[test]

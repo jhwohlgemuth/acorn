@@ -10,6 +10,8 @@ use crate::pid::PID;
 use crate::types::OrganizationType;
 use crate::util::constants::app::{HANDLE_RESOLVER_URI, RRID_SCHEMA_URI, SWHID_SCHEMA_URI};
 use crate::validation::{is_license, report_of, rules, validate_agent_identifier, IntoValidationReport, Validate, ValidationReport};
+#[cfg(feature = "alloc")]
+use crate::vocabulary::KeywordSubject;
 use acorn_core::prelude::alloc::{String, Vec};
 use acorn_core::validation::ValidationError;
 use bon::Builder;
@@ -20,6 +22,9 @@ use serde::{Deserialize, Serialize};
 use serde_trim::{option_string_trim, string_trim};
 use serde_with::skip_serializing_none;
 use strum::EnumIs;
+
+const ACORN_MODEL_SCHEME: &str = "ACORN model";
+const ACORN_SCHEME: &str = "ACORN";
 
 /// Type of date recorded for a research activity.
 #[derive(Clone, Debug, Deserialize, EnumIs, Eq, JsonSchema, PartialEq, Serialize)]
@@ -145,11 +150,11 @@ pub struct AgentIdentifier {
     #[serde(default, deserialize_with = "option_string_trim")]
     pub scheme_uri: Option<String>,
 }
-/// Controlled subject with scheme and value URIs
+/// Keyword or subject term, with the scheme and URIs that identify it
 ///
-/// Maps RAD `Keyword` / `technology` normalized terms to DataCite `Subject` with `subjectScheme`/`valueURI` and RAiD `subject` keywords.
+/// Maps to DataCite `Subject` with `subjectScheme`/`valueURI` and RAiD `subject` keywords.
 #[skip_serializing_none]
-#[derive(Builder, Clone, Debug, Deserialize, JsonSchema, Serialize, Validate)]
+#[derive(Builder, Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize, Validate)]
 #[builder(start_fn = init, on(String, into))]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ControlledSubject {
@@ -331,6 +336,33 @@ impl fmt::Display for ActivityDateType {
             | Self::Valid | Self::Withdrawn => "valid",
         };
         formatter.write_str(value)
+    }
+}
+impl ControlledSubject {
+    /// Return the ANZSRC subject that this keyword names or maps to, which RAiD accepts.
+    #[cfg(feature = "alloc")]
+    pub(crate) fn anzsrc_subject(&self) -> Option<KeywordSubject> {
+        let named = self.value_uri.as_deref().and_then(KeywordSubject::from_value_uri);
+        named.or_else(|| self.is_acorn_term().then(|| KeywordSubject::from_keyword(&self.subject)).flatten())
+    }
+    /// Whether the term belongs to the ACORN keyword vocabulary, so that only its text is matched.
+    ///
+    /// That is a term with no scheme or URI, with the `ACORN` scheme, or with an `acorn:` URI and no scheme.
+    pub fn is_acorn_term(&self) -> bool {
+        match (&self.subject_scheme, &self.scheme_uri, &self.value_uri) {
+            | (Some(scheme), _, _) => scheme.eq_ignore_ascii_case(ACORN_SCHEME),
+            | (None, None, Some(uri)) => uri.starts_with("acorn:"),
+            | (None, None, None) => true,
+            | (None, Some(_), _) => false,
+        }
+    }
+    /// Whether the keyword names a model from the ACORN catalog, such as an aircraft, and not a topic.
+    pub fn is_catalog_model(&self) -> bool {
+        self.subject_scheme.as_deref() == Some(ACORN_MODEL_SCHEME)
+    }
+    /// Whether the keyword holds only its text.
+    pub fn is_plain(&self) -> bool {
+        self.subject_scheme.is_none() && self.scheme_uri.is_none() && self.value_uri.is_none()
     }
 }
 impl DatedAgentRole {

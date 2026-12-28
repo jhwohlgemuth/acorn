@@ -189,7 +189,7 @@ fn test_tallies_share_a_total_that_fits_what_they_count() {
 fn test_topics_count_activities_once_and_break_ties_by_name() {
     let activities = [
         json!({"meta": {"keywords": ["mapping", "Mapping", "visualization"]}}),
-        json!({"meta": {"keywords": ["mapping", "geospatial"]}}),
+        json!({"meta": {"keywords": [{"subject": "mapping", "subjectScheme": "ACORN"}, "geospatial"]}}),
         json!({"meta": {"keywords": ["geospatial", "visualization"]}}),
         json!({"meta": {"keywords": "mapping"}}),
     ];

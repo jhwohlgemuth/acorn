@@ -5,7 +5,14 @@
     "identifier": "validation-workshop",
     "keywords": [
       "not-a-real-keyword-a",
-      "not-a-real-keyword-b"
+      "not-a-real-keyword-b",
+      "artificial intelligence",
+      {
+        "subject": "machine learning",
+        "subjectScheme": "ACORN",
+        "schemeUri": "https://example.org/subjects",
+        "valueUri": "https://example.org/subjects/machine-learning"
+      }
     ],
     "technology": [
       "unlisted-tool-alpha",
@@ -204,15 +211,6 @@
             "url": "https://example.org/awards/AWARD-2"
           }
         ]
-      }
-    ],
-    "subjects": [
-      "artificial intelligence",
-      {
-        "subject": "machine learning",
-        "subjectScheme": "ACORN",
-        "schemeUri": "https://example.org/subjects",
-        "valueUri": "https://example.org/subjects/machine-learning"
       }
     ],
     "rights": [

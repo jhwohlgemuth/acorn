@@ -229,12 +229,9 @@ pub(crate) fn keywords(workspace: &Workspace) -> BTreeMap<String, Vec<String>> {
         .activities()
         .into_iter()
         .map(|(file, value)| {
-            let values = match value.get("meta").and_then(|meta| meta.get("keywords")) {
-                | Some(serde_json::Value::String(value)) => vec![value.clone()],
-                | Some(serde_json::Value::Array(values)) => values.iter().filter_map(serde_json::Value::as_str).map(ToString::to_string).collect(),
-                | _ => Vec::new(),
-            };
-            (file.path.clone(), values)
+            let values = value.pointer("/meta/keywords").map(session::many).unwrap_or_default();
+            let topics = values.into_iter().filter_map(session::topic).map(ToString::to_string).collect();
+            (file.path.clone(), topics)
         })
         .collect()
 }

@@ -5,7 +5,14 @@
     "draft": false,
     "status": "active",
     "keywords": [
-      "metadata"
+      "metadata",
+      "artificial intelligence",
+      {
+        "subject": "machine learning",
+        "subjectScheme": "ACORN",
+        "schemeUri": "https://example.org/subjects",
+        "valueUri": "https://example.org/subjects/machine-learning"
+      }
     ],
     "technology": [],
     "dates": [
@@ -108,15 +115,6 @@
       {
         "id": "fra",
         "schemaUri": "https://iso639-3.sil.org/code/fra"
-      }
-    ],
-    "subjects": [
-      "artificial intelligence",
-      {
-        "subject": "machine learning",
-        "subjectScheme": "ACORN",
-        "schemeUri": "https://example.org/subjects",
-        "valueUri": "https://example.org/subjects/machine-learning"
       }
     ],
     "spatial": [

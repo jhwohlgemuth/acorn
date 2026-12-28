@@ -272,7 +272,7 @@ impl StagedBucket {
 pub(crate) fn activity_keywords(value: &Value) -> BTreeSet<&str> {
     session::many(value.pointer("/meta/keywords").unwrap_or(&Value::Null))
         .into_iter()
-        .filter_map(Value::as_str)
+        .filter_map(session::topic)
         .collect()
 }
 /// Status of a research activity with its icon.

@@ -6,7 +6,14 @@
     "keywords": [
       "research data",
       "metadata",
-      "automation"
+      "automation",
+      "artificial intelligence",
+      {
+        "subject": "machine learning",
+        "subjectScheme": "ACORN",
+        "schemeUri": "https://example.org/subjects",
+        "valueUri": "https://example.org/subjects/machine-learning"
+      }
     ],
     "technology": [
       "Python",
@@ -332,15 +339,6 @@
             "url": "https://example.org/awards/AWARD-1"
           }
         ]
-      }
-    ],
-    "subjects": [
-      "artificial intelligence",
-      {
-        "subject": "machine learning",
-        "subjectScheme": "ACORN",
-        "schemeUri": "https://example.org/subjects",
-        "valueUri": "https://example.org/subjects/machine-learning"
       }
     ],
     "rights": [

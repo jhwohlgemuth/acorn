@@ -150,12 +150,12 @@ fn test_entry_errors_name_the_position_and_key() {
     for field in [
         "contributors",
         "funders",
+        "keywords",
         "languages",
         "organizations",
         "related",
         "rights",
         "spatial",
-        "subjects",
     ] {
         for (value, path, message) in [
             (
@@ -344,7 +344,7 @@ fn test_prose_limits_count_characters() {
 }
 #[test]
 fn test_replaced_metadata_fields_are_unknown() {
-    for field in ["additionalType", "relatedResources", "spatialCoverage"] {
+    for field in ["additionalType", "relatedResources", "spatialCoverage", "subjects"] {
         let mut document = baseline();
         document["meta"][field] = json!("facility");
         let errors = ResearchActivity::decode(&document.to_string(), &MimeType::Json).unwrap_err();
@@ -357,6 +357,10 @@ fn test_replaced_metadata_fields_are_unknown() {
 #[test]
 fn test_text_entries_are_written_back_as_text() {
     for (pointer, value) in [
+        (
+            "/meta/keywords",
+            json!(["biology", {"subject":"Ecology", "subjectScheme":"ANZSRC"}, "geospatial"]),
+        ),
         (
             "/meta/related",
             json!(["calibration-study", {"identifier":{"value":"10.1038/nature12373"}, "relationType":"References"}]),

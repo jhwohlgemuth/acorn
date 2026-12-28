@@ -340,7 +340,7 @@ impl Tally {
     /// Activities with each keyword.
     pub(super) fn topics(records: &Records<'_>) -> Self {
         Self {
-            categories: per_activity(records, "keywords", text),
+            categories: per_activity(records, "keywords", |value| session::topic(value).map(str::to_owned)),
             empty: "No keywords in these activities",
             note: Some("Activities can appear under more than one topic."),
             total: records.len(),

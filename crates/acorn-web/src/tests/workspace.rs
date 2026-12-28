@@ -135,7 +135,8 @@ fn without_bodies(workspace: &Workspace, kept: &[&str]) -> Workspace {
 
 #[test]
 fn test_activity_keywords_read_unique_text_keywords() {
-    let value = json!({"meta": {"keywords": ["fusion", "materials", "fusion", 7]}});
+    let aircraft = json!({"subject": "DJI Matrice 350 RTK", "subjectScheme": "ACORN model", "valueUri": "acorn:drone/dji-matrice-350-rtk"});
+    let value = json!({"meta": {"keywords": ["fusion", {"subject": "materials", "subjectScheme": "ANZSRC"}, "fusion", 7, aircraft]}});
     assert_eq!(activity_keywords(&value), BTreeSet::from(["fusion", "materials"]));
     assert!(activity_keywords(&json!({"meta": {}})).is_empty());
 }

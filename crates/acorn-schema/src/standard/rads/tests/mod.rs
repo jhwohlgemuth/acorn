@@ -20,7 +20,7 @@ use acorn_core::util::{LinkedData, MarkdownSupport, MimeType, SemanticVersion};
 use pretty_assertions::assert_eq;
 use std::path::PathBuf;
 
-/// Deposit-ready drone campaign naming its aircraft as an `ACORN model` subject and its site as a `geo:` spatial coverage.
+/// Deposit-ready drone campaign naming its aircraft as an `ACORN model` keyword and its site as a `geo:` spatial coverage.
 fn drone_campaign_activity(coverage: serde_json::Value) -> ResearchActivity {
     let publisher_identifier = TypedIdentifier::init()
         .value("https://ror.org/01qz5mb56".to_string())
@@ -46,14 +46,12 @@ fn drone_campaign_activity(coverage: serde_json::Value) -> ResearchActivity {
                     .build(),
             )),
             organizations: Some(OneOrMany::One(publisher)),
-            subjects: Some(
-                serde_json::from_value(serde_json::json!([{
-                    "subject": "DJI Matrice 350 RTK",
-                    "subjectScheme": "ACORN model",
-                    "valueUri": "acorn:drone/dji-matrice-350-rtk"
-                }]))
-                .expect("aircraft subject should deserialize"),
-            ),
+            keywords: serde_json::from_value(serde_json::json!([{
+                "subject": "DJI Matrice 350 RTK",
+                "subjectScheme": "ACORN model",
+                "valueUri": "acorn:drone/dji-matrice-350-rtk"
+            }]))
+            .expect("aircraft keyword should deserialize"),
             spatial: Some(serde_json::from_value(serde_json::json!([coverage])).expect("campaign site should deserialize")),
             ..ResearchActivityMetadata::default()
         },
@@ -456,11 +454,11 @@ fn test_datacite_aligned_metadata_fixture_supports_simple_and_detailed_forms() {
     let metadata = &canonical["meta"];
     assert!(metadata.get("dates").is_none());
     assert!(metadata.get("typedDates").is_some());
-    for field in ["contributors", "funders", "languages", "subjects", "rights"] {
+    for field in ["contributors", "funders", "languages", "rights"] {
         assert!(metadata[field].as_array().expect("metadata field should be an array")[0].is_object());
     }
     assert!(metadata["access"].is_object());
-    for field in ["organizations", "related", "spatial"] {
+    for field in ["keywords", "organizations", "related", "spatial"] {
         assert_eq!(metadata[field], source["meta"][field], "{field} should be written back as authored");
     }
 }
@@ -743,16 +741,17 @@ fn test_drone_campaign_site_and_aircraft_validate_round_trip_and_crosswalk_witho
         serde_json::to_value(&again).expect("serialize again"),
         serde_json::to_value(&parsed).expect("serialize canonical")
     );
-    let subjects = parsed.meta.subjects.as_ref().expect("aircraft subject").clone().into_vec();
-    assert_eq!(subjects[0].subject_scheme.as_deref(), Some("ACORN model"));
-    assert_eq!(subjects[0].value_uri.as_deref(), Some("acorn:drone/dji-matrice-350-rtk"));
+    let keywords = &parsed.meta.keywords;
+    assert_eq!(keywords[0].subject_scheme.as_deref(), Some("ACORN model"));
+    assert_eq!(keywords[0].value_uri.as_deref(), Some("acorn:drone/dji-matrice-350-rtk"));
+    assert!(parsed.meta.topics().is_empty(), "an aircraft is not a topic");
     let coverage = parsed.meta.spatial.as_ref().expect("campaign site").clone().into_vec();
     assert_eq!(coverage[0].id, "geo:35.9312,-84.3101");
     assert_eq!(coverage[0].schema_uri, None);
     let (record, warnings) = parsed.to_datacite_project().expect("drone campaign should crosswalk to DataCite");
     let lossy = warnings
         .iter()
-        .filter(|warning| warning.field.starts_with("meta.spatial") || warning.field.starts_with("meta.subjects"))
+        .filter(|warning| warning.field.starts_with("meta.spatial") || warning.field.starts_with("meta.keywords"))
         .collect::<Vec<_>>();
     assert!(
         lossy.is_empty(),
@@ -787,9 +786,9 @@ fn test_invalid_datacite_aligned_metadata_fixture_reports_nested_errors() {
         "meta.languages[0].id",
         "meta.languages[1].id",
         "meta.languages[1].schemaUri",
-        "meta.subjects[0].subject",
-        "meta.subjects[1].schemeUri",
-        "meta.subjects[1].valueUri",
+        "meta.keywords[1].subject",
+        "meta.keywords[2].schemeUri",
+        "meta.keywords[2].valueUri",
         "meta.spatial[1].schemaUri",
         "meta.rights[1].rightsUri",
         "meta.rights[1].schemeUri",
@@ -1337,7 +1336,7 @@ fn test_markdown_normalizes_scalar_frontmatter_values() {
         "  identifier: some-research-project\n  keywords: metadata\n  technology: Rust",
     );
     let parsed = ResearchActivity::from_markdown(&markdown).expect("scalar frontmatter values should parse");
-    assert_eq!(parsed.meta.keywords, ["metadata"]);
+    assert_eq!(parsed.meta.topics(), ["metadata"]);
     assert_eq!(parsed.meta.technology, ["Rust"]);
     let serialized = parsed.to_markdown();
     assert!(serialized.contains("  keywords:\n  - metadata"));
@@ -1445,7 +1444,7 @@ fn test_metadata_aliases_and_flattened_values_use_canonical_fields() {
     );
     metadata.insert("related".to_string(), serde_json::json!(" related-activity "));
     metadata.insert("languages".to_string(), serde_json::json!([" eng ", {"id": "fra", "schemaUri": null}]));
-    metadata.insert("subjects".to_string(), serde_json::json!(" Climate change "));
+    metadata.insert("keywords".to_string(), serde_json::json!(" Climate change "));
     metadata.insert("spatial".to_string(), serde_json::json!(" US-TN "));
     metadata.insert("rights".to_string(), serde_json::json!(" Copyright Example "));
     metadata.insert("access".to_string(), serde_json::json!("open"));
@@ -1460,7 +1459,7 @@ fn test_metadata_aliases_and_flattened_values_use_canonical_fields() {
         "related-activity"
     );
     assert_eq!(parsed.languages.as_ref().expect("languages")[0].id, "eng");
-    assert_eq!(parsed.subjects.as_ref().expect("subjects")[0].subject, "Climate change");
+    assert_eq!(parsed.keywords[0].subject, "Climate change");
     assert_eq!(parsed.spatial.as_ref().expect("spatial coverage")[0].id, "US-TN");
     assert_eq!(parsed.rights.as_ref().expect("rights")[0].rights.as_deref(), Some("Copyright Example"));
     assert!(matches!(
@@ -1508,6 +1507,7 @@ fn test_metadata_optional_vectors_accept_one_or_many_values() {
                 }
             }),
         ),
+        ("keywords", serde_json::json!("metadata")),
         ("languages", serde_json::json!("eng")),
         ("media", serde_json::json!({"caption": "Draft image"})),
         ("organizations", serde_json::json!("Example Organization")),
@@ -1522,7 +1522,6 @@ fn test_metadata_optional_vectors_accept_one_or_many_values() {
         ("ror", serde_json::json!("https://ror.org/01qz5mb56")),
         ("spatial", serde_json::json!("US-TN")),
         ("swhid", serde_json::json!("swh:1:cnt:ce013625030ba8dba906f756967f9e9ca394464a")),
-        ("subjects", serde_json::json!("metadata")),
         ("typedDates", serde_json::json!({"dateType": "StartDate", "date": "2024-01-15T10:00:00Z"})),
         ("websites", serde_json::json!({"url": "https://example.com", "description": "Example"})),
     ];

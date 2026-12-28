@@ -590,7 +590,8 @@ fn statistics(sources: &[ActivitySource<'_>]) -> Vec<(Key, Chart)> {
     let sources = if sources.len() < MIN_CHARTED_PROJECTS { &[] } else { sources };
     let activities = || sources.iter().map(|source| source.activity);
     let statuses = activities().map(|activity| activity.meta.status.to_string().capitalized());
-    let keywords = activities().flat_map(|activity| unique(activity.meta.keywords.iter().map(|keyword| keyword.replace('-', " ").capitalized())));
+    let keywords =
+        activities().flat_map(|activity| unique(activity.meta.topics().into_iter().map(|keyword| keyword.replace('-', " ").capitalized())));
     let levels: Vec<Maturity> = activities()
         .filter_map(|activity| activity.aspect.as_ref().and_then(|aspect| aspect.maturity.clone()))
         .map(Maturity::from)

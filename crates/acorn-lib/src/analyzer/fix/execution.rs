@@ -184,7 +184,10 @@ impl VocabularyDocument<VocabularyTarget> for ResearchActivity {
                 | OneOrMany::One(value) => (*index == 0).then_some(&mut value.name),
                 | OneOrMany::Many(values) => values.get_mut(*index).map(|value| &mut value.name),
             }),
-            | VocabularyTarget::Keyword(index) => self.meta.keywords.get_mut(*index),
+            | VocabularyTarget::Keyword(index) => {
+                let keyword = self.meta.keywords.get_mut(*index).filter(|keyword| keyword.is_acorn_term());
+                keyword.map(|keyword| &mut keyword.subject)
+            }
             | VocabularyTarget::Partner(index) => self.meta.partners.as_mut().and_then(|values| match values {
                 | OneOrMany::One(value) => (*index == 0).then_some(value),
                 | OneOrMany::Many(values) => values.get_mut(*index),
@@ -206,7 +209,10 @@ impl VocabularyDocument<VocabularyTarget> for ResearchActivity {
                 .funders
                 .as_ref()
                 .is_some_and(|values| values.iter().any(|value| value.name == replacement)),
-            | VocabularyTarget::Keyword(_) => self.meta.keywords.iter().any(|value| value == replacement),
+            | VocabularyTarget::Keyword(_) => {
+                let mut terms = self.meta.keywords.iter().filter(|keyword| keyword.is_acorn_term());
+                terms.any(|keyword| keyword.subject == replacement)
+            }
             | VocabularyTarget::Partner(_) => self
                 .meta
                 .partners
@@ -216,7 +222,7 @@ impl VocabularyDocument<VocabularyTarget> for ResearchActivity {
         }
     }
     fn stable_deduplicate(mut self) -> Self {
-        self.meta.keywords = stable_deduplicate(self.meta.keywords);
+        self.meta.keywords = self.meta.distinct_keywords().into_iter().map(|(_, keyword)| keyword.clone()).collect();
         self.meta.partners = self
             .meta
             .partners

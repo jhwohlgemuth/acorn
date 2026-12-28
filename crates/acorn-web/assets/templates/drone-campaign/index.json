@@ -7,7 +7,12 @@
     "keywords": [
       "geospatial",
       "remote-sensing",
-      "earth-science"
+      "earth-science",
+      {
+        "subject": "DJI Matrice 350 RTK",
+        "subjectScheme": "ACORN model",
+        "valueUri": "acorn:drone/dji-matrice-350-rtk"
+      }
     ],
     "ror": "https://ror.org/01qz5mb56",
     "media": [
@@ -54,13 +59,6 @@
             "text": "Coca River at the former San Rafael waterfall, Ecuador (fictional campaign)"
           }
         ]
-      }
-    ],
-    "subjects": [
-      {
-        "subject": "DJI Matrice 350 RTK",
-        "subjectScheme": "ACORN model",
-        "valueUri": "acorn:drone/dji-matrice-350-rtk"
       }
     ],
     "typedDates": [

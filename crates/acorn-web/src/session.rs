@@ -1717,6 +1717,16 @@ pub fn many(value: &Value) -> Vec<&Value> {
         | other => vec![other],
     }
 }
+/// Text of one keyword that names a topic, whether it is written as text or as an object.
+///
+/// Models from the ACORN catalog, such as an aircraft, are not topics.
+pub fn topic(keyword: &Value) -> Option<&str> {
+    let text = match keyword.get("subjectScheme").and_then(Value::as_str) {
+        | Some("ACORN model") => None,
+        | _ => keyword.get("subject").unwrap_or(keyword).as_str(),
+    };
+    text.map(str::trim).filter(|text| !text.is_empty())
+}
 fn metadata<'a>(value: &'a Value, field: &str) -> &'a Value {
     value.get("meta").and_then(|meta| meta.get(field)).unwrap_or(&Value::Null)
 }

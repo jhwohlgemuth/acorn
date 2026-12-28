@@ -114,6 +114,12 @@ fn raid_ready_activity() -> ResearchActivity {
         ..ResearchActivity::default()
     }
 }
+/// Set one metadata field as a document would, so that plain text is read by the field's own rules.
+fn with_metadata(activity: ResearchActivity, field: &str, value: serde_json::Value) -> ResearchActivity {
+    let mut document = serde_json::to_value(activity).unwrap();
+    document["meta"][field] = value;
+    serde_json::from_value(document).unwrap()
+}
 fn rrid_related_resource() -> TypedRelatedResource {
     TypedRelatedResource {
         identifier: TypedIdentifier {
@@ -1273,6 +1279,109 @@ fn test_research_activity_exports_report_specific_organization_types() {
         assert_eq!(dropped[0].field, field);
         assert_eq!(dropped[0].loss_type, FieldLossType::NoEquivalent);
     }
+}
+#[test]
+fn test_research_activity_keywords_become_raid_subjects() {
+    const FIELDS: &str = "https://vocabs.ardc.edu.au/viewById/316";
+    const RESEARCH: &str = "https://linked.data.gov.au/def/anzsrc-for/2020/";
+    let export = |keywords: serde_json::Value| {
+        let activity = with_metadata(raid_ready_activity(), "keywords", keywords);
+        let (metadata, warnings) = activity.to_raid(&RaidExportOptions::default()).unwrap();
+        let fields = warnings
+            .into_iter()
+            .map(|warning| warning.field)
+            .filter(|field| field.starts_with("meta.keywords"));
+        let fields = fields.collect::<Vec<_>>();
+        (metadata, fields)
+    };
+    let subject = |id: &str, scheme: Option<&str>, texts: &[&str]| {
+        let keyword = texts.iter().map(|text| json!({"text":text, "language":null})).collect::<Vec<_>>();
+        json!({"id":id, "schemaUri":scheme, "keyword":keyword})
+    };
+    for (keyword, expected, warned) in [
+        (
+            json!("machine-learning"),
+            subject(&format!("{RESEARCH}4611"), Some(FIELDS), &["machine-learning"]),
+            false,
+        ),
+        (json!("AI"), subject(&format!("{RESEARCH}4602"), Some(FIELDS), &["AI"]), false),
+        (json!("isotope"), subject("isotope", None, &["isotope"]), true),
+        (json!("machne learning"), subject("machne learning", None, &["machne learning"]), true),
+        (
+            json!({"subject":"biology", "subjectScheme":"ACORN", "valueUri":"https://example.org/biology"}),
+            subject(&format!("{RESEARCH}31"), Some(FIELDS), &["biology"]),
+            false,
+        ),
+        (
+            json!({"subject":"Ecology", "subjectScheme":"ANZSRC", "valueUri":format!("{RESEARCH}3103")}),
+            subject(&format!("{RESEARCH}3103"), Some(FIELDS), &["Ecology"]),
+            false,
+        ),
+        (
+            json!({"subject":"Ecology", "schemeUri":FIELDS, "valueUri":format!("{RESEARCH}3103")}),
+            subject(&format!("{RESEARCH}3103"), Some(FIELDS), &["Ecology"]),
+            false,
+        ),
+        (
+            json!({"subject":"biology", "schemeUri":"https://example.org/terms", "valueUri":"https://example.org/terms/biology"}),
+            subject("https://example.org/terms/biology", Some("https://example.org/terms"), &["biology"]),
+            true,
+        ),
+        (
+            json!({"subject":"biology", "subjectScheme":"Local", "schemeUri":"https://example.org/terms"}),
+            subject("biology", Some("https://example.org/terms"), &["biology"]),
+            true,
+        ),
+    ] {
+        let (metadata, warnings) = export(json!([keyword]));
+        assert_eq!(serde_json::to_value(metadata.subject).unwrap(), json!([expected]), "{keyword}");
+        assert_eq!(warnings, if warned { vec!["meta.keywords[0]"] } else { Vec::new() }, "{keyword}");
+    }
+    let detailed = json!({"subject":"isotope", "schemeUri":"https://example.org/terms", "valueUri":"https://example.org/terms/isotope"});
+    let (metadata, warnings) = export(json!(["nuclear", "isotope", "neutron", detailed]));
+    assert_eq!(
+        serde_json::to_value(&metadata.subject).unwrap(),
+        json!([
+            subject(&format!("{RESEARCH}5106"), Some(FIELDS), &["nuclear", "neutron"]),
+            subject("https://example.org/terms/isotope", Some("https://example.org/terms"), &["isotope"])
+        ])
+    );
+    assert_eq!(warnings, ["meta.keywords[3]"]);
+}
+#[test]
+fn test_research_activity_keywords_survive_raid_and_reach_datacite_once() {
+    let keywords = json!([
+        "AI",
+        "isotope",
+        "machne learning",
+        {"subject":"Ecology", "schemeUri":"https://vocabs.ardc.edu.au/viewById/316", "valueUri":"https://linked.data.gov.au/def/anzsrc-for/2020/3103"},
+        {"subject":"biology", "schemeUri":"https://example.org/terms", "valueUri":"https://example.org/terms/biology"}
+    ]);
+    let activity = with_metadata(raid_ready_activity(), "keywords", keywords.clone());
+    let (metadata, _) = activity.to_raid(&RaidExportOptions::default()).unwrap();
+    let options = RaidImportOptions {
+        contact: Some(raid_contact()),
+        identifier: Some("raid-crosswalk".to_string()),
+        contributor_names: BTreeMap::from([("https://orcid.org/0000-0002-1825-0097".to_string(), "Jane Doe".to_string())]),
+        ..RaidImportOptions::default()
+    };
+    let (imported, _) = metadata.to_research_activity(&options).unwrap();
+    assert_eq!(serde_json::to_value(&imported.meta).unwrap()["keywords"], keywords);
+    let repeated = json!(["biology", "isotope", "isotope", {"subject":"biology", "subjectScheme":"ACORN"}]);
+    let project = with_metadata(datacite_project_activity(), "keywords", repeated);
+    let (record, warnings) = project.to_datacite_project().unwrap();
+    let subjects = record
+        .attributes
+        .subjects
+        .unwrap()
+        .into_iter()
+        .map(|subject| (subject.subject, subject.subject_scheme));
+    let subjects = subjects.collect::<Vec<_>>();
+    assert_eq!(
+        subjects,
+        [("biology".to_string(), Some("ACORN".to_string())), ("isotope".to_string(), None)]
+    );
+    assert!(!warnings.iter().any(|warning| warning.field.starts_with("meta.keywords")), "{warnings:?}");
 }
 #[test]
 fn test_research_activity_raid_crosswalk_inference_is_explicit() {

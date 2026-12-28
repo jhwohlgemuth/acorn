@@ -88,9 +88,9 @@ pub struct Site {
     pub longitude: f64,
     /// First place name of the coverage entry, when supplied.
     pub place: Option<String>,
-    /// `acorn:` model reference from the record's first `ACORN model` subject, when supplied.
+    /// `acorn:` model reference from the record's first `ACORN model` keyword, when supplied.
     pub model: Option<String>,
-    /// That subject's display text, the catalog label by the site encoding.
+    /// That keyword's display text, the catalog label by the site encoding.
     pub aircraft: Option<String>,
 }
 /// A spatial coverage identifier that did not become a site.
@@ -115,7 +115,7 @@ impl From<&Workspace> for CampaignSites {
             .flat_map(|(file, value)| {
                 let title = value.get("title").and_then(Value::as_str).unwrap_or(&file.path).to_owned();
                 let subject = value
-                    .pointer("/meta/subjects")
+                    .pointer("/meta/keywords")
                     .map(many)
                     .unwrap_or_default()
                     .into_iter()

@@ -4,7 +4,7 @@
 //! key, and the rest of a JSON document can still be checked.
 use crate::pid::raid::SpatialCoverage;
 use crate::standard::modelkit::kitfile::{is_json_error, StrictValue};
-use crate::standard::rads::common::{ActivityOrganization, TypedRelatedResource};
+use crate::standard::rads::common::{ActivityOrganization, ControlledSubject, TypedRelatedResource};
 use crate::types::OneOrMany;
 use acorn_core::prelude::alloc::{format, String, Vec};
 use core::fmt;
@@ -115,6 +115,11 @@ impl PlainText for ActivityOrganization {
         &self.name
     }
 }
+impl PlainText for ControlledSubject {
+    fn text(&self) -> &str {
+        &self.subject
+    }
+}
 impl PlainText for SpatialCoverage {
     fn text(&self) -> &str {
         &self.id
@@ -139,6 +144,14 @@ impl<'de> MapAccess<'de> for Fields {
         seed.deserialize(value).map_err(|why| Self::Error::custom(format!("{key}: {why}")))
     }
 }
+/// Read a list of entries, or one entry without brackets. A missing list is empty.
+pub(super) fn deserialize_entries<'de, D, T>(deserializer: D) -> Result<Vec<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: DeserializeOwned + From<String>,
+{
+    deserializer.deserialize_any(Entries(PhantomData)).map(Option::unwrap_or_default)
+}
 /// Read one optional entry.
 pub(super) fn deserialize_string_or_structured<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
 where
@@ -158,21 +171,31 @@ where
         .map(|values| values.map(OneOrMany::from))
 }
 /// Write a list of entries, using plain text for each one that reading its text alone would restore.
-pub(super) fn serialize_entries<S, T>(values: &Option<OneOrMany<T>>, serializer: S) -> Result<S::Ok, S::Error>
+pub(super) fn serialize_entries<S, T>(values: &[T], serializer: S) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
     T: PlainText,
 {
-    let entries = values.iter().flat_map(OneOrMany::iter).map(|value| {
+    let entries = values.iter().map(|value| {
         let plain = serde_json::to_value(T::from(String::from(value.text())));
         serde_json::to_value(value).map(|object| match plain {
             | Ok(plain) if plain == object => Value::String(String::from(value.text())),
             | _ => object,
         })
     });
-    match (values, entries.collect::<Result<Vec<_>, _>>()) {
-        | (None, _) => serializer.serialize_none(),
-        | (Some(_), Ok(entries)) => serializer.collect_seq(entries),
-        | (Some(_), Err(why)) => Err(serde::ser::Error::custom(why)),
+    match entries.collect::<Result<Vec<_>, _>>() {
+        | Ok(entries) => serializer.collect_seq(entries),
+        | Err(why) => Err(serde::ser::Error::custom(why)),
+    }
+}
+/// Write an optional list of entries as [`serialize_entries`] does.
+pub(super) fn serialize_optional_entries<S, T>(values: &Option<OneOrMany<T>>, serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+    T: PlainText,
+{
+    match values {
+        | None => serializer.serialize_none(),
+        | Some(values) => serialize_entries(values.as_slice(), serializer),
     }
 }

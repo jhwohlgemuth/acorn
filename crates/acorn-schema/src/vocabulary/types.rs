@@ -291,16 +291,18 @@ impl VocabularyReport {
     }
     /// Return canonical accepted values and otherwise preserve non-empty original inputs.
     pub fn lossless_values(&self) -> Vec<String> {
-        stable_unique(self.resolutions.iter().filter_map(|resolution| {
-            resolution.canonical.clone().filter(|_| resolution.outcome.is_accepted()).or_else(|| {
-                let value = resolution.input.trim();
-                (!value.is_empty()).then(|| value.to_string())
-            })
-        }))
+        stable_unique(self.resolutions.iter().filter_map(VocabularyResolution::lossless_value))
     }
 }
 #[bon]
 impl VocabularyResolution {
+    /// Return the canonical value when accepted, and otherwise the trimmed input unless it is empty.
+    pub fn lossless_value(&self) -> Option<String> {
+        self.canonical.clone().filter(|_| self.outcome.is_accepted()).or_else(|| {
+            let value = self.input.trim();
+            (!value.is_empty()).then(|| value.to_string())
+        })
+    }
     #[builder]
     pub(super) fn resolution(
         input: String,

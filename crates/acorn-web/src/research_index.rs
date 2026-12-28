@@ -1,6 +1,6 @@
 //! Deterministic catalog projection of validated research activities in one workspace.
 use crate::search::SearchPattern;
-use crate::session::{many, Workspace};
+use crate::session::{many, topic, Workspace};
 use acorn_schema::pid::{Identifier, PID};
 use alloc::collections::{BTreeMap, BTreeSet};
 use serde_json::Value;
@@ -80,7 +80,7 @@ impl Activity {
         let contributors = entities(&meta["contributors"]);
         let keywords = many(&meta["keywords"])
             .into_iter()
-            .filter_map(string)
+            .filter_map(topic)
             .map(str::to_owned)
             .collect::<BTreeSet<_>>()
             .into_iter()

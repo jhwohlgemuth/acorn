@@ -5,7 +5,14 @@
     "draft": false,
     "status": "active",
     "keywords": [
-      "metadata"
+      "metadata",
+      "",
+      {
+        "subject": "machine learning",
+        "subjectScheme": "ACORN",
+        "schemeUri": "not a URL",
+        "valueUri": "not a URL"
+      }
     ],
     "technology": [],
     "dates": [
@@ -71,15 +78,6 @@
       {
         "id": "english",
         "schemaUri": "not a URL"
-      }
-    ],
-    "subjects": [
-      "",
-      {
-        "subject": "machine learning",
-        "subjectScheme": "ACORN",
-        "schemeUri": "not a URL",
-        "valueUri": "not a URL"
       }
     ],
     "spatial": [

@@ -7,6 +7,9 @@ meta:
   - geospatial
   - remote-sensing
   - earth-science
+  - subject: DJI Matrice 350 RTK
+    subjectScheme: ACORN model
+    valueUri: acorn:drone/dji-matrice-350-rtk
   ror: https://ror.org/01qz5mb56
   media:
   - caption: Illustrative model of a survey drone, not a photograph. Replace with a project image.
@@ -30,10 +33,6 @@ meta:
   - id: geo:-0.1037,-77.5813
     place:
     - text: Coca River at the former San Rafael waterfall, Ecuador (fictional campaign)
-  subjects:
-  - subject: DJI Matrice 350 RTK
-    subjectScheme: ACORN model
-    valueUri: acorn:drone/dji-matrice-350-rtk
   typedDates:
   - dateType: StartDate
     date: '2024-06-01T00:00:00Z'

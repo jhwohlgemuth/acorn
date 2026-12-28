@@ -562,7 +562,8 @@ impl CheckBatch {
                     .keywords
                     .iter()
                     .enumerate()
-                    .map(|(index, value)| (format!("meta.keywords[{index}]"), value.clone()))
+                    .filter(|(_, value)| value.is_acorn_term())
+                    .map(|(index, value)| (format!("meta.keywords[{index}]"), value.subject.clone()))
                     .collect(),
             ),
             (

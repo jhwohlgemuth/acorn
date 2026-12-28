@@ -156,8 +156,8 @@ impl<'a> Writer<'a, '_> {
         for (i, funding) in meta.funders.iter().flat_map(|v| v.iter()).enumerate() {
             self.funding(&activity, &format!("meta.funders[{i}]"), funding, "hasFunder", "fundedBy");
         }
-        for (i, subject) in meta.subjects.iter().flat_map(|v| v.iter()).enumerate() {
-            self.subject(&activity, &format!("meta.subjects[{i}]"), subject, "hasSubject");
+        for (i, keyword) in meta.distinct_keywords() {
+            self.subject(&activity, &format!("meta.keywords[{i}]"), keyword, "hasSubject");
         }
         self.participants(&activity);
         self.context(&activity);

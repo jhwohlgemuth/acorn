@@ -247,7 +247,7 @@ impl Workspace {
                     .transpose()
             })
     }
-    /// Catalog IDs of a validated JSON or YAML record's aircraft (its `ACORN model` subjects), such as `drone/dji-matrice-350-rtk`, each once.
+    /// Catalog IDs of a validated JSON or YAML record's aircraft (its `ACORN model` keywords), such as `drone/dji-matrice-350-rtk`, each once.
     ///
     /// Only records with at least one, the drone projects, offer a project image picker.
     pub fn drone_models(&self, record_path: &str) -> Vec<String> {
@@ -255,7 +255,7 @@ impl Workspace {
         self.validations
             .get(record_path)
             .filter(|result| result.get("valid") == Some(&Value::Bool(true)) && editable)
-            .and_then(|result| result.pointer("/value/meta/subjects"))
+            .and_then(|result| result.pointer("/value/meta/keywords"))
             .map(session::many)
             .unwrap_or_default()
             .into_iter()

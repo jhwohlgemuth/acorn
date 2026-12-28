@@ -49,6 +49,7 @@ use crate::standard::rads::{
 };
 use crate::util::constants::app::{CREDIT_SCHEMA_URI, ISNI_SCHEMA_URI, ORCID_SCHEMA_URI, RAID_SCHEMA_URI};
 use crate::validation::{rules, Validate};
+use crate::vocabulary::KeywordSubject;
 use crate::{ContactPoint, Date, OneOrMany, Website};
 use acorn_core::prelude::alloc::{format, vec, String, ToString, Vec};
 use acorn_core::util::constants::app::APPLICATION;
@@ -70,7 +71,7 @@ trait Export {
     fn export_local_warnings(&self, options: &RaidExportOptions) -> Vec<ConversionWarning>;
     fn export_organizations(&self, options: &RaidExportOptions) -> Result<Conversion<Option<Vec<raid::Organization>>>, CrosswalkError>;
     fn export_related(&self, options: &RaidExportOptions) -> ExportedRelated;
-    fn export_subjects(&self) -> Option<Vec<raid::Subject>>;
+    fn export_subjects(&self) -> Conversion<Option<Vec<raid::Subject>>>;
     fn export_titles(&self, date: &Date) -> Vec<raid::Title>;
 }
 trait Import {
@@ -83,11 +84,11 @@ trait Import {
     ) -> Conversion<Vec<ActivityContributor>>;
     fn import_dates(&self) -> Conversion<Vec<TypedActivityDate>>;
     fn import_handles(&self) -> Option<Vec<String>>;
+    fn import_keywords(&self) -> Vec<ControlledSubject>;
     fn import_local_identifier(&self, options: &RaidImportOptions) -> Result<String, CrosswalkError>;
     fn import_local_warnings(&self) -> Vec<ConversionWarning>;
     fn import_organizations(&self, options: &RaidImportOptions) -> Conversion<(Vec<ActivityOrganization>, Vec<Funding>, Vec<String>)>;
     fn import_related(&self) -> Conversion<Vec<TypedRelatedResource>>;
-    fn import_subjects(&self) -> (Vec<ControlledSubject>, Vec<String>);
     fn import_title(&self) -> Result<(String, Option<String>), CrosswalkError>;
 }
 /// Options for converting research activity data to RAiD metadata.
@@ -602,6 +603,24 @@ impl Import for raid::Metadata {
             .collect::<Vec<_>>();
         (!handles.is_empty()).then_some(handles)
     }
+    fn import_keywords(&self) -> Vec<ControlledSubject> {
+        let subjects = self.subject.as_deref().unwrap_or_default().iter();
+        subjects
+            .flat_map(|subject| {
+                subject.keyword.as_deref().unwrap_or_default().iter().map(|keyword| {
+                    let mapped = KeywordSubject::from_keyword(&keyword.text).is_some_and(|mapped| mapped.value_uri == subject.id);
+                    let unidentified = subject.schema_uri.is_none() && subject.id == keyword.text;
+                    let detailed = !mapped && !unidentified;
+                    ControlledSubject {
+                        subject: keyword.text.clone(),
+                        subject_scheme: None,
+                        scheme_uri: subject.schema_uri.clone().filter(|_| detailed),
+                        value_uri: (detailed && subject.id != keyword.text).then(|| subject.id.clone()),
+                    }
+                })
+            })
+            .collect()
+    }
     fn import_local_identifier(&self, options: &RaidImportOptions) -> Result<String, CrosswalkError> {
         let sources = self
             .alternate_identifier
@@ -855,34 +874,6 @@ impl Import for raid::Metadata {
         });
         Conversion::new(raids.chain(objects).collect(), warnings.collect())
     }
-    fn import_subjects(&self) -> (Vec<ControlledSubject>, Vec<String>) {
-        self.subject
-            .as_deref()
-            .unwrap_or_default()
-            .iter()
-            .flat_map(|subject| {
-                subject.keyword.as_deref().unwrap_or_default().iter().map(|keyword| {
-                    if subject.schema_uri.is_some() || subject.id != keyword.text {
-                        (
-                            Some(ControlledSubject {
-                                subject: keyword.text.clone(),
-                                subject_scheme: None,
-                                scheme_uri: subject.schema_uri.clone(),
-                                value_uri: subject.id.starts_with("http").then(|| subject.id.clone()),
-                            }),
-                            None,
-                        )
-                    } else {
-                        (None, Some(keyword.text.clone()))
-                    }
-                })
-            })
-            .fold((Vec::new(), Vec::new()), |(mut subjects, mut keywords), (subject, keyword)| {
-                subjects.extend(subject);
-                keywords.extend(keyword);
-                (subjects, keywords)
-            })
-    }
     fn import_title(&self) -> Result<(String, Option<String>), CrosswalkError> {
         let titles = self.title.as_deref().unwrap_or_default();
         let primary = titles
@@ -921,7 +912,6 @@ impl raid::Metadata {
                     let ((organizations, funders, legacy_rors), organization_warnings) = self.import_organizations(options).into_parts();
                     let (related, related_warnings) = self.import_related().into_parts();
                     let (typed_dates, date_warnings) = self.import_dates().into_parts();
-                    let (subjects, keywords) = self.import_subjects();
                     let websites = self.alternate_url.as_ref().map(|values| {
                         values
                             .iter()
@@ -962,8 +952,7 @@ impl raid::Metadata {
                         typed_dates: (!typed_dates.is_empty()).then_some(typed_dates).map(OneOrMany::Many),
                         related: (!related.is_empty()).then_some(related).map(OneOrMany::Many),
                         websites: websites.map(OneOrMany::Many),
-                        keywords,
-                        subjects: (!subjects.is_empty()).then_some(subjects).map(OneOrMany::Many),
+                        keywords: self.import_keywords(),
                         spatial: self.spatial_coverage.as_ref().map(|values| OneOrMany::Many(values.clone())),
                         access,
                         ..ResearchActivityMetadata::default()
@@ -1563,31 +1552,44 @@ impl Export for ResearchActivity {
             warnings,
         )
     }
-    fn export_subjects(&self) -> Option<Vec<raid::Subject>> {
-        let structured = self
-            .meta
-            .subjects
-            .as_ref()
-            .into_iter()
-            .flat_map(|values| values.iter())
-            .map(|subject| raid::Subject {
-                id: subject.value_uri.clone().unwrap_or_else(|| subject.subject.clone()),
-                schema_uri: subject.scheme_uri.clone(),
-                keyword: Some(vec![raid::Keyword {
-                    text: subject.subject.clone(),
+    fn export_subjects(&self) -> Conversion<Option<Vec<raid::Subject>>> {
+        let keywords = self.meta.distinct_keywords().into_iter();
+        let (subjects, warnings) = keywords.fold(
+            (Vec::<raid::Subject>::new(), Vec::new()),
+            |(mut subjects, mut warnings), (index, keyword)| {
+                let listed = keyword.anzsrc_subject();
+                let (id, schema_uri) = match &listed {
+                    | Some(subject) => (subject.value_uri.clone(), Some(subject.scheme_uri.clone())),
+                    | None => (
+                        keyword.value_uri.clone().unwrap_or_else(|| keyword.subject.clone()),
+                        keyword.scheme_uri.clone(),
+                    ),
+                };
+                let text = raid::Keyword {
+                    text: keyword.subject.clone(),
                     language: None,
-                }]),
-            });
-        let keywords = self.meta.keywords.iter().map(|keyword| raid::Subject {
-            id: keyword.clone(),
-            schema_uri: None,
-            keyword: Some(vec![raid::Keyword {
-                text: keyword.clone(),
-                language: None,
-            }]),
-        });
-        let subjects = structured.chain(keywords).collect::<Vec<_>>();
-        (!subjects.is_empty()).then_some(subjects)
+                };
+                let shared = subjects.iter_mut().find(|subject| subject.id == id && subject.schema_uri == schema_uri);
+                match shared {
+                    | Some(subject) => subject.keyword.get_or_insert_default().push(text),
+                    | None => subjects.push(raid::Subject {
+                        id,
+                        schema_uri,
+                        keyword: Some(vec![text]),
+                    }),
+                }
+                if listed.is_none() {
+                    warnings.push(ConversionWarning::approximated(
+                        RAD,
+                        RAID_STANDARD,
+                        format!("meta.keywords[{index}]"),
+                        "RAiD lists only ANZSRC subjects, so a RAiD service may reject this one",
+                    ));
+                }
+                (subjects, warnings)
+            },
+        );
+        Conversion::new((!subjects.is_empty()).then_some(subjects), warnings)
     }
     fn export_titles(&self, date: &Date) -> Vec<raid::Title> {
         let primary = raid::Title {
@@ -1643,6 +1645,7 @@ impl ResearchActivity {
                                         }]
                                     });
                                     let ((related_raid, related_object), related_warnings) = self.export_related(options).into_parts();
+                                    let (subject, subject_warnings) = self.export_subjects().into_parts();
                                     let mut warnings = date_warnings
                                         .into_iter()
                                         .chain(access_warnings)
@@ -1651,6 +1654,7 @@ impl ResearchActivity {
                                         .chain(identifier_warnings)
                                         .chain(metadata_warnings)
                                         .chain(related_warnings)
+                                        .chain(subject_warnings)
                                         .chain(self.export_local_warnings(options))
                                         .collect::<Vec<_>>();
                                     warnings.extend(self.sections.as_ref().into_iter().flat_map(|sections| {
@@ -1687,7 +1691,7 @@ impl ResearchActivity {
                                         related_object,
                                         related_raid,
                                         spatial_coverage: self.meta.spatial.as_ref().map(|values| values.iter().cloned().collect()),
-                                        subject: self.export_subjects(),
+                                        subject,
                                         traditional_knowledge_label: None,
                                     };
                                     target

@@ -921,7 +921,7 @@ impl ResearchActivity {
             identifier: self.meta.identifier.clone(),
             title: self.title.clone(),
             subtitle: self.subtitle.clone(),
-            keywords: self.meta.keywords.clone(),
+            keywords: self.meta.topics(),
             principal_investigators,
             sponsors,
             since,
