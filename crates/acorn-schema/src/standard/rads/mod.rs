@@ -16,7 +16,7 @@ use crate::enrichment::Provider;
 use crate::hardware::{Resource, UnknownHardware};
 use crate::infrastructure::{ComputeEnvironment, Infrastructure};
 use crate::namespaces::{activity_streams, bibo, codemeta, dcat, dcterms, schema_org, DEFAULT_RAID_SCHEMA_URI, DEFAULT_ROR_SCHEMA_URI};
-use crate::pid::raid::{Language, SpatialCoverage};
+use crate::pid::raid::{self, Language, SpatialCoverage};
 use crate::pid::{Handle, PersistentIdentifierConvert, PersistentIdentifierParse, PublicationIdentifierType, SWHID};
 use crate::standard::cff::{Agent, Cff, Identifier, IdentifierType, Person};
 use crate::standard::rads::output::Funding;
@@ -46,8 +46,8 @@ use acorn_macros::With;
 use aspect::AspectFramework;
 use bon::Builder;
 pub use common::{
-    ActivityContributor, ActivityDateType, ActivityOrganization, AgentIdentifier, ControlledSubject, DatedAgentRole, DatedOrganizationRole,
-    RelatedResourceCategory, RightsAccess, StructuredRights, TypedActivityDate, TypedIdentifier, TypedRelatedResource,
+    ActivityContributor, ActivityDateType, ActivityOrganization, ActivityRaid, AgentIdentifier, ControlledSubject, DatedAgentRole,
+    DatedOrganizationRole, RelatedResourceCategory, RightsAccess, StructuredRights, TypedActivityDate, TypedIdentifier, TypedRelatedResource,
 };
 use convert_case::{Case, Casing};
 use core::hash::{Hash, Hasher};
@@ -294,11 +294,16 @@ pub struct ResearchActivityMetadata {
     #[validate(nested)]
     #[serde(default, deserialize_with = "deserialize_optional_one_or_many")]
     pub outputs: Option<OneOrMany<ResearchOutput>>,
-    /// Research Activity Identifier (RAiD)
+    /// Research Activity Identifier (RAiD) of this activity. Other RAiDs belong in `related`.
+    ///
+    /// ### Examples
+    /// - Simple: `"raid": "https://raid.org/10.83962/fb5be317"`
+    /// - Detailed: `"raid": {"id": "https://raid.org/10.83962/fb5be317", "owner": {"id": "https://ror.org/01qz5mb56", "servicePoint": 20000003}, "registrationAgency": {"id": "https://ror.org/038sjwq14"}, "raidAgencyUrl": "https://raid.org/", "license": "CC0-1.0", "version": 1}`
     #[builder(into)]
-    #[validate(each(raid))]
-    #[serde(default, deserialize_with = "deserialize_optional_one_or_many_strings")]
-    pub raid: Option<OneOrMany<String>>,
+    #[validate(nested)]
+    #[serde(default, deserialize_with = "deserialize_string_or_structured")]
+    #[schemars(with = "Option<StringOrStructured<raid::MetadataIdentifier>>")]
+    pub raid: Option<ActivityRaid>,
     /// Software Hash Identifier(s) for software objects related to the research activity data
     ///
     /// See <https://www.swhid.org/> for more information

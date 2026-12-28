@@ -28,6 +28,7 @@ use acorn_host::{
 use acorn_schema::{
     pid::{Identifier, PID},
     standard::rads::ResearchActivity,
+    OneOrMany,
 };
 use color_eyre::eyre::{eyre, Report};
 use core::iter::once;
@@ -250,12 +251,13 @@ impl TransferManifest {
         }
     }
     fn candidate(&self, rad: &ResearchActivity, rad_json: serde_json::Value, item: &TransferManifestItem) -> ResearchActivityCandidate {
+        let raid = rad.meta.raid.as_ref().map(|raid| OneOrMany::One(raid.id.clone()));
         let pairs = [
             (PID::DOI, rad.meta.doi.as_ref()),
             (PID::Handle, rad.meta.handle.as_ref()),
             (PID::ISBN, rad.meta.books.as_ref()),
             (PID::Patent, rad.meta.patents.as_ref()),
-            (PID::RAID, rad.meta.raid.as_ref()),
+            (PID::RAID, raid.as_ref()),
             (PID::SWHID, rad.meta.swhid.as_ref()),
         ];
         let pid_keys = pairs.into_iter().flat_map(|(kind, values)| {

@@ -6,19 +6,19 @@ use crate::namespaces::{
     DEFAULT_ARXIV_SCHEMA_URI, DEFAULT_DOI_SCHEMA_URI, DEFAULT_ISNI_SCHEMA_URI, DEFAULT_ORCID_SCHEMA_URI, DEFAULT_RAID_SCHEMA_URI,
     DEFAULT_ROR_SCHEMA_URI,
 };
-use crate::pid::PID;
+use crate::pid::{raid, PersistentIdentifierParse, PID, RAID};
 use crate::types::OrganizationType;
 use crate::util::constants::app::{HANDLE_RESOLVER_URI, RRID_SCHEMA_URI, SWHID_SCHEMA_URI};
 use crate::validation::{is_license, report_of, rules, validate_agent_identifier, IntoValidationReport, Validate, ValidationReport};
 #[cfg(feature = "alloc")]
 use crate::vocabulary::KeywordSubject;
-use acorn_core::prelude::alloc::{String, Vec};
+use acorn_core::prelude::alloc::{String, ToString, Vec};
 use acorn_core::validation::ValidationError;
 use bon::Builder;
 use core::fmt;
 use jiff::Timestamp;
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_trim::{option_string_trim, string_trim};
 use serde_with::skip_serializing_none;
 use strum::EnumIs;
@@ -128,6 +128,17 @@ pub struct ActivityOrganization {
     #[builder(default)]
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub roles: Vec<DatedOrganizationRole>,
+}
+/// Research Activity Identifier (RAiD) of the activity itself.
+///
+/// Plain text holds the identifier. An object uses RAiD's own names and also holds the owner, agency, license and version
+/// that a RAiD export needs.
+#[derive(Clone, Debug)]
+pub struct ActivityRaid {
+    /// RAiD name, such as `https://raid.org/10.83962/fb5be317`.
+    pub id: String,
+    /// Registry data about the RAiD, when it is known.
+    pub registry: Option<raid::MetadataIdentifier>,
 }
 /// Agent identifier supporting ORCID, ROR, ISNI and extensible schemes
 ///
@@ -343,6 +354,37 @@ impl fmt::Display for ActivityDateType {
         formatter.write_str(value)
     }
 }
+impl ActivityRaid {
+    /// Keep registry data only when it is complete, so that the result can be exported again.
+    pub(crate) fn from_registry(identifier: &raid::MetadataIdentifier) -> Option<Self> {
+        identifier.id.as_ref().map(|id| {
+            let id = RAID::format(id);
+            let registry = Self::complete(identifier.clone(), &id);
+            let registry = registry.validate().is_ok().then_some(registry);
+            Self { id, registry }
+        })
+    }
+    fn is_plain(identifier: &raid::MetadataIdentifier) -> bool {
+        let raid::MetadataIdentifier {
+            owner, registration_agency, ..
+        } = identifier;
+        let raid::MetadataIdentifier {
+            license,
+            raid_agency_url,
+            version,
+            ..
+        } = identifier;
+        let is_unowned = owner.is_none() && registration_agency.is_none() && raid_agency_url.is_none();
+        is_unowned && license.is_none() && version.is_none()
+    }
+    fn complete(identifier: raid::MetadataIdentifier, id: &str) -> raid::MetadataIdentifier {
+        raid::MetadataIdentifier {
+            id: Some(String::from(id)),
+            schema_uri: identifier.schema_uri.or_else(|| Some(String::from(DEFAULT_RAID_SCHEMA_URI))),
+            ..identifier
+        }
+    }
+}
 impl ControlledSubject {
     /// Return the ANZSRC subject that this keyword names or maps to, which RAiD accepts.
     #[cfg(feature = "alloc")]
@@ -467,5 +509,39 @@ fn validate_role_dates(start: Option<&str>, end: Option<&str>) -> Result<(), Val
         ))
     } else {
         Ok(())
+    }
+}
+impl<'de> Deserialize<'de> for ActivityRaid {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        raid::MetadataIdentifier::deserialize(deserializer).map(|identifier| {
+            let id = identifier.id.as_deref().unwrap_or_default().trim().to_string();
+            let registry = (!Self::is_plain(&identifier)).then(|| Self::complete(identifier, &id));
+            Self { id, registry }
+        })
+    }
+}
+impl From<String> for ActivityRaid {
+    fn from(value: String) -> Self {
+        Self {
+            id: value.trim().to_string(),
+            registry: None,
+        }
+    }
+}
+impl Serialize for ActivityRaid {
+    /// Write only the identifier when no registry data is known.
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match &self.registry {
+            | Some(registry) => registry.serialize(serializer),
+            | None => serializer.serialize_str(&self.id),
+        }
+    }
+}
+impl Validate for ActivityRaid {
+    fn validate(&self) -> Result<(), ValidationReport> {
+        match &self.registry {
+            | Some(registry) => registry.validate(),
+            | None => rules::raid(&self.id).map_err(|error| ValidationReport::from_error("", error)),
+        }
     }
 }

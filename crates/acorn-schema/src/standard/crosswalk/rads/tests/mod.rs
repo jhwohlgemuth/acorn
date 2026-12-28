@@ -1419,11 +1419,44 @@ fn test_research_activity_keywords_survive_raid_and_reach_datacite_once() {
     assert!(!warnings.iter().any(|warning| warning.field.starts_with("meta.keywords")), "{warnings:?}");
 }
 #[test]
+fn test_research_activity_raid_object_exports_with_default_options() {
+    let authored = json!({
+        "id": "https://raid.org/10.83962/fb5be317",
+        "owner": { "id": "https://ror.org/01qz5mb56", "servicePoint": 20000003 },
+        "registrationAgency": { "id": "https://ror.org/038sjwq14" },
+        "raidAgencyUrl": "https://raid.org/",
+        "license": "CC0-1.0",
+        "version": 1
+    });
+    let activity = with_metadata(raid_ready_activity(), "raid", authored.clone());
+    let (metadata, _) = activity.to_raid(&RaidExportOptions::default()).unwrap();
+    let options = RaidImportOptions {
+        contact: Some(raid_contact()),
+        contributor_names: BTreeMap::from([("https://orcid.org/0000-0002-1825-0097".to_string(), "Jane Doe".to_string())]),
+        ..RaidImportOptions::default()
+    };
+    let (imported, warnings) = metadata.to_research_activity(&options).unwrap();
+    assert!(!warnings.iter().any(|warning| warning.field.starts_with("identifier")), "{warnings:?}");
+    let (again, _) = imported.to_raid(&RaidExportOptions::default()).unwrap();
+    let identifier = serde_json::to_value(again.identifier).unwrap();
+    for field in ["owner", "registrationAgency"] {
+        assert_eq!(identifier[field]["id"], authored[field]["id"]);
+    }
+    assert_eq!(identifier["owner"]["servicePoint"], 20000003);
+    let text = with_metadata(raid_ready_activity(), "raid", authored["id"].clone());
+    let error = text.to_raid(&RaidExportOptions::default()).unwrap_err();
+    assert!(matches!(error, CrosswalkError::MissingRequiredField(field) if field == "meta.raid.owner"));
+    let mut unowned = authored;
+    unowned.as_object_mut().unwrap().remove("owner");
+    let report = with_metadata(raid_ready_activity(), "raid", unowned).validate().unwrap_err();
+    assert!(report.iter().any(|issue| issue.path == "meta.raid.owner"), "{report:?}");
+}
+#[test]
 fn test_research_activity_raid_crosswalk_inference_is_explicit() {
     let activity = ResearchActivity {
         meta: ResearchActivityMetadata {
             identifier: "legacy-raid-crosswalk".to_string(),
-            raid: Some(OneOrMany::One("10.83962/fb5be317".to_string())),
+            raid: Some("10.83962/fb5be317".to_string().into()),
             ror: Some(OneOrMany::One("https://ror.org/01qz5mb56".to_string())),
             funders: Some(OneOrMany::One(
                 Funding::init()

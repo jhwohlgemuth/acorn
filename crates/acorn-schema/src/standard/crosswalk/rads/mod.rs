@@ -44,8 +44,9 @@ use crate::standard::crosswalk::CrosswalkSchema::{Rad as RAD, Raid as RAID_STAND
 use crate::standard::crosswalk::{Conversion, ConversionWarning, Crosswalk, CrosswalkError};
 use crate::standard::rads::output::Funding;
 use crate::standard::rads::{
-    ActivityContributor, ActivityDateType, ActivityOrganization, AgentIdentifier, ControlledSubject, DatedAgentRole, DatedOrganizationRole,
-    ResearchActivity, ResearchActivityMetadata, RightsAccess, StructuredRights, TypedActivityDate, TypedIdentifier, TypedRelatedResource,
+    ActivityContributor, ActivityDateType, ActivityOrganization, ActivityRaid, AgentIdentifier, ControlledSubject, DatedAgentRole,
+    DatedOrganizationRole, ResearchActivity, ResearchActivityMetadata, RightsAccess, StructuredRights, TypedActivityDate, TypedIdentifier,
+    TypedRelatedResource,
 };
 use crate::util::constants::app::{CREDIT_SCHEMA_URI, ISNI_SCHEMA_URI, ORCID_SCHEMA_URI, RAID_SCHEMA_URI};
 use crate::validation::{rules, Validate};
@@ -647,7 +648,11 @@ impl Import for raid::Metadata {
         }
     }
     fn import_local_warnings(&self) -> Vec<ConversionWarning> {
-        let identifier_warnings = self.identifier.as_ref().into_iter().flat_map(|identifier| {
+        let unread = self.identifier.as_ref().filter(|identifier| {
+            let raid = ActivityRaid::from_registry(identifier);
+            raid.is_none_or(|raid| raid.registry.is_none())
+        });
+        let identifier_warnings = unread.into_iter().flat_map(|identifier| {
             [
                 identifier.owner.as_ref().map(|_| "identifier.owner"),
                 identifier.raid_agency_url.as_ref().map(|_| "identifier.raidAgencyUrl"),
@@ -919,11 +924,7 @@ impl raid::Metadata {
                             .collect::<Vec<_>>()
                     });
                     let rights = self.access.as_ref().map(StructuredRights::from);
-                    let raid = self
-                        .identifier
-                        .as_ref()
-                        .and_then(|value| value.id.as_ref())
-                        .map(|value| OneOrMany::One(RAID::format(value)));
+                    let raid = self.identifier.as_ref().and_then(ActivityRaid::from_registry);
                     let mut warnings = contact_warnings
                         .into_iter()
                         .chain(contributor_warnings)
@@ -1196,26 +1197,18 @@ impl Export for ResearchActivity {
         options: &RaidExportOptions,
         organizations: Option<&[raid::Organization]>,
     ) -> Result<Conversion<Option<raid::MetadataIdentifier>>, CrosswalkError> {
-        let raid_ids = self.meta.raid.as_ref().map(OneOrMany::as_slice).unwrap_or_default();
-        match raid_ids.first() {
+        match &self.meta.raid {
             | None => Ok(Conversion::new(None, Vec::new())),
-            | Some(source_id) => {
-                let canonical = RAID::format(source_id);
-                let extra_warnings = || {
-                    raid_ids
-                        .iter()
-                        .skip(1)
-                        .map(|_| ConversionWarning::omitted(RAD, RAID_STANDARD, "meta.raid[1..]", "RAiD metadata has one primary identifier"))
-                        .collect::<Vec<_>>()
-                };
-                match &options.identifier {
+            | Some(authored) => {
+                let canonical = RAID::format(&authored.id);
+                match options.identifier.as_ref().or(authored.registry.as_ref()) {
                     | Some(identifier) => {
                         let supplied = identifier.id.as_deref().map(RAID::format).unwrap_or_default();
                         match supplied == canonical {
                             | true => identifier
                                 .validate()
                                 .map_err(|error| CrosswalkError::BuildFailed(error.to_string()))
-                                .map(|_| Conversion::new(Some(identifier.clone()), extra_warnings())),
+                                .map(|_| Conversion::new(Some(identifier.clone()), Vec::new())),
                             | false => Err(CrosswalkError::TransformationFailed {
                                 field: "options.identifier.id".to_string(),
                                 reason: "identifier does not match the authored RAD RAiD".to_string(),
@@ -1245,7 +1238,7 @@ impl Export for ResearchActivity {
                                 license: Some(OneOrMany::One("CC0-1.0".to_string())),
                                 version: Some(1),
                             };
-                            let warnings = extra_warnings()
+                            let warnings = Vec::new()
                                 .into_iter()
                                 .chain(
                                     [
@@ -1269,7 +1262,7 @@ impl Export for ResearchActivity {
                                 .collect();
                             Conversion::new(Some(identifier), warnings)
                         }),
-                    | None => Err(CrosswalkError::MissingRequiredField("options.identifier".to_string())),
+                    | None => Err(CrosswalkError::MissingRequiredField("meta.raid.owner".to_string())),
                 }
             }
         }

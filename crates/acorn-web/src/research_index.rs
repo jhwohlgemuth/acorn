@@ -1,6 +1,6 @@
 //! Deterministic catalog projection of validated research activities in one workspace.
 use crate::search::SearchPattern;
-use crate::session::{many, topic, Workspace};
+use crate::session::{identifier_text, many, topic, Workspace};
 use acorn_schema::pid::{Identifier, PID};
 use alloc::collections::{BTreeMap, BTreeSet};
 use serde_json::Value;
@@ -148,7 +148,7 @@ impl Activity {
                 ["doi", "handle", "raid"]
                     .into_iter()
                     .flat_map(|field| many(&meta[field]))
-                    .filter_map(string),
+                    .filter_map(identifier_text),
             )
             .map(|value| format!("{source}{}", relation_key(value)))
             .collect::<BTreeSet<_>>()

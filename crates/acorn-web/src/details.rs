@@ -222,7 +222,7 @@ fn ActivityOverview(value: Value) -> Element {
     let identifiers = ["doi", "handle", "raid", "swhid", "ror"]
         .into_iter()
         .flat_map(|field| session::many(metadata(&value, field)))
-        .filter_map(Value::as_str)
+        .filter_map(session::identifier_text)
         .chain(
             ["contributors", "organizations"]
                 .into_iter()

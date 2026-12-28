@@ -604,18 +604,19 @@ impl ArtifactCandidate {
             .collect::<Vec<_>>();
         let keywords = VocabularyKind::Keywords.resolve(self.keywords.iter().cloned(), fuzzy);
         let technology = VocabularyKind::Technology.resolve(self.technology.iter().cloned(), fuzzy);
-        let pairs: [(&str, &[PID]); 7] = [
+        let pairs: [(&str, &[PID]); 6] = [
             ("doi", &[PID::DOI, PID::Arxiv]),
             ("handle", &[PID::Handle]),
             ("books", &[PID::ISBN]),
             ("patents", &[PID::Patent]),
-            ("raid", &[PID::RAID]),
             ("ror", &[PID::ROR]),
             ("swhid", &[PID::SWHID]),
         ];
-        let Self {
-            sponsors, partners, related, ..
-        } = self;
+        let Self { sponsors, partners, .. } = self;
+        let raids = self.identifiers.iter().filter(|identifier| identifier.kind == PID::RAID);
+        let mut raids = raids.map(|identifier| identifier.value.clone());
+        let raid = raids.next().map(|raid| ("raid".to_string(), serde_json::Value::String(raid)));
+        let related = merge_unique(self.related.clone(), raids);
         let metadata = pairs
             .into_iter()
             .filter_map(|(field, kind)| self.identifier_values(kind).map(|values| (field.to_string(), values)))
@@ -624,7 +625,8 @@ impl ArtifactCandidate {
             .chain(metadata_values("technology", &technology))
             .chain(metadata_values("sponsors", sponsors))
             .chain(metadata_values("partners", partners))
-            .chain(metadata_values("related", related))
+            .chain(metadata_values("related", &related))
+            .chain(raid)
             .collect::<serde_json::Map<_, _>>();
         let title = self
             .title

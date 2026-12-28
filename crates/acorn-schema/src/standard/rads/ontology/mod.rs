@@ -134,20 +134,21 @@ impl<'a> Writer<'a, '_> {
                 self.literal(&activity, property, &date.date, "dateTime", &format!("meta.typed_dates[{i}].date"));
             }
         }
+        if let Some(raid) = &meta.raid {
+            self.pid(&activity, "hasActivityPID", "meta.raid", PID::RAID, &raid.id);
+        }
         for (name, kind, values) in [
-            ("raid", PID::RAID, &meta.raid),
             ("doi", PID::DOI, &meta.doi),
             ("handle", PID::Handle, &meta.handle),
             ("swhid", PID::SWHID, &meta.swhid),
             ("ror", PID::ROR, &meta.ror),
         ] {
             for (i, value) in values.iter().flat_map(|v| v.iter()).enumerate() {
-                let property = if kind == PID::RAID { "hasActivityPID" } else { "referencesPID" };
                 let scheme = match kind {
                     | PID::DOI if matches!(PublicationIdentifierType::from(value.as_str()), PublicationIdentifierType::Arxiv(_)) => PID::Arxiv,
                     | _ => kind.clone(),
                 };
-                self.pid(&activity, property, &format!("meta.{name}[{i}]"), scheme, value);
+                self.pid(&activity, "referencesPID", &format!("meta.{name}[{i}]"), scheme, value);
             }
         }
         for (i, output) in meta.outputs.iter().flat_map(|v| v.iter()).enumerate() {

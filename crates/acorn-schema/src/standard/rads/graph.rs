@@ -207,11 +207,7 @@ fn add_record(
         GraphNode::new(GraphNodeKind::Project, &key(&[record.source, &meta.identifier]), &meta.identifier, record),
     );
     add_edge(edges, GraphEdgeKind::Contains, &project, &activity, record, "meta.identifier", None);
-    for (field, scheme, values) in [
-        ("meta.doi", "DOI", meta.doi.as_ref()),
-        ("meta.handle", "Handle", meta.handle.as_ref()),
-        ("meta.raid", "RAiD", meta.raid.as_ref()),
-    ] {
+    for (field, scheme, values) in [("meta.doi", "DOI", meta.doi.as_ref()), ("meta.handle", "Handle", meta.handle.as_ref())] {
         values
             .into_iter()
             .flat_map(|values| values.iter())
@@ -226,6 +222,11 @@ fn add_record(
                     add_identifier(nodes, edges, &activity, value, &normalized, record, &format!("{field}[{index}]"));
                 }
             });
+    }
+    if let Some(raid) = &meta.raid {
+        if let Some(normalized) = normalized_identifier(&raid.id, Some("RAiD")) {
+            add_identifier(nodes, edges, &activity, &raid.id, &normalized, record, "meta.raid");
+        }
     }
     meta.organizations
         .as_ref()
@@ -359,8 +360,7 @@ fn aliases(records: &[GraphRecord<'_>]) -> BTreeMap<(String, String), BTreeSet<S
                     .meta
                     .raid
                     .iter()
-                    .flat_map(|values| values.iter())
-                    .filter_map(|value| normalized_identifier(value, Some("RAiD"))),
+                    .filter_map(|raid| normalized_identifier(&raid.id, Some("RAiD"))),
             );
         values.for_each(|value| {
             aliases

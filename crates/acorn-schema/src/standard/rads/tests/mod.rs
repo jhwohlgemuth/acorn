@@ -1510,7 +1510,6 @@ fn test_metadata_optional_vectors_accept_one_or_many_values() {
         ("partners", serde_json::json!("Example Partner")),
         ("patents", serde_json::json!("US123")),
         ("publications", serde_json::json!("https://example.com/publication")),
-        ("raid", serde_json::json!("10.1234/raid.example")),
         ("related", serde_json::json!("related-activity")),
         ("rights", serde_json::json!("Copyright Example")),
         ("ror", serde_json::json!("https://ror.org/01qz5mb56")),
@@ -1553,11 +1552,19 @@ fn test_metadata_patent_and_raid_validation() {
     ] {
         for (value, expected) in [(valid, true), (invalid, false)] {
             let mut metadata = serde_json::json!({"identifier":"identifier-validation"});
-            metadata[field] = serde_json::json!([value]);
+            metadata[field] = serde_json::json!(value);
             let metadata: ResearchActivityMetadata = serde_json::from_value(metadata).unwrap();
             assert_eq!(metadata.validate().is_ok(), expected, "{field}: {value}");
         }
     }
+    let raid = serde_json::json!("https://raid.org/10.83962/fb5be317");
+    let written = |value: &serde_json::Value| {
+        let metadata = serde_json::from_value::<ResearchActivityMetadata>(serde_json::json!({"identifier":"one-raid", "raid":value}));
+        metadata.map(|metadata| serde_json::to_value(metadata).unwrap()["raid"].clone())
+    };
+    assert_eq!(written(&raid).unwrap(), raid);
+    assert_eq!(written(&serde_json::json!({ "id": raid })).unwrap(), raid);
+    assert!(written(&serde_json::json!([raid])).is_err());
 }
 #[test]
 fn test_metadata_resources_roundtrip() {

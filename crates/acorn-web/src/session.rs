@@ -1671,7 +1671,7 @@ fn identifier_types(records: &[(&SuppliedFile, &Value)]) -> BTreeMap<String, PID
         PID::iter().filter(PID::supports_discovery).flat_map(move |kind| {
             many(metadata(value, kind.as_ref()))
                 .into_iter()
-                .filter_map(Value::as_str)
+                .filter_map(identifier_text)
                 .filter_map(move |value| {
                     Identifier {
                         kind: kind.clone(),
@@ -1704,6 +1704,10 @@ fn identifier_types(records: &[(&SuppliedFile, &Value)]) -> BTreeMap<String, PID
             types.entry(key).or_insert(kind);
             types
         })
+}
+/// Text of an identifier that is written as text, or as a RAiD object with an `id`.
+pub fn identifier_text(value: &Value) -> Option<&str> {
+    value.get("id").unwrap_or(value).as_str()
 }
 /// Unique persistent identifiers from explicit schema PID fields and typed identities.
 pub fn identifiers(records: &[(&SuppliedFile, &Value)]) -> BTreeSet<String> {

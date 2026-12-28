@@ -569,11 +569,8 @@ impl ResearchActivity {
                 .filter(|value| DOI::format(value).is_empty())
                 .map(|value| TypedRelatedResource::related(value, "arXiv", "References", Some("Text")))
         });
-        let raid = self.meta.raid.as_ref().into_iter().flat_map(|values| {
-            values
-                .iter()
-                .map(|value| TypedRelatedResource::related(value, "RAiD", "IsIdenticalTo", Some("Project")))
-        });
+        let raid = self.meta.raid.iter();
+        let raid = raid.map(|raid| TypedRelatedResource::related(&raid.id, "RAiD", "IsIdenticalTo", Some("Project")));
         let swhid = self.meta.swhid.as_ref().into_iter().flat_map(|values| {
             values
                 .iter()

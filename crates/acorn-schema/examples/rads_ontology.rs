@@ -26,7 +26,7 @@ fn main() -> io::Result<()> {
         .build();
     let meta = ResearchActivityMetadata::init()
         .identifier("project-one".to_string())
-        .raid(OneOrMany::One("10.83962/fb5be317".to_string()))
+        .raid("10.83962/fb5be317".to_string())
         .funders(OneOrMany::One(funder))
         .outputs(OneOrMany::One(output))
         .build();

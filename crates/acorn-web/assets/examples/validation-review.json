@@ -254,10 +254,7 @@
       "978-0-306-40627-0",
       "978-3-16-148410-0"
     ],
-    "raid": [
-      "https://raid.org/10.83962/fb5be317",
-      "https://raid.org/10.26259/0e59e9a5"
-    ],
+    "raid": "https://raid.org/10.83962/fb5be317",
     "contributors": [
       {
         "name": "Example investigator",
@@ -325,6 +322,14 @@
       }
     ],
     "related": [
+      {
+        "identifier": {
+          "value": "https://raid.org/10.26259/0e59e9a5",
+          "scheme": "RAiD"
+        },
+        "relationType": "IsPartOf",
+        "resourceTypeGeneral": "Project"
+      },
       {
         "identifier": {
           "value": "10.5072/acorn-calibration",
