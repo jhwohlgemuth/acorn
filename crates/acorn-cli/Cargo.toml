@@ -105,6 +105,7 @@ tui = ["dep:acorn-tui"]
 exec = ["acorn-lib/exec", "dep:rhai"]
 
 [dev-dependencies]
+acorn-daemon = { workspace = true }
 assert_cmd = "2.0.16"
 axum = { workspace = true, features = ["http1", "json", "query", "tokio"] }
 insta = { workspace = true }

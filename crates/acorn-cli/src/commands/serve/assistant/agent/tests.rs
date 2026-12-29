@@ -131,6 +131,7 @@ fn test_installed_agent_must_be_present_and_current() {
     let start = |executable: PathBuf| InstalledAgent::start(AssistantAgent::Codex, Some(executable), None, vec![]);
     let missing = start(PathBuf::from("missing-codex-acp")).expect_err("missing agent").to_string();
     assert!(missing.contains("npm install -g @agentclientprotocol/codex-acp"), "{missing}");
-    let outdated = start(FAKE.1.clone()).expect_err("outdated agent").to_string();
+    let outdated = temp_env::with_var_unset("ACORN_FAKE_VERSION", || start(FAKE.1.clone()));
+    let outdated = outdated.expect_err("outdated agent").to_string();
     assert!(outdated.contains("must be version 2.17.0 or later"), "{outdated}");
 }
