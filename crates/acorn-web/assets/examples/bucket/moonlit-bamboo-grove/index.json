@@ -18,6 +18,13 @@
       "plant-science",
       "visualization"
     ],
+    "technology": [
+      "apptainer",
+      "c++",
+      "hdf5",
+      "kokkos",
+      "slurm"
+    ],
     "pid": "10.5072/acorn-sample-moonlit-bamboo-grove",
     "rights": [
       "ODbL-1.0",

@@ -78,6 +78,13 @@
       "geospatial",
       "mapping"
     ],
+    "technology": [
+      "gdal",
+      "parquet",
+      "postgis",
+      "python",
+      "slurm"
+    ],
     "related": [
       {
         "identifier": {

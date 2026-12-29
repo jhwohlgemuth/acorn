@@ -6,8 +6,8 @@ import(document.currentScript.dataset.layout).then(({ createForceLayout }) => {
     let scanQueued = false;
     let remembered = null;
     // Each diagram names its saved-view key with data-graph-storage; the research Graph uses the default.
-    const defaultStorageKey = 'acorn.graph.view.v1';
-    const storageKeys = [defaultStorageKey, 'acorn.planning.network.view.v1'];
+    const defaultStorageKey = 'acorn.v1.view.graph';
+    const storageKeys = [defaultStorageKey, 'acorn.v1.view.planning-graph'];
     // data-graph-layout="fixed" keeps server-rendered positions: no physics, and reset restores them.
     const fixedLayout = nodes => ({
         settled: true,

@@ -1,5 +1,6 @@
 //! Prepare a selected snapshot, then save the native-held artifact explicitly.
 use crate::{
+    page_settings::{PageSection, SettingsSection},
     script,
     syntax::CodeBlock,
     ui::{ChoiceField, Icon, ToggleField},
@@ -22,10 +23,12 @@ pub(super) fn NativeExport(source_picker: Element) -> Element {
     let mut message = use_signal(String::new);
     let mut error = use_signal(String::new);
     let mut renderer = use_signal(|| None::<bool>);
-    let mut schema_mode = use_signal(|| false);
-    let mut standard = use_signal(|| "rads".to_string());
-    let mut format = use_signal(|| "pdf".to_string());
-    let mut scope = use_signal(|| "selected".to_string());
+    // The output format is saved too, because the settings that apply depend on it.
+    let settings = PageSection::Export.use_settings();
+    let mut schema_mode = settings.use_value("schema", false);
+    let mut standard = settings.use_value("standard", "rads".to_string());
+    let mut format = settings.use_value("format", "pdf".to_string());
+    let mut scope = settings.use_value("scope", "selected".to_string());
     let mut included_paths = use_signal(|| None::<Vec<String>>);
     let mut source_format = use_signal(|| "json".to_string());
     let selected_path = selected.as_ref().map(|file| file.path.clone());
@@ -38,12 +41,12 @@ pub(super) fn NativeExport(source_picker: Element) -> Element {
             source_format.set(format);
         }
     }));
-    let mut target = use_signal(|| "fact-sheet".to_string());
-    let mut since = use_signal(String::new);
-    let mut through = use_signal(String::new);
-    let mut full_timestamp = use_signal(|| false);
-    let mut labels = use_signal(|| false);
-    let mut scores = use_signal(|| false);
+    let mut target = settings.use_value("target", "fact-sheet".to_string());
+    let mut since = settings.use_value("since", String::new());
+    let mut through = settings.use_value("through", String::new());
+    let mut full_timestamp = settings.use_value("fullTimestamp", false);
+    let mut labels = settings.use_value("aspectLabels", false);
+    let mut scores = settings.use_value("aspectScores", false);
     let mut prepared = use_signal(|| None::<(String, Value)>);
     let bag = format() == "bag";
     let aspect = ["pdf", "powerpoint"].contains(&format().as_str()) && target() == "fact-sheet";
@@ -126,8 +129,7 @@ pub(super) fn NativeExport(source_picker: Element) -> Element {
         ChoiceField { label: "Output", value: format(), disabled: busy(), choices: ["pdf", "powerpoint", "docx", "markdown", "bag", "cff", "json", "json-ld", "jsonl", "rdf-xml", "turtle", "yaml", "zon"].into_iter().filter(|value|!schema_mode()||["json","yaml"].contains(value)).map(|value| (value.into(), match value { "bag" => "BagIt ZIP".into(), "markdown" => "MD".into(), "powerpoint" => "PPTX".into(), _ => value.to_uppercase() }, value)).collect(), width: 55, widths: Vec::new(), onchange: move |value: String| {target.set(if value == "docx" || (value == "pdf" && scope() != "selected") {"updates"} else {"fact-sheet"}.into()); format.set(value);} }
         }
         }
-        details { class: "tool-settings",
-        summary { Icon { name: "settings" } "Settings" }
+        SettingsSection { settings, class: "tool-settings",
         div { class: "options",
         ToggleField {label:"Generate a schema",checked:schema_mode(),disabled:busy(),onchange:move |enabled:bool|{schema_mode.set(enabled);format.set(if enabled {"json"}else{"pdf"}.into());scope.set("selected".into());target.set("fact-sheet".into());}}
         if schema_mode() {div {class:"export-format",ChoiceField {label:"Standard",value:standard(),disabled:busy(),choices:[("acre","ACRE"),("cff","CFF"),("ckan","CKAN"),("czml","CZML"),("datacite","DataCite"),("dcat","DCAT"),("dcmi","Dublin Core"),("huwise","HuWise"),("invenio","Invenio"),("kitfile","Kitfile"),("modelkit","ModelKit"),("rads","RADS"),("raid","RAiD"),("text","Text")].into_iter().map(|(value,label)|(value.into(),label.into(),"")).collect(),width:75,widths:Vec::new(),onchange:move |value:String|standard.set(value)}}}

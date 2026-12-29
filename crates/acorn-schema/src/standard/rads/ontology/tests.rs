@@ -1,10 +1,11 @@
 use super::*;
 use crate::enrichment::Provider;
+use crate::pid::raid::Language;
 use crate::standard::rads::graph::ResearchGraph;
 use crate::standard::rads::output::Award;
 use crate::standard::rads::{
-    ActivityContributor, ActivityEntry, AgentIdentifier, DatedAgentRole, Logbook, LogbookDiscovery, ResearchActivity, ResearchActivityMetadata,
-    TypedActivityDate,
+    ActivityContributor, ActivityEntry, ActivityOrganization, AgentIdentifier, DatedAgentRole, DatedOrganizationRole, Logbook, LogbookDiscovery,
+    ResearchActivity, ResearchActivityMetadata, TypedActivityDate,
 };
 use crate::OneOrMany;
 use acorn_core::prelude::vec;
@@ -17,6 +18,15 @@ fn activity() -> ResearchActivity {
         .title("Sample \"title\"\nλ".to_string())
         .meta(ResearchActivityMetadata::init().identifier("sample".to_string()).build())
         .build()
+}
+fn fields(projection: &Projection<'_>) -> Vec<String> {
+    projection.unresolved.iter().map(|evidence| evidence.field.clone()).collect()
+}
+/// Objects of one property in statement order.
+fn objects(projection: &Projection<'_>, property: &str) -> Vec<Object> {
+    let predicate = format!("{RADS}{property}");
+    let facts = projection.facts.keys().filter(|fact| fact.predicate == predicate);
+    facts.map(|fact| fact.object.clone()).collect()
 }
 fn record<'a>(source: &'a str, activity: &'a ResearchActivity) -> GraphRecord<'a> {
     GraphRecord {
@@ -134,6 +144,123 @@ fn test_identifier_aliases_versions_and_ambiguity() {
     let core = "swh:1:rev:0123456789abcdef0123456789abcdef01234567";
     let qualified = format!("{core};origin=https://example.org/repo");
     assert_ne!(canonical(&PID::SWHID, core).unwrap(), canonical(&PID::SWHID, &qualified).unwrap());
+}
+#[test]
+fn test_identifier_text_matches_its_typed_form() {
+    let orcid = "https://orcid.org/0000-0002-2057-9115";
+    let ror = "https://ror.org/01qz5mb56";
+    let doi = "10.1000/182";
+    let project = |scheme: Option<[&str; 3]>| {
+        let [person, place, work] = scheme.map_or([None; 3], |names| names.map(Some));
+        let agent = AgentIdentifier::init().value(orcid).maybe_scheme(person).build();
+        let lead = DatedAgentRole::init().agent(agent.clone()).role("Leader").build();
+        let home = TypedIdentifier::init().value(ror).maybe_scheme(place).build();
+        let host = DatedOrganizationRole::init().organization(home.clone()).role("Maintainer").build();
+        let copy = TypedIdentifier::init().value(doi).maybe_scheme(work).build();
+        let contributor = ActivityContributor::init()
+            .name("Person")
+            .identifiers(vec![agent])
+            .roles(vec![lead])
+            .build();
+        let organization = ActivityOrganization::init()
+            .name("Place")
+            .identifiers(vec![home])
+            .roles(vec![host])
+            .build();
+        let output = ResearchOutput::init().title("Work").alternate_identifiers(vec![copy]).build();
+        let mut input = activity();
+        input.meta.contributors = Some(OneOrMany::One(contributor));
+        input.meta.organizations = Some(OneOrMany::One(organization));
+        input.meta.outputs = Some(OneOrMany::One(output));
+        let projection = Projection::from_records(&[record("local", &input)]).unwrap();
+        (projection.to_turtle(), fields(&projection))
+    };
+    let (rdf, unresolved) = project(None);
+    assert_eq!(project(Some(["ORCID", "ROR", "DOI"])), (rdf.clone(), unresolved.clone()));
+    assert!(unresolved.is_empty());
+    for term in ["rads/Person>", "involvesPerson", "involvesOrganization", "hasOutputPID"] {
+        assert!(rdf.contains(term), "missing {term}");
+    }
+    assert_eq!(rdf.matches("hasAgentPID").count(), 2);
+}
+#[test]
+fn test_identifier_text_never_overclaims() {
+    let agent = |value: &str| Owner::Agent.pid(value, None, None);
+    let output = |value: &str| Owner::Output.pid(value, None, None);
+    for value in [
+        "0000-0002-2057-9115",
+        "0306406152",
+        "12345/678",
+        "2106.09685",
+        "Example Person",
+        "US1234567B2",
+        "https://example.org/people/1",
+        "local:123",
+    ] {
+        assert_eq!(agent(value), None, "{value} is not known to name a person or organization");
+    }
+    for value in [
+        "Example Work",
+        "https://example.org/work",
+        "https://orcid.org/0000-0002-2057-9115",
+        "https://ror.org/01qz5mb56",
+    ] {
+        assert_eq!(output(value), None, "{value} is not known to name an output");
+    }
+    assert_eq!(output("0306406152"), canonical(&PID::ISBN, "0306406152"));
+    assert!(output("0306406152").is_some());
+    let orcid = "https://orcid.org/0000-0002-2057-9115";
+    assert_eq!(Owner::Agent.pid(orcid, Some("LOCAL"), None), None);
+    assert_eq!(Owner::Agent.pid(orcid, Some("ROR"), Some("https://orcid.org/")), None);
+    assert_eq!(Owner::Agent.pid(orcid, None, Some("https://orcid.org/")), canonical(&PID::ORCID, orcid));
+    assert_eq!(
+        Owner::Agent.pid("10.13039/100000015", Some("DOI"), None).map(|(scheme, _)| scheme),
+        Some("DOI")
+    );
+}
+#[test]
+fn test_languages_and_organization_types_use_ontology_terms() {
+    let types = [
+        OrganizationType::Organization,
+        OrganizationType::Agency,
+        OrganizationType::Center,
+        OrganizationType::Consortium,
+        OrganizationType::Directorate,
+        OrganizationType::Division,
+        OrganizationType::Facility,
+        OrganizationType::Ffrdc,
+        OrganizationType::Group,
+        OrganizationType::Institute,
+        OrganizationType::Office,
+        OrganizationType::Program,
+    ];
+    let organizations = types
+        .into_iter()
+        .map(|kind| ActivityOrganization::init().name("Same name").organization_type(kind).build());
+    let mut input = activity();
+    input.meta.organizations = Some(OneOrMany::Many(organizations.collect()));
+    input.meta.languages = Some(OneOrMany::Many(["eng", "fra"].map(|id| Language::init().id(id).build()).to_vec()));
+    let projection = Projection::from_records(&[record("local", &input)]).unwrap();
+    let kinds = objects(&projection, "hasOrganizationKind").into_iter().collect::<BTreeSet<_>>();
+    assert_eq!(kinds.len(), 11, "every type but the default has its own kind");
+    let ontology = include_str!("../../../../../../docs/src/_assets/ontology/rads.owl");
+    for kind in kinds {
+        let iri = if let Object::Iri(iri) = &kind { iri.as_str() } else { "a literal" };
+        assert!(
+            ontology.contains(&format!("<owl:NamedIndividual rdf:about=\"{iri}\">")),
+            "undeclared {iri}"
+        );
+    }
+    let languages = ["eng", "fra"].map(|id| Object::Literal(id.to_string(), "string"));
+    assert_eq!(objects(&projection, "activity_language"), languages);
+    let evidence = projection
+        .facts
+        .values()
+        .flatten()
+        .map(|found| found.field.as_str())
+        .collect::<BTreeSet<_>>();
+    assert!(evidence.contains("meta.languages[1].id"));
+    assert!(evidence.contains("meta.organizations[1].type"));
 }
 #[test]
 fn test_projection_is_scoped_stable_and_parseable() {

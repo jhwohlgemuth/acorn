@@ -75,6 +75,10 @@
       "climate-science",
       "geospatial",
       "modeling"
+    ],
+    "technology": [
+      "rust",
+      "sqlite"
     ]
   },
   "title": "Torii Wind Compass: Seasonal Routes",

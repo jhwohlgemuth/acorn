@@ -41,7 +41,7 @@ try {
                 else if (/^https?:/.test(request.url()) && !request.url().startsWith(origin)) external.push(request.url());
             });
             await page.addInitScript(() => {
-                localStorage.setItem('acorn-oakley-hidden', 'false');
+                localStorage.setItem('acorn.v1.state.oakley.hidden', 'false');
                 window.nativeCalls = [];
                 window.__TAURI__ = { core: { invoke: (name) => { window.nativeCalls.push(name); throw new Error('Native call from browser'); } } };
             });

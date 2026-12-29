@@ -45,6 +45,7 @@ const READABILITY_METRICS = Object.freeze(["ari", "cli", "fkgl", "fres", "gfi", 
 const READABILITY_TOOL_NAME = "acorn_check_readability";
 const SYMBOL_GROWTH = Object.freeze(["fixed-log-base", "fixed-positive", "growing", "shrinking-positive"]);
 const VALIDATE_METADATA_TOOL_NAME = "acorn_validate_metadata_standard";
+const VALIDATE_WORKSPACE_SETTINGS_TOOL_NAME = "acorn_validate_workspace_settings";
 const VALIDATION_TOOL_NAME = "acorn_validate_research_activity";
 const encoder = new TextEncoder();
 
@@ -186,6 +187,15 @@ const validationInputSchema = Object.freeze({
             enum: ["off", "relaxed", "strict"],
             type: "string",
         },
+    },
+    required: ["json"],
+    type: "object",
+});
+
+const settingsValidationInputSchema = Object.freeze({
+    additionalProperties: false,
+    properties: {
+        json: { description: "Text of a settings file exported from ACORN Settings.", maxLength: JSON_INPUT_LIMIT, type: "string" },
     },
     required: ["json"],
     type: "object",
@@ -651,6 +661,17 @@ function validationArguments(input) {
     return input;
 }
 
+function settingsValidationArguments(input) {
+    validateKeys(input, ["json"]);
+    if (typeof input.json !== "string") {
+        throw new AdapterError("invalid_arguments", "Settings validation requires a JSON string.");
+    }
+    if (byteLength(input.json) > JSON_INPUT_LIMIT) {
+        throw new AdapterError("input_too_large", "Settings JSON exceeded the 256 KiB UTF-8 input limit.");
+    }
+    return input;
+}
+
 function defaultModelContext() {
     return typeof document === "object" ? document.modelContext : undefined;
 }
@@ -673,6 +694,7 @@ export function createAcornWebMcpAdapter(bindings, options = {}) {
         || typeof bindings?.parseAcreMetadata !== "function"
         || typeof bindings?.validateMetadataStandard !== "function"
         || typeof bindings?.validateResearchActivity !== "function"
+        || typeof bindings?.validateWorkspaceSettings !== "function"
     ) {
         throw new TypeError("Initialized ACORN WASM bindings are required.");
     }
@@ -779,6 +801,10 @@ export function createAcornWebMcpAdapter(bindings, options = {}) {
     const validateResearchActivity = (input, execution = {}) => run(VALIDATION_TOOL_NAME, execution.signal, () => {
         const { fuzzy, json } = validationArguments(input);
         return validationResult(bindings.validateResearchActivity(json, fuzzy));
+    });
+    const validateWorkspaceSettings = (input, execution = {}) => run(VALIDATE_WORKSPACE_SETTINGS_TOOL_NAME, execution.signal, () => {
+        const { json } = settingsValidationArguments(input);
+        return validationResult(bindings.validateWorkspaceSettings(json));
     });
     const install = (modelContext = defaultModelContext()) => {
         if (installation !== undefined) {
@@ -889,6 +915,14 @@ export function createAcornWebMcpAdapter(bindings, options = {}) {
                     name: VALIDATION_TOOL_NAME,
                     title: "Validate research activity",
                 },
+                {
+                    annotations,
+                    description: "Check a supplied ACORN settings file and name each value that cannot be imported. Nothing is imported or changed.",
+                    execute: (input, execution) => validateWorkspaceSettings(input, execution),
+                    inputSchema: settingsValidationInputSchema,
+                    name: VALIDATE_WORKSPACE_SETTINGS_TOOL_NAME,
+                    title: "Validate workspace settings",
+                },
             ];
             try {
                 for (const tool of tools) {
@@ -927,5 +961,6 @@ export function createAcornWebMcpAdapter(bindings, options = {}) {
         parseAcreMetadata,
         validateMetadataStandard,
         validateResearchActivity,
+        validateWorkspaceSettings,
     });
 }

@@ -4,6 +4,7 @@ use acorn_analysis::{CheckCategory, CheckSeverity, FairDetails};
 use acorn_core::util::MimeType;
 use acorn_diff::{DiffError, UnifiedDiffOptions};
 use core::cmp::Reverse;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use strum::IntoEnumIterator;
 
@@ -18,7 +19,8 @@ pub enum DiagnosticList {
     Validation,
 }
 /// User-selected ordering within diagnostic categories.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum DiagnosticSort {
     /// Field path or FAIR indicator.
     Field,

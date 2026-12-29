@@ -9,6 +9,7 @@ const PARSE_ACRE_TOOL = "acorn_parse_acre_metadata";
 const METADATA_TOOL = "acorn_validate_metadata_standard";
 const READABILITY_TOOL = "acorn_check_readability";
 const VALIDATION_TOOL = "acorn_validate_research_activity";
+const SETTINGS_TOOL = "acorn_validate_workspace_settings";
 const ACORN_TOOL_NAMES = Object.freeze([
     FAIR_TOOL,
     READABILITY_TOOL,
@@ -21,6 +22,7 @@ const ACORN_TOOL_NAMES = Object.freeze([
     PARSE_ACRE_TOOL,
     METADATA_TOOL,
     VALIDATION_TOOL,
+    SETTINGS_TOOL,
 ]);
 let serializeToolInputs = false;
 const DATACITE_PROJECT = '{"meta":{"archive":false,"draft":true,"status":"active","identifier":"datacite-project","pid":"https://doi.org/10.5072/acorn-project","typedDates":{"dateType":"Issued","date":"2026-09-17T12:30:00-04:00"},"organizations":{"name":"Example Repository","identifiers":[{"value":"https://ror.org/01qz5mb56","scheme":"ROR","schemeUri":"https://ror.org"}],"roles":[{"organization":{"value":"https://ror.org/01qz5mb56","scheme":"ROR","schemeUri":"https://ror.org"},"role":"Publisher"}]}},"title":"DataCite Project activity","contact":{"jobTitle":"Researcher","givenName":"Jane","familyName":"Doe","email":"first_last@example.com","telephone":"123-456-7890","url":"https://example.com","organization":"Some Organization"}}';
@@ -115,7 +117,7 @@ export async function runNativeSmoke({ adapter, installation }) {
     assert(typeof document.modelContext?.executeTool === "function", "executeTool is unavailable");
     const tools = await document.modelContext.getTools();
     const acornTools = tools.filter(({ name }) => ACORN_TOOL_NAMES.includes(name));
-    assert(acornTools.length === 11, "ACORN tools were not discovered");
+    assert(acornTools.length === ACORN_TOOL_NAMES.length, "ACORN tools were not discovered");
     assert(JSON.stringify(acornTools.map(({ name }) => name)) === JSON.stringify(ACORN_TOOL_NAMES), "ACORN tools are not ordered by name");
     acornTools.forEach((tool) => {
         assert(registeredSchema(tool)?.additionalProperties === false, `${tool.name} accepts unknown fields`);
@@ -132,6 +134,11 @@ export async function runNativeSmoke({ adapter, installation }) {
     const metadata = parseExecutionResult(await executeNativeTool(document.modelContext, metadataTool, metadataInput));
     assert(metadata.ok && metadata.result.valid === true, "Metadata-standard validation did not accept plain text");
     assert(JSON.stringify(metadata) === JSON.stringify(await adapter.validateMetadataStandard(metadataInput)), "Manual and tool metadata validation differ");
+    const settingsTool = acornTools.find(({ name }) => name === SETTINGS_TOOL);
+    const settingsInput = { json: '{"format":"acorn.settings","version":1,"appearance":{"theme":"unknown"}}' };
+    const settings = parseExecutionResult(await executeNativeTool(document.modelContext, settingsTool, settingsInput));
+    assert(settings.ok && settings.result.diagnostics[0]?.path === "appearance.theme", "Settings validation did not name the invalid value");
+    assert(JSON.stringify(settings) === JSON.stringify(await adapter.validateWorkspaceSettings(settingsInput)), "Manual and tool settings validation differ");
     const discoveryTool = acornTools.find(({ name }) => name === DISCOVERY_TOOL);
     const discoveryInput = { text: "See https://doi.org/10.1000/182 and RRID:SCR_003512." };
     const discovery = parseExecutionResult(await executeNativeTool(document.modelContext, discoveryTool, discoveryInput));

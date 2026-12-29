@@ -1,13 +1,13 @@
 // Dashboard checks shared by the browser smokes, each on a page that shows the sample portfolio.
 import assert from "node:assert/strict";
 
-export const layoutKey = "acorn.dashboard.layout.v1";
+export const layoutKey = "acorn.v1.layout.dashboard";
 /** Every tile with the size it starts at, as `src/dashboard/mod.rs` lists them. */
 const catalog = (() => {
     const [number, breakdown, chart, review] = [[4, 2], [6, 6], [6, 3], [4, 4]].map(([columns, rows]) => ({ columns, rows }));
     return {
         activities: number, organizations: number, contributors: number, "top-topics": breakdown, statuses: chart, identifiers: chart,
-        "unique-identifiers": number, outputs: number, technology: breakdown, partners: breakdown, "organization-activities": breakdown, health: chart,
+        "unique-identifiers": number, outputs: number, technology: breakdown, partners: breakdown, "organization-activities": breakdown, health: chart, "open-source": chart,
         "logbook-entries": chart, "activity-starts": chart, "output-years": chart, coverage: review, "recent-updates": review,
     };
 })();
@@ -301,8 +301,7 @@ export async function checkTilePicker(page) {
     assert.equal(await page.getByRole("dialog", { name: "Add a tile" }).count(), 1, "The picker is a named dialog");
     assert.deepEqual(await picker.getByRole("heading", { level: 3 }).allTextContents(), ["Totals", "Breakdowns", "Over time", "Portfolio review"]);
     const listed = await picker.locator("[data-catalog-tile]").evaluateAll((entries) => entries.map((entry) => entry.dataset.catalogTile));
-    assert.equal(listed.length, 17);
-    assert.equal(new Set(listed).size, 17, "The picker lists every tile once");
+    assert.deepEqual(listed.toSorted(), Object.keys(catalog).toSorted(), "The picker lists every tile once");
     assert.equal(await picker.getByRole("button", { name: /^Remove / }).count(), 6, "Shown tiles offer Remove");
     await focused("Done");
     await page.keyboard.press("Tab");
@@ -543,7 +542,7 @@ export async function checkEveryTile(page) {
     await page.setViewportSize({ width: 1440, height: 1000 });
     // Bookmark every other activity, so that the two sources differ.
     await page.evaluate(() => {
-        const key = "acorn.portfolio.bookmarks.v1";
+        const key = "acorn.v1.bookmarks.portfolio";
         const paths = [...document.querySelectorAll(".catalog-activity-section [data-path]")].map((entry) => entry.dataset.path);
         const text = JSON.stringify(paths.filter((_, index) => index % 2 === 0).map((activity) => ({ activity })));
         localStorage.setItem(key, text);
@@ -754,6 +753,19 @@ export async function checkTilePopups(page) {
     await popup.waitFor({ state: "detached" });
     await tile("statuses").locator(".donut-slice").nth(0).focus();
     await says(first.label);
+    // The slice grows past the ring's box, so nothing up to the tile may clip it and the tile's padding has to hold it.
+    const grown = await tile("statuses").evaluate((node) => {
+        const ring = node.querySelector(".donut-ring");
+        const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).filter((rule) => rule.selectorText?.startsWith(".donut-slice"));
+        const widest = Math.max(...rules.map((rule) => Number.parseFloat(rule.style.strokeWidth) || 0));
+        const [box, frame] = [ring, node.querySelector(".dashboard-tile") ?? node].map((part) => part.getBoundingClientRect());
+        const reach = (40 + widest / 2 - 50) * box.width / 100;
+        const clips = [];
+        for (let part = ring; part !== node.parentElement; part = part.parentElement) if (getComputedStyle(part).overflow !== "visible") clips.push(part.getAttribute("class"));
+        return { clips, reach, isInside: box.left - reach >= frame.left && box.right + reach <= frame.right && box.top - reach >= frame.top && box.bottom + reach <= frame.bottom };
+    });
+    assert.deepEqual(grown.clips, [], "A highlighted slice is not cut off");
+    assert.ok(grown.reach > 0 && grown.isInside, `A highlighted slice stays in its tile: ${JSON.stringify(grown)}`);
     await page.keyboard.press("Escape");
     await popup.waitFor({ state: "detached" });
     for (const [id, mark, text] of [["top-topics", ".count-bars > li", "of 11 activities"], ["activities", ".metric-value", "Number of activities"], ["coverage", "li", "DOI 11"]]) {

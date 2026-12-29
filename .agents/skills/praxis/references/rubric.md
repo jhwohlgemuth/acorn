@@ -1,6 +1,6 @@
 # Praxis rubric
 
-Rubric version: **3** (2026-12-26). Bump the version when a rule ID, enforcement or severity changes; never reuse a retired ID.
+Rubric version: **4** (2026-12-28). Bump the version when a rule ID, enforcement or severity changes; never reuse a retired ID.
 
 Each rule has one stable `PRX-*` ID. **Enforced by** names the tool that checks it: `ast-grep:<id>` is a rule in `rubric/` (run with `make rubric-check`), `rustc`/`clippy` are workspace lints, and `prose` means it is judgment, checked only in review. The ast-grep rules cannot infer authorship or intent: `error` findings fail only on changed lines, and full scans compare against the per-rule legacy baseline (`baseline.json`).
 
@@ -48,6 +48,7 @@ Configuration is `sgconfig.yml`, rules are in `rubric/`, shared matchers in `uti
 | PRX-RUST-05 | `core` before `std` | prose | — | — | — |
 | PRX-RUST-06 | Named exit codes (`exitcode`) | `ast-grep:exit-code-literal` | warning | no | `exit-code-literal` |
 | PRX-RUST-07 | Functional style | prose | — | — | — |
+| PRX-RUST-08 | No `let` that shadows the variable its value is derived from | `ast-grep:no-shadow-rebind` | warning | no | `no-shadow-rebind` |
 
 ## Sorting
 

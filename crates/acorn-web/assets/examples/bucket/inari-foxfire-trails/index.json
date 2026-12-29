@@ -97,6 +97,11 @@
       "climate-science",
       "astronomy",
       "plant-science"
+    ],
+    "technology": [
+      "rust",
+      "typescript",
+      "wasm"
     ]
   },
   "title": "Inari Foxfire Trails: Signal Atlas",

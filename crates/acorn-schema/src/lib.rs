@@ -19,6 +19,8 @@ macro_rules! schema_error {
 #[cfg(feature = "alloc")]
 pub mod agent;
 pub mod assets;
+#[cfg(feature = "alloc")]
+pub mod browser_storage;
 pub mod bucket;
 pub mod codec;
 pub mod computation;

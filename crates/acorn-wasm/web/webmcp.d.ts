@@ -40,7 +40,8 @@ export type ToolName =
     | "acorn_inspect_persistent_identifier"
     | "acorn_parse_acre_metadata"
     | "acorn_validate_metadata_standard"
-    | "acorn_validate_research_activity";
+    | "acorn_validate_research_activity"
+    | "acorn_validate_workspace_settings";
 export type ToolResult<T> = { ok: true; result: T } | { error: { code: ErrorCode; message: string }; ok: false };
 
 export interface BigOComparisonInput {
@@ -220,6 +221,7 @@ export interface AcornBindings {
     parseAcreMetadata(content: string, format: AcreFormat): unknown;
     validateMetadataStandard(content: string, standard: string, format: string): unknown;
     validateResearchActivity(json: string, fuzzy?: "off" | "relaxed" | "strict"): unknown;
+    validateWorkspaceSettings(json: string): unknown;
 }
 
 export interface ModelContextTool {
@@ -284,6 +286,8 @@ export interface AcornWebMcpAdapter {
         input: { fuzzy?: "off" | "relaxed" | "strict"; json: string },
         options?: ExecutionOptions,
     ): Promise<ToolResult<ValidationResult>>;
+    /** Checks a settings file without importing it. Unknown values are warnings and leave the file valid. */
+    validateWorkspaceSettings(input: { json: string }, options?: ExecutionOptions): Promise<ToolResult<ValidationResult>>;
 }
 
 /** Create a side-effect-free adapter around initialized ACORN WASM bindings. */

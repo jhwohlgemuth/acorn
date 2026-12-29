@@ -1850,7 +1850,10 @@ mod template_tests {
     }
 }
 mod ui_tests {
-    use crate::ui::{default_request_for, editor_source_file, metadata_standard_choices, saved_editor_workspace, standard_for_format_file, Route};
+    use crate::ui::{
+        default_request_for, editor_source_file, metadata_standard_choices, saved_editor_workspace, settings_for_file, standard_for_format_file,
+        Route,
+    };
     use acorn_web::operations::{acre_example_request, Request, Tool};
     use acorn_web::session::{SuppliedFile, Workspace};
     use core::str::FromStr;
@@ -1945,6 +1948,25 @@ mod ui_tests {
         assert_eq!(saved.validations.get("a.json"), Some(&serde_json::json!({"valid": true, "stale": true})));
         assert_eq!(workspace.files.first(), Some(&source));
         assert!(saved_editor_workspace(&saved, Some(&source), "another edit", 100).is_none());
+    }
+    #[test]
+    fn test_review_tools_read_the_same_settings_from_a_file() {
+        for (path, format, standard) in [
+            ("activity.yaml", "yaml", "research-activity-data"),
+            ("activity.json", "json", "research-activity-data"),
+            (".acorn.toml", "toml", "application-configuration-research-enablement"),
+        ] {
+            for tool in [Tool::Standard, Tool::Fair, Tool::Readability] {
+                let settings = settings_for_file(Some(path), tool, default_request_for(tool));
+                assert_eq!(
+                    (settings.format.as_str(), settings.standard.as_str()),
+                    (format, standard),
+                    "{path} in {tool}"
+                );
+            }
+        }
+        let inspected = settings_for_file(Some("activity.yaml"), Tool::Inspect, default_request_for(Tool::Inspect));
+        assert_eq!(inspected, default_request_for(Tool::Inspect));
     }
     #[test]
     fn test_route_catches_only_addresses_no_other_route_matches() {

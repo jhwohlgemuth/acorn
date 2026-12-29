@@ -43,6 +43,7 @@ These principles complement the repository's language-neutral working style.
 - **PRX-RUST-05 — `core` before `std`.** Prefer `core` (then `alloc`) over `std` when the item exists there. This keeps code portable under `make check-wasm`.
 - **PRX-RUST-06 — named exit codes.** Use the `exitcode` crate's constants instead of literal `0`, `1` and so on.
 - **PRX-RUST-07 — functional style.** Favor pure functions that take inputs and return outputs, immutable data and composition over shared mutable state.
+- **PRX-RUST-08 — no shadowing rebinds.** Don't give a derived value the name of the variable it came from: `let items = items.map(…)` or `let value = value.map(|value| { … })`. Name what the new value holds (`let names = items.map(…)`), or extend the original expression so the intermediate needs no name. Rebinding the same value is fine: `let data = data;` to drop `mut`, `let data = &data;`, and `let state = state.clone();` before a `move` closure.
 
 ## Mindset
 

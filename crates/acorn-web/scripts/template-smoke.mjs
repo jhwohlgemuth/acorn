@@ -132,7 +132,7 @@ try {
     await visit("/");
     await note.getByRole("button", { name: "Close saved data note" }).click();
     await note.waitFor({ state: "detached" });
-    await page.waitForFunction(() => document.activeElement?.matches(".remote-entry > summary") && localStorage.getItem("acorn-saved-note-hidden") === "true");
+    await page.waitForFunction(() => document.activeElement?.matches(".remote-entry > summary") && localStorage.getItem("acorn.v1.state.saved-note.hidden") === "true");
     await visit("/");
     await locals.nth(1).waitFor({ state: "attached" });
     assert.equal(await note.count(), 0, "a closed note stays closed");

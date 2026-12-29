@@ -4,6 +4,7 @@ use crate::workspace::{
 };
 use acorn_core::util::MimeType;
 use acorn_schema::planning::SourceMode;
+use acorn_schema::util::constants::workspace::storage::LOADER_LIMIT;
 use acorn_web::operations::Tool;
 use acorn_web::research_index::Project;
 use acorn_web::search::SearchPattern;
@@ -505,6 +506,14 @@ fn test_remote_bucket_restores_from_its_manifest_without_bodies() {
         ..stored
     };
     assert_eq!(escaped.restored(), None, "manifest entries stay inside their bucket");
+}
+#[test]
+fn test_skipped_folder_names_fit_the_saved_limit() {
+    let longest = (10..50).map(|index| format!("{index}{}", "\"".repeat(126))).collect::<Vec<_>>().join(",");
+    let saved = serde_json::json!({ "skippedFolders": skipped_folder_names(&longest).join(", ") }).to_string();
+    assert!(saved.len() > 8_000 && saved.len() <= LOADER_LIMIT, "{} bytes", saved.len());
+    let loader = include_str!("../../assets/effects.js");
+    assert!(loader.contains(&format!("const skippedFoldersLimit = {LOADER_LIMIT};")));
 }
 #[test]
 fn test_skipped_folder_names_trim_dedupe_and_reject_paths() {

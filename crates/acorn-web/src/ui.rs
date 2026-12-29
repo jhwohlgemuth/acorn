@@ -5,6 +5,7 @@ use crate::details::DetailsDrawer;
 use crate::geospatial_page::{Geospatial, MapPins};
 use crate::host::LocalFormats;
 use crate::icon::IconName;
+use crate::page_settings::{PageSection, PageSettings, SavedSettings, SettingsSection};
 use crate::planning::Planning;
 use crate::presentations::Presentations;
 use crate::research_graph::ResearchGraphPage;
@@ -12,6 +13,7 @@ use crate::results::ResultView;
 use crate::sample;
 use crate::saved_data::{ProtectData, SavedNoteHidden, SavedSources, StorageStatus};
 use crate::script;
+use crate::settings_file::SettingsTransfer;
 use crate::skill::{Install, SkillPanel, Skills};
 use crate::syntax::{Code, CodeEditor};
 use crate::tabs::{TabItem, TabPanels, Tabs};
@@ -21,6 +23,7 @@ use crate::window_sync::{self, ToolSignals};
 use crate::workspace::{skipped_folder_names, LoadedFiles, Loader, Portfolio};
 use acorn_analysis::readability::ReadabilityType;
 use acorn_core::util::MimeType;
+use acorn_schema::util::constants::workspace::keys::WORKSPACE_CHANGED;
 use acorn_schema::{pid::PID, standard::Standard};
 use acorn_web::operations::{self, Mode, Request, Tool};
 use acorn_web::presentation;
@@ -122,18 +125,19 @@ impl ToolSessions {
         }
     }
     pub(crate) fn new() -> Self {
-        let review_request = Signal::new(Request::default());
-        let review_last_request = Signal::new(Request::default());
+        let review = saved_request_for(Tool::Standard);
+        let review_request = Signal::new(review.clone());
+        let review_last_request = Signal::new(review);
         let review_seen_session = Signal::new(String::new());
         let review_drafts = Signal::new(BTreeMap::new());
         let review_editor_source = Signal::new(None);
         let review_example_loaded = Signal::new(false);
         Self {
-            activity: ToolSignals::isolated(),
-            big_o: ToolSignals::isolated(),
-            crosswalk: ToolSignals::isolated_with_request(default_request_for(Tool::Crosswalk)),
-            diff: ToolSignals::isolated(),
-            discover: ToolSignals::isolated(),
+            activity: ToolSignals::isolated_with_request(saved_request_for(Tool::Activity)),
+            big_o: ToolSignals::isolated_with_request(saved_request_for(Tool::BigO)),
+            crosswalk: ToolSignals::isolated_with_request(saved_request_for(Tool::Crosswalk)),
+            diff: ToolSignals::isolated_with_request(saved_request_for(Tool::Diff)),
+            discover: ToolSignals::isolated_with_request(saved_request_for(Tool::Discover)),
             fair: ToolSignals::new(
                 review_request,
                 review_last_request,
@@ -142,8 +146,8 @@ impl ToolSessions {
                 review_editor_source,
                 review_example_loaded,
             ),
-            format: ToolSignals::isolated_with_request(default_request_for(Tool::Format)),
-            inspect: ToolSignals::isolated(),
+            format: ToolSignals::isolated_with_request(saved_request_for(Tool::Format)),
+            inspect: ToolSignals::isolated_with_request(saved_request_for(Tool::Inspect)),
             readability: ToolSignals::new(
                 review_request,
                 review_last_request,
@@ -161,6 +165,22 @@ impl ToolSessions {
                 review_example_loaded,
             ),
         }
+    }
+    /// Put the settings of every tool back to their defaults, keeping what was typed or loaded.
+    fn reset_all_settings(self) {
+        Tool::iter().for_each(|tool| self.reset_settings(tool));
+    }
+    /// Put one tool's settings back to their defaults, keeping what was typed or loaded.
+    fn reset_settings(self, tool: Tool) {
+        let mut signals = self.for_tool(tool);
+        let previous = signals.request.peek().clone();
+        let source = signals.editor_source.peek().as_ref().map(|file| file.path.clone());
+        let defaults = settings_for_file(source.as_deref(), tool, default_request_for(tool));
+        signals.request.set(Request {
+            input: previous.input,
+            after: previous.after,
+            ..defaults
+        });
     }
 }
 impl WindowType {
@@ -444,6 +464,10 @@ pub(crate) fn default_request_for(tool: Tool) -> Request {
     } else {
         default
     }
+}
+/// Settings saved for `tool` in this browser, over its defaults.
+fn saved_request_for(tool: Tool) -> Request {
+    default_request_for(tool).with_settings(&SavedSettings::load().values(PageSection::from(tool)))
 }
 /// Send one serialized message to the operation worker; `None` when no worker can run it, so the caller runs in-thread.
 pub(crate) async fn dispatch(message: String) -> Option<Result<Value, String>> {
@@ -763,6 +787,9 @@ fn InfoPage(page: String, #[props(default)] source: String) -> Element {
     let mut storage_error = use_signal(String::new);
     let mut storage_message = use_signal(String::new);
     let mut settings_message = use_signal(String::new);
+    let mut skipped_folders = use_signal(|| view_memory::remembered_skipped_folders().join(", "));
+    let page_settings = use_context::<PageSettings>();
+    let sessions = use_context::<ToolSessions>();
     let mut credential_status = use_signal(String::new);
     let mut credential_error = use_signal(String::new);
     let mut credential_message = use_signal(String::new);
@@ -904,10 +931,11 @@ fn InfoPage(page: String, #[props(default)] source: String) -> Element {
                                 span { class: "token function", "greet" } "(oakley);"
                             } }
                         }
+                        SettingsTransfer {}
                         div { class: "settings-reset", role: "group", "aria-labelledby": "clear-settings-title",
                             div { class: "settings-reset-note", id: "clear-settings-note",
                                 h3 { id: "clear-settings-title", "Go back to the default settings" }
-                                p { "This clears your theme, code colors, sidebar, selected tabs and dashboard layout, and your Portfolio, graph and globe views. Oakley, the tour and any notices you closed go back to how they started." }
+                                p { "This clears your theme, code colors, sidebar, selected tabs and dashboard layout, your Portfolio, graph and globe views, the folders skipped when loading, and what you chose in each page's Settings. Oakley, the tour and any notices you closed go back to how they started." }
                                 p { class: "settings-reset-kept", Icon { name: "check" } "Your files and bookmarks are kept." }
                             }
                             button { class: "danger", "aria-describedby": "clear-settings-note", onclick: move |_| async move {
@@ -915,10 +943,13 @@ fn InfoPage(page: String, #[props(default)] source: String) -> Element {
                                 oakley_avatar.set(AvatarStyle::default());
                                 oakley_hidden.set(desktop_chat::initially_hidden(None, desktop_chat::available()));
                                 saved_note_hidden.set(false);
+                                skipped_folders.set(DEFAULT_SKIPPED_FOLDERS.to_owned());
                                 let _ = js_sys::Reflect::set(&js_sys::global(), &"acornInitialSidebarCollapsed".into(), &false.into());
-                                let cleared = script::clear_appearance().await.unwrap_or(false);
+                                let settings_cleared = page_settings.clear();
+                                sessions.reset_all_settings();
+                                let cleared = script::clear_appearance().await.unwrap_or(false) && settings_cleared;
                                 settings_message.set(if cleared {
-                                    "Saved appearance, sidebar, tour, dashboard, graph, globe, Portfolio view, settings section, and tab states cleared."
+                                    "Saved appearance, sidebar, tour, dashboard, graph, globe, Portfolio view, skipped folders, page settings, settings section, and tab states cleared."
                                 } else {
                                     "Some saved settings could not be cleared. Check browser storage and retry."
                                 }.into());
@@ -940,7 +971,7 @@ fn InfoPage(page: String, #[props(default)] source: String) -> Element {
                     }
                     details { class: "card settings-section", id: "app-data", summary { class: "settings-section-summary", h2 { Icon { name: "folder-open" } "Your data" } }
                         dl { class: "result-fields", dt { "Loaded now" } dd { "{workspace.read().files.len()} files · {workspace.read().activities().len()} validated activities" } if let Some(source_summary) = source_summary { dt { "Bucket source" } dd { "{source_summary}" } } }
-                        SkippedFoldersField {}
+                        SkippedFoldersField { value: skipped_folders }
                         p { class: "small muted", "Download includes the workspace currently open in this tab. It cannot include saved files that browser storage could not recover." }
                         div { class: "actions",
                             button { disabled: workspace.read().files.is_empty(), onclick: move |_| {
@@ -989,6 +1020,7 @@ fn InfoPage(page: String, #[props(default)] source: String) -> Element {
                             }, "Clear bookmarks" }
                             button { class: "danger", disabled: recovery_timed_out(), onclick: move |_| async move {
                                 let deleted = script::clear_app_data().await;
+                                let searches_deleted = page_settings.forget_searches();
                                 workspace.set(Workspace::default());
                                 session.set(String::new());
                                 map_pins.set(MapPins::default());
@@ -996,10 +1028,10 @@ fn InfoPage(page: String, #[props(default)] source: String) -> Element {
                                 activity_bookmarks.set(crate::planning::bookmarks::ActivityBookmarks::default());
                                 credential_error.set(String::new());
                                 credential_message.set(String::new());
-                                if let Ok((workspace_deleted, remote_deleted)) = deleted {
-                                    if workspace_deleted { storage_status.set(StorageStatus::default()); window_sync::notify_storage("acorn.workspace.changed.v1"); }
+                                if let Ok((workspace_deleted, remote_deleted, traces_deleted)) = deleted {
+                                    if workspace_deleted { storage_status.set(StorageStatus::default()); window_sync::notify_storage(WORKSPACE_CHANGED); }
                                     if remote_deleted { recent_inputs.set((0, 0)); credential_status.set(String::new()); }
-                                    if workspace_deleted && remote_deleted {
+                                    if workspace_deleted && remote_deleted && traces_deleted && searches_deleted {
                                         storage_error.set(String::new());
                                         script::notify_workspace_deleted();
                                     } else {
@@ -1013,7 +1045,7 @@ fn InfoPage(page: String, #[props(default)] source: String) -> Element {
                         if !storage_message().is_empty() { p { role: "status", class: "status", "{storage_message}" } }
                         if !storage_error().is_empty() { p { role: "alert", class: "error", "{storage_error}" } }
                         if save_failed && !recovery_timed_out() { p { role: "alert", class: "error", "Workspace saving failed. Your current session remains open, but the saved copy was not updated. Free browser storage or reload if another tab changed this workspace." } }
-                        p { class: "small muted", "Deletes loaded and saved files, tool input, map pins, Planning and Portfolio bookmarks, recent bucket inputs, and repository tokens in this tab. Clear bookmarks removes only Planning and Portfolio bookmarks. Appearance, tour, dashboard, graph, and settings section states remain until Clear saved settings is used." } }
+                        p { class: "small muted", "Deletes loaded and saved files, tool input, map pins, Planning and Portfolio bookmarks, recent bucket inputs, opened folders, saved graph layouts, saved searches, and repository tokens in this tab. Clear bookmarks removes only Planning and Portfolio bookmarks. Other settings, such as your theme, dashboard layout and what you chose on each page, remain until Clear saved settings is used." } }
                     details { class: "card settings-section", id: "repository-access", summary { class: "settings-section-summary", h2 { Icon { name: "shield" } "Repository access" } }
                         p { class: "small muted", "Repository tokens are scoped to each provider and HTTPS host. Add or replace them beside the repository loader on Home." }
                         p { class: "small", if credential_status().is_empty() { "No repository tokens in this tab." } else { "Repository tokens stored for {credential_status}." } }
@@ -1509,8 +1541,7 @@ fn SidebarSession(onopen: EventHandler<()>) -> Element {
 }
 /// Folder names skipped when a folder loads, saved for the loader script; a blank entry restores the defaults.
 #[component]
-fn SkippedFoldersField() -> Element {
-    let mut value = use_signal(|| view_memory::remembered_skipped_folders().join(", "));
+fn SkippedFoldersField(mut value: Signal<String>) -> Element {
     let mut save = move |input: String| {
         let blank = input.trim().is_empty();
         let names = skipped_folder_names(if blank { DEFAULT_SKIPPED_FOLDERS } else { &input });
@@ -1530,6 +1561,20 @@ fn SkippedFoldersField() -> Element {
     }
 }
 /// Keep the selected standard aligned with unambiguous source files.
+/// `previous` with the format and standard that the file at `path` calls for, where the tool uses them.
+pub(crate) fn settings_for_file(path: Option<&str>, tool: Tool, previous: Request) -> Request {
+    // The review tools share one request, so each keeps what metadata validation reads from the file.
+    let reader = if tool.is_review() { Tool::Standard } else { tool };
+    let reads_format = matches!(reader, Tool::Standard | Tool::Crosswalk | Tool::Format);
+    let detected = path.filter(|_| reads_format).and_then(|path| MimeType::from(path).format_name());
+    let standard = standard_for_format_file(reader, path, &previous.standard);
+    let format = detected.unwrap_or_else(|| previous.format.clone());
+    Request {
+        format,
+        standard,
+        ..previous
+    }
+}
 pub(crate) fn standard_for_format_file(tool: Tool, path: Option<&str>, previous: &str) -> String {
     let acre_file = path.is_some_and(acre_configuration_path);
     let mime = path.map(MimeType::from);
@@ -1808,6 +1853,7 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                             editor_source.set(None);
                             example_loaded.set(false);
                             url_draft.set(true);
+                            // Everyone who opens the link sees the same check, whatever settings they saved.
                             request.set(Request {
                                 input: content,
                                 ..default_request_for(tool)
@@ -1857,25 +1903,14 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                     .iter()
                     .find(|file| Some(&file.path) == snapshot.selected.as_ref() && *file.content == *content)
                     .cloned();
-                let previous = request.peek().clone();
-                let format = if matches!(tool, Tool::Standard | Tool::Crosswalk | Tool::Format) {
-                    source
-                        .as_ref()
-                        .and_then(|file| MimeType::from(file.path.as_str()).format_name())
-                        .unwrap_or_else(|| previous.format.clone())
-                } else {
-                    previous.format.clone()
-                };
-                let standard = standard_for_format_file(tool, source.as_ref().map(|file| file.path.as_str()), &previous.standard);
+                let settings = settings_for_file(source.as_ref().map(|file| file.path.as_str()), tool, request.peek().clone());
                 let draft = source.as_ref().and_then(|file| kept.get(&file.path)).map(|(_, draft)| draft.clone());
                 drafts.set(kept);
                 editor_source.set(source);
                 example_loaded.set(false);
                 request.set(Request {
                     input: draft.unwrap_or(content),
-                    format,
-                    standard,
-                    ..previous
+                    ..settings
                 });
             }
         }
@@ -1886,7 +1921,18 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
             script::schedule_draft_banner();
         }
     });
+    let settings = PageSection::from(tool).use_settings();
+    // Only what people choose is saved, so a format detected from a file or an example's settings are not.
+    let mut choose = move |next: Request| {
+        let changes = next.changed_settings(&request.peek());
+        settings.record(changes, &default_request_for(tool).settings());
+        request.set(next);
+    };
     let current = request.read();
+    let source_path = editor_source().map(|file| file.path);
+    let default_settings = settings_for_file(source_path.as_deref(), tool, default_request_for(tool));
+    let seeded = !current.contact.is_empty() || !current.local_identifier.is_empty();
+    let settings_changed = settings.is_changed() || seeded || current.without_content() != default_settings;
     let discovered = tool == Tool::BigO && current.mode == Mode::Discover;
     let title = if review { "Review".to_owned() } else { tool.to_string() };
     let field_label = match tool {
@@ -2079,17 +2125,11 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                     ontemplate: move |template: (String, MimeType)| toolbar_template.set(Some(template)),
                     onload: move |file: SuppliedFile| { workspace.write().selected = None; editor_source.set(None); example_loaded.set(false); request.set(Request { input: file.content.to_string(), ..request() }); result.set(None); },
                     onselect: move |file: SuppliedFile| {
-                        let previous = request();
                         let content = drafts.read().get(&file.path).filter(|(source, _)| **source == *file.content).map(|(_, draft)| draft.clone()).unwrap_or_else(|| file.content.to_string());
-                        let format = if matches!(tool, Tool::Standard | Tool::Crosswalk | Tool::Format) {
-                            MimeType::from(file.path.as_str()).format_name().unwrap_or_else(|| previous.format.clone())
-                        } else {
-                            previous.format.clone()
-                        };
-                        let standard = standard_for_format_file(tool, Some(file.path.as_str()), &previous.standard);
+                        let settings = settings_for_file(Some(file.path.as_str()), tool, request());
                         editor_source.set(Some(file));
                         example_loaded.set(false);
-                        request.set(Request { input: content, format, standard, ..previous });
+                        request.set(Request { input: content, ..settings });
                         result.set(None);
                     },
                 } }
@@ -2110,15 +2150,14 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                             Icon { name: "file" } "Use example"
                         }
                     }
-                    if tool != Tool::Discover { details { class: "tool-settings",
-                        summary { Icon { name: "settings" } "Settings"
-                            if skipped_checks > 0 { span { class: "tool-settings-count", "{skipped_checks} skipped" } }
-                        }
+                    if tool != Tool::Discover { SettingsSection { settings, class: "tool-settings", changed: settings_changed,
+                        badge: rsx! { if skipped_checks > 0 { span { class: "tool-settings-count", "{skipped_checks} skipped" } } },
+                        onreset: move |()| { settings.forget(); sessions.reset_settings(tool); },
                         div { class: "options",
                         if tool == Tool::BigO {
-                            BigOInputMode { discovered, onchange: move |mode: String| { if let Ok(mode) = mode.parse::<Mode>() { example_loaded.set(false); request.set(Request { mode, ..request() }); } } }
+                            BigOInputMode { discovered, onchange: move |mode: String| { if let Ok(mode) = mode.parse::<Mode>() { example_loaded.set(false); choose(Request { mode, ..request() }); } } }
                         }
-                        if matches!(tool, Tool::Standard | Tool::Fair) { StandardField { label: "Standard", value: current.standard.clone(), include_acre: tool == Tool::Standard, onchange: move |standard: String| { let previous = request(); let format = acre_review_format(&standard, &previous.format); request.set(Request { format, standard, ..previous }); } } }
+                        if matches!(tool, Tool::Standard | Tool::Fair) { StandardField { label: "Standard", value: current.standard.clone(), include_acre: tool == Tool::Standard, onchange: move |standard: String| { let previous = request(); let format = acre_review_format(&standard, &previous.format); choose(Request { format, standard, ..previous }); } } }
                         if tool == Tool::Format {
                             ChoiceField { label: "Standard", value: current.standard.clone(), choices: vec![("citation-file-format".into(), "CFF".into(), "Citation File Format"), ("datacite".into(), "DCITE".into(), "DataCite Metadata Schema"), ("dublin-core".into(), "DCMI".into(), "Dublin Core"), ("invenio".into(), "INV".into(), "InvenioRDM"), ("application-configuration-research-enablement".into(), "ACRE".into(), "Application Configuration for Research Enablement"), ("research-activity-data".into(), "RAD".into(), "Research Activity Data")], width: 42, widths: Vec::new(), onchange: move |v: String| {
                                 let previous = request();
@@ -2135,24 +2174,24 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                                 } else {
                                     "json".into()
                                 };
-                                request.set(Request { standard: v, format, ..previous });
+                                choose(Request { standard: v, format, ..previous });
                             } }
                         }
                         if matches!(tool, Tool::Standard | Tool::Format) {
-                            ChoiceField { label: "Format", compact: true, value: current.format.clone(), choices: FORMAT_CHOICES.into_iter().filter(|(format, _, _)| metadata_format_choice(tool, &current.standard, format)).map(|(format, abbreviation, title)| (format.metadata_format_key().into(), abbreviation.to_owned(), title)).collect(), width: 42, widths: FORMAT_WIDTHS.to_vec(), onchange: move |v| request.set(Request { format: v, ..request() }) }
+                            ChoiceField { label: "Format", compact: true, value: current.format.clone(), choices: FORMAT_CHOICES.into_iter().filter(|(format, _, _)| metadata_format_choice(tool, &current.standard, format)).map(|(format, abbreviation, title)| (format.metadata_format_key().into(), abbreviation.to_owned(), title)).collect(), width: 42, widths: FORMAT_WIDTHS.to_vec(), onchange: move |v| choose(Request { format: v, ..request() }) }
                             if tool == Tool::Format && current.format == "jsonc" { p { class: "muted small", "JSONC comments are removed when formatting." } }
                         }
                         if tool == Tool::Crosswalk {
                             div { class: "conversion-options",
                                 div { class: "conversion-side",
                                     h3 { "IN" }
-                                    ChoiceField { label: "Input standard", value: current.standard.clone(), choices: crosswalk_standard_choices(), width: 42, widths: Vec::new(), onchange: move |v| request.set(Request { standard: v, ..request() }) }
-                                    ChoiceField { label: "Input format", value: current.format.clone(), choices: crosswalk_format_choices(), width: 48, widths: crosswalk_format_widths(), onchange: move |v| request.set(Request { format: v, ..request() }) }
+                                    ChoiceField { label: "Input standard", value: current.standard.clone(), choices: crosswalk_standard_choices(), width: 42, widths: Vec::new(), onchange: move |v| choose(Request { standard: v, ..request() }) }
+                                    ChoiceField { label: "Input format", value: current.format.clone(), choices: crosswalk_format_choices(), width: 48, widths: crosswalk_format_widths(), onchange: move |v| choose(Request { format: v, ..request() }) }
                                 }
                                 div { class: "conversion-side",
                                     h3 { "OUT" }
-                                    ChoiceField { label: "Output standard", value: current.target.clone(), choices: crosswalk_standard_choices(), width: 42, widths: Vec::new(), onchange: move |v| request.set(Request { target: v, ..request() }) }
-                                    ChoiceField { label: "Output format", value: current.output_format.clone(), choices: crosswalk_output_format_choices(), width: 48, widths: crosswalk_output_format_widths(), onchange: move |v| request.set(Request { output_format: v, ..request() }) }
+                                    ChoiceField { label: "Output standard", value: current.target.clone(), choices: crosswalk_standard_choices(), width: 42, widths: Vec::new(), onchange: move |v| choose(Request { target: v, ..request() }) }
+                                    ChoiceField { label: "Output format", value: current.output_format.clone(), choices: crosswalk_output_format_choices(), width: 48, widths: crosswalk_output_format_widths(), onchange: move |v| choose(Request { output_format: v, ..request() }) }
                                 }
                             }
                         }
@@ -2165,7 +2204,7 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                                             let mut next = request().skip;
                                             next.retain(|item| !skip_choices.iter().any(|(value, _, _, _)| item == value));
                                             if !all_skipped { next.extend(skip_choices.iter().map(|(value, _, _, _)| (*value).to_owned())); }
-                                            request.set(Request { skip: next, ..request() });
+                                            choose(Request { skip: next, ..request() });
                                         }, Icon { name: "x" } span { "All" } }
                                     for (value, label, icon, compact) in skip_choices.iter().copied() {
                                         button { r#type: "button", "aria-label": label, title: if current.skip.iter().any(|item| item == value) { format!("Run {label} checks") } else { format!("Skip {label} checks") }, "aria-pressed": current.skip.iter().any(|item| item == value),
@@ -2173,35 +2212,35 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                                                 let mut next = request().skip;
                                                 if next.iter().any(|item| item == value) { next.retain(|item| item != value); }
                                                 else { next.push(value.to_owned()); }
-                                                request.set(Request { skip: next, ..request() });
+                                                choose(Request { skip: next, ..request() });
                                             }, Icon { name: icon } span { class: "skip-check-label", "{compact}" } }
                                     }
                                 }
                             }
                             if matches!(tool, Tool::Activity | Tool::Standard) && current.standard == "research-activity-data" && !current.skip.iter().any(|item| item == "readability") {
                                 ReadabilityControls { label: "Readability metric", metric: current.activity_metric.clone(), threshold: current.activity_max.clone(),
-                                    onmetric: move |v| request.set(Request { activity_metric: v, ..request() }),
-                                    onthreshold: move |v| request.set(Request { activity_max: v, ..request() }) }
+                                    onmetric: move |v| choose(Request { activity_metric: v, ..request() }),
+                                    onthreshold: move |v| choose(Request { activity_max: v, ..request() }) }
                             }
                         }
                         }
                         if tool == Tool::Activity || (tool == Tool::Format && current.standard == "research-activity-data") || (tool == Tool::Standard && current.standard == "research-activity-data") {
                             fieldset { class: "field vocabulary-field", legend { "Vocabulary matching" }
-                                SegmentedChoice { label: "Vocabulary matching", legend: true, value: current.fuzzy.clone(), choices: [("off", "Off"), ("relaxed", "Relaxed"), ("strict", "Strict")].into_iter().map(|(value, label)| (value.to_owned(), label.to_owned(), presentation::label(value).to_owned())).collect(), onchange: move |fuzzy: String| request.set(Request { fuzzy, ..request() }) }
+                                SegmentedChoice { label: "Vocabulary matching", legend: true, value: current.fuzzy.clone(), choices: [("off", "Off"), ("relaxed", "Relaxed"), ("strict", "Strict")].into_iter().map(|(value, label)| (value.to_owned(), label.to_owned(), presentation::label(value).to_owned())).collect(), onchange: move |fuzzy: String| choose(Request { fuzzy, ..request() }) }
                             }
                         }
                         if tool == Tool::Readability {
                             ReadabilityControls { label: "Metric", metric: current.metric.clone(), threshold: current.threshold.clone(),
-                                onmetric: move |v| request.set(Request { metric: v, ..request() }),
-                                onthreshold: move |v| request.set(Request { threshold: v, ..request() }) }
+                                onmetric: move |v| choose(Request { metric: v, ..request() }),
+                                onthreshold: move |v| choose(Request { threshold: v, ..request() }) }
                         }
                         if tool == Tool::Diff {
-                            ChoiceField { label: "Diff format", value: current.mode.to_string(), choices: vec![("unified".into(), "Unified".into(), "Unified diff"), ("json-patch".into(), "JSON Patch".into(), "JSON Patch")], width: 76, widths: Vec::new(), onchange: move |v: String| { if let Ok(mode) = v.parse::<Mode>() { request.set(Request { mode, ..request() }); } } }
+                            ChoiceField { label: "Diff format", value: current.mode.to_string(), choices: vec![("unified".into(), "Unified".into(), "Unified diff"), ("json-patch".into(), "JSON Patch".into(), "JSON Patch")], width: 76, widths: Vec::new(), onchange: move |v: String| { if let Ok(mode) = v.parse::<Mode>() { choose(Request { mode, ..request() }); } } }
                         }
                         if tool == Tool::Inspect {
-                            ChoiceField { label: "Identifier", value: current.kind.clone(), choices: identifier_choices().into_iter().map(|(kind, abbreviation, title)| (kind, abbreviation.to_owned(), title)).collect(), width: 40, widths: Vec::new(), onchange: move |v| request.set(Request { kind: v, ..request() }) }
+                            ChoiceField { label: "Identifier", value: current.kind.clone(), choices: identifier_choices().into_iter().map(|(kind, abbreviation, title)| (kind, abbreviation.to_owned(), title)).collect(), width: 40, widths: Vec::new(), onchange: move |v| choose(Request { kind: v, ..request() }) }
                         }
-                        if tool == Tool::BigO { div { class: "field", span { "Symbol assumptions (JSON)" } CodeEditor { id: "assumptions", label: "Symbol assumptions (JSON)", language: "json", rows: 2, value: current.assumptions.clone(), oninput: move |value| request.set(Request { assumptions: value, ..request() }) } } }
+                        if tool == Tool::BigO { div { class: "field", span { "Symbol assumptions (JSON)" } CodeEditor { id: "assumptions", label: "Symbol assumptions (JSON)", language: "json", rows: 2, value: current.assumptions.clone(), oninput: move |value| choose(Request { assumptions: value, ..request() }) } } }
                         if tool == Tool::Crosswalk {
                             section { class: "import-seeds", "aria-labelledby": "import-seeds-title",
                                 header { class: "import-seeds-heading",
@@ -2218,8 +2257,8 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                                     }
                                     span { class: "import-seeds-note", "When required" }
                                 }
-                                div { class: "field", span { "Contact JSON" } CodeEditor { id: "contact", label: "Contact JSON", language: "json", rows: 3, value: current.contact.clone(), oninput: move |value| request.set(Request { contact: value, ..request() }) } }
-                                label { class: "field", "Local identifier" input { value: current.local_identifier.clone(), oninput: move |e| request.set(Request { local_identifier: e.value(), ..request() }) } }
+                                div { class: "field", span { "Contact JSON" } CodeEditor { id: "contact", label: "Contact JSON", language: "json", rows: 3, value: current.contact.clone(), oninput: move |value| choose(Request { contact: value, ..request() }) } }
+                                label { class: "field", "Local identifier" input { value: current.local_identifier.clone(), oninput: move |e| choose(Request { local_identifier: e.value(), ..request() }) } }
                             }
                         }
                         }
@@ -2326,7 +2365,7 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                         }
                     }, Icon { name: tool.icon() } if running() { "Running…" } else if discovered { "Compare pairs" } else { "{tool.action_label()}" } }
                     if save_visible { button { r#type: "button", class: "save-action", disabled: !save_allowed, "aria-keyshortcuts": "Control+S Meta+S", title: "Save to workspace (Ctrl+S)", onclick: move |_| script::save_editor_tool(), Icon { name: "save" } "Save" } }
-                    button { onclick: move |_| { workspace.write().selected = None; editor_source.set(None); example_loaded.set(false); if tool == Tool::Discover { script::sync_popout_input("content", ""); } let cleared = default_request_for(tool); request.set(if discovered { Request { mode: Mode::Discover, ..cleared } } else { cleared }); result.set(None); }, "Clear" }
+                    button { onclick: move |_| { workspace.write().selected = None; editor_source.set(None); example_loaded.set(false); if tool == Tool::Discover { script::sync_popout_input("content", ""); } let cleared = saved_request_for(tool); request.set(if discovered { Request { mode: Mode::Discover, ..cleared } } else { cleared }); result.set(None); }, "Clear" }
                     }
                     p { class: "muted small", if tool == Tool::Inspect { "Runs locally. An identifier leaves this device only if you look it up in the results." } else { "Runs locally. No identifiers are resolved and no content is uploaded." } }
                 }

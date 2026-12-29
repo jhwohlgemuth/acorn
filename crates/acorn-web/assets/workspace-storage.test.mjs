@@ -35,7 +35,7 @@ test("fallback ignores corrupt snapshots and unavailable storage", async () => {
     assert.equal(await saved.restore(), null);
     values.set("acorn.workspace.v1", JSON.stringify({ schema: 2, workspace: { files: [] } }));
     assert.equal(await saved.restore(), null);
-    values.set("acorn.workspace.fallback.v1", "{");
+    values.set("acorn.v1.workspace.fallback", "{");
     assert.equal(await saved.restore(), null);
     const unavailable = create({ getItem() { throw Error("disabled"); }, setItem() { throw Error("disabled"); }, removeItem() { throw Error("disabled"); } });
     assert.equal(await unavailable.restore(), null);

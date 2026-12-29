@@ -664,6 +664,9 @@ main:not(:has(.home)) .page-toolbar{margin:0}
 .result-settings .result-sort{margin-top:8px}
 .result-settings .diagnostic-sort{margin:0;padding:0 12px 16px}
 .result-settings .severity-filters{flex-basis:100%}
+.page-settings-reset{display:flex;justify-content:flex-end;padding:0 12px 12px}
+.workspace .page-settings-reset button{display:inline-flex;align-items:center;gap:5px;min-height:28px;box-sizing:border-box;padding:3px 9px;font-size:12px;line-height:1.2}
+.page-settings-reset .nav-icon{width:14px;height:14px}
 .diagnostic{--diagnostic-color:var(--muted);padding:6px 9px;border:1px solid color-mix(in srgb,var(--diagnostic-color) 25%,var(--border));border-radius:7px;background:color-mix(in srgb,var(--diagnostic-color) 5%,var(--card));overflow-wrap:anywhere;min-width:0;line-height:1.35}
 .diagnostics>.diagnostic{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px}
 .diagnostics>.diagnostic>:not(.inspect-diagnostic){grid-column:1/-1;min-width:0}
@@ -1272,6 +1275,8 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 .dashboard-tile>.dashboard-tile-heading{flex-wrap:nowrap}
 .workspace .dashboard-tile>.dashboard-tile-heading>.dashboard-tile-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dashboard-tile>.dashboard-tile-content{overflow:hidden}
+/* The ring fills its box, so a highlighted slice grows over the tile's padding. */
+.dashboard-tile>.dashboard-tile-content:has(>.donut-content){overflow:visible}
 .dashboard-tile-content>.tile-note{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .count-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .count-bars{grid-auto-rows:minmax(0,1fr)}
@@ -3185,7 +3190,10 @@ main{padding-inline:clamp(32px,3vw,80px)}
 .settings-reset-kept{display:flex;align-items:center;gap:6px;color:var(--heading);font-weight:500}
 .settings-reset-kept .nav-icon{flex:none;width:16px;height:16px;color:var(--status-completed)}
 .settings-reset>button{white-space:nowrap}
-.settings-reset>.status{grid-column:1/-1;margin:0}
+.settings-reset>:is(.error,.settings-transfer-done,.status){grid-column:1/-1;margin:0}
+.settings-reset>.actions{grid-column:1/-1;margin:0}
+.settings-transfer-done{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px}
+.settings-transfer-done>.status{flex:1 1 100%;margin:0}
 :is(.workspace[data-theme=grid],.workspace[data-theme=retro]) .settings-reset{border-radius:0}
 @media(max-width:700px){.settings-reset{grid-template-columns:minmax(0,1fr)}.settings-reset>button{width:100%}}
 .workspace[data-syntax-theme=one-dark]{--code-selection:#00b38f59;--syntax-call:#61afef;--syntax-deleted:#e06c75;--syntax-keyword:#c678dd;--syntax-name:#e5c07b;--syntax-number:#d19a66;--syntax-operator:#56b6c2;--syntax-property:#e06c75;--syntax-string:#98c379;--syntax-type:#e5c07b;--syntax-code-background:#282c34;--syntax-code-border:#3c414e;--syntax-code-foreground:#abb2bf;--syntax-code-muted:#969daa;--syntax-code-active:#353b45}

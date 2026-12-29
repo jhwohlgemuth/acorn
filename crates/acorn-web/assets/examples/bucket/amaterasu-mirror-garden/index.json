@@ -18,6 +18,11 @@
       "visualization",
       "modeling"
     ],
+    "technology": [
+      "geotiff",
+      "matplotlib",
+      "python"
+    ],
     "pid": "10.5072/acorn-sample-amaterasu-mirror-garden",
     "rights": [
       "BSD-3-Clause",

@@ -12,7 +12,7 @@ use acorn_wasm::{
 };
 use core::fmt;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Map, Value};
 use strum::EnumIter;
 
 #[cfg(any(target_arch = "wasm32", test))]
@@ -187,6 +187,61 @@ impl Default for Request {
     }
 }
 impl Request {
+    /// Settings that differ from those of `other`, by serialized field name.
+    pub fn changed_settings(&self, other: &Self) -> Map<String, Value> {
+        let unchanged = other.settings();
+        self.settings()
+            .into_iter()
+            .filter(|(name, value)| unchanged.get(name) != Some(value))
+            .collect()
+    }
+    /// Settings by serialized field name, without the supplied content.
+    pub fn settings(&self) -> Map<String, Value> {
+        let fields = serde_json::to_value(self.without_content()).ok();
+        let mut settings = fields.and_then(|fields| fields.as_object().cloned()).unwrap_or_default();
+        settings.retain(|name, _| !matches!(name.as_str(), "after" | "contact" | "input" | "localIdentifier"));
+        settings
+    }
+    /// The request with saved `settings`; unknown names are ignored, and settings that no longer read change nothing.
+    pub fn with_settings(self, settings: &Map<String, Value>) -> Self {
+        let mut fields = self.settings();
+        let known = settings
+            .iter()
+            .filter(|(name, _)| fields.contains_key(*name))
+            .map(|(name, value)| (name.clone(), value.clone()))
+            .collect::<Map<_, _>>();
+        fields.extend(known);
+        let content = [
+            ("after", &self.after),
+            ("contact", &self.contact),
+            ("input", &self.input),
+            ("localIdentifier", &self.local_identifier),
+        ];
+        fields.extend(content.map(|(name, text)| (name.to_owned(), Value::from(text.as_str()))));
+        serde_json::from_value(Value::Object(fields)).unwrap_or(self)
+    }
+    /// The settings alone: input, second input and crosswalk seeds are empty.
+    pub fn without_content(&self) -> Self {
+        Self {
+            input: String::new(),
+            after: String::new(),
+            standard: self.standard.clone(),
+            format: self.format.clone(),
+            target: self.target.clone(),
+            output_format: self.output_format.clone(),
+            metric: self.metric.clone(),
+            threshold: self.threshold.clone(),
+            activity_metric: self.activity_metric.clone(),
+            activity_max: self.activity_max.clone(),
+            mode: self.mode,
+            kind: self.kind.clone(),
+            fuzzy: self.fuzzy.clone(),
+            skip: self.skip.clone(),
+            contact: String::new(),
+            local_identifier: String::new(),
+            assumptions: self.assumptions.clone(),
+        }
+    }
     /// Enforce byte limits and require content except for unified diffs.
     pub fn validate(&self, tool: Tool) -> Result<(), String> {
         let review_activity = tool == Tool::Activity || (tool == Tool::Standard && self.standard == "research-activity-data");

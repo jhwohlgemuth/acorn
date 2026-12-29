@@ -5,10 +5,11 @@ use super::detail::OpenPlanDetail;
 use super::overview::{haystack, impact_choices, parse_choice, queue, status, status_label, Recency, HIGHLIGHTED_PLANS};
 use super::{noun, use_shown_planning, TabType, WikiScope};
 use crate::details::{self, Detail};
+use crate::page_settings::{PageSection, SettingsSection};
 use crate::script;
 use crate::syntax::CopyButton;
 use crate::ui::{ChoiceField, Icon, Route, ToggleField};
-use crate::workspace::{matches_tags, tag_palette, TagFilter};
+use crate::workspace::{matches_tags, tag_palette, TagFilter, TagSettings};
 use acorn_core::time::Hours;
 use acorn_schema::planning::{Impact, Kind, Level, Phase, Plan, Portfolio, Status};
 use acorn_web::search::ui::SearchField;
@@ -480,16 +481,14 @@ pub(crate) fn Phases(plan: String, phase: String) -> Element {
     let scope = use_context::<WikiScope>();
     let mut items = use_signal(ItemStyle::default);
     let mut layout = use_signal(Layout::default);
-    let mut attention = use_signal(|| false);
-    let mut faded = use_signal(|| false);
-    let mut impact = use_signal(|| None::<Impact>);
-    let mut query = use_signal(String::new);
-    let mut search_options = use_signal(SearchOptions::default);
-    let mut status_filter = use_signal(|| None::<Status>);
+    let settings = PageSection::PlanningPhases.use_settings();
+    let mut attention = settings.use_value("attention", false);
+    let mut faded = settings.use_value("faded", false);
+    let mut impact = settings.use_value("impact", None::<Impact>);
+    let (mut query, mut search_options) = settings.use_search();
+    let mut status_filter = settings.use_value("status", None::<Status>);
     let mut tags = use_signal(BTreeSet::<String>::new);
-    let tag_match_all = use_signal(|| false);
-    let tag_sort = use_signal(|| "name");
-    let tag_descending = use_signal(|| false);
+    let tag_settings = TagSettings::use_saved(PageSection::PhaseTags);
     let mut sort = use_signal(PhaseSort::default);
     let mut descending = use_signal(|| false);
     let projection = planning();
@@ -498,7 +497,7 @@ pub(crate) fn Phases(plan: String, phase: String) -> Element {
     let filter = Filter {
         attention: attention(),
         impact: impact(),
-        match_all: tag_match_all(),
+        match_all: (tag_settings.match_all)(),
         options: search_options(),
         query: query(),
         status: status_filter(),
@@ -522,6 +521,7 @@ pub(crate) fn Phases(plan: String, phase: String) -> Element {
     let plan_count = portfolio.plans.iter().filter(|plan| plan.is_executable()).count();
     let is_selected = |card: &Card<'_>| card.plan.id.as_str() == plan && card.phase.id.as_str() == phase;
     let known = phase.is_empty() || all.iter().any(is_selected);
+    let hidden = known && !phase.is_empty() && !ordered.iter().any(is_selected);
     // A phase has no date of its own, so it takes its plan's. Ages span every remaining phase, so filtering does not change them.
     let recency = Recency::new(all.iter().map(|card| card.plan)).filter(|_| faded());
     let roots = scope.palette();
@@ -532,8 +532,7 @@ pub(crate) fn Phases(plan: String, phase: String) -> Element {
         if portfolio.plans.is_empty() {
             super::EmptyPlanning { icon: "list" }
         } else {
-            details { class: "tool-settings planning-settings",
-                summary { Icon { name: "settings" } "Settings" }
+            SettingsSection { settings, class: "tool-settings planning-settings", resettable: false,
                 div { class: "options",
                     SearchField { label: "Filter phases", placeholder: "Phase IDs, titles, plans, paths, tags or packages…", query, options: search_options, error: matched.as_ref().err().cloned() }
                     ChoiceField { label: "Status", value: status_filter().map(|value| value.to_string()).unwrap_or_default(), choices: status_choices, width: 96, widths: status_widths, page: 4, onchange: move |value: String| status_filter.set(parse_choice(&value)) }
@@ -551,7 +550,7 @@ pub(crate) fn Phases(plan: String, phase: String) -> Element {
                     }
                 }
             }
-            TagFilter { counts: tag_counts, colors: tag_colors, tags, match_all: tag_match_all, sort: tag_sort, descending: tag_descending, noun: "phases", unit: "tags", placeholder: "Filter tags", empty: "No tags in loaded plans" }
+            TagFilter { settings: tag_settings, counts: tag_counts, colors: tag_colors, tags, noun: "phases", unit: "tags", placeholder: "Filter tags", empty: "No tags in loaded plans" }
             div { class: "catalog-toolbar planning-toolbar",
                 p { role: "status", class: "planning-count", if ordered.len() != all.len() { "{ordered.len()} of " } "{all.len()} remaining {noun(all.len(), \"phase\", \"phases\")} in {plan_count} {noun(plan_count, \"plan\", \"plans\")}" }
                 div { class: "actions catalog-view-controls",
@@ -576,6 +575,7 @@ pub(crate) fn Phases(plan: String, phase: String) -> Element {
                 }
             }
             if !known { p { role: "status", class: "status", "The linked phase is not among the remaining phases." } }
+            if hidden { p { role: "status", class: "status", "The current filters hide the linked phase {phase}. Reset them in Settings to show it." } }
             details { class: "planning-group planning-epic-group planning-epics", "aria-label": "Epic coordination: {coordination.len()} {noun(coordination.len(), \"Epic\", \"Epics\")}",
                 summary { title: "Show or hide Epic coordination",
                     h3 { span { class: "planning-group-name", "Epic coordination" } span { class: "planning-column-count", "{coordination.len()}" } }

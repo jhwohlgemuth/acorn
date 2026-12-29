@@ -575,7 +575,7 @@ fn test_tile_layout_style_names_size_and_place() {
 fn test_tile_purposes_cover_the_catalog() {
     let tiles = |purpose: Purpose| TileId::iter().filter(|id| id.purpose() == purpose).count();
     let counts = Purpose::iter().map(tiles).collect::<Vec<_>>();
-    assert_eq!(counts, [5, 7, 3, 2]);
+    assert_eq!(counts, [5, 8, 3, 2]);
     let descriptions = TileId::iter().map(TileId::description).collect::<BTreeSet<_>>();
     assert_eq!(descriptions.len(), TileId::iter().count(), "every tile says something of its own");
 }

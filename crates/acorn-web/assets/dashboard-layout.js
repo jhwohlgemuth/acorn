@@ -1,6 +1,6 @@
 // Size-limited access to the saved dashboard layout. The app validates its contents; this only guards the browser's copy.
 function createDashboardLayoutStorage(storage = () => window.localStorage) {
-    const key = "acorn.dashboard.layout.v1";
+    const key = "acorn.v1.layout.dashboard";
     const limit = 4096;
     const schema = 2;
     const read = () => {

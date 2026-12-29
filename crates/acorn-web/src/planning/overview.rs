@@ -3,9 +3,10 @@ use super::bookmarks::{Bookmark, BookmarkGroup, BookmarkToggle, Bookmarks, Targe
 use super::phases::{cards, choice_width, gaps, ImpactMeter, PhaseCard};
 use super::{noun, use_shown_planning, WikiScope};
 use crate::details::{self, Detail};
+use crate::page_settings::{PageSection, SettingsSection};
 use crate::script;
 use crate::ui::{ChoiceField, Icon, Route, ToggleField};
-use crate::workspace::{matches_tags, tag_palette, ModeLabel, TagFilter};
+use crate::workspace::{matches_tags, tag_palette, ModeLabel, TagFilter, TagSettings};
 use acorn_core::Diagnostic;
 use acorn_schema::agent::FrontMatter;
 use acorn_schema::planning::{Impact, Kind, Plan, Portfolio, PrioritySource, RankedPlan, Source, SourceMode, Status, WikiKey};
@@ -308,21 +309,19 @@ pub(crate) fn Overview(selected: String) -> Element {
             details::open(drawer, Detail::plan(found, &snapshot));
         }
     }));
-    let mut query = use_signal(String::new);
-    let mut search_options = use_signal(SearchOptions::default);
+    let settings = PageSection::PlanningOverview.use_settings();
+    let (mut query, mut search_options) = settings.use_search();
     let mut sort = use_signal(PlanSort::default);
     let mut descending = use_signal(|| false);
-    let mut kind = use_signal(|| None::<Kind>);
-    let mut status_filter = use_signal(|| None::<Status>);
-    let mut impact = use_signal(|| None::<Impact>);
-    let mut faded = use_signal(|| false);
-    let mut grouped = use_signal(|| false);
+    let mut kind = settings.use_value("kind", None::<Kind>);
+    let mut status_filter = settings.use_value("status", None::<Status>);
+    let mut impact = settings.use_value("impact", None::<Impact>);
+    let mut faded = settings.use_value("faded", false);
+    let mut grouped = settings.use_value("grouped", false);
     // `list` shows each plan as its head line only; `cards` adds the next phase, stats and source.
     let mut layout = use_signal(|| "cards");
     let mut tags = use_signal(BTreeSet::<String>::new);
-    let tag_match_all = use_signal(|| false);
-    let tag_sort = use_signal(|| "name");
-    let tag_descending = use_signal(|| false);
+    let tag_settings = TagSettings::use_saved(PageSection::PlanTags);
     let projection = planning();
     let portfolio = &projection.portfolio;
     let mode_counts = session::distribution(
@@ -336,7 +335,7 @@ pub(crate) fn Overview(selected: String) -> Element {
         descending: descending(),
         impact: impact(),
         kind: kind(),
-        match_all: tag_match_all(),
+        match_all: (tag_settings.match_all)(),
         options: search_options(),
         query: query(),
         sort: sort(),
@@ -461,8 +460,7 @@ pub(crate) fn Overview(selected: String) -> Element {
             if !diagnostics.general.is_empty() {
                 super::Warnings { label: "Portfolio warnings", items: diagnostics.general.iter().map(|diagnostic| (diagnostic.to_string(), diagnostic.to_string())).collect::<Vec<_>>() }
             }
-            details { class: "tool-settings planning-settings",
-                summary { Icon { name: "settings" } "Settings" }
+            SettingsSection { settings, class: "tool-settings planning-settings", resettable: false,
                 div { class: "options",
                     SearchField { label: "Filter plans", placeholder: "Titles, descriptions, paths, tags or packages…", query, options: search_options, error: arranged.as_ref().err().cloned() }
                     ChoiceField { label: "Status", value: status_filter().map(|value| value.to_string()).unwrap_or_default(), choices: status_choices, width: 96, widths: status_widths, page: 4, onchange: move |value: String| status_filter.set(parse_choice(&value)) }
@@ -477,7 +475,7 @@ pub(crate) fn Overview(selected: String) -> Element {
                     }
                 }
             }
-            TagFilter { counts: tag_counts, colors: tag_colors, tags, match_all: tag_match_all, sort: tag_sort, descending: tag_descending, noun: "plans", unit: "tags", placeholder: "Filter tags", empty: "No tags in loaded plans" }
+            TagFilter { settings: tag_settings, counts: tag_counts, colors: tag_colors, tags, noun: "plans", unit: "tags", placeholder: "Filter tags", empty: "No tags in loaded plans" }
             div { class: "catalog-toolbar planning-toolbar",
                 p { class: "planning-count", role: "status", "{shown.len()} of {rows.len()} plans and Epics" }
                 div { class: "actions catalog-view-controls",

@@ -10,6 +10,7 @@ const TOOL_NAMES = [
     "acorn_assess_fair_metadata", "acorn_check_readability", "acorn_compare_big_o", "acorn_crosswalk_metadata",
     "acorn_diff_content", "acorn_discover_persistent_identifiers", "acorn_format_metadata", "acorn_inspect_persistent_identifier",
     "acorn_parse_acre_metadata", "acorn_validate_metadata_standard", "acorn_validate_research_activity",
+    "acorn_validate_workspace_settings",
 ];
 const activity = await readFile(new URL("../assets/examples/publications.json", import.meta.url), "utf8");
 const withoutNulls = (value) => JSON.parse(JSON.stringify(value, (_key, item) => item === null ? undefined : item));
@@ -48,7 +49,7 @@ try {
     page.on("pageerror", (error) => failures.push(error.message));
     page.on("request", (request) => { if (/^https?:/.test(request.url()) && !request.url().startsWith(`${origin}/`)) failures.push(`External request: ${request.url()}`); });
     await page.goto(`${origin}/settings`);
-    await page.waitForFunction(() => document.getElementById("webmcp-status")?.textContent === "WebMCP ✔ installed" && window.__acornTools?.size === 11);
+    await page.waitForFunction(() => document.getElementById("webmcp-status")?.textContent === "WebMCP ✔ installed" && window.__acornTools?.size === 12);
     const names = await page.evaluate(() => [...window.__acornTools.keys()]);
     assert.deepEqual(names, TOOL_NAMES);
     assert.equal(await page.evaluate(() => [...window.__acornTools.values()].every((tool) => tool.inputSchema?.additionalProperties === false && tool.annotations?.readOnlyHint === true && tool.annotations?.consequentialHint === false)), true);
@@ -56,7 +57,7 @@ try {
     await page.getByRole("heading", { name: "Research Intelligence", exact: true }).waitFor();
     await page.locator('nav a[title="Settings"]').click();
     await page.waitForFunction(() => document.getElementById("webmcp-status")?.textContent === "WebMCP ✔ installed");
-    assert.equal(await page.evaluate(() => window.__acornTools.size), 11);
+    assert.equal(await page.evaluate(() => window.__acornTools.size), TOOL_NAMES.length);
     const specs = [
         [names[0], { json: activity, standard: "research-activity-data" }, "fair", { input: activity }, ["findings", "profile"]],
         [names[1], { metric: "fkgl", text: "The team published clear research results." }, "readability", { input: "The team published clear research results.", metric: "fkgl" }, ["checks", "summary"]],
@@ -94,6 +95,11 @@ try {
     assert.equal(parsed.result.schemaVersion, "2.0.0");
     assert.equal(typeof parsed.result.configuration, "string");
     calls.push({ name: "acorn_parse_acre_metadata", input: acre, expected: parsed });
+    const settings = { json: JSON.stringify({ format: "acorn.settings", version: 1, appearance: { later: 1, theme: "unknown" }, state: { "sidebar.closed": true } }) };
+    const reviewed = await page.evaluate(async (input) => window.__acornTools.get("acorn_validate_workspace_settings").execute(input), settings);
+    assert.equal(reviewed.result?.valid, false, JSON.stringify(reviewed));
+    assert.deepEqual(reviewed.result.diagnostics.map(({ path, severity }) => [path, severity]), [["appearance.theme", "error"], ["appearance.later", "warning"]]);
+    calls.push({ name: "acorn_validate_workspace_settings", input: settings, expected: reviewed });
     const policy = await page.evaluate(async () => {
         const tool = window.__acornTools.get("acorn_check_readability");
         const input = { metric: "fkgl", text: "The team published clear research results." };

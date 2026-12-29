@@ -88,6 +88,10 @@
       "simulation",
       "visualization"
     ],
+    "technology": [
+      "julia",
+      "jupyter"
+    ],
     "related": [
       {
         "identifier": {

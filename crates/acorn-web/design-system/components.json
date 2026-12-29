@@ -1290,6 +1290,11 @@
           "communication": "Settings and Tags summaries share one size and sit one panel gap apart above the control bar."
         },
         {
+          "id": "settings",
+          "name": "Settings with a reset",
+          "communication": "A Settings section ends with a Reset button at the right, which puts every choice in it back to its default and leaves the section open. The button's name says what it resets, and it is disabled while every choice is the default. The section opens the way people left it."
+        },
+        {
           "id": "focus",
           "name": "Focus",
           "communication": "2px outline in --focus offset by 2px; never removed.",

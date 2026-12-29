@@ -1,10 +1,12 @@
 //! Shared literal and regular expression matching for browser search fields, and the field component that drives it.
 use regex::{Regex, RegexBuilder};
+use serde::{Deserialize, Serialize};
 
 pub mod ui;
 
 /// Search field toggles shared by every filter input: exact letter case, regular expression and whole word.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(default, rename_all = "camelCase")]
 pub struct SearchOptions {
     /// Match uppercase and lowercase exactly.
     pub case_sensitive: bool,

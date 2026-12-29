@@ -16,7 +16,7 @@ function workspaceBucketOf(path, prefixes) {
 }
 function createWorkspaceStorage(storage = () => window.localStorage, indexedDB = () => window.indexedDB, manager = () => navigator.storage, restoreTimeoutMs = 8000) {
     const legacyKey = "acorn.workspace.v1";
-    const fallbackKey = "acorn.workspace.fallback.v1";
+    const fallbackKey = "acorn.v1.workspace.fallback";
     const legacyLimit = 33 * 1024 * 1024;
     // Schema 3: `files` holds one record per workspace path. A local or locally edited file keeps its body there (the
     // overlay); a repository file unchanged since load points at its body in `blobs`, keyed by git blob id and written once

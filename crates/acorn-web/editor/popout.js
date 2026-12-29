@@ -53,9 +53,9 @@ export function createEditorPopouts(environment = window) {
         if (existing && !existing.popup.closed) { existing.popup.focus(); return; }
         const url = new URL(location.href);
         url.searchParams.set("acorn-editor", id);
-        try { if (state) environment.sessionStorage.setItem("acorn.editor.handoff.v1", state); } catch {}
+        try { if (state) environment.sessionStorage.setItem("acorn.v1.handoff.editor", state); } catch {}
         const popup = environment.open(url.href, `acorn-editor:${id}:${uniqueId(environment.crypto)}`);
-        try { environment.sessionStorage.removeItem("acorn.editor.handoff.v1"); } catch {}
+        try { environment.sessionStorage.removeItem("acorn.v1.handoff.editor"); } catch {}
         if (!popup) return;
         popouts.set(key(id), { popup, route: route(), url: url.href });
         refresh(host);

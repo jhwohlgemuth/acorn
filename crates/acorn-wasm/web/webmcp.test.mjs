@@ -53,6 +53,7 @@ const bindings = (overrides = {}) => ({
     parseAcreMetadata: () => ({ configuration: "{\"schemaVersion\":\"2.0.0\"}", diagnostics: [], schemaVersion: "2.0.0", valid: true }),
     validateMetadataStandard: () => ({ diagnostics: [], valid: true }),
     validateResearchActivity: () => ({ diagnostics: [], valid: true, value: { private: true } }),
+    validateWorkspaceSettings: () => ({ diagnostics: [], valid: true, value: null, vocabularyFuzzy: null }),
     ...overrides,
 });
 
@@ -436,6 +437,23 @@ test("ACRE parsing rejects unknown fields, bounds content, and reports unsupport
     assert.equal(context.tools.get("acorn_validate_metadata_standard").inputSchema.properties.standard.enum.includes("application-configuration-research-enablement"), true);
     assert.equal(context.tools.get("acorn_assess_fair_metadata").inputSchema.properties.standard.enum.includes("acre"), false);
 });
+test("settings validation passes on diagnostics, rejects unknown fields and bounds the file", async () => {
+    const calls = [];
+    const diagnostics = [{ code: "settings-value", path: "appearance.theme" }];
+    const adapter = createAcornWebMcpAdapter(bindings({
+        validateWorkspaceSettings: (json) => { calls.push(json); return { diagnostics, valid: false, value: null, vocabularyFuzzy: null }; },
+    }));
+    assert.deepEqual(await adapter.validateWorkspaceSettings({ json: "{}" }), { ok: true, result: { diagnosticCount: 1, diagnostics, truncated: false, valid: false } });
+    assert.deepEqual(calls, ["{}"]);
+    assert.equal((await adapter.validateWorkspaceSettings({ json: "{}", apply: true })).error.code, "invalid_arguments");
+    assert.equal((await adapter.validateWorkspaceSettings({ json: {} })).error.code, "invalid_arguments");
+    assert.equal((await adapter.validateWorkspaceSettings({ json: `${"é".repeat(128 * 1024)}x` })).error.code, "input_too_large");
+    assert.equal(calls.length, 1);
+    const context = new FakeModelContext();
+    assert.equal(await adapter.install(context).ready, "installed");
+    const { annotations, inputSchema } = context.tools.get("acorn_validate_workspace_settings");
+    assert.deepEqual([annotations.readOnlyHint, inputSchema.additionalProperties, inputSchema.required], [true, false, ["json"]]);
+});
 test("installation cleans up partial registration and permits retry", async () => {
     const adapter = createAcornWebMcpAdapter(bindings());
     const failing = new FakeModelContext("acorn_inspect_persistent_identifier");
@@ -457,6 +475,7 @@ test("installation cleans up partial registration and permits retry", async () =
         "acorn_parse_acre_metadata",
         "acorn_validate_metadata_standard",
         "acorn_validate_research_activity",
+        "acorn_validate_workspace_settings",
     ]);
     installation.dispose();
     assert.equal(succeeding.tools.size, 0);

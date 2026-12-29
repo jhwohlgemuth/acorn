@@ -47,7 +47,7 @@ const server = createServer(async (request, response) => {
 await new Promise(done => server.listen(0, '127.0.0.1', done));
 const origin = `http://127.0.0.1:${server.address().port}`;
 const broadcast = (page, sender, payload) => page.evaluate(([sender, payload]) => {
-    const channel = new BroadcastChannel('acorn.workspace.live.v1');
+    const channel = new BroadcastChannel('acorn.v1.message.workspace');
     channel.postMessage({ sender, payload });
     channel.close();
 }, [sender, payload]);

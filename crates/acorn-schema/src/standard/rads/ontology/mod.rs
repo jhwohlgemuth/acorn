@@ -8,7 +8,7 @@ use super::{ActivityDateType, ControlledSubject, LogbookEntry, TypedIdentifier};
 use crate::hardware::Resource;
 use crate::pid::{Identifier, PublicationIdentifierType, PID};
 use crate::standard::datacite::NameType;
-use crate::{ClassificationLevel, Status};
+use crate::{ClassificationLevel, OrganizationType, Status};
 use acorn_core::prelude::{format, String, ToString, Vec};
 use alloc::collections::{BTreeMap, BTreeSet};
 
@@ -22,6 +22,14 @@ pub enum Object {
     Iri(String),
     /// Lexical value and XML Schema datatype local name.
     Literal(String, &'static str),
+}
+/// What an identifier belongs to, which limits the types that its text alone can show.
+#[derive(Clone, Copy)]
+enum Owner {
+    /// Person or organization.
+    Agent,
+    /// Research output.
+    Output,
 }
 /// One statement, possibly supported by several source fields.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -77,6 +85,28 @@ impl Node {
         }
     }
 }
+impl Owner {
+    fn accepts(self, kind: &PID) -> bool {
+        let is_agent = matches!(kind, PID::ISNI | PID::ORCID | PID::ROR);
+        match self {
+            | Self::Agent => is_agent,
+            | Self::Output => !is_agent,
+        }
+    }
+    /// Scheme and normalized value of an identifier, by its declared type or else by its text.
+    ///
+    /// Text alone must name a type that fits the owner. Otherwise a staff number such as `0306406152` would become an ISBN.
+    fn pid(self, value: &str, scheme: Option<&str>, uri: Option<&str>) -> Option<PidValue> {
+        if scheme.or(uri).is_some() {
+            canonical(&declared(scheme, uri), value)
+        } else {
+            let recognized = TypedIdentifier::from(value.to_string()).recognize(None);
+            recognized
+                .filter(|identifier| self.accepts(&identifier.kind))
+                .and_then(|identifier| canonical(&identifier.kind, &identifier.value))
+        }
+    }
+}
 impl<'a> Projection<'a> {
     /// Project validated records, rejecting duplicate source paths.
     /// Distinct records sharing a PID retain distinct subjects.
@@ -123,6 +153,9 @@ impl<'a> Writer<'a, '_> {
         self.term(&activity, "hasActivityStatus", status, "meta.status");
         if let Some(level) = &meta.classification {
             self.term(&activity, "hasSecurityClassification", classification(level), "meta.classification");
+        }
+        for (i, language) in meta.languages.iter().flat_map(|v| v.iter()).enumerate() {
+            self.text(&activity, "activity_language", &language.id, &format!("meta.languages[{i}].id"));
         }
         for (i, date) in meta.typed_dates.iter().flat_map(|v| v.iter()).enumerate() {
             let property = match date.date_type {
@@ -410,8 +443,8 @@ impl<'a> Writer<'a, '_> {
             self.pid(&node, "hasOutputPID", "doi", PID::DOI, doi);
         }
         for (i, id) in output.alternate_identifiers.iter().flatten().enumerate() {
-            let kind = declared(id.scheme.as_deref(), id.scheme_uri.as_deref());
-            self.pid(&node, "hasOutputPID", &format!("alternate_identifiers[{i}]"), kind, &id.value);
+            let pid = Owner::Output.pid(&id.value, id.scheme.as_deref(), id.scheme_uri.as_deref());
+            self.identifier(&node, "hasOutputPID", &format!("alternate_identifiers[{i}]"), pid.as_ref());
         }
         for (name, credits) in [("creators", &output.creators), ("contributors", &output.contributors)] {
             for (i, credit) in credits.iter().flatten().enumerate() {
@@ -432,7 +465,7 @@ impl<'a> Writer<'a, '_> {
             let ids = contributor
                 .identifiers
                 .iter()
-                .map(|id| canonical(&declared(id.scheme.as_deref(), id.scheme_uri.as_deref()), &id.value))
+                .map(|id| Owner::Agent.pid(&id.value, id.scheme.as_deref(), id.scheme_uri.as_deref()))
                 .collect::<Vec<_>>();
             let person = ids.iter().flatten().any(|(scheme, _)| *scheme == "ORCID");
             let class = if person { "Person" } else { "Agent" };
@@ -443,7 +476,7 @@ impl<'a> Writer<'a, '_> {
             }
             for (j, role) in contributor.roles.iter().enumerate() {
                 let target = &role.agent;
-                let key = canonical(&declared(target.scheme.as_deref(), target.scheme_uri.as_deref()), &target.value);
+                let key = Owner::Agent.pid(&target.value, target.scheme.as_deref(), target.scheme_uri.as_deref());
                 let matches = key.is_some() && ids.contains(&key);
                 let involvement = (person && matches).then_some("involvesPerson");
                 let assignment = Assignment {
@@ -462,17 +495,34 @@ impl<'a> Writer<'a, '_> {
             let field = format!("meta.organizations[{i}]");
             let node = self.agent("Organization", field.clone(), &organization.name);
             self.link(activity, "hasOrganization", &node, &field);
+            let kind = match organization.organization_type {
+                | OrganizationType::Agency => Some("AgencyOrganizationKind"),
+                | OrganizationType::Center => Some("CenterOrganizationKind"),
+                | OrganizationType::Consortium => Some("ConsortiumOrganizationKind"),
+                | OrganizationType::Directorate => Some("DirectorateOrganizationKind"),
+                | OrganizationType::Division => Some("DivisionOrganizationKind"),
+                | OrganizationType::Facility => Some("FacilityOrganizationKind"),
+                | OrganizationType::Ffrdc => Some("FFRDCOrganizationKind"),
+                | OrganizationType::Group => Some("GroupOrganizationKind"),
+                | OrganizationType::Institute => Some("InstituteOrganizationKind"),
+                | OrganizationType::Office => Some("OfficeOrganizationKind"),
+                | OrganizationType::Organization => None,
+                | OrganizationType::Program => Some("ProgramOrganizationKind"),
+            };
+            if let Some(kind) = kind {
+                self.term(&node, "hasOrganizationKind", kind, "type");
+            }
             let ids = organization
                 .identifiers
                 .iter()
-                .map(|id| canonical(&declared(id.scheme.as_deref(), id.scheme_uri.as_deref()), &id.value))
+                .map(|id| Owner::Agent.pid(&id.value, id.scheme.as_deref(), id.scheme_uri.as_deref()))
                 .collect::<Vec<_>>();
             for (j, id) in ids.iter().enumerate() {
                 self.identifier(&node, "hasAgentPID", &format!("identifiers[{j}]"), id.as_ref());
             }
             for (j, role) in organization.roles.iter().enumerate() {
                 let target = &role.organization;
-                let key = canonical(&declared(target.scheme.as_deref(), target.scheme_uri.as_deref()), &target.value);
+                let key = Owner::Agent.pid(&target.value, target.scheme.as_deref(), target.scheme_uri.as_deref());
                 let matches = key.is_some() && ids.contains(&key);
                 let assignment = Assignment {
                     involvement: matches.then_some("involvesOrganization"),

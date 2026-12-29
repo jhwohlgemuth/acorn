@@ -1,7 +1,13 @@
 use super::*;
+use crate::page_settings::PageSettings;
 use dioxus::core::Mutation;
 use serde_json::json;
 
+/// Give a result the saved settings that the app provides, with nothing saved.
+fn with_page_settings(dom: VirtualDom) -> VirtualDom {
+    dom.in_scope(ScopeId::ROOT, || provide_context(PageSettings::load()));
+    dom
+}
 #[test]
 fn test_complexity_samples_plot_submitted_expressions_and_assumptions() {
     let assumptions = json!({"n": "growing", "k": "fixed-positive"});
@@ -37,7 +43,7 @@ fn test_json_patch_hierarchy_preserves_operation_details() {
             {"op": "move", "from": "/draft", "path": "/published"}
         ]
     });
-    let mut dom = VirtualDom::new_with_props(Difference, DifferenceProps { value });
+    let mut dom = with_page_settings(VirtualDom::new_with_props(Difference, DifferenceProps { value }));
     let mutations = dom.rebuild_to_vec();
     let text = mutations
         .edits
@@ -64,14 +70,14 @@ fn test_validation_places_unlocated_checks_before_source_groups() {
         {"category": "schema", "path": "$.title", "message": "Located title", "line": 1, "character": 2},
         {"category": "schema", "path": "$.missing", "message": "Missing field"},
     ]}));
-    let mut dom = VirtualDom::new_with_props(
+    let mut dom = with_page_settings(VirtualDom::new_with_props(
         Validation,
         ValidationProps {
             value,
             source: None,
             tool: Tool::Activity,
         },
-    );
+    ));
     let mutations = dom.rebuild_to_vec();
     let text = mutations
         .edits
@@ -96,6 +102,20 @@ fn test_validation_places_unlocated_checks_before_source_groups() {
     }
 }
 #[test]
+fn test_validation_shows_a_lone_diagnostic_that_the_filter_would_hide() {
+    let value = Rc::new(json!({"valid": true, "diagnostics": [
+        {"category": "schema", "severity": "suggestion", "path": "a", "message": "Suggestion issue"},
+    ]}));
+    let tool = Tool::Activity;
+    let mut dom = with_page_settings(VirtualDom::new_with_props(Validation, ValidationProps { value, source: None, tool }));
+    let mutations = dom.rebuild_to_vec();
+    let shown = mutations.edits.iter().any(|edit| match edit {
+        | Mutation::CreateTextNode { value, .. } | Mutation::SetText { value, .. } => value == "Suggestion issue",
+        | _ => false,
+    });
+    assert!(shown, "a single diagnostic has no Settings section to bring it back");
+}
+#[test]
 fn test_validation_shows_only_errors_and_warnings_by_default() {
     let value = Rc::new(json!({"valid": false, "diagnostics": [
         {"category": "schema", "severity": "error", "path": "a", "message": "Error issue"},
@@ -103,14 +123,14 @@ fn test_validation_shows_only_errors_and_warnings_by_default() {
         {"category": "schema", "severity": "suggestion", "path": "c", "message": "Suggestion issue"},
         {"category": "schema", "severity": "info", "path": "d", "message": "Info issue"},
     ]}));
-    let mut dom = VirtualDom::new_with_props(
+    let mut dom = with_page_settings(VirtualDom::new_with_props(
         Validation,
         ValidationProps {
             value,
             source: None,
             tool: Tool::Activity,
         },
-    );
+    ));
     let mutations = dom.rebuild_to_vec();
     let text = mutations
         .edits
@@ -131,14 +151,14 @@ fn test_validation_truncates_visible_diagnostics_and_reports_full_count() {
         .map(|index| json!({"category": "schema", "severity": "error", "path": format!("field.{index}"), "message": format!("Issue {index}")}))
         .collect::<Vec<_>>();
     let value = Rc::new(json!({"valid": false, "diagnostics": diagnostics}));
-    let mut dom = VirtualDom::new_with_props(
+    let mut dom = with_page_settings(VirtualDom::new_with_props(
         Validation,
         ValidationProps {
             value,
             source: None,
             tool: Tool::Activity,
         },
-    );
+    ));
     let mutations = dom.rebuild_to_vec();
     let text = mutations
         .edits

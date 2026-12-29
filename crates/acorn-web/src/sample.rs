@@ -248,6 +248,7 @@ mod tests {
     use acorn_schema::standard::crosswalk::{CrosswalkError, RaidExportOptions};
     use acorn_schema::standard::rads::aspect::{Availability, Data};
     use acorn_schema::standard::rads::{ResearchActivity, RightsAccess, TypedIdentifier};
+    use acorn_schema::vocabulary::{VocabularyFuzzyMode, VocabularyKind};
     use acorn_schema::{OneOrMany, Validate};
     use acorn_web::session::Selection;
     use alloc::collections::{BTreeMap, BTreeSet};
@@ -272,6 +273,23 @@ mod tests {
         ("susanoo-storm-loom", &["CPU Grace", "GPU Blackwell Cuda"]),
         ("thousand-mile-wayfinder", &[]),
         ("torii-wind-compass", &["CPU RiscV"]),
+    ];
+    /// Languages, libraries and tools that each record names.
+    const TECHNOLOGY: [(&str, &[&str]); 14] = [
+        ("amaterasu-mirror-garden", &["geotiff", "matplotlib", "python"]),
+        ("bamboo-shoots-after-rain", &["r"]),
+        ("chang-e-moon-ledger", &["latex", "r", "sqlite"]),
+        ("inari-foxfire-trails", &["rust", "typescript", "wasm"]),
+        ("jade-hare-observatory", &["cuda", "jupyter", "python", "pytorch"]),
+        ("jade-river-crossing", &["fortran", "hdf5", "open mpi", "slurm"]),
+        ("kaguya-bamboo-signal", &["cuda", "docker", "numpy", "python"]),
+        ("kitsune-lantern-atlas", &["css", "react", "typescript"]),
+        ("moonlit-bamboo-grove", &["apptainer", "c++", "hdf5", "kokkos", "slurm"]),
+        ("nuwa-stone-bridges", &["julia", "jupyter"]),
+        ("seven-rivers-one-sea", &["gdal", "parquet", "postgis", "python", "slurm"]),
+        ("susanoo-storm-loom", &["cuda", "kubernetes", "python", "pytorch"]),
+        ("thousand-mile-wayfinder", &["java", "postgis", "postgresql"]),
+        ("torii-wind-compass", &["rust", "sqlite"]),
     ];
     /// Licenses, access and identifiers besides the DOI, ROR and ORCID that each record shows.
     const VARIETY: [Variety; 14] = [
@@ -488,5 +506,15 @@ mod tests {
         }
         let supported = PID::iter().filter(PID::supports_discovery).map(|kind| kind.label().to_owned());
         assert_eq!(kinds, supported.collect());
+    }
+    #[test]
+    fn test_sample_shows_varied_technology_from_the_vocabulary() {
+        let records = records();
+        for (name, expected) in TECHNOLOGY {
+            let named = &records.get(name).expect("sample record").meta.technology;
+            assert_eq!(named, expected, "{name}");
+            let accepted = VocabularyKind::Technology.resolve(named.clone(), VocabularyFuzzyMode::Off);
+            assert_eq!(&accepted, named, "{name}: vocabulary spelling");
+        }
     }
 }

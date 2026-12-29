@@ -242,7 +242,7 @@ test("Settings section open states persist per section and clear", async () => {
     const data = { dataset: {}, id: "app-data", open: false };
     assert.equal(memory.save(appearance), true);
     assert.equal(memory.save(data), true);
-    assert.deepEqual(JSON.parse(saved.get("acorn.settings.sections.v1")), { "appearance-settings": true, "app-data": false });
+    assert.deepEqual(JSON.parse(saved.get("acorn.v1.state.settings-sections.open")), { "appearance-settings": true, "app-data": false });
     const restoredAppearance = { dataset: {}, id: "appearance-settings", open: false };
     const restoredData = { dataset: {}, id: "app-data", open: true };
     const unknown = { dataset: {}, id: "release-settings", open: true };
@@ -259,12 +259,12 @@ test("Settings section open states persist per section and clear", async () => {
     assert.equal("restoring" in unknown.dataset, false);
     assert.equal(restoredData.open, false);
     assert.equal(unknown.open, true);
-    saved.set("acorn.settings.sections.v1", "not json");
+    saved.set("acorn.v1.state.settings-sections.open", "not json");
     const untouched = { dataset: {}, id: "app-data", open: true };
     memory.restore(untouched, settle);
     assert.equal(untouched.open, true);
     assert.equal(memory.clear(), true);
-    assert.equal(saved.has("acorn.settings.sections.v1"), false);
+    assert.equal(saved.has("acorn.v1.state.settings-sections.open"), false);
 });
 test("Grid accents apply, persist, and reset with the dark theme", async () => {
     const context = await effectContext();
@@ -275,19 +275,19 @@ test("Grid accents apply, persist, and reset with the dark theme", async () => {
     theme.choose("grid");
     theme.chooseAccent("clu");
     theme.update(true);
-    assert.equal(saved.get("acorn.theme.v1"), "grid");
-    assert.equal(saved.get("acorn.grid.accent.v1"), "clu");
+    assert.equal(saved.get("acorn.v1.appearance.theme"), "grid");
+    assert.equal(saved.get("acorn.v1.appearance.grid-accent"), "clu");
     const preview = context.createTheme(false, (rendered, mode, fromUrl, accent) => states.push([rendered, mode, fromUrl, accent]), storage, "grid");
     preview.sync();
     theme.choose("light");
     theme.chooseAccent("rinzler");
-    assert.equal(saved.get("acorn.grid.accent.v1"), "rinzler");
+    assert.equal(saved.get("acorn.v1.appearance.grid-accent"), "rinzler");
     theme.chooseAccent("neon");
-    assert.equal(saved.get("acorn.grid.accent.v1"), "neon");
+    assert.equal(saved.get("acorn.v1.appearance.grid-accent"), "neon");
     theme.reset();
     assert.deepEqual(states, [["grid", "grid", false, "tron"], ["grid", "grid", false, "clu"], ["grid", "grid", false, "clu"], ["grid", "grid", true, "clu"], ["light", "light", false, "clu"], ["grid", "grid", false, "rinzler"], ["grid", "grid", false, "neon"], ["dark", "system", false, "tron"]]);
-    assert.equal(saved.has("acorn.theme.v1"), false);
-    assert.equal(saved.has("acorn.grid.accent.v1"), false);
+    assert.equal(saved.has("acorn.v1.appearance.theme"), false);
+    assert.equal(saved.has("acorn.v1.appearance.grid-accent"), false);
 });
 test("Grid title glitch uses random delays and stops outside Grid", async () => {
     const context = await effectContext();
@@ -517,13 +517,13 @@ test("syntax themes persist independently of appearance and reset to automatic",
     theme.chooseSyntax("night-owl");
     theme.chooseSyntax("vscode");
     theme.chooseSyntax("unknown");
-    assert.equal(values.get("acorn.syntax.theme.v1"), "vscode");
+    assert.equal(values.get("acorn.v1.appearance.syntax-theme"), "vscode");
     assert.deepEqual(states, [["light", "nord"], ["light", "nord"], ["light", "github"], ["light", "gruvbox"], ["light", "solarized"], ["light", "dracula"], ["light", "material-dark"], ["light", "night-owl"], ["light", "vscode"]]);
     const restored = context.createTheme(false, (rendered, mode, fromUrl, accent, syntax) => states.push([rendered, syntax]), storage);
     restored.sync();
     assert.deepEqual(states.at(-1), ["light", "vscode"]);
     restored.reset();
-    assert.equal(values.has("acorn.syntax.theme.v1"), false);
+    assert.equal(values.has("acorn.v1.appearance.syntax-theme"), false);
     assert.deepEqual(states.at(-1), ["light", "auto"]);
 });
 test("theme choices persist and resetting clears the saved choice", async () => {
@@ -539,11 +539,11 @@ test("theme choices persist and resetting clears the saved choice", async () => 
     const first = context.createTheme(false, apply, () => storage);
     first.sync();
     first.choose("dark");
-    assert.equal(values.get("acorn.theme.v1"), "dark");
+    assert.equal(values.get("acorn.v1.appearance.theme"), "dark");
     const restored = context.createTheme(false, apply, () => storage);
     restored.sync();
     restored.reset();
-    assert.equal(values.has("acorn.theme.v1"), false);
+    assert.equal(values.has("acorn.v1.appearance.theme"), false);
     context.createTheme(false, apply, () => storage).sync();
     assert.deepEqual(states, [["light", "system"], ["dark", "dark"], ["dark", "dark"], ["light", "system"], ["light", "system"]]);
 });
@@ -604,7 +604,7 @@ test("tour handles reduced motion, completion, route teardown and missing target
 });
 test("URL theme overrides a saved choice without changing storage", async () => {
     const context = await effectContext();
-    const values = new Map([["acorn.theme.v1", "dark"]]);
+    const values = new Map([["acorn.v1.appearance.theme", "dark"]]);
     const storage = {
         getItem: (key) => values.get(key) || null,
         setItem: (key, value) => values.set(key, value),
@@ -614,10 +614,10 @@ test("URL theme overrides a saved choice without changing storage", async () => 
     const theme = context.createTheme(true, (rendered, mode, fromUrl) => states.push([rendered, mode, fromUrl]), () => storage, "light");
     theme.sync();
     theme.update(false);
-    assert.equal(values.get("acorn.theme.v1"), "dark");
+    assert.equal(values.get("acorn.v1.appearance.theme"), "dark");
     theme.choose("dark");
     assert.deepEqual(states, [["light", "light", true], ["light", "light", true], ["dark", "dark", false]]);
-    assert.equal(values.get("acorn.theme.v1"), "dark");
+    assert.equal(values.get("acorn.v1.appearance.theme"), "dark");
 });
 test("USWDS persists, ignores system changes, and URL preview stays temporary", async () => {
     const context = await effectContext();
@@ -627,14 +627,14 @@ test("USWDS persists, ignores system changes, and URL preview stays temporary", 
     const theme = context.createTheme(true, (rendered, mode, fromUrl) => states.push([rendered, mode, fromUrl]), storage);
     theme.choose("uswds");
     theme.update(false);
-    assert.equal(saved.get("acorn.theme.v1"), "uswds");
+    assert.equal(saved.get("acorn.v1.appearance.theme"), "uswds");
     const preview = context.createTheme(true, (rendered, mode, fromUrl) => states.push([rendered, mode, fromUrl]), storage, "dark");
     preview.sync();
-    assert.equal(saved.get("acorn.theme.v1"), "uswds");
+    assert.equal(saved.get("acorn.v1.appearance.theme"), "uswds");
     theme.toggle();
     theme.reset();
     assert.deepEqual(states, [["uswds", "uswds", false], ["uswds", "uswds", false], ["dark", "dark", true], ["dark", "dark", false], ["light", "system", false]]);
-    assert.equal(saved.has("acorn.theme.v1"), false);
+    assert.equal(saved.has("acorn.v1.appearance.theme"), false);
 });
 test("WebMCP survives cached navigation and disposes on final unload", async (t) => {
     const globals = ["document", "MutationObserver", "window"].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
@@ -660,7 +660,7 @@ test("WebMCP survives cached navigation and disposes on final unload", async (t)
     };
     let status = makeStatus();
     let notifyMutation;
-    const names = ["assessFairMetadata", "checkReadability", "compareBigO", "crosswalkMetadata", "diffContent", "discoverPersistentIdentifiers", "formatMetadata", "inspectPersistentIdentifier", "parseAcreMetadata", "validateMetadataStandard", "validateResearchActivity"];
+    const names = ["assessFairMetadata", "checkReadability", "compareBigO", "crosswalkMetadata", "diffContent", "discoverPersistentIdentifiers", "formatMetadata", "inspectPersistentIdentifier", "parseAcreMetadata", "validateMetadataStandard", "validateResearchActivity", "validateWorkspaceSettings"];
     const bindings = names.map((name) => `export function ${name}() { return { valid: true, diagnostics: [] }; }`).join("\n");
     const window = new EventTarget();
     Object.defineProperties(globalThis, {
@@ -680,16 +680,16 @@ test("WebMCP survives cached navigation and disposes on final unload", async (t)
     for (let attempt = 0; attempt < 100 && status.textContent === "WebMCP initializing"; attempt += 1) await setTimeout(5);
     assert.equal(status.textContent, "WebMCP ✔ installed");
     assert.equal(status.dataset.state, "installed");
-    assert.equal(tools.size, 11);
+    assert.equal(tools.size, names.length);
     status = makeStatus();
     notifyMutation();
     assert.equal(status.textContent, "WebMCP ✔ installed", "sidebar remount restores the completed status");
     assert.equal(status.dataset.state, "installed", "sidebar remount restores the checkmark state");
-    assert.equal(tools.size, 11, "sidebar remount does not register duplicate tools");
+    assert.equal(tools.size, names.length, "sidebar remount does not register duplicate tools");
     for (let visit = 0; visit < 2; visit += 1) {
         window.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: true }));
         window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
-        assert.equal(tools.size, 11);
+        assert.equal(tools.size, names.length);
         assert.equal(status.textContent, "WebMCP ✔ installed");
         const validation = tools.get("acorn_validate_research_activity");
         assert.ok(validation, "validation remains registered after restoration");
@@ -797,13 +797,13 @@ test("workspace input retains raster images by their byte signature, even when m
 
 test("Retro persists independently of system scheme, URL override and syntax preference", async () => {
     const context = await effectContext();
-    const saved = new Map([["acorn.syntax.theme.v1", "nord"]]);
+    const saved = new Map([["acorn.v1.appearance.syntax-theme", "nord"]]);
     const storage = () => ({ getItem: (key) => saved.get(key), setItem: (key, value) => saved.set(key, value), removeItem: (key) => saved.delete(key) });
     const states = [];
     const theme = context.createTheme(true, (...value) => states.push(value), storage);
     theme.choose("retro");
     theme.update(false);
-    assert.equal(saved.get("acorn.theme.v1"), "retro");
+    assert.equal(saved.get("acorn.v1.appearance.theme"), "retro");
     assert.equal(states.at(-1)[0], "retro");
     assert.equal(states.at(-1)[4], "nord");
     const reloaded = context.createTheme(true, (...value) => states.push(value), storage);
@@ -812,7 +812,7 @@ test("Retro persists independently of system scheme, URL override and syntax pre
     const overridden = context.createTheme(true, (...value) => states.push(value), storage, "light");
     overridden.sync();
     assert.equal(states.at(-1)[0], "light");
-    assert.equal(saved.get("acorn.theme.v1"), "retro");
+    assert.equal(saved.get("acorn.v1.appearance.theme"), "retro");
     overridden.refresh(true);
     assert.equal(states.at(-1)[0], "retro");
     const retroUrl = context.createTheme(true, (...value) => states.push(value), storage, "retro");

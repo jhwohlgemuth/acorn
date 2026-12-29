@@ -998,7 +998,7 @@ try {
     await gridAccents.getByRole("button", { name: "Clu accent" }).click();
     assert.equal(await page.locator(".workspace").getAttribute("data-grid-accent"), "clu");
     assert.equal(await page.locator(".workspace").evaluate((node) => getComputedStyle(node).getPropertyValue("--grid-accent").trim()), "#ffb454");
-    assert.equal(await page.evaluate(() => localStorage.getItem("acorn.grid.accent.v1")), "clu");
+    assert.equal(await page.evaluate(() => localStorage.getItem("acorn.v1.appearance.grid-accent")), "clu");
     assert.equal(await page.locator(".theme-static-grid").isVisible(), true);
     await page.locator('[data-theme-choice="light"]').click();
     assert.equal(await page.locator(".workspace").getAttribute("data-theme"), "light");
@@ -1110,7 +1110,7 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "uswds");
     assert.equal(await page.locator("#theme-toggle").isVisible(), false);
     assert.equal(await page.locator(".theme-static").isVisible(), true);
-    assert.equal(await page.evaluate(() => localStorage.getItem("acorn.theme.v1")), "light");
+    assert.equal(await page.evaluate(() => localStorage.getItem("acorn.v1.appearance.theme")), "light");
     await page.goto(`${origin}${prefix}/settings`);
     await page.locator(".workspace[data-theme=light]").waitFor();
     assert.equal(await page.locator("#theme-toggle").isVisible(), true);
@@ -1680,7 +1680,7 @@ try {
     await openClosedDisclosure(remembered.locator(".remote-entry"), "Remote entry");
     await remembered.waitForFunction(() => Boolean(window.acornRemote));
     assert.equal(await remembered.locator("#bucket-repositories option,#bucket-refs option").count(), 0);
-    assert.equal(await remembered.evaluate(() => localStorage.getItem("acorn.bucket-history.v1")), null);
+    assert.equal(await remembered.evaluate(() => localStorage.getItem("acorn.v1.history.bucket")), null);
     await remembered.close();
     checks.push("Bucket suggestions persist across pages and reloads, exclude rejected URLs, and can be cleared");
     const fallback = await context.newPage();
@@ -2109,7 +2109,7 @@ try {
         await narrow.getByRole("heading", { name: "Format metadata", exact: true }).waitFor();
         // Save appears only for a selected workspace file; publish one through the live workspace channel.
         await narrow.evaluate((content) => {
-            const channel = new BroadcastChannel("acorn.workspace.live.v1");
+            const channel = new BroadcastChannel("acorn.v1.message.workspace");
             channel.postMessage({ sender: "parity-smoke", payload: { files: [{ path: "narrow.json", content }], selected: "narrow.json", validations: {}, skipped: 0 } });
             channel.close();
         }, validActivity);

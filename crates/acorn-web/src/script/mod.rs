@@ -17,6 +17,9 @@ use crate::identifier_lookup::{Lookup, Replies};
 use crate::local_source::{LocalSource, RefreshedFolder};
 use crate::workspace::BucketHistory;
 use acorn_macros::{js, js_file};
+use acorn_schema::util::constants::workspace::keys::{
+    APPEARANCE_OAKLEY, STATE_OAKLEY_HIDDEN, STATE_SAVED_NOTE_HIDDEN, STATE_SIDEBAR_CLOSED, WORKSPACE_CHANGED,
+};
 use acorn_web::deck::DeckImages;
 use acorn_web::geospatial::LocationIndex;
 use acorn_web::session::{BucketEntries, SuppliedFile, Workspace};
@@ -108,13 +111,20 @@ pub(crate) fn change_editor_font_size(id: &'static str, change: i8) {
 pub(crate) fn choose_grid_accent(accent: &str) {
     EventName::from(["choose", "grid", "accent"]).fire(js!("window.acornChrome?.theme.chooseAccent({accent})"));
 }
+/// Let the reader choose a settings file, also the one chosen last.
+pub(crate) fn choose_settings_file() {
+    EventName::from(["choose", "settings", "file"]).fire(js!(
+        "const picker = document.getElementById('settings-file'); if (picker) { picker.value = ''; picker.click(); }"
+    ));
+}
 pub(crate) fn choose_syntax_theme(theme: &str) {
     EventName::from(["choose", "syntax", "theme"]).fire(js!("window.acornChrome?.theme.chooseSyntax({theme})"));
 }
 pub(crate) fn choose_theme(mode: &str) {
     EventName::from(["choose", "theme"]).fire(js!("window.acornChrome?.theme.choose({mode})"));
 }
-pub(crate) async fn clear_app_data() -> Result<(bool, bool), String> {
+/// Delete the reader's data and say whether the workspace, what was loaded from repositories, and traces of the files are gone.
+pub(crate) async fn clear_app_data() -> Result<(bool, bool, bool), String> {
     query("clear_app_data", js_file!("clear-app-data.js", ())).await
 }
 pub(crate) async fn clear_appearance() -> Result<bool, String> {
@@ -198,7 +208,10 @@ pub(crate) async fn debug_log_shown() -> Result<bool, String> {
 }
 /// Add `message` to the debug log, which shows it when turned on in Settings.
 pub(crate) fn debug_note(message: &str) {
-    EventName::from(["debug", "note"]).fire(js!("window.acornDebugLog?.record('app', {message})"));
+    EventName::from(["debug", "note"]).fire(js!(
+        "if (!window.acornDebugLog) await new Promise(resolve => window.addEventListener('acorn-debug-log-ready', resolve, {once:true}));
+    window.acornDebugLog.record('app', {message});"
+    ));
 }
 pub(crate) async fn delete_desktop_credential(scope: &serde_json::Value) -> Result<serde_json::Value, String> {
     let eval = bound_channel("delete_desktop_credential", js_file!("desktop-credential-delete.js", ()));
@@ -684,7 +697,7 @@ pub(crate) fn notify_storage(key: &str) {
 }
 /// Tell other windows what the last workspace save wrote, so each reads only those records from storage.
 pub(crate) fn notify_workspace_changed() {
-    EventName::from(["notify", "workspace", "changed"]).fire(js!("if (!window.acornWindowSync) await new Promise(resolve => window.addEventListener('acorn-window-sync-ready', resolve, {once:true})); window.acornWindowSync.notifyStorage('acorn.workspace.changed.v1', window.acornWorkspaceStorage.changeNotice());"));
+    EventName::from(["notify", "workspace", "changed"]).fire(js!("if (!window.acornWindowSync) await new Promise(resolve => window.addEventListener('acorn-window-sync-ready', resolve, {once:true})); window.acornWindowSync.notifyStorage({WORKSPACE_CHANGED}, window.acornWorkspaceStorage.changeNotice());"));
 }
 pub(crate) fn notify_workspace_deleted() {
     EventName::from(["notify", "workspace", "deleted"]).fire(js!("window.acornChrome?.notifications.notify('Workspace data deleted.', 'success')"));
@@ -840,6 +853,9 @@ pub(crate) async fn refresh_local_source(root: &str) -> Result<RefreshedFolder, 
 }
 pub(crate) async fn refresh_storage_status() -> Result<serde_json::Value, String> {
     query("refresh_storage_status", js!("return await window.acornWorkspaceStorage.status()")).await
+}
+pub(crate) fn reload_page() {
+    EventName::from(["reload", "page"]).fire(js!("window.location.reload()"));
 }
 pub(crate) fn remember_details_focus() {
     EventName::from(["remember", "details", "focus"]).fire(js!("window.acornDetails?.rememberFocus()"));
@@ -1016,10 +1032,10 @@ pub(crate) fn set_graph_url(kind: &str, edge: &str, selection: &str, signature: 
     EventName::from(["set", "graph", "url"]).fire(js!("const [kind,edge,selection,signature]={args}; for (const [key,value] of [['gkind',kind],['gedge',edge],['gsel',selection],['gsig',signature]]) window.acornUrl.setParameters(key,value || null,true)"));
 }
 pub(crate) fn set_oakley_avatar(style: &str) {
-    EventName::from(["set", "oakley", "avatar"]).fire(js!("try { localStorage.setItem('acorn-oakley-avatar', {style}); } catch {}"));
+    EventName::from(["set", "oakley", "avatar"]).fire(js!("try { localStorage.setItem({APPEARANCE_OAKLEY}, {style}); } catch {}"));
 }
 pub(crate) fn set_oakley_hidden(hidden: bool) {
-    EventName::from(["set", "oakley", "hidden"]).fire(js!("try { localStorage.setItem('acorn-oakley-hidden', String({hidden})); } catch {}"));
+    EventName::from(["set", "oakley", "hidden"]).fire(js!("try { localStorage.setItem({STATE_OAKLEY_HIDDEN}, String({hidden})); } catch {}"));
 }
 pub(crate) fn set_review_fragment(fragment: &'static str) {
     EventName::from(["set", "review", "fragment"]).fire( js!("if (!window.acornUrl) await new Promise(resolve => window.addEventListener('acorn-url-ready', resolve, {once:true})); window.acornInitialReviewFragment = ''; window.acornUrl.setFragment({fragment})"));
@@ -1027,12 +1043,10 @@ pub(crate) fn set_review_fragment(fragment: &'static str) {
 /// Remember that the reader closed Home's saved-data note.
 pub(crate) fn set_saved_note_hidden(hidden: bool) {
     EventName::from(["set", "saved", "note", "hidden"])
-        .fire(js!("try { localStorage.setItem('acorn-saved-note-hidden', String({hidden})); } catch {}"));
+        .fire(js!("try { localStorage.setItem({STATE_SAVED_NOTE_HIDDEN}, String({hidden})); } catch {}"));
 }
 pub(crate) fn set_sidebar_collapsed(collapsed: bool) {
-    EventName::from(["set", "sidebar", "collapsed"]).fire(js!(
-        "try { localStorage.setItem('acorn-sidebar-collapsed', String({collapsed})); } catch {}"
-    ));
+    EventName::from(["set", "sidebar", "collapsed"]).fire(js!("try { localStorage.setItem({STATE_SIDEBAR_CLOSED}, String({collapsed})); } catch {}"));
 }
 /// Point the address bar at a Skills tab, unless it already names a section inside that tab.
 pub(crate) fn set_skills_fragment(id: &str) {

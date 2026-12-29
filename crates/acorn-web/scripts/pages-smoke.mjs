@@ -95,7 +95,7 @@ try {
     await page.locator("#boot").waitFor({ state: "hidden" });
     const oakley = page.getByRole("button", { name: "Chat with Oakley" });
     assert.equal(await oakley.count(), 0, "Oakley starts hidden in a fresh browser profile");
-    await page.evaluate(() => localStorage.setItem("acorn-oakley-hidden", "false"));
+    await page.evaluate(() => localStorage.setItem("acorn.v1.state.oakley.hidden", "false"));
     await page.reload();
     await page.getByRole("heading", { name: "Research Intelligence" }).waitFor();
     await oakley.waitFor({ state: "visible" });
@@ -453,7 +453,7 @@ try {
     await page.locator('.portfolio-dashboard[data-positioned=true] [data-tile-id="activities"]').waitFor();
     await settledDashboard(page);
     assert.deepEqual(await tilePlaces(page), placedFreely, "Free placement survives a reload");
-    assert.equal(await page.locator(".dashboard-tile-controls").count(), 0, "A reload hides the tile controls");
+    assert.ok(await page.locator(".dashboard-tile-controls").count() > 0, "A reload keeps the tile controls that Settings shows");
     await showControls(page);
     await showDashboardLayout(page, { order: originalTiles, cells: { activities: { row: 1, column: 10 }, identifiers: { row: 9, column: 7 } }, sizes: { activities: { columns: 3, rows: 2 } } });
     assert.ok((await numberTile(page, "activities")).readable, "Three-column number tiles stay readable while editing");
@@ -563,10 +563,10 @@ try {
     assert.equal(await dashboardSort.getByRole("button", { name: "Original" }).getAttribute("aria-pressed"), "true");
     assert.match(await page.locator(".notifications .notification").last().locator(".notification-text").textContent(), /Dashboard layout reset/);
     assert.equal(await page.getByRole("button", { name: "Reset dashboard" }).isDisabled(), true);
-    await page.waitForFunction(() => !localStorage.getItem("acorn.dashboard.layout.v1"));
+    await page.waitForFunction(() => !localStorage.getItem("acorn.v1.layout.dashboard"));
     // Tiles beyond the default ones, in their smallest sizes.
     const smallTiles = { "unique-identifiers": { columns: 2, rows: 2 }, outputs: { columns: 2, rows: 2 } };
-    for (const id of ["technology", "partners", "organization-activities"]) smallTiles[id] = { columns: 4, rows: 4 };
+    for (const id of ["technology", "partners", "organization-activities", "open-source"]) smallTiles[id] = { columns: 4, rows: 4 };
     await showDashboardLayout(page, { order: [...Object.keys(smallTiles), ...originalTiles], hidden: originalTiles, sizes: smallTiles });
     // Category colors stand out from the tile in every theme, and a gap separates each slice from the next.
     const contrasts = await page.evaluate(() => {
@@ -603,8 +603,11 @@ try {
     const addedTile = (id) => page.locator(`[data-tile-id="${id}"]`);
     assert.equal(await addedTile("unique-identifiers").locator(".dashboard-tile-heading > .small").textContent(), "7 types");
     assert.equal(await addedTile("outputs").locator(".metric-value").textContent(), "0");
-    await addedTile("technology").getByText("No technology in these activities").waitFor();
+    assert.deepEqual(await addedTile("technology").locator(".count-bars > li").evaluateAll((bars) => bars.slice(0, 3).map((bar) => bar.textContent)), ["python4", "slurm3", "cuda2"], "Technologies rank by the activities that name them");
+    await addedTile("partners").getByText("No partners in these activities").waitFor();
     assert.equal(await addedTile("organization-activities").locator(".count-bars > li").count(), 6);
+    const sources = await addedTile("open-source").locator(".donut-slice").evaluateAll((slices) => slices.map((slice) => slice.getAttribute("aria-label")));
+    assert.deepEqual(sources, ["Other terms: 5 activities, 45%", "Open source: 4 activities, 36%", "Closed source: 2 activities, 18%"]);
     // Element boxes, because the scrollable size counts a font's line height, which is larger than the digits.
     const overflowing = await page.locator(".dashboard-tile-content").evaluateAll((contents) => contents.flatMap((content) => {
         const tile = content.getBoundingClientRect();
@@ -657,7 +660,7 @@ try {
     await counted.getByText("2 bookmarked activities", { exact: true }).waitFor();
     assert.deepEqual(await tileCounts(), { activities: "2", statuses: "2" }, "Every tile counts the bookmarks");
     await page.evaluate(() => {
-        const key = "acorn.portfolio.bookmarks.v1";
+        const key = "acorn.v1.bookmarks.portfolio";
         localStorage.setItem(key, JSON.stringify([{ activity: "missing/index.json" }, ...JSON.parse(localStorage.getItem(key))]));
     });
     await page.reload();
@@ -686,7 +689,7 @@ try {
     await checkDashboardAppearance(page);
     await checkDashboardTab(page);
     await showDashboardLayout(page, { order: originalTiles });
-    await page.evaluate(() => localStorage.removeItem("acorn.dashboard.layout.v1"));
+    await page.evaluate(() => localStorage.removeItem("acorn.v1.layout.dashboard"));
     if (engine === "chromium") await checkRestyling(page);
     if (engine === "chromium") await checkTouchDragging(browser, `${origin}${prefix}`);
     // The sample dates every JSON activity, and coverage counts filled fields.
@@ -741,7 +744,7 @@ try {
     await datedPage.getByRole("group", { name: "Show Logbook entries as" }).getByRole("button", { name: "Table" }).click();
     assert.equal(await entries.getByRole("region", { name: "Logbook entries table" }).locator("tbody tr").count(), 32);
     await datedPage.close();
-    await page.evaluate(() => localStorage.setItem("acorn.portfolio.bookmarks.v1", "[]"));
+    await page.evaluate(() => localStorage.setItem("acorn.v1.bookmarks.portfolio", "[]"));
     await page.reload();
     await waitForServices(page);
     await page.locator(".portfolio-dashboard [data-tile-id]").first().waitFor();
@@ -783,7 +786,7 @@ try {
         if (process.env.ACORN_DASHBOARD_GEOMETRY) console.log(width, JSON.stringify(Object.fromEntries(Object.entries(measured).map(([name, { columns, covered, height }]) => [name, [columns, covered, height]]))));
     }
     await page.getByRole("button", { name: "Reset dashboard" }).click();
-    await page.waitForFunction(() => !localStorage.getItem("acorn.dashboard.layout.v1"));
+    await page.waitForFunction(() => !localStorage.getItem("acorn.v1.layout.dashboard"));
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForFunction(() => getComputedStyle(document.querySelector("main")).marginLeft === "0px");
     assert.equal(await page.locator('.portfolio-dashboard [data-tile-id]').evaluateAll((tiles) => tiles.map((tile) => tile.dataset.tileId).join(",")), "activities,organizations,contributors,top-topics,statuses,identifiers");
@@ -1223,13 +1226,13 @@ try {
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     assert.equal(await page.locator("#geospatial-map .cesium-viewer[data-kept]").count(), 1, "Changing the layer keeps the viewer and its view");
     // The globe opens where it was left, in every mode. A saved view loses its `seed` when the globe saves its own.
-    const globe = () => page.evaluate(() => JSON.parse(localStorage.getItem("acorn.geospatial.v1")));
+    const globe = () => page.evaluate(() => JSON.parse(localStorage.getItem("acorn.v1.view.globe")));
     const visit = async (view) => {
         await page.locator('nav a[title="Install"]').click();
         await page.getByRole("heading", { name: "Desktop channels" }).waitFor();
-        await page.evaluate((view) => localStorage.setItem("acorn.geospatial.v1", JSON.stringify({ layer: "black-marble", view: { ...view, seed: true } })), view);
+        await page.evaluate((view) => localStorage.setItem("acorn.v1.view.globe", JSON.stringify({ layer: "black-marble", view: { ...view, seed: true } })), view);
         await page.locator('nav a[title="Geospatial"]').click();
-        await page.waitForFunction(() => !JSON.parse(localStorage.getItem("acorn.geospatial.v1")).view.seed, null, { timeout: 60000 });
+        await page.waitForFunction(() => !JSON.parse(localStorage.getItem("acorn.v1.view.globe")).view.seed, null, { timeout: 60000 });
         assert.equal(await layerButton.getAttribute("aria-label"), "Map layers: Black Marble", "the basemap returns");
         return (await globe()).view;
     };
@@ -1248,9 +1251,9 @@ try {
     await page.locator("#geospatial-map canvas").evaluate((canvas) => canvas.scrollIntoView({ block: "center" }));
     await page.locator("#geospatial-map canvas").hover();
     await page.mouse.wheel(0, -400);
-    await page.waitForFunction((before) => JSON.parse(localStorage.getItem("acorn.geospatial.v1")).view.height < before * 0.9, height, { timeout: 20000 });
+    await page.waitForFunction((before) => JSON.parse(localStorage.getItem("acorn.v1.view.globe")).view.height < before * 0.9, height, { timeout: 20000 });
     await page.getByRole("button", { name: "Reset view", exact: true }).click();
-    await page.waitForFunction(() => { const { mode, longitude } = JSON.parse(localStorage.getItem("acorn.geospatial.v1")).view; return mode === "columbus" && Math.abs(longitude + 84.27) < 1; }, null, { timeout: 20000 });
+    await page.waitForFunction(() => { const { mode, longitude } = JSON.parse(localStorage.getItem("acorn.v1.view.globe")).view; return mode === "columbus" && Math.abs(longitude + 84.27) < 1; }, null, { timeout: 20000 });
     await page.locator('nav a[title="Install"]').click();
     await page.getByRole("heading", { name: "Desktop channels" }).waitFor();
     assert.deepEqual(await page.locator(".channel-mark").evaluateAll((marks) => marks.map((mark) => mark.dataset.brand)), ["appimage", "debian", "homebrew", "windows", "windows"]);
@@ -1275,9 +1278,9 @@ try {
     const activityBookmarks = planningPage.locator(".catalog-bookmark-section");
     await activityBookmarks.locator(".section-card-meta").getByText("1 bookmark", { exact: true }).waitFor();
     await planningPage.evaluate(() => {
-        const saved = JSON.parse(localStorage.getItem("acorn.portfolio.bookmarks.v1"));
-        localStorage.setItem("acorn.portfolio.bookmarks.v1", JSON.stringify([{ activity: "missing/index.json" }, ...saved]));
-        localStorage.setItem("acorn.planning.bookmarks.v1", JSON.stringify([{ plan: "missing/plan.md" }, { plan: "missing/plan.md", phase: "AA-01" }]));
+        const saved = JSON.parse(localStorage.getItem("acorn.v1.bookmarks.portfolio"));
+        localStorage.setItem("acorn.v1.bookmarks.portfolio", JSON.stringify([{ activity: "missing/index.json" }, ...saved]));
+        localStorage.setItem("acorn.v1.bookmarks.planning", JSON.stringify([{ plan: "missing/plan.md" }, { plan: "missing/plan.md", phase: "AA-01" }]));
     });
     await planningPage.locator('nav a[title="Planning"]').click();
     // "Fade older plans" dims plans by age, from full opacity down to 50%, except the one under the pointer or keyboard focus.
@@ -1354,7 +1357,7 @@ try {
     await listedBookmarks(1);
     await planningPage.getByRole("button", { name: "Show all", exact: true }).click();
     await listedBookmarks(2);
-    assert.equal(await planningPage.evaluate(() => JSON.parse(localStorage.getItem("acorn.planning.bookmarks.v1")).length), 4, "Bookmarks that are not listed stay saved");
+    assert.equal(await planningPage.evaluate(() => JSON.parse(localStorage.getItem("acorn.v1.bookmarks.planning")).length), 4, "Bookmarks that are not listed stay saved");
     await planningPage.getByText("Phase Tracker", { exact: true }).first().click();
     const phaseSettings = planningPage.locator(".planning-panel > .planning-settings");
     await phaseSettings.locator(":scope > summary").click();
@@ -1601,7 +1604,7 @@ try {
     }
     await done.click();
     await tourPage.locator("#tour-start").waitFor({ state: "hidden" });
-    assert.equal(await tourPage.evaluate(() => localStorage.getItem("acorn.tour.completed.v1")), "true");
+    assert.equal(await tourPage.evaluate(() => localStorage.getItem("acorn.v1.state.tour.completed")), "true");
     await tourPage.reload();
     await tourPage.getByRole("heading", { name: "Research Intelligence" }).waitFor();
     await tourPage.locator("#tour-start").waitFor({ state: "hidden" });
@@ -1610,8 +1613,8 @@ try {
     await tourPage.locator("#appearance-settings > summary").click();
     await tourPage.waitForFunction(() => Boolean(window.acornDashboardLayout && window.acornChrome?.tour));
     await tourPage.getByRole("button", { name: "Clear saved settings" }).click();
-    await tourPage.getByRole("status").getByText("Saved appearance, sidebar, tour, dashboard, graph, globe, Portfolio view, settings section, and tab states cleared.", { exact: true }).waitFor();
-    assert.equal(await tourPage.evaluate(() => localStorage.getItem("acorn.tour.completed.v1")), null);
+    await tourPage.getByRole("status").getByText("Saved appearance, sidebar, tour, dashboard, graph, globe, Portfolio view, skipped folders, page settings, settings section, and tab states cleared.", { exact: true }).waitFor();
+    assert.equal(await tourPage.evaluate(() => localStorage.getItem("acorn.v1.state.tour.completed")), null);
     await tourPage.locator('nav a[title="Home"]').click();
     await tourPage.getByRole("button", { name: "Take a tour" }).waitFor();
     await tourPage.close();
@@ -1636,7 +1639,7 @@ try {
     await themePage.locator("[data-syntax-theme-choice=vscode]").click();
     assert.equal(await themePage.locator(".syntax-theme-preview .token.keyword").first().evaluate((node) => getComputedStyle(node).color), "rgb(0, 0, 255)");
     await themePage.getByRole("button", { name: "Dark", exact: true }).click();
-    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.theme.v1")), "dark");
+    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.v1.appearance.theme")), "dark");
     assert.equal(await themePage.locator(".syntax-theme-preview").evaluate((node) => getComputedStyle(node).backgroundColor), "rgb(30, 30, 30)");
     const darkToggle = themePage.locator("#theme-toggle");
     const restingBackground = await darkToggle.evaluate((button) => getComputedStyle(button).backgroundColor);
@@ -1651,23 +1654,23 @@ try {
     assert.equal(await themePage.locator("[data-syntax-theme-choice=vscode]").getAttribute("aria-pressed"), "true", "The syntax theme survives reload");
     await themePage.getByRole("button", { name: "Collapse sidebar" }).click();
     await themePage.evaluate(() => {
-        localStorage.setItem("acorn.dashboard.layout.v1", JSON.stringify({ schema: 2, pages: { portfolio: { tiles: [{ id: "statuses" }] } } }));
-        localStorage.setItem("acorn.tour.completed.v1", "true");
-        localStorage.setItem("acorn-saved-note-hidden", "true");
-        localStorage.setItem("acorn.geospatial.v1", JSON.stringify({ layer: "black-marble" }));
-        localStorage.setItem("acorn.bucket-history.v1", JSON.stringify({ repositories: ["https://example.com/bucket"], refs: [] }));
+        localStorage.setItem("acorn.v1.layout.dashboard", JSON.stringify({ schema: 2, pages: { portfolio: { tiles: [{ id: "statuses" }] } } }));
+        localStorage.setItem("acorn.v1.state.tour.completed", "true");
+        localStorage.setItem("acorn.v1.state.saved-note.hidden", "true");
+        localStorage.setItem("acorn.v1.view.globe", JSON.stringify({ layer: "black-marble" }));
+        localStorage.setItem("acorn.v1.history.bucket", JSON.stringify({ repositories: ["https://example.com/bucket"], refs: [] }));
     });
     await themePage.locator("#browser-storage > summary").click();
     await themePage.getByRole("button", { name: "Delete all data" }).click();
-    await themePage.waitForFunction(() => localStorage.getItem("acorn.bucket-history.v1") === null);
+    await themePage.waitForFunction(() => localStorage.getItem("acorn.v1.history.bucket") === null);
     await themePage.locator(".notifications .notification-text").getByText("Workspace data deleted.", { exact: true }).waitFor();
     assert.equal(await themePage.locator(".workspace").getAttribute("data-theme"), "dark", "Data deletion leaves the active theme selected");
-    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.theme.v1")), "dark", "Data deletion preserves appearance");
-    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.syntax.theme.v1")), "vscode", "Data deletion preserves code colors");
-    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.tour.completed.v1")), "true", "Data deletion preserves tour completion");
-    assert.ok(await themePage.evaluate(() => localStorage.getItem("acorn.dashboard.layout.v1")), "Data deletion preserves dashboard layout");
-    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn-sidebar-collapsed")), "true", "Data deletion preserves sidebar setting");
-    assert.ok(await themePage.evaluate(() => localStorage.getItem("acorn.geospatial.v1")), "Data deletion preserves the globe's view");
+    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.v1.appearance.theme")), "dark", "Data deletion preserves appearance");
+    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.v1.appearance.syntax-theme")), "vscode", "Data deletion preserves code colors");
+    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.v1.state.tour.completed")), "true", "Data deletion preserves tour completion");
+    assert.ok(await themePage.evaluate(() => localStorage.getItem("acorn.v1.layout.dashboard")), "Data deletion preserves dashboard layout");
+    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.v1.state.sidebar.closed")), "true", "Data deletion preserves sidebar setting");
+    assert.ok(await themePage.evaluate(() => localStorage.getItem("acorn.v1.view.globe")), "Data deletion preserves the globe's view");
     // Oakley's look follows the theme until people choose one for every theme.
     await themePage.locator("#assistant-settings > summary").click();
     const looks = themePage.getByRole("group", { name: "Oakley's look", exact: true });
@@ -1699,7 +1702,7 @@ try {
     assert.equal(await looks.getByRole("button", { name: "Retro" }).getAttribute("aria-pressed"), "true", "Oakley's look survives a reload");
     assert.equal((await drawnByTheme())[0][1], "retro");
     const clearButton = themePage.getByRole("button", { name: "Clear saved settings" });
-    assert.match(await clearButton.evaluate((button) => document.getElementById(button.getAttribute("aria-describedby")).textContent), /^Go back to the default settings.*your theme, .*globe views\..*Your files and bookmarks are kept\.$/);
+    assert.match(await clearButton.evaluate((button) => document.getElementById(button.getAttribute("aria-describedby")).textContent), /^Go back to the default settings.*your theme, .*globe views, the folders skipped when loading, and what you chose in each page's Settings\..*Your files and bookmarks are kept\.$/);
     if (process.env.DIAGRAM_SHOTS) {
         await themePage.setViewportSize({ width: 1280, height: 900 });
         for (const theme of ["dark", "light", "retro", "uswds", "grid"]) {
@@ -1714,24 +1717,24 @@ try {
     }
     await themePage.evaluate(() => {
         const remove = Storage.prototype.removeItem;
-        Storage.prototype.removeItem = function (key) { if (key === "acorn.dashboard.layout.v1") throw Error("storage denied"); return remove.call(this, key); };
+        Storage.prototype.removeItem = function (key) { if (key === "acorn.v1.layout.dashboard") throw Error("storage denied"); return remove.call(this, key); };
         window.__restoreRemoveItem = () => { Storage.prototype.removeItem = remove; };
     });
     await themePage.getByRole("button", { name: "Clear saved settings" }).click();
     await themePage.getByRole("status").getByText("Some saved settings could not be cleared. Check browser storage and retry.", { exact: true }).waitFor();
-    assert.ok(await themePage.evaluate(() => localStorage.getItem("acorn.dashboard.layout.v1")), "Failed removal retains the saved layout");
+    assert.ok(await themePage.evaluate(() => localStorage.getItem("acorn.v1.layout.dashboard")), "Failed removal retains the saved layout");
     await themePage.evaluate(() => window.__restoreRemoveItem());
     await themePage.getByRole("button", { name: "Clear saved settings" }).click();
-    await themePage.getByRole("status").getByText("Saved appearance, sidebar, tour, dashboard, graph, globe, Portfolio view, settings section, and tab states cleared.", { exact: true }).waitFor();
-    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.dashboard.layout.v1")), null);
-    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.theme.v1")), null);
-    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.syntax.theme.v1")), null);
-    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.tour.completed.v1")), null);
-    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn-sidebar-collapsed")), null);
-    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn-saved-note-hidden")), null);
-    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn-oakley-avatar")), null);
+    await themePage.getByRole("status").getByText("Saved appearance, sidebar, tour, dashboard, graph, globe, Portfolio view, skipped folders, page settings, settings section, and tab states cleared.", { exact: true }).waitFor();
+    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.v1.layout.dashboard")), null);
+    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.v1.appearance.theme")), null);
+    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.v1.appearance.syntax-theme")), null);
+    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.v1.state.tour.completed")), null);
+    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.v1.state.sidebar.closed")), null);
+    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.v1.state.saved-note.hidden")), null);
+    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.v1.appearance.oakley")), null);
     assert.equal(await themePage.locator(".workspace").getAttribute("data-oakley-avatar"), "theme", "Clearing settings lets Oakley follow the theme again");
-    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.geospatial.v1")), null);
+    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.v1.view.globe")), null);
     assert.equal(await themePage.getByRole("button", { name: "System", exact: true }).getAttribute("aria-pressed"), "true");
     assert.equal(await themePage.locator(".workspace").getAttribute("data-theme"), "light");
     await themePage.getByRole("button", { name: "Collapse sidebar" }).waitFor();
@@ -1749,15 +1752,15 @@ try {
     assert.equal(await previewPage.locator("#main").evaluate((main) => getComputedStyle(main).visibility), "hidden");
     assert.equal(await previewPage.locator(".workspace").getAttribute("data-theme"), "light", "URL theme overrides the dark system preference");
     assert.equal(await previewPage.locator("#boot").evaluate((boot) => getComputedStyle(boot).backgroundColor), "rgb(247, 248, 250)");
-    assert.equal(await previewPage.evaluate(() => localStorage.getItem("acorn.theme.v1")), null, "URL theme is not saved");
+    assert.equal(await previewPage.evaluate(() => localStorage.getItem("acorn.v1.appearance.theme")), null, "URL theme is not saved");
     assert.equal(await previewPage.locator("#boot span").textContent(), "Plant an acorn, grow your science 🌱");
     await previewPage.waitForFunction(() => { const image = document.querySelector("#boot img"); return image && image.complete && image.naturalWidth > 0; });
-    await previewPage.evaluate(() => localStorage.setItem("acorn.theme.v1", "light"));
+    await previewPage.evaluate(() => localStorage.setItem("acorn.v1.appearance.theme", "light"));
     await previewPage.goto(`${origin}${prefix}/settings?preview-loader=1&theme=dark`);
     await waitForServices(previewPage);
     assert.equal(await previewPage.locator(".workspace").getAttribute("data-theme"), "dark", "URL theme overrides the saved light preference");
     assert.equal(await previewPage.locator("#boot").evaluate((boot) => getComputedStyle(boot).backgroundColor), "rgb(31, 34, 41)");
-    assert.equal(await previewPage.evaluate(() => localStorage.getItem("acorn.theme.v1")), "light", "URL theme leaves the saved preference unchanged");
+    assert.equal(await previewPage.evaluate(() => localStorage.getItem("acorn.v1.appearance.theme")), "light", "URL theme leaves the saved preference unchanged");
     await previewPage.goto(`${origin}${prefix}/settings`);
     await previewPage.getByRole("heading", { name: "Settings", exact: true }).waitFor();
     await previewPage.locator("#boot").waitFor({ state: "hidden" });

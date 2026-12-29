@@ -65,6 +65,11 @@ meta:
     contentUrl: 01.svg
   keywords:
   - fictional research
+  technology:
+  - cuda
+  - kubernetes
+  - python
+  - pytorch
 aspect:
   data:
   - Synthetic:

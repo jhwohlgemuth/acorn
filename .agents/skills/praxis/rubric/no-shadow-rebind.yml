@@ -1,0 +1,46 @@
+id: no-shadow-rebind
+language: rust
+severity: warning
+message: This `let` reuses the name of the variable its value is derived from; name the new value for what it now holds, or extend the original expression.
+note: "Praxis rule PRX-RUST-08. Plain rebinds (`let x = x;`, `let x = &x;`) and clones (`let x = x.clone();`) keep the same value and are allowed. Code inside macro calls, and uses that appear only inside a closure, block or match arm, are not seen."
+utils:
+  same-value:
+    any:
+      - kind: identifier
+      - { kind: reference_expression, has: { field: value, kind: identifier } }
+      - all:
+          - kind: call_expression
+          - has: { field: arguments, regex: '^\(\s*\)$' }
+          - has: { field: function, kind: field_expression, all: [{ has: { field: value, kind: identifier } }, { has: { field: field, regex: '^clone$' } }] }
+      - all:
+          - kind: call_expression
+          - has: { field: arguments, regex: '^\(\s*&\s*\w+\s*\)$' }
+          - has: { field: function, kind: scoped_identifier, regex: '::clone$' }
+  new-scope:
+    any:
+      - kind: block
+      - kind: closure_expression
+      - kind: let_chain
+      - kind: let_condition
+      - kind: macro_invocation
+      - kind: match_block
+  callee-or-path:
+    any:
+      - inside: { kind: call_expression, field: function }
+      - inside: { kind: generic_function, field: function }
+      - inside: { kind: scoped_identifier }
+rule:
+  all:
+    - kind: let_declaration
+    - has: { field: pattern, kind: identifier, pattern: $NAME }
+    - has:
+        field: value
+        not: { any: [{ matches: same-value }, { matches: new-scope }] }
+        any:
+          - has:
+              kind: identifier
+              pattern: $NAME
+              not: { matches: callee-or-path }
+              stopBy: { matches: new-scope }
+          - kind: if_expression
+            has: { field: condition, kind: let_condition, has: { field: value, any: [{ kind: identifier, pattern: $NAME }, { has: { kind: identifier, pattern: $NAME, not: { matches: callee-or-path }, stopBy: { matches: new-scope } } }] } }

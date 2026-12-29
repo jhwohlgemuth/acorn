@@ -8,6 +8,7 @@
 use super::detail::OpenPlanDetail;
 use super::overview::{provenance, queue};
 use super::{file_format, noun, use_shown_planning};
+use crate::page_settings::{SectionSettings, SettingsSection};
 use crate::ui::Icon;
 use acorn_core::util::{stable_deduplicate, MimeType};
 use acorn_schema::planning::{Phase, Plan, Portfolio};
@@ -19,6 +20,7 @@ use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::rc::Rc;
 use dioxus::prelude::*;
 use regex::{Regex, RegexBuilder};
+use serde::{Deserialize, Serialize};
 use strum::{EnumIter, IntoEnumIterator};
 
 /// Characters of context drawn on each side of a highlighted match.
@@ -32,7 +34,8 @@ pub(crate) const QUERY_LIMIT: usize = 256;
 /// Results drawn at once; the count still reports every collected match.
 pub(crate) const RESULT_LIMIT: usize = 200;
 /// Where a match was found, in per-plan result order; [`Field::name`] is the stable filter value.
-#[derive(Clone, Copy, Debug, EnumIter, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Deserialize, EnumIter, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(rename_all = "kebab-case")]
 pub(crate) enum Field {
     /// Plan or Epic title.
     Title,
@@ -69,7 +72,8 @@ pub(crate) enum Problem {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Corpus(BTreeMap<(Option<String>, String), String>);
 /// Result filters applied before matching, so limits count only kept matches.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(default, rename_all = "camelCase")]
 pub(crate) struct Filters {
     /// Keep only matches from this source.
     pub(crate) field: Option<Field>,
@@ -440,7 +444,7 @@ pub(crate) fn search<'a>(
 }
 /// Search tab; the query, toggles and filters live in the Planning page so result links keep them.
 #[component]
-pub(crate) fn Search(query: Signal<String>, options: Signal<SearchOptions>, filters: Signal<Filters>) -> Element {
+pub(crate) fn Search(settings: SectionSettings, query: Signal<String>, options: Signal<SearchOptions>, filters: Signal<Filters>) -> Element {
     let workspace = use_context::<Signal<Workspace>>();
     let planning = use_shown_planning();
     let files = use_context::<Memo<FileSet>>();
@@ -474,15 +478,14 @@ pub(crate) fn Search(query: Signal<String>, options: Signal<SearchOptions>, filt
         if portfolio.plans.is_empty() {
             super::EmptyPlanning { icon: "search" }
         } else {
-            details { class: "tool-settings planning-settings planning-search-settings", open: true,
-                summary { Icon { name: "settings" } "Settings" }
+            SettingsSection { settings, class: "tool-settings planning-settings planning-search-settings", open: true, resettable: false,
                 div { class: "planning-search", role: "search", "aria-label": "Planning search",
                     SearchField { label: "Search planning", placeholder: "Titles, phases, sections, documents, tags, packages or paths…", query, options, error: regex_error }
                     div { class: "planning-search-filters",
                         label { class: "field", span { "Source" }
                             select { value: chosen.field.map(Field::name).unwrap_or_default(), onchange: move |event| { let value = event.value(); filters.with_mut(|current| current.field = Field::iter().find(|field| field.name() == value)); },
                                 option { value: "", "All sources" }
-                                for field in Field::iter() { option { value: field.name(), "{field.label()}" } }
+                                for field in Field::iter() { option { value: field.name(), selected: chosen.field == Some(field), "{field.label()}" } }
                             }
                         }
                         div { class: "field planning-file-types",

@@ -9,6 +9,12 @@
       "earth-science",
       "visualization"
     ],
+    "technology": [
+      "fortran",
+      "hdf5",
+      "open mpi",
+      "slurm"
+    ],
     "pid": "10.5072/acorn-sample-jade-river-crossing",
     "raid": {
       "id": "https://raid.org/10.5072/raid-sample-jade-river-crossing",

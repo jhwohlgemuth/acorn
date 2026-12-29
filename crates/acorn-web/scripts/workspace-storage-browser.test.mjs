@@ -136,7 +136,7 @@ test("a local fallback remains authoritative after IndexedDB access recovers", a
         await page.addScriptTag({ content: script });
         const workspace = { files: [{ path: "fallback.json", content: "{}" }], selected: "fallback.json", validations: {}, skipped: 0 };
         assert.equal(await page.evaluate(value => window.acornWorkspaceStorage.save(value), workspace), true);
-        assert.ok(await page.evaluate(() => localStorage.getItem("acorn.workspace.fallback.v1")));
+        assert.ok(await page.evaluate(() => localStorage.getItem("acorn.v1.workspace.fallback")));
         await page.evaluate(() => { IDBFactory.prototype.open = window.originalOpen; });
         await page.addScriptTag({ content: script });
         assert.equal((await page.evaluate(() => window.acornWorkspaceStorage.restore())).files[0].path, "fallback.json");
@@ -212,7 +212,7 @@ test("asset references store their Blob, restore without re-encoding, convert le
             const restoredPdf = new Uint8Array(await assets.blob(content("brief.pdf")).arrayBuffer());
             const fallback = createWorkspaceStorage(() => localStorage, () => undefined);
             await fallback.save({ files: [{ path: "cover.png", content: reference }], validations: {}, selected: null, skipped: 0 });
-            const local = JSON.parse(localStorage.getItem("acorn.workspace.fallback.v1")).workspace.files[0].content;
+            const local = JSON.parse(localStorage.getItem("acorn.v1.workspace.fallback")).workspace.files[0].content;
             const relocal = (await createWorkspaceStorage(() => localStorage, () => undefined).restore()).files[0].content;
             return {
                 reference,
@@ -444,7 +444,7 @@ test("a remote bucket stores only its manifest and edits, restores without bodie
             localStorage.clear();
             const local = createWorkspaceStorage(() => localStorage, () => null);
             const fallbackSaved = await local.saveChanges({ changed: files, workspace: metadata("remote"), paths, manifests: { "bucket-1": entries } });
-            const raw = JSON.parse(localStorage.getItem("acorn.workspace.fallback.v1"));
+            const raw = JSON.parse(localStorage.getItem("acorn.v1.workspace.fallback"));
             const fallbackRestored = await createWorkspaceStorage(() => localStorage, () => null).restore();
             return {
                 saved, loaded, restoredPaths, manifest, adopted, unchanged, writes, caughtUp: Boolean(caughtUp.full), reverted, afterRevert,

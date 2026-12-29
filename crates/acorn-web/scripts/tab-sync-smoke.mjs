@@ -231,21 +231,21 @@ try {
     await dashboard.locator('[data-tile-id="organizations"]').waitFor({ state: "detached" });
     await page.getByRole("button", { name: "Move Statuses up" }).click();
     await dashboard.waitForFunction(() => [...document.querySelectorAll("[data-tile-id]")].map(tile => tile.dataset.tileId).join() === "activities,contributors,statuses,top-topics,identifiers");
-    const saved = await dashboard.evaluate(() => localStorage.getItem("acorn.dashboard.layout.v1"));
+    const saved = await dashboard.evaluate(() => localStorage.getItem("acorn.v1.layout.dashboard"));
     assert.equal(JSON.parse(saved).schema, 2);
     await dashboard.evaluate(text => {
         const layout = JSON.parse(text);
         layout.pages.portfolio.tiles.find(tile => tile.id === "statuses").cell = { row: 12, column: 4 };
-        localStorage.setItem("acorn.dashboard.layout.v1", JSON.stringify(layout));
+        localStorage.setItem("acorn.v1.layout.dashboard", JSON.stringify(layout));
     }, saved);
     await page.locator('.dashboard-slot[style*="--tile-row:12"] [data-tile-id="statuses"]').waitFor();
     const newer = JSON.stringify({ schema: 3, pages: {} });
-    await dashboard.evaluate(text => localStorage.setItem("acorn.dashboard.layout.v1", text), newer);
+    await dashboard.evaluate(text => localStorage.setItem("acorn.v1.layout.dashboard", text), newer);
     await page.locator('[data-tile-id="organizations"]').waitFor();
     await page.getByRole("button", { name: "Remove Organizations" }).click();
     await page.getByText("Tile visibility changed, but could not be saved on this device.").waitFor();
-    assert.equal(await dashboard.evaluate(() => localStorage.getItem("acorn.dashboard.layout.v1")), newer, "a layout from a newer version is never overwritten");
-    await dashboard.evaluate(() => localStorage.removeItem("acorn.dashboard.layout.v1"));
+    assert.equal(await dashboard.evaluate(() => localStorage.getItem("acorn.v1.layout.dashboard")), newer, "a layout from a newer version is never overwritten");
+    await dashboard.evaluate(() => localStorage.removeItem("acorn.v1.layout.dashboard"));
     await page.locator('[data-tile-id="organizations"]').waitFor();
     await dashboard.close();
     await page.locator('nav a[title="Review"]').click();

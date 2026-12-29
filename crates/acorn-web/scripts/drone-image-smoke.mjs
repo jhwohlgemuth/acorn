@@ -54,7 +54,7 @@ try {
     await page.getByText("No research activities loaded").waitFor({ timeout: 120000 });
     // The live channel ignores messages until the saved workspace has been restored, so repeat until Portfolio lists the record.
     await page.evaluate(payload => {
-        const channel = new BroadcastChannel("acorn.workspace.live.v1");
+        const channel = new BroadcastChannel("acorn.v1.message.workspace");
         const send = () => channel.postMessage({ sender: "drone-image-smoke", payload });
         const timer = setInterval(() => (document.querySelector('[data-path="flight/index.json"]') ? (clearInterval(timer), channel.close()) : send()), 500);
         send();
@@ -179,8 +179,8 @@ try {
 
     // Storage (IndexedDB) holds the render file in place of the earlier one, and it survives a reload.
     const render = "flight/acorn-render-dji-matrice-350-rtk-front.png";
-    await page.waitForFunction(path => JSON.parse(localStorage.getItem("acorn.workspace.changed.v1") || "{}").paths?.includes(path), render);
-    const notice = await page.evaluate(() => JSON.parse(localStorage.getItem("acorn.workspace.changed.v1")));
+    await page.waitForFunction(path => JSON.parse(localStorage.getItem("acorn.v1.workspace.changed") || "{}").paths?.includes(path), render);
+    const notice = await page.evaluate(() => JSON.parse(localStorage.getItem("acorn.v1.workspace.changed")));
     assert.deepEqual(notice.paths.toSorted(), ["flight/00.svg", render, "flight/index.json", "ground/index.json"]);
     assert.ok(notice.removed.includes("flight/acorn-render-skydio-x10-top.png"), "the earlier render file is removed");
     await page.reload();
@@ -234,7 +234,7 @@ try {
     assert.deepEqual(await captions(), ["Illustrative render of the DJI Matrice 350 RTK, top view", "Illustrative render of the Skydio X10, top view", templateCaption], "each selected drone gets an image");
     await page.getByRole("button", { name: "Close details" }).click();
     const latest = "flight/acorn-render-skydio-x10-top.png";
-    await page.waitForFunction(path => JSON.parse(localStorage.getItem("acorn.workspace.changed.v1") || "{}").paths?.includes(path), latest);
+    await page.waitForFunction(path => JSON.parse(localStorage.getItem("acorn.v1.workspace.changed") || "{}").paths?.includes(path), latest);
 
     // Review shows the selected record with its new image.
     await page.locator('a[href$="/review"]').first().click();

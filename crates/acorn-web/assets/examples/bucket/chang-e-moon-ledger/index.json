@@ -79,6 +79,11 @@
       "astronomy",
       "visualization",
       "mapping"
+    ],
+    "technology": [
+      "latex",
+      "r",
+      "sqlite"
     ]
   },
   "title": "Chang'e Moon Ledger: Nightfall Survey",

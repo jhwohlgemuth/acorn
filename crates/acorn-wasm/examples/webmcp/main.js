@@ -10,6 +10,7 @@ import init, {
     parseAcreMetadata,
     validateMetadataStandard,
     validateResearchActivity,
+    validateWorkspaceSettings,
 } from "../pkg/acorn.js";
 import { createAcornWebMcpAdapter } from "../pkg/webmcp.js";
 
@@ -112,6 +113,7 @@ async function initialize() {
             parseAcreMetadata,
             validateMetadataStandard,
             validateResearchActivity,
+            validateWorkspaceSettings,
         },
         {
             onInvocation: (event) => {

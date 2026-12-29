@@ -1,7 +1,7 @@
 import { Cartesian3, Math as CesiumMath, SceneMode, type Viewer } from "cesium";
 
 /** Browser storage key of the globe's view. `assets/scripts/clear-appearance.js` removes it with the other saved settings. */
-export const viewKey = "acorn.geospatial.v1";
+export const viewKey = "acorn.v1.view.globe";
 const modes = { "2d": SceneMode.SCENE2D, "3d": SceneMode.SCENE3D, columbus: SceneMode.COLUMBUS_VIEW } as const;
 /** Where the camera is and how it is turned, in degrees and metres. In 2D the height is the width of the map in view. */
 export type SavedView = { mode: keyof typeof modes; longitude: number; latitude: number; height: number; heading: number; pitch: number; roll: number };

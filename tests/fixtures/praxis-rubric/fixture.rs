@@ -109,3 +109,6 @@ enum DefaultLast {
 }
 #[derive(Default)]
 enum DefaultFirst { #[default] B, A }
+fn shadow_items(items: Vec<u8>) -> Vec<u8> { let items = items.into_iter().map(|item| item + 1).collect(); items }
+fn shadow_value(value: Option<u8>) -> u8 { let value = value.map(|value| { value + 1 }).unwrap_or(0); value }
+fn not_shadow(data: Vec<u8>) -> usize { let data = data; let count = data.len(); count }

@@ -23,6 +23,7 @@ The hosted workspace at https://www.jasonwohlgemuth.com/acorn/ registers WebMCP 
 | `acorn_discover_persistent_identifiers` | Find and normalize identifiers in text without resolving them |
 | `acorn_inspect_persistent_identifier` | Classify and validate one identifier without resolving it |
 | `acorn_compare_big_o` | Compare Big-O expressions |
+| `acorn_validate_workspace_settings` | Check a settings file exported from the workspace without importing it |
 
 1. Confirm the page origin is the hosted workspace and the badge reports the tools as registered.
 2. Read each tool's input schema before calling it; send only the fields it declares. Extra fields such as `destination` return `invalid_arguments`.
@@ -32,7 +33,7 @@ The hosted workspace at https://www.jasonwohlgemuth.com/acorn/ registers WebMCP 
 
 Every tool is read-only (`readOnlyHint`), non-consequential and marks its content untrusted. WebMCP grants no native file authority, and its results match `acorn format` byte for byte only on portable surfaces.
 
-Input limits count UTF-8 bytes: metadata validation and CFF/DataCite/Dublin Core/Invenio/RAD formatting 256 KiB, each diff side 128 KiB, readability/discovery 16 KiB, identifier inspection 2 KiB and each Big-O expression 256 bytes. Formatted output and result envelopes are each bounded to 256 KiB; other results are bounded to 256 KiB and visible lists to 100 entries. Inspect truncation indicators. A symbolic Big-O result is not established by sampled curves. FAIR checks assess supplied metadata, not remotely verified resources.
+Input limits count UTF-8 bytes: metadata validation and CFF/DataCite/Dublin Core/Invenio/RAD formatting 256 KiB, settings files 256 KiB, each diff side 128 KiB, readability/discovery 16 KiB, identifier inspection 2 KiB and each Big-O expression 256 bytes. Formatted output and result envelopes are each bounded to 256 KiB; other results are bounded to 256 KiB and visible lists to 100 entries. Inspect truncation indicators. A symbolic Big-O result is not established by sampled curves. FAIR checks assess supplied metadata, not remotely verified resources.
 
 State lives in the tab; reload clears it. Current browser release capabilities do not include folder/Portfolio/map completion, a full guided tour, native dialogs or desktop package installation. The Tauri desktop application remains planned. When desktop artifacts become available, verify their release metadata and documented capabilities before using them; do not infer native open/save authority from browser controls. PDF/PowerPoint export, authenticated downloads, databases, shell operations and other host workflows require the CLI or another explicitly authorized host interface.
 

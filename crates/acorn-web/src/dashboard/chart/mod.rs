@@ -123,6 +123,13 @@ fn color(id: TileId, category: &str) -> &'static str {
             | "SWHID" => "var(--category-5)",
             | _ => "var(--category-7)",
         },
+        | TileId::OpenSource => match category {
+            | "Closed source" => "var(--category-3)",
+            | "Open and closed source" => "var(--category-5)",
+            | "Open source" => "var(--category-0)",
+            | "Other terms" => "var(--category-6)",
+            | _ => "var(--category-7)",
+        },
         | _ => match category {
             | "Active" => "var(--status-active)",
             | "Canceled" => "var(--status-canceled)",

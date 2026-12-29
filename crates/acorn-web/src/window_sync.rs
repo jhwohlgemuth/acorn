@@ -1,5 +1,6 @@
 //! Browser messaging and cross-window state synchronization.
 use crate::script;
+use acorn_schema::util::constants::workspace::keys::MESSAGE_TOOL;
 use acorn_web::operations::{Request, Tool};
 use acorn_web::session::SuppliedFile;
 use alloc::boxed::Box;
@@ -59,9 +60,6 @@ impl ToolSignals {
             seen_session,
         }
     }
-    pub(crate) fn isolated() -> Self {
-        Self::isolated_with_request(Request::default())
-    }
     pub(crate) fn isolated_with_request(initial: Request) -> Self {
         Self::new(
             Signal::new(initial.clone()),
@@ -93,7 +91,7 @@ impl ToolSnapshot {
             && self.request
                 == Request {
                     input: session.to_owned(),
-                    ..Request::default()
+                    ..self.request.without_content()
                 }
     }
 }
@@ -106,14 +104,14 @@ pub(crate) fn handoff(tool: Tool, signals: ToolSignals) -> Option<String> {
         revision: millis.saturating_mul(1000).saturating_add(1),
         snapshot: Box::new(signals.snapshot()),
     };
-    serde_json::to_string(&(format!("acorn.tool.{}", tool.slug()), message)).ok()
+    serde_json::to_string(&(format!("{MESSAGE_TOOL}.{}", tool.slug()), message)).ok()
 }
 pub(crate) fn notify_storage(key: &str) {
     script::notify_storage(key);
 }
 fn publish(tool: Tool, message: &ToolMessage) {
     if let Ok(payload) = serde_json::to_string(message) {
-        publish_json(&format!("acorn.tool.{}", tool.slug()), &payload);
+        publish_json(&format!("{MESSAGE_TOOL}.{}", tool.slug()), &payload);
     }
 }
 pub(crate) fn publish_json(topic: &str, payload: &str) {
@@ -147,7 +145,7 @@ pub(crate) fn use_tool_sync(tool: Tool, mut signals: ToolSignals, session: Signa
         baseline.set(None);
         pending.set(None);
         revision.set(0);
-        let topic = format!("acorn.tool.{}", tool.slug());
+        let topic = format!("{MESSAGE_TOOL}.{}", tool.slug());
         let mut channel = subscribe(&topic);
         while let Ok(value) = channel.recv::<Value>().await {
             let Ok(message) = serde_json::from_value::<ToolMessage>(value) else {
@@ -211,7 +209,7 @@ pub(crate) fn use_tool_sync(tool: Tool, mut signals: ToolSignals, session: Signa
                 ready_for.set(Some(tool));
                 if first_state && editor_popout {
                     // Updates sent while the popup loaded may have arrived before it subscribed.
-                    script::request_editor_state(&format!("acorn.tool.{}", tool.slug()), incoming);
+                    script::request_editor_state(&format!("{MESSAGE_TOOL}.{}", tool.slug()), incoming);
                 }
             }
             pending.set(None);

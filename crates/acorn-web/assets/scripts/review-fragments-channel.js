@@ -8,13 +8,13 @@ if (!window.acornWindowSync) {
 const initial = window.acornInitialReviewFragment;
 if (initial && !window.acornUrl.getFragment()) window.acornUrl.setFragment(initial, true);
 window.acornInitialReviewFragment = '';
-const receive = window.acornWindowSync.subscribe('acorn.review.mode.v1', fragment => {
+const receive = window.acornWindowSync.subscribe('acorn.v1.message.review', fragment => {
     if (typeof fragment === 'string' && fragment !== window.acornUrl.getFragment()) {
         window.acornUrl.setFragment(fragment, true);
     }
 });
 const unsubscribe = window.acornUrl.subscribe(fragment => {
-    window.acornWindowSync.publish('acorn.review.mode.v1', fragment);
+    window.acornWindowSync.publish('acorn.v1.message.review', fragment);
     dioxus.send(fragment);
 });
 await dioxus.recv();

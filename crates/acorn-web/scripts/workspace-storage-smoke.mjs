@@ -221,7 +221,7 @@ try {
     await page.getByText("Repository tokens stored for code.ornl.gov.").waitFor();
     await page.getByRole("button", { name: "Forget all repository tokens" }).click();
     await page.getByText("No repository tokens in this tab.").waitFor();
-    assert.equal(await page.evaluate(() => sessionStorage.getItem("acorn.repository-credentials.v2")), null);
+    assert.equal(await page.evaluate(() => sessionStorage.getItem("acorn.v1.credentials.repository")), null);
     await page.getByRole("link", { name: "Add or replace token on Home" }).click();
     await page.locator(".remote-entry > summary").click();
     await page.locator("#repository-token").fill("settings-test-secret");
@@ -231,7 +231,7 @@ try {
     await page.locator('nav a[title="Settings"]').click();
     assert.equal(await page.evaluate(() => localStorage.getItem("acorn.workspace.v1")?.includes("settings-test-secret")), false);
     await page.getByRole("button", { name: "Delete all data" }).click();
-    await page.waitForFunction(() => !localStorage.getItem("acorn.workspace.v1") && !localStorage.getItem("acorn.bucket-history.v1") && !sessionStorage.getItem("acorn.repository-credentials.v2"));
+    await page.waitForFunction(() => !localStorage.getItem("acorn.workspace.v1") && !localStorage.getItem("acorn.v1.history.bucket") && !sessionStorage.getItem("acorn.v1.credentials.repository"));
     await page.locator('nav a[title="Home"]').click();
     await page.getByRole("button", { name: "Try Sample Data" }).click();
     await page.locator(".sidebar-session").getByText(sampleSummary, { exact: true }).waitFor();

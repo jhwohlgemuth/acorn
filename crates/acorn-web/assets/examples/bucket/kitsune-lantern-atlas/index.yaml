@@ -45,6 +45,10 @@ meta:
     contentUrl: 00.svg
   keywords:
   - fictional research
+  technology:
+  - css
+  - react
+  - typescript
 title: Kitsune Lantern Atlas
 subtitle: A fictional guide to shifting paths and signals.
 sections:

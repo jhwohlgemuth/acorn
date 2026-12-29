@@ -4,7 +4,7 @@ import test from "node:test";
 import { runInNewContext } from "node:vm";
 
 const script = await readFile(new URL("dashboard-layout.js", import.meta.url), "utf8");
-const key = "acorn.dashboard.layout.v1";
+const key = "acorn.v1.layout.dashboard";
 const create = (storage) => {
     const context = { window: {}, JSON };
     runInNewContext(script, context);

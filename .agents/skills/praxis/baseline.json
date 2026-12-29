@@ -2,19 +2,20 @@
   "scope": "crates/",
   "tool": "@ast-grep/cli 0.51.4",
   "counts": {
-    "dedicated-test-submodule-layout": 72,
-    "default-variant-first": 29,
-    "err-arm-last": 191,
+    "dedicated-test-submodule-layout": 68,
+    "default-variant-first": 25,
+    "err-arm-last": 188,
     "exit-code-literal": 1,
-    "inline-test-module": 19,
+    "inline-test-module": 18,
     "no-bare-unwrap": 44,
-    "no-early-return": 101,
+    "no-early-return": 95,
     "no-println": 110,
     "no-question-mark": 127,
+    "no-shadow-rebind": 1127,
     "no-unsafe": 0,
-    "no-wrapper-fn": 69,
-    "one-line-conditions": 1919,
-    "prefer-impl-method": 88,
+    "no-wrapper-fn": 61,
+    "one-line-conditions": 1793,
+    "prefer-impl-method": 78,
     "test-module-last": 2
   }
 }

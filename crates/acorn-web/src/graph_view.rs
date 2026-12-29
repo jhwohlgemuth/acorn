@@ -8,9 +8,6 @@ use crate::ui::Icon;
 use alloc::collections::{BTreeMap, BTreeSet};
 use dioxus::prelude::*;
 
-/// Saved-view key of the Planning Graph diagram; the research Graph uses the script's default key.
-pub(crate) const PLANNING_VIEW_STORAGE: &str = "acorn.planning.network.view.v1";
-
 /// Line ends trimmed so arrows stop at node shapes.
 pub(crate) fn edge_ends((x1, y1): (f64, f64), (x2, y2): (f64, f64)) -> (f64, f64, f64, f64) {
     let dx = x2 - x1;

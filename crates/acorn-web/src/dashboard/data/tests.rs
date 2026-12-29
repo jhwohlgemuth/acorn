@@ -139,6 +139,23 @@ fn test_leading_counts_what_it_leaves_out() {
     assert_eq!((shown.len(), more), (0, 0));
 }
 #[test]
+fn test_open_source_counts_each_activity_once() {
+    let activities = [
+        json!({"meta": {"rights": ["MIT", "Apache-2.0", "open"]}}),
+        json!({"meta": {"rights": {"rightsIdentifier": "MIT OR Apache-2.0"}}}),
+        json!({"meta": {"rights": "LicenseRef-Internal"}}),
+        json!({"meta": {"rights": ["CC-BY-4.0"]}}),
+        json!({"meta": {"rights": "open"}}),
+        json!({"meta": {}}),
+    ];
+    with_records(&activities, |records| {
+        let tally = Tally::open_source(records);
+        let expected = [("Not stated", 2), ("Open source", 2), ("Closed source", 1), ("Other terms", 1)];
+        assert_eq!((categories(&tally), tally.total), (expected.to_vec(), 6));
+    });
+    with_records(&activities[4..], |records| assert!(Tally::open_source(records).categories.is_empty()));
+}
+#[test]
 fn test_organizations_and_partners_accept_one_or_many() {
     let activities = [
         json!({"meta": {"organizations": [{"name": "Kyoto University"}, {"name": "ORNL"}], "partners": "IBM"}}),

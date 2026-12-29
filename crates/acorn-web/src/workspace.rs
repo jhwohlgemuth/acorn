@@ -1,6 +1,7 @@
 use crate::dashboard::Dashboard;
 use crate::details::{self, Detail};
 use crate::label::{Label, TagLabel};
+use crate::page_settings::{PageSection, SectionSettings, SettingsSection};
 use crate::planning::bookmarks::{ActivityBookmark, ActivityBookmarks, BookmarkToggle};
 use crate::presentations::PresentationButton;
 use crate::results::DiscoveredFiles;
@@ -85,6 +86,15 @@ pub(crate) struct StagedBucket {
     pub(crate) downloaded: usize,
     /// The base workspace with the bucket added or refreshed; the live workspace is untouched.
     pub(crate) workspace: Workspace,
+}
+/// How a [`TagFilter`] matches and orders its tags, and the section whose Reset button covers it.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct TagSettings {
+    pub(crate) descending: Signal<bool>,
+    /// Whether an item needs every selected tag rather than any of them.
+    pub(crate) match_all: Signal<bool>,
+    section: SectionSettings,
+    pub(crate) sort: Signal<&'static str>,
 }
 impl LoadTone {
     fn icon(self) -> &'static str {
@@ -266,6 +276,31 @@ impl StagedBucket {
                 .map(|(path, result)| (path, result.unwrap_or_else(|message| json!({"valid":false,"error":message})))),
         );
         next
+    }
+}
+impl TagSettings {
+    /// Settings saved with the page's other Settings sections.
+    pub(crate) fn use_saved(section: PageSection) -> Self {
+        let settings = section.use_settings();
+        Self {
+            descending: settings.use_value("descending", false),
+            match_all: settings.use_value("matchAll", false),
+            section: settings,
+            sort: settings.use_choice("sort", &["name", "count"], "name"),
+        }
+    }
+    /// Settings that the page saves itself.
+    pub(crate) fn use_tracked(section: PageSection, match_all: Signal<bool>, sort: Signal<&'static str>, descending: Signal<bool>) -> Self {
+        let settings = section.use_settings();
+        settings.use_tracked("descending", descending, false);
+        settings.use_tracked("matchAll", match_all, false);
+        settings.use_tracked("sort", sort, "name");
+        Self {
+            descending,
+            match_all,
+            section: settings,
+            sort,
+        }
     }
 }
 /// Keywords listed in an activity's own metadata.
@@ -1153,6 +1188,7 @@ pub(crate) fn Portfolio(
     let tag_sort = use_signal(|| view_memory::remembered_portfolio("tagSort", &["name", "count"], "name"));
     let tag_descending = use_signal(|| view_memory::remembered_portfolio("tagDescending", &["false", "true"], "false") == "true");
     let tag_match_all = use_signal(|| view_memory::remembered_portfolio("tagMatchAll", &["false", "true"], "false") == "true");
+    let tag_settings = TagSettings::use_tracked(PageSection::PortfolioTags, tag_match_all, tag_sort, tag_descending);
     let mut sort = use_signal(|| view_memory::remembered_portfolio("sort", &["relevance", "status", "title", "type"], "title"));
     let mut descending = use_signal(|| view_memory::remembered_portfolio("descending", &["false", "true"], "false") == "true");
     let mut layout = use_signal(|| view_memory::remembered_portfolio("layout", &["cards", "list"], "list"));
@@ -1415,7 +1451,7 @@ pub(crate) fn Portfolio(
             div { class: "options status-filter",
                 ChoiceField { label: "Status", value: status(), choices: status_choices.iter().map(|choice| (choice.clone(), if choice.is_empty() { "All".to_owned() } else { choice.clone() }, "")).collect(), width: 96, widths: Vec::new(), onchange: move |value: String| status.set(value) }
             }
-            TagFilter { counts: tag_counts.clone(), colors: tag_colors.iter().map(|(tag, color)| ((*tag).to_owned(), *color)).collect::<BTreeMap<_, _>>(), tags, match_all: tag_match_all, sort: tag_sort, descending: tag_descending, noun: "activities", unit: "keywords", placeholder: "Filter keywords", empty: "No keywords in loaded activities" }
+            TagFilter { settings: tag_settings, counts: tag_counts.clone(), colors: tag_colors.iter().map(|(tag, color)| ((*tag).to_owned(), *color)).collect::<BTreeMap<_, _>>(), tags, noun: "activities", unit: "keywords", placeholder: "Filter keywords", empty: "No keywords in loaded activities" }
             if !bookmarked.is_empty() { details { class: "card section-card portfolio-section catalog-bookmark-section", "aria-label": "Bookmarks", open: true,
                 summary { class: "section-card-summary", title: "Show or hide bookmarks",
                     span { class: "section-card-mark", "aria-hidden": "true", Icon { name: "bookmark" } }
@@ -1587,27 +1623,27 @@ pub(crate) fn tag_palette<'a>(tags: impl IntoIterator<Item = &'a str>) -> BTreeM
         .map(|(index, tag)| (tag.to_owned(), index % TAG_COLOR_COUNT))
         .collect()
 }
-/// Collapsible tag picker shared by Portfolio and Planning; selection, match mode and sort belong to the caller, and the tag list's own filter and show mode stay local.
+/// Collapsible tag picker shared by Portfolio and Planning; the selection belongs to the caller.
 #[component]
 pub(crate) fn TagFilter(
+    settings: TagSettings,
     counts: BTreeMap<String, usize>,
     colors: BTreeMap<String, usize>,
     tags: Signal<BTreeSet<String>>,
-    match_all: Signal<bool>,
-    sort: Signal<&'static str>,
-    descending: Signal<bool>,
     noun: &'static str,
     unit: &'static str,
     placeholder: &'static str,
     empty: &'static str,
 ) -> Element {
     let mut tags = tags;
-    let mut match_all = match_all;
-    let mut sort = sort;
-    let mut descending = descending;
-    let tag_query = use_signal(String::new);
-    let tag_search_options = use_signal(SearchOptions::default);
-    let mut show = use_signal(|| "all");
+    let TagSettings {
+        mut descending,
+        mut match_all,
+        section,
+        mut sort,
+    } = settings;
+    let (tag_query, tag_search_options) = section.use_search();
+    let mut show = section.use_choice("show", &["all", "selected", "unselected"], "all");
     let pattern = SearchPattern::with_options(&tag_query(), tag_search_options());
     let selected = counts.keys().filter(|tag| tags.read().contains(*tag)).count();
     let show_counts = [
@@ -1625,8 +1661,7 @@ pub(crate) fn TagFilter(
             }
             if counts.is_empty() { p { class: "small muted", "{empty}" } }
             else {
-                details { class: "result-settings tag-filter-settings",
-                    summary { Icon { name: "settings" } "Settings" }
+                SettingsSection { settings: section, class: "result-settings tag-filter-settings",
                     div { class: "result-controls",
                         SearchField { label: "Filter tags", visible_label: Some("Filter"), placeholder, query: tag_query, options: tag_search_options, error: pattern.as_ref().err().cloned(), compact: true }
                         div { class: "tag-filter-settings-row",

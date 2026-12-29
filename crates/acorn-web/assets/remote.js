@@ -116,7 +116,7 @@ async function fetchRemoteBlobs(source, entries, options = {}) {
     return results;
 }
 function createBucketHistory(storage = () => window.localStorage) {
-    const key = "acorn.bucket-history.v1";
+    const key = "acorn.v1.history.bucket";
     const read = () => {
         try {
             const saved = JSON.parse(storage().getItem(key));
@@ -302,7 +302,7 @@ function createRemoteLoader() {
     };
 }
 function createRepositoryCredentials(storage = () => window.sessionStorage, secure = () => window.isSecureContext) {
-    const key = "acorn.repository-credentials.v2";
+    const key = "acorn.v1.credentials.repository";
     const legacyKey = "acorn.repository-credential.v1";
     const read = () => {
         if (!secure()) return [];

@@ -43,7 +43,7 @@ test("legacy app credentials are ignored until replaced with a host-scoped token
     assert.equal(seen[0].options.headers.Authorization, "Bearer host-token");
     assert.equal(loader.clearCredential("https://code.ornl.gov/group/second"), true);
     assert.equal(sessionValues.has("acorn.repository-credential.v1"), false);
-    assert.equal(sessionValues.has("acorn.repository-credentials.v2"), false);
+    assert.equal(sessionValues.has("acorn.v1.credentials.repository"), false);
 });
 test("bucket history persists recent unique inputs, bounds suggestions and clears only its own key", () => {
     const values = new Map([["unrelated", "keep"]]);
@@ -538,7 +538,7 @@ test("private GitLab load keeps its token on the selected host and redacts failu
     context.fetch = async () => { throw new Error("private-demo-token rejected"); };
     await assert.rejects(loader.load("https://gitlab.com/a/b", ""), (error) => !error.message.includes("private-demo-token") && error.message.includes("[redacted]"));
     loader.clearCredential("https://gitlab.com/a/b");
-    assert.equal(sessionValues.has("acorn.repository-credentials.v2"), false);
+    assert.equal(sessionValues.has("acorn.v1.credentials.repository"), false);
 });
 test("remote failures, truncated trees, oversized streams and cancellation reject atomically", async () => {
     await assert.rejects(context.readRemoteBytes(response("denied", 403), 10), /rate limit/);
@@ -580,7 +580,7 @@ test("repository credentials persist per provider host without crossing host bou
     assert.ok(seen.every(({ options }) => options.headers.Authorization === "Bearer ornl-secret"), "the host-scoped token follows only its selected repository host");
     loader.clearCredential();
     assert.equal(loader.credentialStatus(), "");
-    assert.equal(sessionValues.has("acorn.repository-credentials.v2"), false);
+    assert.equal(sessionValues.has("acorn.v1.credentials.repository"), false);
     assert.equal(loader.history.read().repositories.includes("github-secret"), false);
 });
 test("repository parser handles GitHub shortcuts, GitLab groups and slash refs", () => {
@@ -633,9 +633,9 @@ test("repository tokens require secure session storage", () => {
     const unavailable = context.createRepositoryCredentials(() => { throw new Error("denied"); }, () => true);
     assert.equal(unavailable.read("gitlab", "code.ornl.gov"), null);
     assert.throws(() => unavailable.set("gitlab", "code.ornl.gov", "secret"), /Session storage is unavailable/);
-    sessionStorage.setItem("acorn.repository-credentials.v2", "{bad json");
+    sessionStorage.setItem("acorn.v1.credentials.repository", "{bad json");
     assert.equal(context.createRepositoryCredentials(() => sessionStorage, () => true).read("gitlab", "code.ornl.gov"), null);
-    sessionStorage.removeItem("acorn.repository-credentials.v2");
+    sessionStorage.removeItem("acorn.v1.credentials.repository");
 });
 test("workspace image URLs retain bytes while text-tool URLs reject binary input", async () => {
     const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/RZkAAAAASUVORK5CYII=", "base64");

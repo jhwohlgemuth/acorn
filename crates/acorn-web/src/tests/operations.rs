@@ -257,6 +257,41 @@ fn test_result_budget_matches_compact_json_length() {
     assert!(!fits(&value, length - 1));
 }
 #[test]
+fn test_settings_leave_out_content() {
+    let request = Request {
+        input: "in".into(),
+        after: "after".into(),
+        contact: "contact".into(),
+        local_identifier: "id".into(),
+        fuzzy: "strict".into(),
+        ..Request::default()
+    };
+    let changed = request.changed_settings(&Request::default());
+    assert_eq!(serde_json::Value::Object(changed), serde_json::json!({"fuzzy": "strict"}));
+    assert_eq!(request.settings().len(), 13, "every field but the four that hold content is a setting");
+    assert_eq!(request.without_content().settings(), request.settings());
+}
+#[test]
+fn test_settings_restore_over_defaults() {
+    let chosen = Request {
+        skip: vec!["prose".into()],
+        mode: Mode::JsonPatch,
+        activity_max: "40".into(),
+        ..Request::default()
+    };
+    let supplied = Request {
+        input: "in".into(),
+        contact: "contact".into(),
+        ..Request::default()
+    };
+    let saved = chosen.changed_settings(&Request::default());
+    let restored = supplied.clone().with_settings(&saved);
+    assert_eq!(restored.settings(), chosen.settings());
+    assert_eq!((restored.input.as_str(), restored.contact.as_str()), ("in", "contact"));
+    let unreadable = [("input", "other"), ("mode", "gone"), ("retired", "yes")].map(|(name, value)| (name.to_owned(), value.into()));
+    assert_eq!(supplied.clone().with_settings(&unreadable.into_iter().collect()), supplied);
+}
+#[test]
 fn test_unified_diff_accepts_blank_inputs_within_both_byte_limits() {
     for input in ["", " \n\t"] {
         let request = Request {

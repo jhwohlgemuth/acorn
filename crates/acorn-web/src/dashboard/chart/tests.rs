@@ -31,8 +31,10 @@ fn test_arcs_go_clockwise_with_gaps_and_close_a_whole_ring() {
 fn test_color_follows_the_category() {
     let identifiers = ["ARK", "DOI", "Handle", "ORCID", "RAiD", "ROR", "SWHID"].map(|label| color(TileId::Identifiers, label));
     let health = ["On track", "Ahead of plan", "At risk", "Delayed", "Paused", "Complete"].map(|label| color(TileId::Health, label));
+    let sources =
+        ["Open source", "Closed source", "Open and closed source", "Other terms", "Not stated"].map(|label| color(TileId::OpenSource, label));
     let statuses = ["Active", "Canceled", "Completed", "Paused", "Not provided"].map(|label| color(TileId::Statuses, label));
-    for colors in [&identifiers[..], &health[..], &statuses[..]] {
+    for colors in [&identifiers[..], &health[..], &sources[..], &statuses[..]] {
         let different = colors.iter().collect::<alloc::collections::BTreeSet<_>>();
         assert_eq!(different.len(), colors.len(), "{colors:?}");
         assert!(!colors.contains(&color(TileId::Statuses, OTHER)));

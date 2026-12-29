@@ -82,6 +82,12 @@
       "plant-science",
       "sensor-design",
       "modeling"
+    ],
+    "technology": [
+      "cuda",
+      "docker",
+      "numpy",
+      "python"
     ]
   },
   "title": "Kaguya Bamboo Signal: Growth Observatory",

@@ -123,11 +123,13 @@ use acorn_analysis::{CheckCategory, CheckSeverity, DiagnosticKind, FairDetails, 
 use acorn_core::big_o::{ComparisonInput, ComparisonOutput, Expression};
 use acorn_core::util::MimeType;
 use acorn_diff::{JsonDiffOptions, JsonPatch, UnifiedDiffOptions};
+use acorn_schema::browser_storage::SettingsFile;
 use acorn_schema::codec::{decode_value, DocumentCodec};
 use acorn_schema::pid::{raid, Identifier, PersistentIdentifierParse, ISNI, ORCID, PID};
 use acorn_schema::standard::crosswalk::{ConversionWarning, Crosswalk, DublinCoreImportOptions, RaidImportOptions};
 use acorn_schema::standard::rads::ResearchActivity;
 use acorn_schema::standard::{cff::Cff, datacite, dublin_core::DublinCoreDocument, invenio, Standard};
+use acorn_schema::validation::{Validate, ValidationIssue};
 use acorn_schema::vocabulary::VocabularyFuzzyMode;
 use acorn_schema::ContactPoint;
 use acorn_service::model::ParseAcreConfigurationRequest;
@@ -478,6 +480,21 @@ impl Diagnostic {
             params: Map::new(),
             path,
             severity: CheckSeverity::Error,
+        }
+    }
+}
+impl From<ValidationIssue> for Diagnostic {
+    fn from(issue: ValidationIssue) -> Self {
+        let message = issue.error.to_string();
+        let path = Some(issue.path).filter(|path| !path.is_empty());
+        Self {
+            code: Some(issue.error.code),
+            kind: match path.is_some() {
+                | true => DiagnosticKind::Validation,
+                | false => DiagnosticKind::Parse,
+            },
+            params: issue.error.params.into_iter().collect(),
+            ..Self::parse(path, message)
         }
     }
 }
@@ -1528,6 +1545,35 @@ pub fn validate_research_activity_with_skip(json: &str, fuzzy: Option<String>, s
         .map_err(|why| JsValue::from_str(&why))
         .and_then(|mode| serialize(&validate_json_with_fuzzy_and_skip(json, mode, skip)))
         .map(JsValue::unchecked_into)
+}
+/// Check the text of a settings file that the browser workspace exported, with the rules that importing it applies.
+///
+/// Nothing is imported.
+/// The result has an error for each value that cannot be used, and a warning for each one that this version does not know, which importing leaves out.
+#[wasm_bindgen(js_name = validateWorkspaceSettings)]
+pub fn validate_workspace_settings(json: &str) -> Result<JsValidationResult, JsValue> {
+    serialize(&validate_workspace_settings_input(json)).map(JsValue::unchecked_into)
+}
+/// Check the text of a settings file, returning a serializable Rust result.
+pub fn validate_workspace_settings_input(json: &str) -> ValidationResult {
+    let file = SettingsFile::read(json);
+    let issues = file.validate().err().unwrap_or_default().into_issues();
+    let valid = issues.is_empty();
+    let unknown = file.unknown().into_iter().map(|path| Diagnostic {
+        code: Some("settings-unknown".into()),
+        kind: DiagnosticKind::Validation,
+        severity: CheckSeverity::Warning,
+        ..Diagnostic::parse(
+            Some(path),
+            "This version of ACORN does not know this value, so importing leaves it out.".into(),
+        )
+    });
+    ValidationResult {
+        diagnostics: issues.into_iter().map(Diagnostic::from).chain(unknown).collect(),
+        valid,
+        value: None,
+        vocabulary_fuzzy: None,
+    }
 }
 
 #[cfg(test)]

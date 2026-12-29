@@ -23,6 +23,8 @@ use lazy_static::lazy_static;
 pub mod app;
 /// NVIDIA GPU compute-capability constants.
 pub mod gpu;
+/// Browser workspace storage keys, limits and settings file format.
+pub mod workspace;
 // Schema defaults
 /// Default graphic content URL (href)
 pub const DEFAULT_GRAPHIC_HREF: &str = "00.png";

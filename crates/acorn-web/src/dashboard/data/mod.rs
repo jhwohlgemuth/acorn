@@ -8,6 +8,10 @@ use alloc::collections::BTreeMap;
 use core::cmp::Reverse;
 use serde_json::Value;
 
+mod license;
+
+use license::{Terms, NOT_STATED};
+
 const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /// Longest span drawn by month, in months, before a trend is drawn by quarter.
 const MOST_MONTHS: u32 = 36;
@@ -115,6 +119,7 @@ impl Content {
             | TileId::Health => Self::Counts(Tally::health(records)),
             | TileId::Identifiers => Self::Counts(Tally::identifiers(records)),
             | TileId::LogbookEntries => Self::Trend(Trend::entries(records)),
+            | TileId::OpenSource => Self::Counts(Tally::open_source(records)),
             | TileId::OrganizationActivities => Self::Counts(Tally::organizations(records)),
             | TileId::Organizations => Self::Figure(Figure::organizations(records)),
             | TileId::OutputYears => Self::Trend(Trend::outputs(records)),
@@ -294,6 +299,19 @@ impl Tally {
     pub(super) fn leading(&self, limit: usize) -> (&[Category], usize) {
         let shown = self.categories.get(..limit).unwrap_or(&self.categories);
         (shown, self.categories.len().saturating_sub(shown.len()))
+    }
+    /// Activities whose recorded rights make them open source, closed source or neither, counting each once.
+    pub(super) fn open_source(records: &Records<'_>) -> Self {
+        let labels = records.iter().map(|(_, activity)| Terms::label(&many(activity, "rights")));
+        let categories = ranked(session::distribution(labels));
+        let stated = categories.iter().any(|category| category.label != NOT_STATED);
+        Self {
+            categories: if stated { categories } else { Vec::new() },
+            empty: "No licenses in these activities",
+            note: Some("From recorded rights. Open source means an OSI-approved license."),
+            total: records.len(),
+            unit: "activities",
+        }
     }
     /// Activities that name each organization.
     pub(super) fn organizations(records: &Records<'_>) -> Self {

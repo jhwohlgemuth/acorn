@@ -67,7 +67,7 @@ try {
   const selectedChoice = (label) => page.getByRole("group", {name: label, exact: true}).locator('button[aria-pressed="true"]').getAttribute("data-value");
   const loadFile = async (file) => {
     await page.evaluate((file) => {
-      const channel = new BroadcastChannel("acorn.workspace.live.v1");
+      const channel = new BroadcastChannel("acorn.v1.message.workspace");
       channel.postMessage({sender: "desktop-smoke", payload: {files: [file], selected: file.path, validations: {}, skipped: 0}});
       channel.close();
     }, file);
@@ -608,7 +608,7 @@ try {
     {path: "project/notes.md", content: "# Snapshot fixture\n"},
   ];
   await page.evaluate((files) => {
-    const channel = new BroadcastChannel("acorn.workspace.live.v1");
+    const channel = new BroadcastChannel("acorn.v1.message.workspace");
     channel.postMessage({sender: "desktop-smoke", payload: {files, selected: files[0].path, validations: {}, skipped: 0}});
     channel.close();
   }, projectFiles);

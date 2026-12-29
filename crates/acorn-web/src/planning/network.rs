@@ -6,13 +6,15 @@ use super::detail::OpenPlanDetail;
 use super::overview::{provenance, queue, status, status_label};
 use super::phases::Details;
 use super::{noun, use_shown_planning, TabType};
-use crate::graph_view::{self, edge_ends, GraphControls, GraphMinimap, PLANNING_VIEW_STORAGE};
+use crate::graph_view::{self, edge_ends, GraphControls, GraphMinimap};
+use crate::page_settings::{PageSection, SettingsSection};
 use crate::research_graph::{metric_spectrum, AnalysisView, GraphMetricCard, GraphParametersPanel, DIAGRAM_EDGE_LIMIT, DIAGRAM_NODE_LIMIT};
 use crate::script;
 use crate::tabs::{tab_id, TabItem, TabPanels, Tabs};
 use crate::ui::{off_on_choices, Icon, NumberStepper, Route, ScrollTopButton, SegmentedChoice};
 use acorn_core::graph_analysis::GraphMetrics;
 use acorn_schema::planning::{Edge, Kind, LinkKind, LinkTarget, PhaseIdentifier, Plan, Portfolio, Status};
+use acorn_schema::util::constants::workspace::keys::VIEW_PLANNING_GRAPH;
 use acorn_web::session::FileSet;
 use acorn_web::util::constants::graph::{CANVAS_CENTER, LABEL_LIMIT, ROW, SEED_RADIUS_MAX, SEED_RADIUS_MIN};
 use alloc::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -323,10 +325,11 @@ pub(crate) fn PlanNetwork(selected: String) -> Element {
     let nav = use_navigator();
     let planning = use_shown_planning();
     let measured = use_memo(move || analysis(&planning().portfolio));
-    let mut kind_filter = use_signal(|| None::<LinkKind>);
-    let mut focused = use_signal(|| false);
-    let mut focus_radius = use_signal(|| 1_usize);
-    let mut status_filter = use_signal(|| None::<Status>);
+    let settings = PageSection::PlanningGraph.use_settings();
+    let mut kind_filter = settings.use_value("relationship", None::<LinkKind>);
+    let mut focused = settings.use_value("neighborhood", false);
+    let mut focus_radius = settings.use_value("focusRadius", 1_usize);
+    let mut status_filter = settings.use_value("status", None::<Status>);
     let mut tab = use_signal(|| "selected".to_owned());
     let mut panel_expanded = use_signal(|| true);
     let projection = planning();
@@ -419,19 +422,18 @@ pub(crate) fn PlanNetwork(selected: String) -> Element {
         } else {
             div { class: if panel_expanded() { "graph-layout planning-network" } else { "graph-layout planning-network panel-collapsed" },
                 div { class: "graph-canvas-column",
-                    details { class: "tool-settings graph-settings planning-network-settings",
-                        summary { Icon { name: "settings" } "Settings" }
+                    SettingsSection { settings, class: "tool-settings graph-settings planning-network-settings",
                         div { class: "options",
                             label { class: "field", span { "Status" }
                                 select { "aria-label": "Status", value: status_filter().map(|value| value.to_string()).unwrap_or_default(), onchange: move |event| status_filter.set(Status::iter().find(|value| value.to_string() == event.value())),
                                     option { value: "", "All statuses" }
-                                    for value in Status::iter() { option { value: "{value}", "{status_label(value)}" } }
+                                    for value in Status::iter() { option { value: "{value}", selected: status_filter() == Some(value), "{status_label(value)}" } }
                                 }
                             }
                             label { class: "field", span { "Relationship type" }
                                 select { "aria-label": "Relationship type", value: kind_filter().map(|kind| kind.to_string()).unwrap_or_default(), onchange: move |event| kind_filter.set(LinkKind::iter().find(|kind| kind.to_string() == event.value())),
                                     option { value: "", "All relationships" }
-                                    for kind in LinkKind::iter() { option { value: "{kind}", "{kind_label(kind)}" } }
+                                    for kind in LinkKind::iter() { option { value: "{kind}", selected: kind_filter() == Some(kind), "{kind_label(kind)}" } }
                                 }
                             }
                             div { class: "graph-display-controls",
@@ -452,7 +454,7 @@ pub(crate) fn PlanNetwork(selected: String) -> Element {
                     else {
                         div { class: "graph-visual card",
                             svg { class: "graph-svg planning-network-svg", view_box: "0 0 800 800", role: "img",
-                                "data-graph-storage": PLANNING_VIEW_STORAGE,
+                                "data-graph-storage": VIEW_PLANNING_GRAPH,
                                 "data-graph-layout": "force",
                                 "data-graph-spread": "1.2",
                                 "data-graph-signature": "{signature}",

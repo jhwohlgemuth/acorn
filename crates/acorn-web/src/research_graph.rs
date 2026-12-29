@@ -1,5 +1,6 @@
 //! Accessible browser view over the portable RAD graph projection.
 use crate::graph_view::{self, edge_ends, GraphControls, GraphMinimap};
+use crate::page_settings::{PageSection, SettingsSection};
 use crate::script;
 use crate::tabs::{TabItem, TabPanels, Tabs};
 use crate::ui::{self, Icon, NumberStepper, Route, SegmentedChoice};
@@ -13,7 +14,7 @@ use acorn_schema::{
 };
 use acorn_web::search::ui::SearchField;
 use acorn_web::{
-    search::{SearchOptions, SearchPattern},
+    search::SearchPattern,
     session::{self, FileSet, Workspace},
 };
 use alloc::{
@@ -331,25 +332,29 @@ pub(crate) fn project(workspace: &Workspace) -> Result<ResearchGraph, String> {
 pub(crate) fn ResearchGraphPage() -> Element {
     let mut session = use_context::<Signal<String>>();
     let mut workspace = use_context::<Signal<Workspace>>();
-    let query = use_signal(String::new);
-    let search_options = use_signal(SearchOptions::default);
-    let mut node_kind = use_signal(String::new);
-    let mut edge_kind = use_signal(String::new);
-    let mut sort = use_signal(|| "label".to_owned());
-    let mut entity_query = use_signal(String::new);
-    let entity_search_options = use_signal(SearchOptions::default);
-    let mut entity_filter = use_signal(String::new);
-    let mut entity_descending = use_signal(|| false);
-    let mut relationship_query = use_signal(String::new);
-    let relationship_search_options = use_signal(SearchOptions::default);
-    let mut relationship_filter = use_signal(String::new);
-    let mut relationship_sort = use_signal(|| "original".to_owned());
-    let mut relationship_descending = use_signal(|| false);
+    let settings = PageSection::Graph.use_settings();
+    let (query, search_options) = settings.use_search();
+    // A graph link shows its own filters, so these two are saved only when people choose them.
+    let node_choice = settings.use_linked("entity");
+    let edge_choice = settings.use_linked("relationship");
+    let (mut node_kind, mut edge_kind) = (node_choice.value, edge_choice.value);
+    let mut sort = settings.use_value("sort", "label".to_owned());
+    let entity_settings = PageSection::GraphEntities.use_settings();
+    // The Entities tab shows this sort too, so its Reset button also covers it.
+    entity_settings.use_tracked("sort", sort, "label".to_owned());
+    let (entity_query, entity_search_options) = entity_settings.use_search();
+    let mut entity_filter = entity_settings.use_value("entity", String::new());
+    let mut entity_descending = entity_settings.use_value("descending", false);
+    let relationship_settings = PageSection::GraphRelationships.use_settings();
+    let (relationship_query, relationship_search_options) = relationship_settings.use_search();
+    let mut relationship_filter = relationship_settings.use_value("relationship", String::new());
+    let mut relationship_sort = relationship_settings.use_value("sort", "original".to_owned());
+    let mut relationship_descending = relationship_settings.use_value("descending", false);
     let mut tab = use_signal(|| "selected".to_owned());
     let mut panel_expanded = use_signal(|| true);
     let mut selected = use_signal(String::new);
-    let mut focused = use_signal(|| false);
-    let mut focus_radius = use_signal(|| 1_usize);
+    let mut focused = settings.use_value("neighborhood", false);
+    let mut focus_radius = settings.use_value("focusRadius", 1_usize);
     let mut restored_url = use_signal(|| None::<[String; 4]>);
     let mut applied_url = use_signal(|| false);
     let mut active_signature = use_signal(String::new);
@@ -414,14 +419,6 @@ pub(crate) fn ResearchGraphPage() -> Element {
         | Some(Err(message)) => message.clone(),
     };
     let radius_limit = focus_radius_limit(graph, parameters);
-    use_effect(move || {
-        let current = graph_memo();
-        let measured = analysis_memo().and_then(Result::ok).map(|view| view.parameters);
-        let maximum = focus_radius_limit(current.as_ref().ok(), measured);
-        if focus_radius() > maximum {
-            focus_radius.set(maximum);
-        }
-    });
     let keyword_map = keyword_memo();
     let export_graph = graph.cloned();
     let selected_node = graph.and_then(|graph| graph.nodes.iter().find(|node| node.id == selected()));
@@ -468,15 +465,9 @@ pub(crate) fn ResearchGraphPage() -> Element {
                 applied_url.set(true);
             }
         } else if applied_url() && active_signature() != apply_signature {
+            // Settings are kept for the next graph; only the selection belongs to the one that changed.
             selected.set(String::new());
-            focused.set(false);
-            node_kind.set(String::new());
-            edge_kind.set(String::new());
-            entity_filter.set(String::new());
-            entity_query.set(String::new());
-            relationship_filter.set(String::new());
-            relationship_query.set(String::new());
-            script::set_graph_url("", "", "", "");
+            script::set_graph_url(&node_kind.peek(), &edge_kind.peek(), "", &apply_signature);
             active_signature.set(apply_signature.clone());
         }
     });
@@ -585,23 +576,23 @@ pub(crate) fn ResearchGraphPage() -> Element {
         } else {
             div { class: if panel_expanded() { "graph-layout" } else { "graph-layout panel-collapsed" },
             div { class: "graph-canvas-column",
-            details { class: "tool-settings graph-settings",
-                summary { Icon { name: "settings" } "Settings" }
+            SettingsSection { settings, class: "tool-settings graph-settings",
+                onreset: { let (selected_ordinal, graph_signature) = (selected_ordinal.clone(), graph_signature.clone()); move |()| { settings.reset(); script::set_graph_url("", "", &selected_ordinal, &graph_signature); } },
                 div { class: "options",
                     SearchField { label: "Search entities", visible_label: Some("Search"), placeholder: "Search names, identifiers, and keywords", query, options: search_options, error: pattern.as_ref().err().cloned(), compact: true }
                     label { class: "field", span { "Entity type" } select { "aria-label": "Entity type", value: "{node_kind}", onchange: {
                         let graph_signature = graph_signature.clone();
                         let selected_ordinal = selected_ordinal.clone();
-                        move |event| { let kind = event.value(); node_kind.set(kind.clone()); script::set_graph_url(&kind, &edge_kind(), &selected_ordinal, &graph_signature); }
+                        move |event| { let kind = event.value(); node_choice.choose(kind.clone()); script::set_graph_url(&kind, &edge_kind(), &selected_ordinal, &graph_signature); }
                     },
-                        for (value, label) in NODE_KINDS { option { value, "{label}" } }
+                        for (value, label) in NODE_KINDS { option { value, selected: node_kind() == value, "{label}" } }
                     } }
                     label { class: "field", span { "Relationship type" } select { "aria-label": "Relationship type", value: "{edge_kind}", onchange: {
                         let graph_signature = graph_signature.clone();
                         let selected_ordinal = selected_ordinal.clone();
-                        move |event| { let edge = event.value(); edge_kind.set(edge.clone()); script::set_graph_url(&node_kind(), &edge, &selected_ordinal, &graph_signature); }
+                        move |event| { let edge = event.value(); edge_choice.choose(edge.clone()); script::set_graph_url(&node_kind(), &edge, &selected_ordinal, &graph_signature); }
                     },
-                        for (value, label) in EDGE_KINDS { option { value, "{label}" } }
+                        for (value, label) in EDGE_KINDS { option { value, selected: edge_kind() == value, "{label}" } }
                     } }
                     div { class: "graph-display-controls",
                         div { class: "field graph-sort-control", span { "Sort entities" }
@@ -738,8 +729,7 @@ pub(crate) fn ResearchGraphPage() -> Element {
                 } else if tab() == "entities" {
                 section { class: "graph-list", "aria-label": "Graph entities",
                     div { class: "graph-panel-intro", p { class: "graph-eyebrow", "BROWSE" } h2 { "Entities" span { class: "graph-count-badge", "{listed_nodes.len()}" } } p { "Select an entity to inspect its connections" } }
-                    details { class: "result-settings graph-tab-settings",
-                        summary { Icon { name: "settings" } "Settings" }
+                    SettingsSection { settings: entity_settings, class: "result-settings graph-tab-settings",
                         div { class: "result-controls",
                             SearchField { label: "Search listed entities", visible_label: Some("Search"), placeholder: "Search entities and keywords", query: entity_query, options: entity_search_options, error: entity_pattern.as_ref().err().cloned(), compact: true }
                             div { class: "result-filters", role: "group", "aria-label": "Filter listed entities",
@@ -778,8 +768,7 @@ pub(crate) fn ResearchGraphPage() -> Element {
                 } else {
                 section { class: "graph-relationships", "aria-label": "Graph relationships",
                 div { class: "graph-panel-intro", p { class: "graph-eyebrow", "TRACE" } h2 { "Relationships" span { class: "graph-count-badge", "{listed_edges.len()}" } } p { "Directed links authored in the RAD files" } }
-                details { class: "result-settings graph-tab-settings",
-                    summary { Icon { name: "settings" } "Settings" }
+                SettingsSection { settings: relationship_settings, class: "result-settings graph-tab-settings",
                     div { class: "result-controls",
                         SearchField { label: "Search listed relationships", visible_label: Some("Search"), placeholder: "Search links, entities, and sources", query: relationship_query, options: relationship_search_options, error: relationship_pattern.as_ref().err().cloned(), compact: true }
                         div { class: "result-filters", role: "group", "aria-label": "Filter listed relationships",

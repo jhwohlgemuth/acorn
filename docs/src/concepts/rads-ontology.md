@@ -182,10 +182,19 @@ The Rust projection in [`acorn-schema`](../packages/acorn-schema.md) converts ty
 | `meta.outputs` with creators, contributors, DOI, alternate identifiers, funding and subjects | `ResearchOutput`, `outputCreatedByPerson`/`Organization`/`Agent`, `outputContributor`, `hasOutputPID`, `outputFunding`, `outputAssignedSubject` |
 | `meta.funders` with awards | `hasFunder`, `fundedBy`, `FundingAward`, `awardedBy`, `hasAwardPID` |
 | `meta.keywords` | `hasSubject` |
+| `meta.languages` | `activity_language`, one per language |
 | `meta.contributors`, `meta.organizations` and their roles | `hasContributor`, `hasOrganization`, `Participation`, `hasParticipationRole` |
+| `type` of an organization | `hasOrganizationKind`; the default `organization` adds nothing |
 | `meta.infrastructure.requires`, `meta.infrastructure.environments` | `requiresResource`; `executesIn` with `ComputeEnvironment` |
 | `sections` mission, challenge, focus, approach and impact | `ResearchStatement` with `hasStatementKind` |
 | `logbook` activity entries and discovery records | `ResearchEvent` with category, type, state and origin; `DiscoveryEvidence` |
+
+Contributors, organizations and output alternates can give an identifier without a scheme. The projection then recognizes its type from the text:
+
+- A contributor or organization needs an ORCID, ROR or ISNI. An ORCID also makes the contributor a `Person`. Write the ORCID or ISNI as `https://orcid.org/0000-0002-2057-9115` or name its scheme, because the bare digits could be either one.
+- An output needs a type that identifies works, such as a DOI, ISBN or SWHID.
+
+Every other value stays unresolved: a local staff number, a web address, or a scheme that contradicts its scheme URI. A name never identifies anyone.
 
 Some fixture facts have no RAD source yet: `hasCreatorParticipation`, `usesDataset`, `citesOutput`, `broaderSubject` and `parentOrganization`. The chains that depend on them run in the reference suite but return nothing for projected RAD until a field supplies the input. The projection keeps local field paths as evidence outside the RDF, and it does not mutate the record or contact providers.
 

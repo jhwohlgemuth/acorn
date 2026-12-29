@@ -1,6 +1,7 @@
 //! ACORN's Dioxus browser composition root
 extern crate alloc;
 use acorn_schema::pid::{Identifier, PID};
+use acorn_schema::util::constants::workspace::keys;
 pub(crate) use acorn_web::media;
 use acorn_web::research_index::ResearchIndex;
 use acorn_web::session::{BodyState, BucketStorage, FileSet, StorageBaseline, SuppliedFile, Workspace};
@@ -28,6 +29,7 @@ mod identifier_lookup;
 mod label;
 mod local_source;
 mod location;
+mod page_settings;
 mod planning;
 mod presentations;
 mod research_graph;
@@ -35,6 +37,7 @@ mod results;
 mod sample;
 mod saved_data;
 mod script;
+mod settings_file;
 mod skill;
 mod slideshow;
 mod snapshot;
@@ -88,6 +91,8 @@ impl SharedResearchIndex {
 fn app() -> Element {
     let mut session = use_context_provider(|| Signal::new(String::new()));
     let mut url_entry = use_context_provider(|| Signal::new(None::<url_intent::UrlEntry>));
+    use_hook(view_memory::report_problems);
+    use_context_provider(page_settings::PageSettings::load);
     use_context_provider(ui::ToolSessions::new);
     let initially_collapsed = js_sys::Reflect::get(&js_sys::global(), &"acornInitialSidebarCollapsed".into())
         .ok()
@@ -215,7 +220,7 @@ fn app() -> Element {
         }
     });
     use_future(move || async move {
-        let mut channel = window_sync::subscribe("acorn.workspace.live.v1");
+        let mut channel = window_sync::subscribe(keys::MESSAGE_WORKSPACE);
         while let Ok(value) = channel.recv::<serde_json::Value>().await {
             if !restored() {
                 continue;
@@ -239,7 +244,7 @@ fn app() -> Element {
         }
     });
     use_future(move || async move {
-        let mut changes = window_sync::subscribe_storage("acorn.workspace.changed.v1");
+        let mut changes = window_sync::subscribe_storage(keys::WORKSPACE_CHANGED);
         while let Ok(notice) = changes.recv::<serde_json::Value>().await {
             storage_events.send(StorageEvent::Notice(notice.as_str().unwrap_or_default().to_owned()));
         }
@@ -248,7 +253,7 @@ fn app() -> Element {
     use_context_provider(|| Signal::new(planning::bookmarks::Bookmarks::load()));
     let mut activity_bookmarks = use_context_provider(|| Signal::new(planning::bookmarks::ActivityBookmarks::load()));
     use_future(move || async move {
-        let mut changes = window_sync::subscribe_storage(planning::bookmarks::ACTIVITY_BOOKMARK_STORAGE);
+        let mut changes = window_sync::subscribe_storage(keys::BOOKMARKS_PORTFOLIO);
         while changes.recv::<serde_json::Value>().await.is_ok() {
             activity_bookmarks.set(planning::bookmarks::ActivityBookmarks::load());
         }

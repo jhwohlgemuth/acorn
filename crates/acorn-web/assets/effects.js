@@ -197,9 +197,9 @@ function createTheme(preference, apply, storage = () => window.localStorage, ove
         let syntax = "auto";
         try {
             const saved = storage();
-            const savedMode = saved.getItem("acorn.theme.v1");
-            const savedAccent = saved.getItem("acorn.grid.accent.v1");
-            const savedSyntax = saved.getItem("acorn.syntax.theme.v1");
+            const savedMode = saved.getItem("acorn.v1.appearance.theme");
+            const savedAccent = saved.getItem("acorn.v1.appearance.grid-accent");
+            const savedSyntax = saved.getItem("acorn.v1.appearance.syntax-theme");
             if (modes.includes(savedMode)) mode = savedMode;
             if (accents.includes(savedAccent)) accent = savedAccent;
             if (syntaxChoices.includes(savedSyntax)) syntax = savedSyntax;
@@ -212,21 +212,21 @@ function createTheme(preference, apply, storage = () => window.localStorage, ove
     const changed = (kind) => { sync(); notify(kind); };
 
     const rendered = () => mode === "system" ? systemDark ? "dark" : "light" : mode;
-    const save = () => { try { storage().setItem("acorn.theme.v1", mode); } catch {} };
+    const save = () => { try { storage().setItem("acorn.v1.appearance.theme", mode); } catch {} };
     const sync = () => apply(rendered(), mode, fromUrl, accent, syntax);
     return {
         choose(choice) { if (modes.includes(choice)) { mode = choice; fromUrl = false; save(); changed("theme"); } },
-        chooseAccent(choice) { if (accents.includes(choice)) { accent = choice; mode = "grid"; fromUrl = false; try { storage().setItem("acorn.grid.accent.v1", accent); } catch {} save(); changed("theme"); } },
-        chooseSyntax(choice) { if (syntaxChoices.includes(choice)) { syntax = choice; try { storage().setItem("acorn.syntax.theme.v1", syntax); } catch {} changed("syntax"); } },
+        chooseAccent(choice) { if (accents.includes(choice)) { accent = choice; mode = "grid"; fromUrl = false; try { storage().setItem("acorn.v1.appearance.grid-accent", accent); } catch {} save(); changed("theme"); } },
+        chooseSyntax(choice) { if (syntaxChoices.includes(choice)) { syntax = choice; try { storage().setItem("acorn.v1.appearance.syntax-theme", syntax); } catch {} changed("syntax"); } },
         refresh(followTheme = false) { const saved = readSaved(); if (!fromUrl || followTheme) { mode = saved.mode; fromUrl = false; } accent = saved.accent; syntax = saved.syntax; sync(); },
-        reset() { mode = "system"; accent = "tron"; syntax = "auto"; fromUrl = false; try { storage().removeItem("acorn.theme.v1"); storage().removeItem("acorn.grid.accent.v1"); storage().removeItem("acorn.syntax.theme.v1"); } catch {} changed("theme"); },
+        reset() { mode = "system"; accent = "tron"; syntax = "auto"; fromUrl = false; try { storage().removeItem("acorn.v1.appearance.theme"); storage().removeItem("acorn.v1.appearance.grid-accent"); storage().removeItem("acorn.v1.appearance.syntax-theme"); } catch {} changed("theme"); },
         sync,
         toggle() { mode = rendered() === "dark" ? "light" : "dark"; fromUrl = false; save(); changed("theme"); },
         update(dark) { systemDark = dark; sync(); },
     };
 }
 function createSectionMemory(storage = () => window.localStorage) {
-    const key = "acorn.settings.sections.v1";
+    const key = "acorn.v1.state.settings-sections.open";
     const read = () => {
         try {
             const raw = storage().getItem(key);
@@ -345,7 +345,7 @@ function installChrome() {
     if (!workspace || !window.matchMedia) return;
     const preference = window.matchMedia("(prefers-color-scheme: dark)");
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const themeChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("acorn-theme") : null;
+    const themeChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("acorn.v1.message.theme") : null;
     const titleGlitch = createGridTitleGlitch({
         enabled: () => document.documentElement.dataset.theme === "grid" && !reducedMotion.matches,
         find: () => document.querySelector(".workspace main h1.page-title, .workspace main h1.home-subtitle"),
@@ -418,7 +418,7 @@ function installChrome() {
             progress.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration, fill: "forwards" });
         }
     });
-    const tourKey = "acorn.tour.completed.v1";
+    const tourKey = "acorn.v1.state.tour.completed";
     const setTourCompleted = (completed) => {
         document.documentElement.dataset.acornTourComplete = String(completed);
         try {
@@ -442,8 +442,8 @@ function installChrome() {
     theme.sync();
     themeChannel?.addEventListener("message", (event) => theme.refresh(Boolean(window.acornInitialEditorId) && event.data === "theme"));
     window.addEventListener("storage", (event) => {
-        if (event.key === null || ["acorn.grid.accent.v1", "acorn.syntax.theme.v1", "acorn.theme.v1"].includes(event.key)) {
-            theme.refresh(Boolean(window.acornInitialEditorId) && (event.key === null || event.key === "acorn.theme.v1"));
+        if (event.key === null || ["acorn.v1.appearance.grid-accent", "acorn.v1.appearance.syntax-theme", "acorn.v1.appearance.theme"].includes(event.key)) {
+            theme.refresh(Boolean(window.acornInitialEditorId) && (event.key === null || event.key === "acorn.v1.appearance.theme"));
         }
     });
     installNavHighlight();
@@ -613,6 +613,8 @@ function createWorkspaceInput() {
         },
         // Stop remembering a folder removed from the workspace; nothing on the device changes.
         async forgetLocal(root) { await localSourceStore.forget(root); },
+        // Stop remembering every folder; false when the browser's database refuses.
+        async forgetAllLocal() { return await localSourceStore.clear(); },
         // Folders loaded from this device that can be refreshed; `live` folders re-read without a picker.
         async localSources() {
             return (await localSourceStore.list()).map(({ root, mode, handle }) => ({ root, mode, live: Boolean(handle) }));
@@ -677,6 +679,7 @@ const localSourceStore = (() => {
         async replace(records) { try { await run("readwrite", (store) => { store.clear(); records.forEach((record) => store.put(record)); }); } catch {} },
         async swap(root, record) { await run("readwrite", (store) => { store.delete(root); store.put(record); }); },
         async forget(root) { try { await run("readwrite", (store) => store.delete(root)); } catch {} },
+        async clear() { try { await run("readwrite", (store) => store.clear()); return true; } catch { return false; } },
     };
 })();
 // Picked files with relative paths, filtered and capped as a load.
@@ -776,11 +779,14 @@ async function readWorkspaceFiles(candidates, skipped = 0) {
     return configuration ? { files, skipped, configuration } : { files, skipped };
 }
 
-// Folder names skipped while loading; Settings saves the list under `acorn.loader.v1`.
+// Folder names skipped while loading; Settings saves the list under `acorn.v1.settings.loader`.
+// Settings reads it up to the same length: `LOADER_LIMIT` in `src/view_memory.rs`.
+const skippedFoldersLimit = 16384;
 const defaultSkippedFolders = [".git", "node_modules", "target"];
 function workspaceSkippedFolders() {
     try {
-        const saved = JSON.parse(window.localStorage.getItem("acorn.loader.v1") || "{}")?.skippedFolders;
+        const raw = window.localStorage.getItem("acorn.v1.settings.loader") || "{}";
+        const saved = raw.length <= skippedFoldersLimit ? JSON.parse(raw)?.skippedFolders : undefined;
         return new Set(typeof saved === "string" ? saved.split(/[,\n]/).map((name) => name.trim()).filter(Boolean) : defaultSkippedFolders);
     } catch { return new Set(defaultSkippedFolders); }
 }

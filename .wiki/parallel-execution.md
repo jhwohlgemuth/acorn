@@ -60,7 +60,6 @@ The December 14 inventory had 45 ready phases and no active implementation locks
 | BWP-05 | [Browser workspace runtime performance](refactors/browser-performance.md) | CI/build |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |
 | MUD-01 | [Use Maud for generated reports and document markup](refactors/maud-rendering/index.md) | Workspace graph |
-| DPID-01 | [Add read-only dPID research-object support](features/dpid-research-object-support.md) | dPID fixtures |
 | MTH-01 | [Modular web and desktop themes with complete Retro settings coverage](refactors/modular-app-themes/index.md) | Theme visual baseline |
 | SEP-01 | [Add full-page group separators to a combined activity report](features/grouped-report-separators.md) | API/config roots |
 | MOD-03 | [Model acquisition and metadata hardening](features/model-acquisition-hardening.md) | model acquisition API |
@@ -128,12 +127,13 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Compose automatic RAD enrichment with optional agents](features/automatic-rad-enrichment.md) | AEN-01 (ready) | enrichment capability contract |
 | [Complete structured research-activity enrichment](refactors/core/research-activity-enrichment-integration.md) | ENR-01 (ready) | discovery candidate merge |
 | [Discovery and Enrichment](features/discovery-enrichment/index.md) | Coordination only | Child phases own locks |
-| [Ontology, Reasoning, and Nanopublications](features/ontology-reasoning/index.md) | Coordination only | `acorn_schema::knowledge` (ORN-02) supplies the shared types and RDO-06 owns the evaluator. RDO-13 owns [proposal typestate](features/rads-ontology-reasoning.md#assertion-lifecycle) under the enrichment lock. RDO-14 consumes it under the CLI lock. Serialize ORN-04/05 module registration, ORN-06 graph edits with RDO-18–20 and RDO-23–26, ORN-07 CLI edits with RDO-12–16 and AEN/ENR workflow changes with RDO-13. |
+| [Ontology, Reasoning, and Nanopublications](features/ontology-reasoning/index.md) | Coordination only | `acorn_schema::knowledge` (ORN-02) supplies the shared types and RDO-06 owns the evaluator. RDO-13 owns [proposal typestate](features/rads-ontology-reasoning.md#assertion-lifecycle) under the enrichment lock. RDO-14 consumes it under the CLI lock. RDO-05 and the proposed DPID-04 both edit `rads/ontology/mod.rs`, so serialize them. Serialize ORN-04/05 module registration, ORN-06 graph edits with RDO-18–20 and RDO-23–26, ORN-07 CLI edits with RDO-12–16 and AEN/ENR workflow changes with RDO-13 to RDO-15. DPID-13/14 share the discovery files with ENR and RDO-15. |
 | [Install and operate the acornd background service](features/acornd-service.md) | ACD-23 (planned) | Documentation generation |
 | [Windows acornd service, bundle, and acceptance](features/acornd-windows.md) | ACDW-22 (blocked) | External Windows service host |
 | [Azure Cosmos DB bucket downloads](features/azure-cosmos-buckets.md) | COS-01 (blocked) | Cosmos adoption decision |
 | [Release-gated Beam inference integration](features/beam-inference-integration.md) | BEAM-01 (blocked; plan proposed) | Beam adoption decision |
 | [Browser RADS project templates and editor URL intake](features/browser-rads-templates.md) | TPL-06 (blocked) | Browser and desktop template acceptance |
+| [Add read-only dPID research-object support](features/dpid-research-object-support.md) | DPID-01 (planned; plan proposed) | dPID fixtures |
 | [Pilot optional CEL metadata validation profiles](features/cel-validation-profile-pilot.md) | CEL-01 (blocked; plan proposed) | CEL pilot contract |
 | [Julia decision sidecar profile](features/julia-decision-sidecar.md) | JUL-01 (planned; plan proposed) | Julia adoption decision |
 | [Needle routing, executor adapters, and Needle 3 release](features/needle-routing-release.md) | PAR-16 (blocked; plan proposed) | Router release gate |

@@ -111,6 +111,7 @@ import init, {
     parseAcreMetadata,
     validateMetadataStandard,
     validateResearchActivity,
+    validateWorkspaceSettings,
 } from "./pkg/acorn.js";
 import { createAcornWebMcpAdapter } from "./pkg/webmcp.js";
 
@@ -128,6 +129,7 @@ const adapter = createAcornWebMcpAdapter({
     parseAcreMetadata,
     validateMetadataStandard,
     validateResearchActivity,
+    validateWorkspaceSettings,
 });
 const installation = adapter.install(document.modelContext);
 
@@ -135,7 +137,7 @@ console.log(await installation.ready);
 // Call installation.dispose() when the page no longer provides the tools.
 ```
 
-The adapter registers eleven read-only tools:
+The adapter registers twelve read-only tools:
 
 | Tool | Input | Result |
 |---|---|---|
@@ -150,8 +152,9 @@ The adapter registers eleven read-only tools:
 | `acorn_parse_acre_metadata` | `{ content: string, format: "json" | "jsonc" | "yaml" | "toml" | "ron" }` | Validity, schema version, at most 100 diagnostics, and canonical JSON only when valid |
 | `acorn_validate_metadata_standard` | `{ content: string, format: MetadataFormat, standard: MetadataStandard | "acre" }` | Validity plus ordered diagnostics; `acre` uses the portable ACRE parser |
 | `acorn_validate_research_activity` | `{ json: string }` | Validity plus ordered diagnostics; parsed research data is never echoed |
+| `acorn_validate_workspace_settings` | `{ json: string }` | Whether the browser workspace can import a settings file: an error for each value it cannot use and a warning for each it would leave out. Nothing is imported |
 
-All schemas reject unknown fields. `format: "ron"` returns a structured unsupported-format error when the WASM build lacks the `ron` feature. The adapter limits JSON, metadata, and ACRE documents to 256 KiB, each Big-O expression and assumption name to 256 UTF-8 bytes, each Big-O comparison to 64 assumptions, each diff side to 128 KiB, prose and discovery text to 16 KiB, identifier and resource labels to 2 KiB, output to 256 KiB, discovered identifiers to 100, and returned diagnostics to the first 100. It permits only one active invocation per adapter and returns structured, bounded errors for invalid input, cancellation, contention, or execution failures. ACORN runs all operations locally. Identifier operations and FAIR assessment do not resolve or fetch metadata. The adapter makes no network requests and does not persist supplied content, but a browser agent may send tool inputs and outputs to its configured model provider.
+All schemas reject unknown fields. `format: "ron"` returns a structured unsupported-format error when the WASM build lacks the `ron` feature. The adapter limits JSON, metadata, ACRE, and settings documents to 256 KiB, each Big-O expression and assumption name to 256 UTF-8 bytes, each Big-O comparison to 64 assumptions, each diff side to 128 KiB, prose and discovery text to 16 KiB, identifier and resource labels to 2 KiB, output to 256 KiB, discovered identifiers to 100, and returned diagnostics to the first 100. It permits only one active invocation per adapter and returns structured, bounded errors for invalid input, cancellation, contention, or execution failures. ACORN runs all operations locally. Identifier operations and FAIR assessment do not resolve or fetch metadata. The adapter makes no network requests and does not persist supplied content, but a browser agent may send tool inputs and outputs to its configured model provider.
 
 Cancellation is checked before and after each operation. The current WASM bindings are synchronous, so cancellation cannot interrupt a calculation already running on the browser's main thread. On Chrome 156.0.8078.80 on macOS, the nine-tool native smoke recorded maximum warm times of 15.50 ms across 20 identifier calls at 2 KiB, 3.50 ms across 20 validation calls at 256 KiB, and 12.10 ms across 20 readability calls at 16 KiB.
 

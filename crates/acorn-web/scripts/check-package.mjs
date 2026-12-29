@@ -14,7 +14,7 @@ for (const section of [".debug_info", ".debug_line", ".debug_abbrev", ".debug_st
 const modulePath = files.find((p) => /acorn-web(?:-dxh[^/]+)?\.js$/.test(p));
 assert.ok(modulePath, "Missing application JS module");
 const bindings = await readFile(modulePath, "utf8");
-for (const name of ["assessFairMetadata", "checkReadability", "compareBigO", "crosswalkMetadata", "diffContent", "discoverPersistentIdentifiers", "formatMetadata", "inspectPersistentIdentifier", "validateMetadataStandard", "validateResearchActivity"]) {
+for (const name of ["assessFairMetadata", "checkReadability", "compareBigO", "crosswalkMetadata", "diffContent", "discoverPersistentIdentifiers", "formatMetadata", "inspectPersistentIdentifier", "validateMetadataStandard", "validateResearchActivity", "validateWorkspaceSettings"]) {
     assert.ok(bindings.includes(`export function ${name}(`) || bindings.includes(`as ${name},`) || bindings.includes(`as ${name}}`), `Missing ${name}`);
 }
 const html = await readFile(join(root, "index.html"), "utf8");

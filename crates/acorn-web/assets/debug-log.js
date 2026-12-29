@@ -3,7 +3,7 @@
 // opens from page load, and shows them in a panel when turned on in Settings. Useful where no developer console is at
 // hand, such as Safari on an iPad.
 (() => {
-    const KEY = "acorn-debug-log";
+    const KEY = "acorn.v1.state.debug-log.open";
     const LIMIT = 200;
     const entries = [];
     let panel;
@@ -66,6 +66,7 @@
         record,
     };
     window.acornDebugLog = api;
+    window.dispatchEvent(new Event("acorn-debug-log-ready"));
 
     addEventListener("error", event => record("error", event.error ? describe(event.error) : `${event.message} @ ${event.filename}:${event.lineno}:${event.colno}`), true);
     addEventListener("unhandledrejection", event => record("rejection", describe(event.reason)));

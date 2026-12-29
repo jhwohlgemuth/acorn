@@ -6,12 +6,14 @@ use super::{
     LARGEST, SMALLEST,
 };
 use crate::details::{self, Detail};
+use crate::page_settings::{PageSection, SettingsSection};
 use crate::planning::bookmarks::ActivityBookmarks;
 use crate::script;
 use crate::ui::{Icon, Route, SegmentedChoice};
 use crate::view_memory;
 use crate::window_sync;
 use crate::WorkspaceContent;
+use acorn_schema::util::constants::workspace::keys::LAYOUT_DASHBOARD;
 use acorn_web::session::Workspace;
 use core::str::FromStr;
 use dioxus::core::spawn_forever;
@@ -313,7 +315,11 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
     let preview = use_signal(|| None::<TileLayout>);
     let blocked = use_signal(|| None::<(GridCell, TileSize)>);
     let mut adding = use_signal(|| false);
-    let edit_tiles = use_signal(|| false);
+    let settings = PageSection::Dashboard.use_settings();
+    let saved_controls = settings.use_value("tileControls", false);
+    let no_controls = use_signal(|| false);
+    // A tab that shows only the dashboard never shows tile controls, whatever is saved for Portfolio.
+    let edit_tiles = if standalone { no_controls } else { saved_controls };
     let mut columns = use_signal(|| 12_u8);
     let held = use_signal(|| None::<TileId>);
     let said = use_signal(String::new);
@@ -338,7 +344,7 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
         tile_ready.set(true);
     });
     use_future(move || async move {
-        let mut changes = window_sync::subscribe_storage("acorn.dashboard.layout.v1");
+        let mut changes = window_sync::subscribe_storage(LAYOUT_DASHBOARD);
         // The storage event carries the new value; the layout is read back from storage instead.
         while changes.recv::<serde_json::Value>().await.is_ok() {
             let saved = script::read_dashboard_layout().await.ok().flatten();
@@ -395,8 +401,8 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
             if standalone {
                 div { class: "result-controls dashboard-viewing", {source_choice} span { class: "dashboard-counted dashboard-spoken", role: "status", "{summary}" } }
             } else {
-                details { class: "result-settings dashboard-settings",
-                    summary { Icon { name: "settings" } "Settings" span { class: "dashboard-counted", role: "status", "{summary}" } }
+                SettingsSection { settings, class: "result-settings dashboard-settings", resettable: false,
+                    badge: rsx! { span { class: "dashboard-counted", role: "status", "{summary}" } },
                     div { class: "result-controls",
                         {source_choice}
                         div { class: "result-filters dashboard-sort",

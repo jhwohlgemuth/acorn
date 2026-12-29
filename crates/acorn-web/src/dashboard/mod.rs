@@ -69,6 +69,7 @@ enum TileId {
     Partners,
     OrganizationActivities,
     Health,
+    OpenSource,
     LogbookEntries,
     ActivityStarts,
     OutputYears,
@@ -323,6 +324,7 @@ impl TileId {
             | Self::ActivityStarts | Self::LogbookEntries | Self::OutputYears => "Period",
             | Self::Health => "Health",
             | Self::Identifiers => "Type",
+            | Self::OpenSource => "Source",
             | Self::OrganizationActivities => "Organization",
             | Self::Partners => "Partner",
             | Self::Statuses => "Status",
@@ -340,6 +342,7 @@ impl TileId {
             | Self::Health => "Latest recorded health of each project",
             | Self::Identifiers => "Persistent identifiers by type",
             | Self::LogbookEntries => "Logbook entries by date",
+            | Self::OpenSource => "Activities with open-source, closed-source and other licenses",
             | Self::OrganizationActivities => "Organizations with the most activities",
             | Self::Organizations => "Number of different organizations",
             | Self::OutputYears => "Outputs by the year they were published",
@@ -365,7 +368,7 @@ impl TileId {
             | Self::RecentUpdates
             | Self::UniqueIdentifiers => &[],
             | Self::ActivityStarts | Self::LogbookEntries | Self::OutputYears => &[ChartForm::Line, ChartForm::Table],
-            | Self::Health | Self::Identifiers | Self::Statuses => &[ChartForm::Donut, ChartForm::Bars, ChartForm::Table],
+            | Self::Health | Self::Identifiers | Self::OpenSource | Self::Statuses => &[ChartForm::Donut, ChartForm::Bars, ChartForm::Table],
             | Self::OrganizationActivities | Self::Partners | Self::Technology | Self::TopTopics => &[ChartForm::Bars, ChartForm::Table],
         }
     }
@@ -385,6 +388,7 @@ impl TileId {
             | Self::Coverage
             | Self::Health
             | Self::LogbookEntries
+            | Self::OpenSource
             | Self::OrganizationActivities
             | Self::OutputYears
             | Self::Outputs
@@ -403,6 +407,7 @@ impl TileId {
             | Self::Health => "Project health",
             | Self::Identifiers => "Identifiers",
             | Self::LogbookEntries => "Logbook entries",
+            | Self::OpenSource => "Open vs closed source",
             | Self::OrganizationActivities => "Activities by organization",
             | Self::Organizations => "Organizations",
             | Self::OutputYears => "Outputs by year",
@@ -422,6 +427,7 @@ impl TileId {
             | Self::Coverage | Self::RecentUpdates => Purpose::Review,
             | Self::Health
             | Self::Identifiers
+            | Self::OpenSource
             | Self::OrganizationActivities
             | Self::Partners
             | Self::Statuses
@@ -433,9 +439,13 @@ impl TileId {
     const fn size(self) -> TileSize {
         match self {
             | Self::Activities | Self::Contributors | Self::Organizations | Self::Outputs | Self::UniqueIdentifiers => TileSize::new(4, 2),
-            | Self::ActivityStarts | Self::Health | Self::Identifiers | Self::LogbookEntries | Self::OutputYears | Self::Statuses => {
-                TileSize::new(6, 3)
-            }
+            | Self::ActivityStarts
+            | Self::Health
+            | Self::Identifiers
+            | Self::LogbookEntries
+            | Self::OpenSource
+            | Self::OutputYears
+            | Self::Statuses => TileSize::new(6, 3),
             | Self::Coverage | Self::RecentUpdates => TileSize::new(4, 4),
             | Self::OrganizationActivities | Self::Partners | Self::Technology | Self::TopTopics => TileSize::new(6, 6),
         }

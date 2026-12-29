@@ -1,6 +1,7 @@
 use crate::details::DiagnosticButton;
 use crate::geospatial_page::RorMapButton;
 use crate::identifier_lookup::{IdentifierLinks, IdentifierLookup, Lookup};
+use crate::page_settings::{PageSection, SectionSettings, SettingsSection};
 use crate::script;
 use crate::syntax::{Code, CodeBlock, CopyButton};
 use crate::ui::{Icon, ResultTree, Route};
@@ -17,16 +18,19 @@ use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::rc::Rc;
 use case::CaseExt;
 use dioxus::prelude::*;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use strum::IntoEnumIterator;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
 enum IdentifierSort {
     Original,
     Type,
     Value,
 }
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
 enum PatchSort {
     Original,
     Operation,
@@ -37,6 +41,45 @@ struct ComplexitySample {
     n: u32,
     left: f64,
     right: f64,
+}
+/// How people filter and order the findings of one result, saved with that result.
+#[derive(Clone, Copy, PartialEq)]
+struct ResultFilter {
+    descending: Signal<bool>,
+    /// Severities left out of the list.
+    hidden: Signal<BTreeSet<String>>,
+    query: Signal<String>,
+    search_options: Signal<SearchOptions>,
+    settings: SectionSettings,
+    sort: Signal<DiagnosticSort>,
+}
+impl ResultFilter {
+    /// What the query looks for, or why it is not a valid regular expression.
+    fn pattern(self) -> Result<SearchPattern, String> {
+        SearchPattern::with_options(&self.query.read(), (self.search_options)())
+    }
+    /// The saved filter of `tool`, sorted by `sort` until people choose otherwise.
+    fn use_saved(tool: Tool, sort: DiagnosticSort) -> Self {
+        let settings = PageSection::Results(tool).use_settings();
+        let (query, search_options) = settings.use_search();
+        Self {
+            descending: settings.use_value("descending", false),
+            hidden: settings.use_value("hidden", default_hidden_severities()),
+            query,
+            search_options,
+            settings,
+            sort: settings.use_value("sort", sort),
+        }
+    }
+    /// The `findings` to list. Nothing matches without a `pattern`.
+    fn visible<'a>(self, findings: &'a [Value], pattern: Option<&SearchPattern>, severity: impl Fn(&Value) -> CheckSeverity) -> Vec<&'a Value> {
+        let hidden = self.hidden.read();
+        let shows = |finding: &Value| {
+            let selected = !hidden.contains(&severity(finding).to_string());
+            selected && pattern.is_some_and(|pattern| matches_query(finding, pattern))
+        };
+        visible_items(findings, shows).into_iter().map(|(_, finding)| finding).collect()
+    }
 }
 fn chart_x(index: usize, count: usize) -> f64 {
     46.0 + 454.0 * index as f64 / count.saturating_sub(1).max(1) as f64
@@ -186,9 +229,10 @@ fn DiagnosticSortControls(mut sort: Signal<DiagnosticSort>, mut descending: Sign
 }
 #[component]
 fn Difference(value: Value) -> Element {
-    let mut hidden = use_signal(BTreeSet::<String>::new);
-    let mut sort = use_signal(|| PatchSort::Original);
-    let mut descending = use_signal(|| false);
+    let settings = PageSection::Results(Tool::Diff).use_settings();
+    let mut hidden = settings.use_value("hidden", BTreeSet::<String>::new());
+    let mut sort = settings.use_value("sort", PatchSort::Original);
+    let mut descending = settings.use_value("descending", false);
     let operations = items(&value, "operations");
     let diff = text(&value, "diff");
     let (added, removed) = presentation::diff_counts(diff);
@@ -196,11 +240,7 @@ fn Difference(value: Value) -> Element {
         .iter()
         .map(|operation| text(operation, "op").to_owned())
         .collect::<BTreeSet<_>>();
-    let mut visible = operations
-        .iter()
-        .enumerate()
-        .filter(|(_, operation)| !hidden.read().contains(text(operation, "op")))
-        .collect::<Vec<_>>();
+    let mut visible = visible_items(operations, |operation| !hidden.read().contains(text(operation, "op")));
     visible.sort_by(|(left_index, left), (right_index, right)| {
         let order = match sort() {
             | PatchSort::Original => left_index.cmp(right_index),
@@ -222,9 +262,8 @@ fn Difference(value: Value) -> Element {
             CodeBlock { text: diff.to_owned(), language: "diff", label: "Copy diff" }
         } else {
             p { "{operations.len()} JSON Patch operations" }
-            if operations.len() > 1 {
-                details { class: "result-settings",
-                    summary { Icon { name: "settings" } "Settings" }
+            if has_settings(operations) {
+                SettingsSection { settings, class: "result-settings",
                 div { class: "result-controls",
                     div { class: "result-filters", role: "group", "aria-label": "Filter JSON Patch operations",
                         button { r#type: "button", "aria-pressed": all_selected,
@@ -307,9 +346,10 @@ pub(crate) fn DiscoveredFiles(files: Vec<(String, Value)>, titles: BTreeMap<Stri
 }
 #[component]
 fn Discovery(value: Value, source: Option<Rc<String>>) -> Element {
-    let mut hidden = use_signal(BTreeSet::<String>::new);
-    let mut sort = use_signal(|| IdentifierSort::Original);
-    let mut descending = use_signal(|| false);
+    let settings = PageSection::Results(Tool::Discover).use_settings();
+    let mut hidden = settings.use_value("hidden", BTreeSet::<String>::new());
+    let mut sort = settings.use_value("sort", IdentifierSort::Original);
+    let mut descending = settings.use_value("descending", false);
     let identifiers = items(&value, "identifiers").iter().take(100).collect::<Vec<_>>();
     let ambiguous = items(&value, "ambiguous")
         .iter()
@@ -355,8 +395,7 @@ fn Discovery(value: Value, source: Option<Rc<String>>) -> Element {
         p { class: "status", "{value[\"count\"]} unique identifiers · normalized and deduplicated" }
         if items(&value, "identifiers").is_empty() && ambiguous.is_empty() { p { "No supported persistent identifiers found." } }
         if !identifiers.is_empty() {
-            details { class: "result-settings",
-                summary { Icon { name: "settings" } "Settings" }
+            SettingsSection { settings, class: "result-settings",
             div { class: "result-controls",
                 div { class: "pid-filters result-filters", role: "group", "aria-label": "Filter identifiers by type",
                     button { r#type: "button", class: "pid-filter-all", "aria-pressed": all_state,
@@ -454,37 +493,16 @@ fn evaluate_exponent(exponent: &Exponent, n: f64, assumptions: &Value) -> Option
 }
 #[component]
 fn Fair(value: Rc<Value>, source: Option<Rc<String>>) -> Element {
-    let sort = use_signal(DiagnosticSort::default);
-    let descending = use_signal(|| false);
-    let query = use_signal(String::new);
-    let search_options = use_signal(SearchOptions::default);
-    let hidden = use_signal(default_hidden_severities);
-    let pattern = SearchPattern::with_options(&query(), search_options());
+    let filter = ResultFilter::use_saved(Tool::Fair, DiagnosticSort::default());
+    let pattern = filter.pattern();
     let findings = items(&value, "findings");
-    let mut counts = CheckSeverity::iter()
-        .map(|severity| {
-            let count = findings
-                .iter()
-                .filter(|finding| presentation::finding_severity(finding) == severity)
-                .count();
-            (severity, count)
-        })
-        .collect::<Vec<_>>();
-    counts.sort_by_key(|(severity, _)| u8::from(severity));
-    let hidden_now = hidden();
+    let counts = severity_counts(findings, presentation::finding_severity);
     let skipped_label = value
         .get("skippedChecks")
         .and_then(Value::as_array)
         .map(|items| items.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "));
-    let visible = findings
-        .iter()
-        .filter(|finding| {
-            let severity = presentation::finding_severity(finding).to_string();
-            let selected = !hidden_now.contains(&severity);
-            let matches = pattern.as_ref().is_ok_and(|pattern| matches_query(finding, pattern));
-            selected && matches
-        })
-        .collect::<Vec<_>>();
+    let filtered = has_settings(findings);
+    let visible = filter.visible(findings, pattern.as_ref().ok(), presentation::finding_severity);
     let (_, category_icon) = presentation::category_style(&CheckCategory::Fair);
     rsx! {
         h3 { class: "diagnostic-group-title", Icon { name: category_icon } "Local FAIR evidence" }
@@ -504,14 +522,10 @@ fn Fair(value: Rc<Value>, source: Option<Rc<String>>) -> Element {
         }
         details { class: "diagnostic-group", "data-category": "fair", open: true,
             summary { class: "diagnostic-group-summary", h3 { class: "diagnostic-group-title", Icon { name: category_icon } "FAIR findings" span { class: "badge", "{findings.len()}" } } }
-            if findings.len() > 1 { details { class: "result-settings",
-                summary { Icon { name: "settings" } "Settings" }
-                div { class: "result-controls", ResultSearch { query, options: search_options, label: "Filter FAIR findings", error: pattern.as_ref().err().cloned() } SeverityFilters { hidden, counts, label: "Show FAIR findings by severity" } }
-                DiagnosticSortControls { sort, descending, list: DiagnosticList::Fair }
-            } }
-            if findings.len() > 1 { p { class: if visible.len() == findings.len() { "small muted result-summary idle" } else { "small muted result-summary" }, role: "status", "Showing {visible.len()} of {findings.len()} findings" } }
+            if filtered { ResultSettings { filter, counts, list: DiagnosticList::Fair, error: pattern.as_ref().err().cloned() } }
+            if filtered { p { class: if visible.len() == findings.len() { "small muted result-summary idle" } else { "small muted result-summary" }, role: "status", "Showing {visible.len()} of {findings.len()} findings" } }
             if visible.is_empty() { p { class: "muted small", if findings.is_empty() { "No FAIR checks were run." } else { "No findings match this filter." } } }
-            ol { class: "diagnostics", role: "list", for finding in presentation::sort_diagnostics(visible, DiagnosticList::Fair, sort(), descending()) {
+            ol { class: "diagnostics", role: "list", for finding in presentation::sort_diagnostics(visible, DiagnosticList::Fair, (filter.sort)(), (filter.descending)()) {
                 {let (severity, tone) = presentation::severity_style(&presentation::finding_severity(finding)); rsx! {
                 li { class: if source.is_some() { "diagnostic inspectable" } else { "diagnostic" }, "data-tone": tone,
                     div { class: "diagnostic-heading", Icon { name: category_icon } strong { "{text(&finding[\"indicator\"], \"id\")}" } span { class: "badge diagnostic-badge", "{severity}" } }
@@ -571,6 +585,10 @@ fn FormatResult(
             }
         }
     }
+}
+/// Whether a result shows settings for `items`: only several of them have anything to filter or sort.
+fn has_settings(items: &[Value]) -> bool {
+    items.len() > 1
 }
 fn has_source_location(diagnostic: &Value) -> bool {
     diagnostic["line"]
@@ -701,9 +719,28 @@ fn Readability(value: Value) -> Element {
         }
     }
 }
+/// Settings of a result that lists findings, with one severity button for each of `counts`.
 #[component]
-fn ResultSearch(query: Signal<String>, options: Signal<SearchOptions>, label: &'static str, error: Option<String>) -> Element {
-    rsx! { SearchField { label, visible_label: Some("Filter"), placeholder: "Search results", query, options, error, compact: true } }
+fn ResultSettings(
+    filter: ResultFilter,
+    list: DiagnosticList,
+    #[props(default)] counts: Vec<(CheckSeverity, usize)>,
+    #[props(default)] error: Option<String>,
+) -> Element {
+    let (search_label, severity_label) = match list {
+        | DiagnosticList::Crosswalk => ("Filter crosswalk warnings", "Show crosswalk warnings by severity"),
+        | DiagnosticList::Fair => ("Filter FAIR findings", "Show FAIR findings by severity"),
+        | DiagnosticList::Validation => ("Filter diagnostics", "Show diagnostics by severity"),
+    };
+    rsx! {
+        SettingsSection { settings: filter.settings, class: "result-settings",
+            div { class: "result-controls",
+                SearchField { label: search_label, visible_label: Some("Filter"), placeholder: "Search results", query: filter.query, options: filter.search_options, error, compact: true }
+                if !counts.is_empty() { SeverityFilters { hidden: filter.hidden, counts, label: severity_label } }
+            }
+            DiagnosticSortControls { sort: filter.sort, descending: filter.descending, list }
+        }
+    }
 }
 #[component]
 pub(crate) fn ResultView(
@@ -714,29 +751,27 @@ pub(crate) fn ResultView(
     #[props(default)] onundo: Option<EventHandler<()>>,
     #[props(default)] ondiff: Option<EventHandler<(String, String)>>,
 ) -> Element {
-    let sort = use_signal(|| DiagnosticSort::Original);
-    let descending = use_signal(|| false);
-    let query = use_signal(String::new);
-    let search_options = use_signal(SearchOptions::default);
-    let pattern = SearchPattern::with_options(&query(), search_options());
+    let filter = ResultFilter::use_saved(Tool::Crosswalk, DiagnosticSort::Original);
+    let pattern = filter.pattern();
     let mut raw = use_signal(|| false);
     // Shared once per result so diagnostic rows hold pointers instead of copies of the source and result.
     let shared = use_memo(use_reactive((&value, &source), |(value, source)| (Rc::new(value), source.map(Rc::new))));
     let artifact = use_memo(use_reactive((&tool, &value), |(tool, value)| presentation::export(tool, &value)));
     let (checks, source) = shared();
     let warnings = items(&value, "warnings");
-    let visible_warnings = warnings
-        .iter()
-        .take(100)
-        .filter(|warning| pattern.as_ref().is_ok_and(|pattern| matches_query(warning, pattern)))
-        .collect::<Vec<_>>();
+    let filtered = has_settings(warnings);
+    let first_warnings = warnings.get(..100).unwrap_or(warnings);
+    let visible_warnings = filter.visible(first_warnings, pattern.as_ref().ok(), |_| CheckSeverity::Warning);
     let conversion_icon = if warnings.is_empty() { "check" } else { "alert" };
     let (crosswalk_label, crosswalk_icon) = presentation::category_style(&CheckCategory::Crosswalk);
     let (warning_label, warning_tone) = presentation::severity_style(&CheckSeverity::Warning);
     let unchanged = tool == Tool::Format && value.get("changed").and_then(Value::as_bool) != Some(true);
     rsx! {
         match tool {
-            Tool::Activity | Tool::Standard => rsx! { Validation { value: checks.clone(), source: source.clone(), tool } },
+            Tool::Activity | Tool::Standard => rsx! {
+                // Each tool saves its own result settings, so another tool's result starts over.
+                Validation { key: "{tool.slug()}", value: checks.clone(), source: source.clone(), tool }
+            },
             Tool::Crosswalk => rsx! {
                 p { class: if warnings.is_empty() { "status diagnostic-status" } else { "status invalid diagnostic-status" },
                     Icon { name: conversion_icon }
@@ -745,14 +780,10 @@ pub(crate) fn ResultView(
                 if !warnings.is_empty() {
                 details { class: "diagnostic-group", "data-category": "crosswalk", open: true,
                 summary { class: "diagnostic-group-summary", h3 { class: "diagnostic-group-title", Icon { name: crosswalk_icon } "{crosswalk_label}" span { class: "badge", "{warnings.len()}" } } }
-                if warnings.len() > 1 { details { class: "result-settings",
-                    summary { Icon { name: "settings" } "Settings" }
-                    div { class: "result-controls", ResultSearch { query, options: search_options, label: "Filter crosswalk warnings", error: pattern.as_ref().err().cloned() } }
-                    DiagnosticSortControls { sort, descending, list: DiagnosticList::Crosswalk }
-                } }
-                if warnings.len() > 1 { p { class: if query().trim().is_empty() { "small muted result-summary idle" } else { "small muted result-summary" }, role: "status", "Showing {visible_warnings.len()} of {warnings.len()} warnings" } }
+                if filtered { ResultSettings { filter, list: DiagnosticList::Crosswalk, error: pattern.as_ref().err().cloned() } }
+                if filtered { p { class: if filter.query.read().trim().is_empty() { "small muted result-summary idle" } else { "small muted result-summary" }, role: "status", "Showing {visible_warnings.len()} of {warnings.len()} warnings" } }
                 if visible_warnings.is_empty() { p { class: "muted small", "No warnings match this filter." } }
-                ol { class: "diagnostics", role: "list", for warning in presentation::sort_diagnostics(visible_warnings, DiagnosticList::Crosswalk, sort(), descending()) {
+                ol { class: "diagnostics", role: "list", for warning in presentation::sort_diagnostics(visible_warnings, DiagnosticList::Crosswalk, (filter.sort)(), (filter.descending)()) {
                     li { class: if source.is_some() { "diagnostic inspectable" } else { "diagnostic" }, "data-tone": warning_tone,
                         div { class: "diagnostic-heading", Icon { name: crosswalk_icon } strong { "{text(warning, \"field\")}" } span { class: "badge diagnostic-badge", "{warning_label}" } }
                         p { "{text(warning, \"lossType\")}" }
@@ -783,6 +814,17 @@ pub(crate) fn ResultView(
             if raw() { CodeBlock { text: serde_json::to_string_pretty(&value).unwrap_or_default(), language: "json", label: "Copy JSON" } }
         }
     }
+}
+/// How many `findings` there are of each severity, most severe first.
+fn severity_counts(findings: &[Value], severity: impl Fn(&Value) -> CheckSeverity) -> Vec<(CheckSeverity, usize)> {
+    let mut counts = CheckSeverity::iter()
+        .map(|level| {
+            let count = findings.iter().filter(|finding| severity(finding) == level).count();
+            (level, count)
+        })
+        .collect::<Vec<_>>();
+    counts.sort_by_key(|(level, _)| u8::from(level));
+    counts
 }
 #[component]
 fn SeverityFilters(mut hidden: Signal<BTreeSet<String>>, counts: Vec<(CheckSeverity, usize)>, label: &'static str) -> Element {
@@ -825,31 +867,12 @@ fn symbol_value(name: &str, n: f64, assumptions: &Value) -> f64 {
 }
 #[component]
 fn Validation(value: Rc<Value>, source: Option<Rc<String>>, tool: Tool) -> Element {
-    let sort = use_signal(DiagnosticSort::default);
-    let descending = use_signal(|| false);
-    let query = use_signal(String::new);
-    let search_options = use_signal(SearchOptions::default);
-    let hidden = use_signal(default_hidden_severities);
-    let pattern = SearchPattern::with_options(&query(), search_options());
+    let filter = ResultFilter::use_saved(tool, DiagnosticSort::default());
+    let pattern = filter.pattern();
     let diagnostics = items(&value, "diagnostics");
-    let mut counts = CheckSeverity::iter()
-        .map(|severity| {
-            let count = diagnostics
-                .iter()
-                .filter(|diagnostic| presentation::diagnostic_severity(diagnostic) == severity)
-                .count();
-            (severity, count)
-        })
-        .collect::<Vec<_>>();
-    counts.sort_by_key(|(severity, _)| u8::from(severity));
-    let hidden_now = hidden();
-    let visible = diagnostics
-        .iter()
-        .filter(|diagnostic| {
-            !hidden_now.contains(&presentation::diagnostic_severity(diagnostic).to_string())
-                && pattern.as_ref().is_ok_and(|pattern| matches_query(diagnostic, pattern))
-        })
-        .collect::<Vec<_>>();
+    let counts = severity_counts(diagnostics, presentation::diagnostic_severity);
+    let filtered = has_settings(diagnostics);
+    let visible = filter.visible(diagnostics, pattern.as_ref().ok(), presentation::diagnostic_severity);
     let displayed = visible.iter().copied().take(100).collect::<Vec<_>>();
     let groups = core::iter::once((
         String::from("document"),
@@ -893,12 +916,8 @@ fn Validation(value: Rc<Value>, source: Option<Rc<String>>, tool: Tool) -> Eleme
         if let Some(skipped) = skipped_label.filter(|label| !label.is_empty()) {
             p { class: "small muted", "Skipped: {skipped}" }
         }
-        if diagnostics.len() > 1 { details { class: "result-settings",
-            summary { Icon { name: "settings" } "Settings" }
-            div { class: "result-controls", ResultSearch { query, options: search_options, label: "Filter diagnostics", error: pattern.as_ref().err().cloned() } SeverityFilters { hidden, counts, label: "Show diagnostics by severity" } }
-            DiagnosticSortControls { sort, descending, list: DiagnosticList::Validation }
-        } }
-        if diagnostics.len() > 1 { p { class: if visible_count == diagnostics.len() { "small muted result-summary idle" } else { "small muted result-summary" }, role: "status", "Showing {displayed.len()} of {diagnostics.len()} diagnostics" } }
+        if filtered { ResultSettings { filter, counts, list: DiagnosticList::Validation, error: pattern.as_ref().err().cloned() } }
+        if filtered { p { class: if visible_count == diagnostics.len() { "small muted result-summary idle" } else { "small muted result-summary" }, role: "status", "Showing {displayed.len()} of {diagnostics.len()} diagnostics" } }
         if visible_count == 0 { p { class: "muted small", if diagnostics.is_empty() { "No diagnostics from the selected checks." } else { "No diagnostics match this filter." } } }
         for (category, label, icon, group) in groups {
             {rsx! {
@@ -906,7 +925,7 @@ fn Validation(value: Rc<Value>, source: Option<Rc<String>>, tool: Tool) -> Eleme
                 summary { class: "diagnostic-group-summary",
                     h3 { class: "diagnostic-group-title", Icon { name: icon } "{label}" span { class: "badge", "{group.len()}" } }
                 }
-                ol { class: "diagnostics", role: "list", for diagnostic in presentation::sort_diagnostics(group, DiagnosticList::Validation, sort(), descending()) {
+                ol { class: "diagnostics", role: "list", for diagnostic in presentation::sort_diagnostics(group, DiagnosticList::Validation, (filter.sort)(), (filter.descending)()) {
                     {let (severity, tone) = presentation::severity_style(&presentation::diagnostic_severity(diagnostic));
                     let location = diagnostic["line"].as_u64().zip(diagnostic["character"].as_u64());
                     let end_line = diagnostic["endLine"].as_u64().unwrap_or(0);
@@ -934,6 +953,11 @@ fn Validation(value: Rc<Value>, source: Option<Rc<String>>, tool: Tool) -> Eleme
         }
         if visible_count > 100 { p { "Showing the first 100 matching diagnostics, grouped by category. Download the result for all diagnostics." } }
     }
+}
+/// The `items` that `shows` accepts, with their positions. A result without settings lists them all, so a saved filter never hides a lone item.
+fn visible_items(items: &[Value], shows: impl Fn(&Value) -> bool) -> Vec<(usize, &Value)> {
+    let every = !has_settings(items);
+    items.iter().enumerate().filter(|(_, item)| every || shows(item)).collect()
 }
 
 #[cfg(test)]

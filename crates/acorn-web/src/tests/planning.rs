@@ -1,6 +1,4 @@
-use crate::planning::bookmarks::{
-    ActivityBookmark, ActivityBookmarks, Bookmark, Bookmarks, ACTIVITY_BOOKMARK_STORAGE, BOOKMARK_LIMIT, BOOKMARK_STORAGE,
-};
+use crate::planning::bookmarks::{ActivityBookmark, ActivityBookmarks, Bookmark, Bookmarks, BOOKMARK_LIMIT};
 use crate::planning::detail::markdown::{anchors, markdown, resolve, Href, Node};
 use crate::planning::detail::phase::{phase_facts, phase_links, phases_section, prose, segments, status_icon, Segment};
 use crate::planning::detail::render::fence_language;
@@ -18,6 +16,7 @@ use crate::ui::Route;
 use acorn_core::util::MimeType;
 use acorn_schema::bucket::{BucketSourceIdentity, BucketSourceKind};
 use acorn_schema::planning::{Impact, Kind, LinkKind, LinkTarget, Plan, Portfolio, PortfolioSummary, SourceMode, Status, WikiKey};
+use acorn_schema::util::constants::workspace::keys::{BOOKMARKS_PLANNING, BOOKMARKS_PORTFOLIO};
 use acorn_web::search::SearchOptions;
 use acorn_web::session::{valid_path, FileMode, Selection, SuppliedFile, Workspace, WorkspaceBucket, WorkspacePath, WorkspaceSource};
 use acorn_web::util::constants::planning::WIKI_COLORS;
@@ -1261,8 +1260,8 @@ fn test_planning_assets_are_accepted_only_inside_wiki_folders() {
 #[test]
 fn test_planning_activity_bookmarks_are_kept_apart_from_plans() {
     let script = include_str!("../../assets/scripts/clear-app-data.js");
-    assert!(script.contains(&format!("localStorage.removeItem('{ACTIVITY_BOOKMARK_STORAGE}')")));
-    assert_ne!(ACTIVITY_BOOKMARK_STORAGE, BOOKMARK_STORAGE);
+    assert!(script.contains(&format!("localStorage.removeItem('{BOOKMARKS_PORTFOLIO}')")));
+    assert_ne!(BOOKMARKS_PORTFOLIO, BOOKMARKS_PLANNING);
     let activity = ActivityBookmark::new("alpha/index.json");
     let saved = ActivityBookmarks::default().toggled(activity.clone());
     assert_eq!(saved.to_json(), r#"[{"activity":"alpha/index.json"}]"#);
@@ -1333,7 +1332,7 @@ fn test_planning_associates_only_files_that_a_plan_links_to() {
 #[test]
 fn test_planning_bookmarks_are_cleared_with_all_data() {
     let script = include_str!("../../assets/scripts/clear-app-data.js");
-    assert!(script.contains(&format!("localStorage.removeItem('{BOOKMARK_STORAGE}')")));
+    assert!(script.contains(&format!("localStorage.removeItem('{BOOKMARKS_PLANNING}')")));
 }
 #[test]
 fn test_planning_bookmarks_arranged_follow_overview_order_and_filters() {

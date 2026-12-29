@@ -34,6 +34,7 @@ meta:
   draft: true
   graphics:
     - caption: Fictional illustration for Bamboo Shoots After Rain
+  technology: r
 aspect:
   data:
   - Synthetic:

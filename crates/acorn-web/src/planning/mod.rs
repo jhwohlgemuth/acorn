@@ -4,12 +4,12 @@
 //! empty values. Tab names are stable URL values; an unknown or missing tab falls back to the leftmost tab,
 //! [`TabType::Overview`]. Search state lives on the page, not in the URL, so
 //! following a result to Overview or the Phase Tracker and back keeps the query.
+use crate::page_settings::PageSection;
 use crate::script;
 use crate::tabs::{tab_id, TabItem, TabPanels, Tabs};
 use crate::ui::{EmptyPage, Icon, Route};
 use crate::view_memory;
 use acorn_schema::planning::WikiKey;
-use acorn_web::search::SearchOptions;
 use acorn_web::session::{FileSet, Planning as Projection};
 use acorn_web::util::constants::planning::WIKI_COLORS;
 use acorn_web::util::constants::ui::APP_NAME;
@@ -191,9 +191,9 @@ pub(crate) fn Planning(query: PlanningQuery) -> Element {
     let tab = TabType::from(requested.as_str());
     let selected = tab.name();
     let plan = pplan.clone();
-    let query = use_signal(String::new);
-    let options = use_signal(SearchOptions::default);
-    let filters = use_signal(Filters::default);
+    let search_settings = PageSection::PlanningSearch.use_settings();
+    let (query, options) = search_settings.use_search();
+    let filters = search_settings.use_value("filters", Filters::default());
     let files = use_context::<Memo<FileSet>>();
     let all = use_memo(move || files.read().planning());
     let hidden = use_signal(BTreeSet::<WikiKey>::new);
@@ -215,7 +215,7 @@ pub(crate) fn Planning(query: PlanningQuery) -> Element {
                     | TabType::Network => rsx! { PlanNetwork { selected: pplan } },
                     | TabType::Overview => rsx! { Overview { selected: pplan } },
                     | TabType::Phases => rsx! { Phases { plan: pplan, phase: pphase } },
-                    | TabType::Search => rsx! { Search { query, options, filters } },
+                    | TabType::Search => rsx! { Search { settings: search_settings, query, options, filters } },
                 }
             }
         }

@@ -5,18 +5,14 @@ use super::overview::Row;
 use crate::ui::Icon;
 use crate::view_memory;
 use acorn_schema::planning::{Phase, Plan};
+use acorn_schema::util::constants::workspace::keys::{BOOKMARKS_PLANNING, BOOKMARKS_PORTFOLIO};
+use acorn_schema::util::constants::workspace::storage::BOOKMARKS_LIMIT;
 use dioxus::prelude::*;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-/// Local storage key holding Portfolio activity bookmarks; Settings and Delete all data remove it.
-pub(crate) const ACTIVITY_BOOKMARK_STORAGE: &str = "acorn.portfolio.bookmarks.v1";
 /// Most bookmarks kept; saving more drops the oldest.
 pub(crate) const BOOKMARK_LIMIT: usize = 200;
-/// Local storage key holding Planning bookmarks; Settings and Delete all data remove it.
-pub(crate) const BOOKMARK_STORAGE: &str = "acorn.planning.bookmarks.v1";
-/// Largest saved value read back; anything bigger is treated as corrupt.
-const BOOKMARK_STORAGE_LIMIT: usize = 64 * 1024;
 /// Saved Portfolio activity bookmarks.
 pub(crate) type ActivityBookmarks = BookmarkList<ActivityBookmark>;
 /// Saved Planning bookmarks.
@@ -88,10 +84,10 @@ impl Bookmark {
     }
 }
 impl Bookmarkable for ActivityBookmark {
-    const STORAGE: &'static str = ACTIVITY_BOOKMARK_STORAGE;
+    const STORAGE: &'static str = BOOKMARKS_PORTFOLIO;
 }
 impl Bookmarkable for Bookmark {
-    const STORAGE: &'static str = BOOKMARK_STORAGE;
+    const STORAGE: &'static str = BOOKMARKS_PLANNING;
 }
 impl BookmarkList<Bookmark> {
     /// Bookmarks to list on Overview, in the order of `shown` (the plan rows after Settings, sort and direction):
@@ -131,7 +127,7 @@ impl<T: Bookmarkable> BookmarkList<T> {
     }
     /// Bookmarks saved in browser storage; missing or unreadable storage is no bookmarks.
     pub(crate) fn load() -> Self {
-        view_memory::remembered_raw(T::STORAGE, BOOKMARK_STORAGE_LIMIT)
+        view_memory::remembered_raw(T::STORAGE, BOOKMARKS_LIMIT)
             .map(|raw| Self::parse(&raw))
             .unwrap_or_default()
     }

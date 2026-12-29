@@ -12,9 +12,9 @@ const onRefresh = event => {
 window.addEventListener('message', onRefresh);
 if (window.name.startsWith('acorn-editor:')) {
     try {
-        const [topic, message] = JSON.parse(window.sessionStorage.getItem('acorn.editor.handoff.v1'));
+        const [topic, message] = JSON.parse(window.sessionStorage.getItem('acorn.v1.handoff.editor'));
         if (topic === __acornArgs && message?.type === 'state') {
-            window.sessionStorage.removeItem('acorn.editor.handoff.v1');
+            window.sessionStorage.removeItem('acorn.v1.handoff.editor');
             dioxus.send(message);
         }
     } catch {}

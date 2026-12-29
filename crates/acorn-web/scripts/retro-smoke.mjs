@@ -29,7 +29,7 @@ try {
         try {
             const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce", colorScheme: "dark" });
             await context.addInitScript(() => {
-                localStorage.setItem("acorn.tour.completed.v1", "true");
+                localStorage.setItem("acorn.v1.state.tour.completed", "true");
             });
             await context.route("**/*", (route) => route.request().url().startsWith(origin) || /^(data|blob):/.test(route.request().url()) ? route.continue() : route.abort());
             const page = await context.newPage();
@@ -45,12 +45,12 @@ try {
             await page.locator('[data-theme-choice="retro"]').click();
             await page.waitForFunction(() => document.querySelector(".workspace").dataset.theme === "retro");
             assert.equal(await page.locator('[data-theme-choice="retro"]').getAttribute("aria-pressed"), "true");
-            assert.equal(await page.evaluate(() => localStorage.getItem("acorn.theme.v1")), "retro");
+            assert.equal(await page.evaluate(() => localStorage.getItem("acorn.v1.appearance.theme")), "retro");
             assert.equal(await page.locator(".workspace").evaluate((node) => getComputedStyle(node).backgroundColor), "rgb(199, 209, 164)");
             assert.match(await page.locator(".workspace").evaluate((node) => getComputedStyle(node).fontFamily), /monospace/);
             await visit("/settings?theme=dark");
             assert.equal(await page.locator(".workspace").getAttribute("data-theme"), "dark");
-            assert.equal(await page.evaluate(() => localStorage.getItem("acorn.theme.v1")), "retro");
+            assert.equal(await page.evaluate(() => localStorage.getItem("acorn.v1.appearance.theme")), "retro");
             for (const width of [320, 390, 768, 1280]) {
                 await page.setViewportSize({ width, height: 900 });
                 await visit("/settings");

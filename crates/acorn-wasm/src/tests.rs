@@ -811,6 +811,27 @@ fn test_validate_research_activity_unknown_vocabulary_mode_is_rejected() {
     assert!(parse_vocabulary_fuzzy(Some("unknown")).is_err());
 }
 #[test]
+fn test_validate_workspace_settings_reports_unusable_and_unknown_values() {
+    let found = |settings: &str| {
+        let result = validate_workspace_settings_input(settings);
+        let diagnostics = result.diagnostics.into_iter().map(|diagnostic| {
+            let code = diagnostic.code.unwrap_or_default();
+            (code, diagnostic.path.unwrap_or_default(), diagnostic.severity.to_string())
+        });
+        (result.valid, diagnostics.collect::<Vec<_>>())
+    };
+    let expected = |code: &str, path: &str, severity: &str| (code.to_owned(), path.to_owned(), severity.to_owned());
+    let mixed = r#"{"format":"acorn.settings","version":1,"appearance":{"later":1,"theme":"neon"},"state":{"sidebar.closed":true}}"#;
+    let reported = [
+        expected("settings-value", "appearance.theme", "error"),
+        expected("settings-unknown", "appearance.later", "warning"),
+    ];
+    assert_eq!(found(mixed), (false, reported.into()));
+    let unknown = r#"{"format":"acorn.settings","version":1,"later":true}"#;
+    assert_eq!(found(unknown), (true, [expected("settings-unknown", "later", "warning")].into()));
+    assert_eq!(found("{}"), (false, [expected("settings-format", "", "error")].into()));
+}
+#[test]
 fn test_validation_adapter_preserves_category_and_severity() {
     for category in [
         CheckCategory::Schema,
