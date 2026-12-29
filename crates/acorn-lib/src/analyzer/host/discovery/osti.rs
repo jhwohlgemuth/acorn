@@ -8,10 +8,14 @@ use crate::analyzer::CheckBatch;
 use crate::io::api::citeas::{self, ToCitations};
 use crate::io::api::osti::SearchResults;
 use crate::io::api::{gitlab, orcid, osti, Configuration};
+use crate::io::database::StructuredMetadata;
 use crate::io::ApiResult;
 use crate::RepositoryExt;
-use acorn_schema::discovery::{Person, ProjectOrganization};
-use acorn_schema::pid::{PersistentIdentifierParse, DOI, PID};
+use acorn_core::util::StringConversion;
+use acorn_schema::discovery::{Person, ProjectOrganization, ProjectPerson};
+use acorn_schema::pid::{Identifier, PersistentIdentifierParse, DOI, PID};
+use acorn_schema::standard::rads::output::{Award, Funding};
+use acorn_schema::standard::rads::{ActivityContributor, ActivityDateType, AgentIdentifier, DatedAgentRole, MetadataField, TypedActivityDate};
 use color_eyre::eyre::Report as EyreReport;
 use futures::future::join_all;
 use itertools::Itertools;
@@ -128,6 +132,7 @@ impl RemoteSearchResponse {
                 .into_iter()
                 .map(|value| {
                     let websites = project_websites(&value);
+                    let structured = StructuredMetadata::from(&value);
                     let sponsors = organization_names(&value.sponsoring_organizations);
                     let partners = organization_names(
                         &value
@@ -156,6 +161,7 @@ impl RemoteSearchResponse {
                             .websites(websites)
                             .sponsors(sponsors)
                             .partners(partners)
+                            .structured(structured)
                             .build()
                     })
                 })
@@ -213,6 +219,57 @@ impl RemoteSearchResponse {
             ..self
         }
     }
+}
+impl From<&osti::Project> for StructuredMetadata {
+    /// Read the assertions that have a typed field. Affiliation names, partial dates and the roles of people without an ORCID have none.
+    fn from(project: &osti::Project) -> Self {
+        let developers = project.developers.iter().map(|person| contributor(person, Some("developer")));
+        let contributors = project
+            .contributors
+            .iter()
+            .map(|person| contributor(person, person.contributor_type.as_deref()));
+        let release_date = project.release_date.as_deref().and_then(StringConversion::to_complete_date);
+        let released = release_date.map(|date| {
+            TypedActivityDate::init()
+                .date_type(ActivityDateType::Issued)
+                .date(format!("{date}T00:00:00Z"))
+                .build()
+        });
+        let funders = project.sponsoring_organizations.iter().filter_map(|organization| {
+            let name = organization.organization_name.trim();
+            let number = organization.primary_award.as_deref().map(str::trim);
+            number
+                .filter(|number| !number.is_empty() && !name.is_empty())
+                .map(|number| Funding::init().name(name).awards(vec![Award::init().identifier(number).build()]).build())
+        });
+        Self::default()
+            .with(MetadataField::Contributors, developers.chain(contributors).flatten())
+            .with(MetadataField::Funders, funders)
+            .with(MetadataField::TypedDates, released)
+    }
+}
+/// Person credited on a project. A role belongs to an identified person, so it needs an ORCID.
+fn contributor(person: &ProjectPerson, role: Option<&str>) -> Option<ActivityContributor> {
+    let orcid = Identifier {
+        kind: PID::ORCID,
+        value: person.orcid.clone(),
+    };
+    let agent = orcid
+        .normalized()
+        .map(|identifier| AgentIdentifier::init().value(identifier.value).scheme("ORCID").build());
+    let credited = role
+        .map(str::trim)
+        .filter(|label| !label.is_empty())
+        .zip(agent.clone())
+        .map(|(label, agent)| DatedAgentRole::init().agent(agent).role(label).build());
+    let name = Some(person.name()).filter(|value| !value.is_empty());
+    name.map(|name| {
+        ActivityContributor::init()
+            .name(name)
+            .identifiers(agent.into_iter().collect())
+            .roles(credited.into_iter().collect())
+            .build()
+    })
 }
 fn organization_names(values: &[ProjectOrganization]) -> Vec<String> {
     values

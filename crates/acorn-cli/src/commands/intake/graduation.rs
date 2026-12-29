@@ -4,9 +4,9 @@ use crate::io::interactive::{PromptOutcome, Viewport};
 use acorn::io::{durable_replace_file, read_file_snapshot};
 use acorn_core::util::MimeType;
 use acorn_schema::codec::DocumentCodec;
-use acorn_schema::standard::rads::{GraduationCandidates, ResearchActivity};
+use acorn_schema::standard::rads::{GraduationCandidates, LogbookError, ResearchActivity};
 use acorn_schema::validation::Validate;
-use color_eyre::eyre::{eyre, Result};
+use color_eyre::eyre::{eyre, Report, Result};
 use data_encoding::HEXLOWER;
 use ring::digest::{digest, SHA256};
 use serde_json::{json, Value};
@@ -15,12 +15,23 @@ use std::io::{stdin, stdout, ErrorKind, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
 const MAX_INDEX_BYTES: usize = 10 * 1024 * 1024;
+/// Questions that graduation asks about a failure.
+trait GraduationReport {
+    /// Whether an accepted entry contradicts the record.
+    fn is_graduation_conflict(&self) -> bool;
+}
+impl GraduationReport for Report {
+    fn is_graduation_conflict(&self) -> bool {
+        self.downcast_ref::<LogbookError>().is_some_and(LogbookError::is_graduation_conflict)
+    }
+}
 fn apply(index: &Path, accepted: &[String], expected_digest: &str) -> Result<Value> {
     format(index).and_then(|format| {
         read_file_snapshot(index, MAX_INDEX_BYTES).and_then(|(path, before, _)| match digest_text(&before) == expected_digest {
             | false => Err(eyre!("Index changed since review; run intake run --index INDEX --dry-run again")),
             | true => decode(&before, &format).and_then(|activity| {
                 let candidates = GraduationCandidates::from(&activity);
+                let conflicts = candidates.0.iter().filter(|candidate| candidate.conflict.is_some()).collect::<Vec<_>>();
                 validate_selection(&candidates, accepted)
                     .and_then(|()| encode_graduated(activity, accepted, &format))
                     .and_then(|after| {
@@ -29,6 +40,7 @@ fn apply(index: &Path, accepted: &[String], expected_digest: &str) -> Result<Val
                                 "accepted": accepted,
                                 "backup": backup,
                                 "baseDigest": expected_digest,
+                                "conflicts": conflicts,
                                 "finalDigest": digest_text(&after),
                                 "index": path,
                                 "status": "graduated"
@@ -84,12 +96,22 @@ pub(in crate::commands) fn execute(
                                     validate_selection(&candidates, &accepted).and_then(|()| encode_graduated(activity.clone(), &accepted, &format))
                                 }
                             };
+                            let contradiction = proposed
+                                .as_ref()
+                                .err()
+                                .filter(|why| options.dry_run && why.is_graduation_conflict())
+                                .map(ToString::to_string);
+                            let (accepted, proposed) = match contradiction {
+                                | Some(_) => (Vec::new(), Ok(before.clone())),
+                                | None => (accepted, proposed),
+                            };
                             proposed.and_then(|after| {
                                 if options.dry_run || accepted.is_empty() {
                                     Ok(json!({
                                         "accepted": accepted,
                                         "baseDigest": base_digest,
                                         "candidates": candidates,
+                                        "conflict": contradiction,
                                         "index": path,
                                         "logbook": activity.logbook,
                                         "proposedDigest": digest_text(&after),
@@ -154,6 +176,7 @@ fn select(
         | true => Ok(candidates
             .0
             .iter()
+            .filter(|candidate| candidate.conflict.is_none())
             .map(|candidate| candidate.entry_identifier.clone())
             .collect::<Vec<_>>()),
         | false => validate_selection(candidates, &options.accept).map(|()| options.accept.clone()),

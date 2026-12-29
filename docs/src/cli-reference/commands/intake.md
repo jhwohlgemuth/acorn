@@ -136,7 +136,7 @@ acorn intake run --index project/index.json \
   --accept <reviewed-entry-ID> --expected-digest sha256:<digest-from-preview>
 ```
 
-The preview prints candidates, source logbook context, and base/proposed SHA-256 digests without changing the file. Personnel entries propose contributor names; supported administration entries can propose classification. Review the proposed target and value before accepting. Repeat `--accept` for multiple reviewed entries; this mode requires `--expected-digest` and writes without prompting.
+The preview prints candidates, source logbook context, and base/proposed SHA-256 digests without changing the file. The [entry rules](#entries-that-can-be-promoted) decide what an entry proposes. Review the proposed target and value before accepting. Repeat `--accept` for multiple reviewed entries; this mode requires `--expected-digest` and writes without prompting.
 
 | Mode | Behavior |
 | --- | --- |
@@ -148,6 +148,29 @@ The preview prints candidates, source logbook context, and base/proposed SHA-256
 Interactive buttons default to No. No skips an individual candidate; Escape or Ctrl+C cancels the entire operation. Declining the final write also cancels without creating a backup. Interactive mode requires terminal input and output. `--dry-run --interactive` previews the selected entries without a final write prompt. `--dry-run --force` remains read-only. `--force` conflicts with `--interactive` and `--accept`. With eligible candidates, a bare `run --index` requests an explicit approval mode; with none, it returns `unchanged` without writing.
 
 Graduation validates the whole selection and both input and output, retains and archives the source entries, and saves exact original bytes in an adjacent `.graduation-<SHA256>.before` file before atomic replacement. `--force` preserves these checks and leaves unsupported entries unchanged. You can also supply `--expected-digest` with `--force` or `--interactive` to pin a previous preview. The index is checked again after interactive approval. JSON, JSONC, YAML/YML, and ZONF indexes are supported; serialization may normalize formatting and remove JSONC comments.
+
+### Entries that can be promoted
+
+| Entry category | What the entry states | Target |
+| --- | --- | --- |
+| `administration`, event type `other` | The `classification` field | `meta.classification` |
+| `administration`, event type `other` | Items `Start date: 2026-01-15` and `End date: 2026-12-31` | `meta.typedDates` |
+| `administration`, event type `other` | Items `License: MIT` and `Rights: Copyright 2026 Example` | `meta.rights` |
+| `funding` | Item `Funder: Example Agency`, with any number of `Award: A-1` items | `meta.funders` |
+| `personnel` | The summary, as a name | `meta.contributors` |
+
+Labels can use any letter case. Dates must be complete (`YYYY-MM-DD`). Each label except `Award` can appear once in an entry. Other items are ignored.
+
+Each entry proposes one target, so state dates and rights in separate entries. An entry with `classification` proposes only the classification. An entry proposes nothing when a value is incomplete, repeated or unreadable, or when an award has no funder.
+
+A value that the record already holds changes nothing, and the entry is archived. So is an entry with a lower classification than the record, which keeps the higher one. Accepted awards are added to the funder with the same name. A candidate has a `conflict` when the record contradicts it:
+
+- The record has another start or end date, or the activity would end before it starts.
+- The record has another license, by its SPDX ID or SPDX page. Other license addresses are not compared.
+- The record credits the award to another funder.
+- The record has several contributors or funders with that name.
+
+`--force`, `--interactive` and a plain preview leave conflicting entries out, unarchived. The receipt lists them under `conflicts`. If `--accept` names one, or two accepted entries contradict each other, nothing is written. In that case `--dry-run` still lists every candidate, selects none and gives the reason in `conflict`, so you can accept one of them. Correct the entry or the record, then run the preview again.
 
 Unknown, archived, ambiguous, or stale selections fail without modifying the index. A repeated invocation with the old digest fails safely; rerun the preview to see remaining candidates. Use an isolated checkout with exclusive ownership while applying: the digest is a review guard, not a lock against unrelated concurrent editors. Preserve the emitted before/after digest receipt and backup. These local commands neither approve a remote merge nor remove any GitLab inbox lines.
 

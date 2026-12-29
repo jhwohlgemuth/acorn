@@ -268,6 +268,10 @@ impl<T> IntoIterator for OneOrMany<T> {
 }
 #[cfg(feature = "alloc")]
 impl<T> OneOrMany<T> {
+    /// Add one item after the contained items.
+    pub fn append(self, value: T) -> Self {
+        self.into_iter().chain([value]).collect()
+    }
     /// Borrow the contained items as a slice.
     pub fn as_slice(&self) -> &[T] {
         match self {

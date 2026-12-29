@@ -6,15 +6,20 @@ use crate::io::ApiResult;
 use acorn_core::util::to_rfc3339;
 use acorn_schema::discovery::RemoteEntity;
 use acorn_schema::pid;
+use acorn_schema::standard::cff::Cff;
+use acorn_schema::standard::crosswalk::ConversionWarning;
 use alloc::collections::BTreeSet;
 use color_eyre::eyre::eyre;
+use evidence::Collection;
 use jiff::Timestamp;
 use nanoid::nanoid;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+mod evidence;
 /// Exact read-only review and transactional admission of discovery candidates.
 pub mod reviewed;
+pub use evidence::StructuredMetadata;
 
 trait ConnectionExt {
     fn persist_candidate(&self, candidate: ResearchActivityCandidate) -> ApiResult<CandidatePersistence>;
@@ -46,6 +51,9 @@ pub(crate) enum Provenance {
         schema_version: u8,
         source: Value,
     },
+    Cff {
+        metadata: Box<Cff>,
+    },
     Citeas {
         title: String,
         doi: String,
@@ -69,6 +77,8 @@ pub(crate) enum Provenance {
     },
     Raid {
         records: Vec<pid::raid::Metadata>,
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        losses: Vec<ConversionWarning>,
     },
     #[cfg(feature = "scrape")]
     Page {
@@ -303,12 +313,14 @@ fn merge_values(existing: Value, incoming: Value, path: String) -> (Value, Vec<V
             let (value, conflicts) = incoming
                 .into_iter()
                 .fold((existing, Vec::new()), |(mut merged, conflicts), (key, value)| {
-                    let child_path = if path.is_empty() { key.clone() } else { format!("{path}.{key}") };
-                    let (value, child_conflicts) = match merged.remove(&key) {
-                        | Some(current) => merge_values(current, value, child_path),
-                        | None => (value, Vec::new()),
+                    let name = Collection::stored_name(&merged, &path, key);
+                    let child_path = if path.is_empty() { name.clone() } else { format!("{path}.{name}") };
+                    let (value, child_conflicts) = match (Collection::at(&child_path), merged.remove(&name)) {
+                        | (Some(collection), current) => collection.merge(current.unwrap_or(Value::Null), value, &child_path),
+                        | (None, Some(current)) => merge_values(current, value, child_path),
+                        | (None, None) => (value, Vec::new()),
                     };
-                    merged.insert(key, value);
+                    merged.insert(name, value);
                     (merged, conflicts.into_iter().chain(child_conflicts).collect())
                 });
             (canonicalize(Value::Object(value)), conflicts)

@@ -297,6 +297,18 @@ impl From<SearchResult> for SearchResponse {
         }
     }
 }
+impl SearchResult {
+    /// Public name: the given and family names, or the credit name when either is missing.
+    pub fn display_name(&self) -> Option<String> {
+        let given = self.given_names.as_deref().map(str::trim).filter(|name| !name.is_empty());
+        let family = self.family_names.as_deref().map(str::trim).filter(|name| !name.is_empty());
+        let credit = self.credit_name.as_deref().map(str::trim).filter(|name| !name.is_empty());
+        given
+            .zip(family)
+            .map(|(given, family)| format!("{given} {family}"))
+            .or_else(|| credit.map(str::to_string))
+    }
+}
 /// Check if the API at the configured host is healthy
 /// ### Example
 /// ```ignore

@@ -41,6 +41,7 @@ use acorn_core::Diagnostic;
 use core::fmt;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_with::skip_serializing_none;
 use strum::{Display, EnumString};
 
 macro_rules! via_datacite {
@@ -70,7 +71,7 @@ mod rrid;
 
 pub use dublin_core::DublinCoreImportOptions;
 pub use mapping::{FieldMapping, FieldRule, FieldValue, Fields};
-pub use rads::{RaidExportOptions, RaidImportOptions};
+pub use rads::{RaidAssertions, RaidExportOptions, RaidImportOptions};
 /// Convert between metadata schemas with tracking of warnings and data loss
 ///
 /// Implementers provide error context and track lossy conversions via ConversionWarning.
@@ -155,7 +156,8 @@ pub enum CrosswalkStandard {
     Invenio,
 }
 /// Type of data loss during conversion
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub enum FieldLossType {
     /// No equivalent field in target schema
     NoEquivalent,
@@ -175,7 +177,9 @@ pub struct Conversion<T> {
     warnings: Vec<ConversionWarning>,
 }
 /// Documents data loss during a schema conversion
-#[derive(Clone, Debug)]
+#[skip_serializing_none]
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ConversionWarning {
     /// Source schema name (e.g., "datacite", "dcat")
     pub from: &'static str,

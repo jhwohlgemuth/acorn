@@ -24,7 +24,7 @@ use crate::standard::text::Text;
 #[cfg(feature = "std")]
 use crate::standard::zon;
 use crate::types::{deserialize_one_or_many_strings, deserialize_optional_one_or_many, deserialize_optional_one_or_many_strings};
-use crate::util::constants::{DEFAULT_GRAPHIC_CAPTION, DEFAULT_GRAPHIC_HREF, MAX_LENGTH_SUBTITLE, MAX_LENGTH_TITLE};
+use crate::util::constants::{DEFAULT_GRAPHIC_CAPTION, DEFAULT_GRAPHIC_HREF, MAX_LENGTH_SUBTITLE, MAX_LENGTH_TITLE, METADATA_KEY};
 use crate::util::constants::{
     MAX_COUNT_APPROACH, MAX_COUNT_CAPABILITIES, MAX_COUNT_IMPACT, MAX_COUNT_RESEARCH_AREAS, MAX_LENGTH_RESEARCH_FOCUS, MAX_LENGTH_SECTION_CHALLENGE,
     MAX_LENGTH_SECTION_MISSION,
@@ -47,7 +47,8 @@ use aspect::AspectFramework;
 use bon::Builder;
 pub use common::{
     ActivityContributor, ActivityDateType, ActivityOrganization, ActivityRaid, AgentIdentifier, ControlledSubject, DatedAgentRole,
-    DatedOrganizationRole, RelatedResourceCategory, RightsAccess, StructuredRights, TypedActivityDate, TypedIdentifier, TypedRelatedResource,
+    DatedOrganizationRole, MetadataField, RelatedResourceCategory, RightsAccess, StructuredRights, TypedActivityDate, TypedIdentifier,
+    TypedRelatedResource,
 };
 use convert_case::{Case, Casing};
 use core::hash::{Hash, Hasher};
@@ -57,9 +58,8 @@ use entry::{
     StringOrStructured,
 };
 pub use logbook::{
-    ActivityEntry, GraduationCandidate, GraduationCandidates, GraduationTarget, Logbook, LogbookCategory, LogbookDiscovery, LogbookEntry,
-    LogbookEntryOrigin, LogbookError, LogbookEventType, LogbookState, LogbookUpdates, ProjectHealth, ProjectRisk, ReportingWindow,
-    RiskDependencyType, StatusUpdateEntry,
+    ActivityEntry, GraduationCandidate, GraduationCandidates, Logbook, LogbookCategory, LogbookDiscovery, LogbookEntry, LogbookEntryOrigin,
+    LogbookError, LogbookEventType, LogbookState, LogbookUpdates, ProjectHealth, ProjectRisk, ReportingWindow, RiskDependencyType, StatusUpdateEntry,
 };
 use markdown::Document;
 pub use output::ResearchOutput;
@@ -73,6 +73,7 @@ use serde_with::skip_serializing_none;
 pub mod aspect;
 pub mod common;
 pub(crate) mod entry;
+mod graduation;
 pub mod graph;
 mod graph_rdf;
 pub mod logbook;
@@ -81,18 +82,6 @@ pub mod ontology;
 pub mod output;
 pub mod s3a;
 type ValidationResult = core::result::Result<(), ValidationError>;
-#[cfg(feature = "alloc")]
-#[derive(Clone, Copy, Debug, Display)]
-enum Vocabulary {
-    #[display("keywords")]
-    Keywords,
-    #[display("partners")]
-    Partners,
-    #[display("sponsors")]
-    Sponsors,
-    #[display("technology")]
-    Technology,
-}
 /// Provenance for fields contributed by one enrichment provider.
 #[skip_serializing_none]
 #[derive(Builder, Clone, Debug, Deserialize, JsonSchema, Serialize)]
@@ -1464,15 +1453,15 @@ impl ResearchActivityMetadata {
             .as_ref()
             .map(|funders| funders.iter().map(|funder| funder.name.clone()).collect())
             .unwrap_or_default();
-        Vocabulary::Keywords.resolve(keyword_values, fuzzy).and_then(|keywords| {
-            Vocabulary::Technology
-                .resolve(technology_values.into_iter().enumerate(), fuzzy)
+        VocabularyKind::Keywords.resolve_field(keyword_values, fuzzy).and_then(|keywords| {
+            VocabularyKind::Technology
+                .resolve_field(technology_values.into_iter().enumerate(), fuzzy)
                 .and_then(|technology| {
-                    Vocabulary::Partners
-                        .resolve(partner_values.into_iter().enumerate(), fuzzy)
+                    VocabularyKind::Partners
+                        .resolve_field(partner_values.into_iter().enumerate(), fuzzy)
                         .and_then(|partners| {
-                            Vocabulary::Sponsors
-                                .resolve(sponsor_values.into_iter().enumerate(), fuzzy)
+                            VocabularyKind::Sponsors
+                                .resolve_field(sponsor_values.into_iter().enumerate(), fuzzy)
                                 .map(|sponsors| {
                                     let funders = self.funders.clone().map(|funders| {
                                         funders
@@ -1643,32 +1632,28 @@ impl From<String> for TypedRelatedResource {
     }
 }
 #[cfg(feature = "alloc")]
-impl Vocabulary {
-    fn field(self) -> &'static str {
+impl VocabularyKind {
+    /// Metadata field whose values this vocabulary controls.
+    fn field(self) -> MetadataField {
         match self {
-            | Self::Keywords => "meta.keywords",
-            | Self::Partners => "meta.partners",
-            | Self::Sponsors => "meta.funders",
-            | Self::Technology => "meta.technology",
+            | Self::Keywords => MetadataField::Keywords,
+            | Self::Organizations => MetadataField::Organizations,
+            | Self::Partners => MetadataField::Partners,
+            | Self::Sponsors => MetadataField::Funders,
+            | Self::Technology => MetadataField::Technology,
         }
     }
-    /// Resolve values, each with its position in the field, according to the associated controlled vocabulary.
-    fn resolve(self, values: impl IntoIterator<Item = (usize, String)>, fuzzy: VocabularyFuzzyMode) -> Result<VocabularyReport, VocabularyError> {
+    /// Resolve the values of the field that this vocabulary controls, each with its position in the field.
+    fn resolve_field(
+        self,
+        values: impl IntoIterator<Item = (usize, String)>,
+        fuzzy: VocabularyFuzzyMode,
+    ) -> Result<VocabularyReport, VocabularyError> {
         let field = self.field();
-        let located = values.into_iter().map(|(index, value)| (format!("{field}[{index}]"), value));
-        VocabularyResolver::embedded(self.into())
-            .and_then(|resolver| resolver.resolve_located(located, VocabularyOptions { fuzzy, ..Default::default() }))
-    }
-}
-#[cfg(feature = "alloc")]
-impl From<Vocabulary> for VocabularyKind {
-    fn from(value: Vocabulary) -> Self {
-        match value {
-            | Vocabulary::Keywords => Self::Keywords,
-            | Vocabulary::Partners => Self::Partners,
-            | Vocabulary::Sponsors => Self::Sponsors,
-            | Vocabulary::Technology => Self::Technology,
-        }
+        let located = values
+            .into_iter()
+            .map(|(index, value)| (format!("{METADATA_KEY}.{field}[{index}]"), value));
+        VocabularyResolver::embedded(self).and_then(|resolver| resolver.resolve_located(located, VocabularyOptions { fuzzy, ..Default::default() }))
     }
 }
 fn default_contributors_context() -> String {

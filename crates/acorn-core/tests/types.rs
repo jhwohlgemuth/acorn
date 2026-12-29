@@ -49,6 +49,12 @@ fn test_noul_schema_and_serialization_retain_numeric_bounds() {
     );
 }
 #[test]
+fn test_one_or_many_append_adds_the_last_item() {
+    assert_eq!(OneOrMany::default().append(1), OneOrMany::Many(vec![1]));
+    assert_eq!(OneOrMany::One(1).append(2), OneOrMany::Many(vec![1, 2]));
+    assert_eq!(OneOrMany::Many(vec![1, 2]).append(1), OneOrMany::Many(vec![1, 2, 1]));
+}
+#[test]
 fn test_one_or_many_preserves_shape_and_iteration_order() {
     let one = OneOrMany::One(1);
     let many = OneOrMany::Many(vec![2, 3]);

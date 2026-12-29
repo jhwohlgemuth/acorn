@@ -156,6 +156,18 @@ pub trait Searchable<T> {
 }
 /// Trait for augmenting and formatting string-like values for display.
 pub trait StringConversion {
+    /// Return the calendar day that starts a complete date or timestamp, as it is written and without converting its offset.
+    ///
+    /// ### Example
+    /// ```rust
+    /// use acorn_core::util::StringConversion;
+    ///
+    /// assert_eq!("2026-01-15T00:00:00-05:00".as_day(), Some("2026-01-15"));
+    /// assert_eq!("2026-01".as_day(), None);
+    /// ```
+    fn as_day(&self) -> Option<&str> {
+        None
+    }
     /// Return a file name with its parent folder.
     #[cfg(feature = "std")]
     fn file_name_with_parent(&self) -> String;
@@ -729,6 +741,9 @@ impl StringConversion for &Path {
     }
 }
 impl StringConversion for &str {
+    fn as_day(&self) -> Option<&str> {
+        <str as StringConversion>::as_day(self)
+    }
     #[cfg(feature = "std")]
     fn file_name_with_parent(&self) -> String {
         <str as StringConversion>::file_name_with_parent(self)
@@ -1522,6 +1537,9 @@ impl MarkdownSupport for str {
     }
 }
 impl StringConversion for str {
+    fn as_day(&self) -> Option<&str> {
+        self.get(..10).and_then(<str as StringConversion>::to_complete_date)
+    }
     #[cfg(feature = "std")]
     fn file_name_with_parent(&self) -> String {
         file_name_with_parent(Path::new(self))
@@ -1596,6 +1614,9 @@ impl MarkdownSupport for String {
     }
 }
 impl StringConversion for String {
+    fn as_day(&self) -> Option<&str> {
+        <str as StringConversion>::as_day(self.as_str())
+    }
     #[cfg(feature = "std")]
     fn file_name_with_parent(&self) -> String {
         <str as StringConversion>::file_name_with_parent(self.as_str())

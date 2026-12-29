@@ -31,16 +31,18 @@ pub(super) fn Graduation() -> Element {
             if let Some(value)=preview(){
                 p {"Index: "code {{value.pointer("/review/index").and_then(Value::as_str).unwrap_or_default()}}}
                 if let (Some(id),Some(candidates))=(value.get("id").and_then(Value::as_u64),value.pointer("/review/candidates").and_then(Value::as_array)){
+                    if let Some(reason)=value.pointer("/review/conflict").and_then(Value::as_str){p {role:"alert","{reason}"}}
                     if candidates.is_empty(){p {"No eligible entries are available for promotion."}}
                     for (position,candidate) in candidates.iter().enumerate(){
                         if let Some(entry)=candidate.get("entryIdentifier").and_then(Value::as_str){
                             fieldset {class:"card",key:"{position}-{entry}",
                                 legend {"{entry}"}
-                                ToggleField {label:"Promote this entry",checked:selected().iter().any(|id|id==entry),disabled:busy(),onchange:{let entry=entry.to_string();move|allow:bool|{
+                                ToggleField {label:"Promote this entry",checked:selected().iter().any(|id|id==entry),disabled:busy()||candidate.get("conflict").is_some(),onchange:{let entry=entry.to_string();move|allow:bool|{
                                     let mut values=selected();values.retain(|id|id!=&entry);if allow{values.push(entry.clone());}selected.set(values);consent.set(None);
                                 }}}
                                 p {"Target: "code {{candidate.get("target").and_then(Value::as_str).unwrap_or_default()}}}
                                 p {{candidate.get("value").and_then(Value::as_str).unwrap_or_default()}}
+                                if let Some(reason)=candidate.get("conflict").and_then(Value::as_str){p {role:"note","Cannot be promoted: {reason}. Correct the entry or the index, then inspect again."}}
                             }
                         }
                     }

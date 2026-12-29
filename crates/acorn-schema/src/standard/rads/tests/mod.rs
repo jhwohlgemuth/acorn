@@ -19,6 +19,7 @@ use crate::*;
 use acorn_core::util::{LinkedData, MarkdownSupport, MimeType, SemanticVersion};
 use pretty_assertions::assert_eq;
 use std::path::PathBuf;
+use strum::{EnumMessage, IntoEnumIterator};
 
 /// Deposit-ready drone campaign naming its aircraft as an `ACORN model` keyword and its site as a `geo:` spatial coverage.
 /// JSON fields that a doc comment shows as examples, in a fenced block or in inline code.
@@ -945,7 +946,7 @@ fn test_logbook_classification_is_constrained_and_graduates_to_activity_metadata
     assert!(activity.validate().is_err());
     let candidates = GraduationCandidates::from(&activity);
     assert_eq!(candidates.0.len(), 1);
-    assert_eq!(candidates.0[0].target, GraduationTarget::Classification);
+    assert_eq!(candidates.0[0].target, MetadataField::Classification);
     assert_eq!(candidates.0[0].value, "SECRET");
     let graduated = activity
         .graduate(&["classification-raised".to_string()])
@@ -1534,6 +1535,23 @@ fn test_metadata_aliases_and_flattened_values_use_canonical_fields() {
     assert!(canonical.get("funders").is_some());
     assert!(canonical.get("infrastructure").is_some());
     assert!(canonical.get("related").is_some());
+}
+#[test]
+fn test_metadata_field_names_match_their_serialized_form() {
+    MetadataField::iter().filter(|field| !field.is_other()).for_each(|field| {
+        assert_eq!(serde_json::to_value(&field).unwrap(), field.to_string());
+        field.get_serializations().iter().for_each(|name| {
+            assert_eq!(MetadataField::from(*name), field, "{name}");
+            assert_eq!(serde_json::from_value::<MetadataField>((*name).into()).unwrap(), field, "{name}");
+        });
+    });
+    assert_eq!(MetadataField::Funders.get_serializations(), ["sponsors", "funders"]);
+    assert_eq!(MetadataField::TypedDates.get_serializations(), ["dates", "typedDates"]);
+    ["funder", "Funders", "other", ""].into_iter().for_each(|name| {
+        assert_eq!(MetadataField::from(name), MetadataField::Other(name.to_string()));
+        assert_eq!(MetadataField::from(name).to_string(), name);
+        assert!(serde_json::from_value::<MetadataField>(name.into()).is_err(), "{name}");
+    });
 }
 #[test]
 fn test_metadata_optional_vectors_accept_one_or_many_values() {

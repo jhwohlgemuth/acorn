@@ -72,6 +72,8 @@ pub const MAX_LENGTH_SUBTITLE: u64 = 75;
 ///
 /// [`title`]: ../../struct.ResearchActivity.html#structfield.title
 pub const MAX_LENGTH_TITLE: u64 = 45;
+/// Key of the metadata object in a research activity record
+pub const METADATA_KEY: &str = "meta";
 fn exact(pattern: &str) -> Regex {
     Regex::new(&format!("^{pattern}$")).expect("PID patterns should compile as anchored regexes")
 }

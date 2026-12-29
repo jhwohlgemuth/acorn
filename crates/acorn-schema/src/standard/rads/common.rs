@@ -12,7 +12,9 @@ use crate::util::constants::app::{HANDLE_RESOLVER_URI, RRID_SCHEMA_URI, SWHID_SC
 use crate::validation::{is_license, report_of, rules, validate_agent_identifier, IntoValidationReport, Validate, ValidationReport};
 use crate::vocabulary::KeywordSubject;
 use acorn_core::prelude::alloc::{format, String, ToString, Vec};
+use acorn_core::util::StringConversion;
 use acorn_core::validation::ValidationError;
+use acorn_core::Location;
 use bon::Builder;
 use core::fmt;
 use jiff::Timestamp;
@@ -20,7 +22,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_trim::{option_string_trim, string_trim};
 use serde_with::skip_serializing_none;
-use strum::EnumIs;
+use strum::{AsRefStr, Display, EnumIs, EnumIter, EnumMessage, IntoEnumIterator};
 
 const ACORN_MODEL_SCHEME: &str = "ACORN model";
 const ACORN_SCHEME: &str = "ACORN";
@@ -56,6 +58,64 @@ pub enum ActivityDateType {
     Withdrawn,
     /// A date that does not fit another controlled type.
     Other,
+}
+/// Field of research activity `meta`, or of an entry in one of its lists.
+///
+/// This is the one list of these names. The text form is the name that RADS uses, and reading also accepts the older name of a renamed field. Text that names no field becomes [`MetadataField::Other`].
+///
+/// ### Example
+/// ```rust
+/// use acorn_schema::standard::rads::MetadataField;
+///
+/// assert_eq!(MetadataField::TypedDates.to_string(), "typedDates");
+/// assert_eq!(MetadataField::from("sponsors"), MetadataField::Funders);
+/// ```
+#[derive(AsRefStr, Clone, Debug, Deserialize, Display, EnumIs, EnumIter, EnumMessage, Eq, JsonSchema, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[strum(serialize_all = "camelCase")]
+pub enum MetadataField {
+    /// Organizations with which a contributor is affiliated.
+    Affiliations,
+    /// Awards of a funder.
+    Awards,
+    /// Classification level.
+    Classification,
+    /// Credited people.
+    Contributors,
+    /// Funders with their awards, formerly `sponsors`.
+    #[serde(alias = "sponsors")]
+    #[strum(serialize = "sponsors", to_string = "funders")]
+    Funders,
+    /// Identifiers of a contributor or organization.
+    Identifiers,
+    /// Subject keywords.
+    Keywords,
+    /// Organizations with their roles.
+    Organizations,
+    /// Name that RADS does not define, kept as it was written. Never part of serialized data.
+    #[serde(skip)]
+    #[strum(transparent)]
+    Other(String),
+    /// Partner organizations.
+    Partners,
+    /// Persistent identifiers of the activity.
+    Pid,
+    /// RAiD of the activity.
+    Raid,
+    /// Related resources.
+    Related,
+    /// Licenses, rights statements and access conditions.
+    Rights,
+    /// Roles of a contributor or organization.
+    Roles,
+    /// Technologies.
+    Technology,
+    /// Dates with their type, formerly `dates`.
+    #[serde(alias = "dates")]
+    #[strum(serialize = "dates", to_string = "typedDates")]
+    TypedDates,
+    /// Websites.
+    Websites,
 }
 /// Legacy research activity field represented by a related resource.
 #[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
@@ -337,6 +397,15 @@ pub struct TypedRelatedResource {
     /// Activity category for related activities (e.g. `sponsors`, `partners`, `related`)
     pub category: Option<RelatedResourceCategory>,
 }
+impl ActivityContributor {
+    /// Form in which two spellings of a personal name are equal, so that `Doe, Jane` matches `Jane Doe`.
+    pub fn comparable_name(name: &str) -> String {
+        match name.split(',').collect::<Vec<_>>().as_slice() {
+            | [family, given] => format!("{given} {family}").normalized(),
+            | _ => name.normalized(),
+        }
+    }
+}
 impl fmt::Display for ActivityDateType {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let value = match self {
@@ -426,7 +495,32 @@ impl DatedOrganizationRole {
         validate_role_dates(self.start_date.as_deref(), self.end_date.as_deref())
     }
 }
+impl From<&str> for MetadataField {
+    fn from(value: &str) -> Self {
+        Self::iter()
+            .find(|field| !field.is_other() && field.get_serializations().contains(&value))
+            .unwrap_or_else(|| Self::Other(value.to_string()))
+    }
+}
 impl StructuredRights {
+    /// Comparable license ID, read from the identifier or from an address in the SPDX license list. Other addresses name no known license.
+    pub fn license_key(identifier: Option<&str>, uri: Option<&str>) -> Option<String> {
+        let address = uri.map(|uri| Location::from(uri.trim())).filter(Location::is_http_or_https);
+        let host = address.as_ref().and_then(Location::host).map(|name| name.to_ascii_lowercase());
+        let is_spdx = host.is_some_and(|host| host.trim_start_matches("www.") == "spdx.org");
+        let path = address
+            .filter(|_| is_spdx)
+            .and_then(|location| location.path())
+            .map(|value| value.normalized());
+        let listed = path.as_deref().and_then(|path| path.strip_prefix("/licenses/")).map(|license| {
+            let page = license.trim_end_matches('/');
+            page.trim_end_matches(".html").trim_end_matches(".json").to_string()
+        });
+        identifier
+            .map(StringConversion::normalized)
+            .or(listed)
+            .filter(|license| !license.is_empty())
+    }
     /// Return the entry without its access condition, unless nothing else is left.
     pub(crate) fn without_access(&self) -> Option<Self> {
         let rights = Self {

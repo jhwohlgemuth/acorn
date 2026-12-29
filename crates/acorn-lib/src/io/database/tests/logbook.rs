@@ -86,6 +86,45 @@ fn test_complete_activity_reuses_an_imported_candidate_with_repository_identity(
     assert_eq!(database.row_count(Table::ResearchActivities).expect("activity count"), 1);
 }
 #[test]
+fn test_conflicting_graduation_persists_nothing_until_it_is_corrected() {
+    let database = database();
+    let mut activity = activity();
+    let start = |date: &str| {
+        acorn_schema::standard::rads::ActivityEntry::init()
+            .identifier("project-start")
+            .project_id("example-project")
+            .timestamp("2026-09-01T08:00:00-04:00")
+            .category("administration")
+            .event_type("other")
+            .state("in-progress")
+            .summary("Recorded the start")
+            .items(vec![format!("Start date: {date}")])
+            .build()
+    };
+    let logbook = |date: &str| Some(Logbook::init().entries(vec![start(date).into()]).build());
+    activity.meta.typed_dates = Some(
+        vec![acorn_schema::standard::rads::TypedActivityDate::init()
+            .date_type(acorn_schema::standard::rads::ActivityDateType::StartDate)
+            .date("2026-01-15T00:00:00Z")
+            .build()]
+        .into_iter()
+        .collect(),
+    );
+    activity.logbook = logbook("2025-01-15");
+    let iid = database.persist_research_activity(&activity).unwrap();
+    let accepted = ["project-start".to_string()];
+    let error = database.graduate_logbook(activity.clone(), &accepted).unwrap_err().to_string();
+    assert!(error.contains("project-start"), "{error}");
+    assert!(error.contains("2026-01-15"), "{error}");
+    assert!(database.research_activity_revisions(&iid).unwrap().is_empty());
+    assert!(!database.logbook_entries_by_research_activity(&iid).unwrap()[0].archived());
+    activity.logbook = logbook("2026-01-15");
+    let graduated = database.graduate_logbook(activity, &accepted).unwrap();
+    assert_eq!(graduated.archived_count, 1);
+    assert_eq!(graduated.activity.meta.typed_dates.unwrap().len(), 1);
+    assert!(database.logbook_entries_by_research_activity(&iid).unwrap()[0].archived());
+}
+#[test]
 fn test_graduation_persists_canonical_activity_linked_entries_and_backup() {
     let database = database();
     let persisted = database

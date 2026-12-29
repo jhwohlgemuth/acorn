@@ -1,5 +1,6 @@
 //! Vocabulary normalization, scoring, and result construction.
-use super::types::{Entry, FuzzyGate, ScoredCandidate, VocabularyError, VocabularyFuzzyMode, VocabularyKind};
+use super::types::{Entry, FuzzyGate, ScoredCandidate, VocabularyError, VocabularyFuzzyMode};
+use super::VocabularyKind;
 use crate::util::constants::app::DEFAULT_ROR_URL;
 use acorn_core::prelude::alloc::{String, ToString, Vec};
 use acorn_core::similarity::{

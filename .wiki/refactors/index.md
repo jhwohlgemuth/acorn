@@ -7,7 +7,6 @@ Currency reviewed 2026-12-01; scope, checks and blockers are in the [portfolio r
 - [Use Maud for generated reports and document markup](maud-rendering/index.md) — Qualify one release, replace report HTML and CLI Percy composition, and migrate ASPECT SVG with escaping, XML and PDF parity; retain Dioxus and runtime templates.
 - [Browser workspace runtime performance](browser-performance.md) — The Rust operation path and compact ROR index are measured. Build-profile, WASM-size and caching work remain.
 - [Centralize Rust subprocess construction through cmd! and args!](command-macro-convergence.md) — Prepared macro forms and direct process/argv migrations remain; rebaseline call-site inventory.
-- [Complete structured research-activity enrichment](core/research-activity-enrichment-integration.md) — Typed contributor/date/funding merge policy and provider/consumer integration remain. ENR-01 is ready.
 - [Harden container creation on remote Docker hosts](core/remote-create-container-targets.md) — Whole-attempt runner/GPU/container preflight and rollback remain; desktop bot staging is a narrower accepted contract.
 - [Establish the CLI composition boundary](core/cli-composition-boundary.md) — Parser/startup/request/dispatch/exit composition remains coupled; desktop DTOs do not close it.
 - [Resolve workspace dependency audit findings](workspace-dependency-audit.md) — triaged 2026-12-13: 57 unignored entries; AUD-03 (stale ignores) ready; AUD-02 (compatible lockfile updates, 35 entries) ready; major upgrades follow.

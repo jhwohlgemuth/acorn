@@ -134,7 +134,7 @@ Missing optional values do not fail an import. A missing root entity, a missing 
 # Related plans
 
 - [RADS v1 reasoning](rads-ontology-reasoning.md) also edits `ontology/mod.rs`. Serialize DPID-04 with RDO-05.
-- [Research-activity enrichment](../refactors/core/research-activity-enrichment-integration.md) holds the discovery candidate merge lock. Serialize DPID-13 and DPID-14 with it and with RDO-15, which edits the same discovery files.
+- DPID-13 and DPID-14 use the [merge rules for typed fields](../../docs/src/cli-reference/commands/gather.md#merge-rules-for-typed-fields): add identities to `candidate/evidence`, and never merge values in provider code. Serialize them with RDO-15, which edits the same discovery files.
 - [Shared API client contract](../../docs/src/packages/acorn-lib.md#api-clients) owns provider conventions. DPID-10 follows the contract in force when it starts.
 - [Persistent names for research activities](rad-activity-identifiers.md) derives names without a new RAD field, so it does not block this plan.
 

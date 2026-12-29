@@ -1,12 +1,14 @@
 //! Numbers and category counts that dashboard tiles show, read from validated activities.
 use super::TileId;
 use acorn_schema::pid::{PersistentIdentifierParse, ORCID};
+use acorn_schema::standard::rads::MetadataField;
 use acorn_schema::validation::rules;
 use acorn_schema::MediaObject;
 use acorn_web::session::{self, SuppliedFile};
 use alloc::collections::BTreeMap;
 use core::cmp::Reverse;
 use serde_json::Value;
+use strum::EnumMessage;
 
 mod license;
 
@@ -154,8 +156,8 @@ impl Coverage {
             fields: vec![
                 field("DOI", &doi),
                 field("Contributor ORCID", &orcid),
-                field("Funder", &any(&["funders", "sponsors"])),
-                field("Dates", &any(&["typedDates", "dates"])),
+                field("Funder", &any(MetadataField::Funders.get_serializations())),
+                field("Dates", &any(MetadataField::TypedDates.get_serializations())),
                 field("Outputs", &any(&["outputs"])),
                 field("Image", &image),
             ],
@@ -424,7 +426,8 @@ impl Trend {
     /// Activities by the first start date recorded for each.
     pub(super) fn starts(records: &Records<'_>) -> Self {
         let dates = records.iter().map(|(_, activity)| {
-            let dates = ["typedDates", "dates"].into_iter().flat_map(|field| many(activity, field));
+            let names = MetadataField::TypedDates.get_serializations().iter();
+            let dates = names.flat_map(|name| many(activity, name));
             let starts = dates
                 .filter(|date| date["dateType"] == "StartDate")
                 .filter_map(|date| month(&date["date"]));

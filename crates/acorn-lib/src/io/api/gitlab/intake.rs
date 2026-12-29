@@ -10,13 +10,17 @@ use super::{
 use crate::analyzer::host::discovery::{discover_identifiers, group_artifacts, ArtifactCandidate, Candidate};
 use crate::io::api::citeas::{self, ToCitations};
 use crate::io::api::{sluggify, Configuration};
+use crate::io::database::{Provenance, StructuredMetadata};
 use crate::io::workflow::{FileChange, FileChangeKind, ProcessRepositoryResponse};
 use crate::io::ApiResult;
 use crate::util::constants::app::{APPLICATION, WORK_ITEM_REPORT_MARKER};
-use acorn_core::util::MarkdownSupport;
+use acorn_core::util::{MarkdownSupport, StringConversion};
 use acorn_core::Repository;
 use acorn_schema::pid::{Identifier, PersistentIdentifierParse, DOI, PID};
 use acorn_schema::standard::cff::{self, Agent, Cff, IdentifierType, Person};
+use acorn_schema::standard::rads::{
+    ActivityContributor, ActivityDateType, ActivityOrganization, AgentIdentifier, MetadataField, StructuredRights, TypedActivityDate,
+};
 use acorn_schema::vocabulary::{VocabularyFuzzyMode, VocabularyKind};
 use alloc::collections::BTreeSet;
 use color_eyre::eyre::eyre;
@@ -120,6 +124,7 @@ impl ArtifactCandidate {
     }
     fn merge_cff(self, cff: Cff) -> Self {
         let metadata = Self::from(cff);
+        let observed = self.structured;
         let identifiers = self
             .identifiers
             .into_iter()
@@ -137,7 +142,7 @@ impl ArtifactCandidate {
             description: metadata.description.or(self.description),
             authors: if metadata.authors.is_empty() { self.authors } else { metadata.authors },
             provider_ids: self.provider_ids,
-            provenance: self.provenance,
+            provenance: self.provenance.into_iter().chain(metadata.provenance).unique().collect(),
             websites: self
                 .websites
                 .into_iter()
@@ -150,7 +155,9 @@ impl ArtifactCandidate {
             related: self.related,
             technology: self.technology,
             contact: metadata.contact.or(self.contact),
+            structured: metadata.structured,
         }
+        .with_structured(observed)
     }
     pub(crate) fn apply_citeas(self, citations: citeas::Citations) -> Self {
         let metadata = citations.metadata;
@@ -197,6 +204,10 @@ impl ArtifactCandidate {
 }
 impl From<Cff> for ArtifactCandidate {
     fn from(cff: Cff) -> Self {
+        let structured = StructuredMetadata::from(&cff);
+        let provenance = Provenance::Cff {
+            metadata: Box::new(cff.clone()),
+        };
         let identifiers = cff
             .doi
             .as_deref()
@@ -254,7 +265,7 @@ impl From<Cff> for ArtifactCandidate {
                 .filter(|author| !author.trim().is_empty())
                 .collect(),
             provider_ids: Vec::new(),
-            provenance: Vec::new(),
+            provenance: vec![serde_json::to_value(provenance).unwrap_or_default()],
             websites,
             keywords: VocabularyKind::Keywords.resolve(cff.keywords.unwrap_or_default(), VocabularyFuzzyMode::Strict),
             sponsors: Vec::new(),
@@ -262,7 +273,9 @@ impl From<Cff> for ArtifactCandidate {
             related: Vec::new(),
             technology: Vec::new(),
             contact: cff.contact.as_deref().and_then(cff_contact),
+            ..Self::default()
         }
+        .with_structured(structured)
     }
 }
 impl From<ArtifactCandidate> for Cff {
@@ -471,6 +484,57 @@ impl Report {
                 | Err(why) => Err(why),
             },
         }
+    }
+}
+impl From<&Cff> for StructuredMetadata {
+    /// Read the assertions that have a typed field. Affiliation names have none.
+    fn from(cff: &Cff) -> Self {
+        let release_date = cff.date_released.as_deref().and_then(StringConversion::to_complete_date);
+        let released = release_date.map(|date| {
+            TypedActivityDate::init()
+                .date_type(ActivityDateType::Issued)
+                .date(format!("{date}T00:00:00Z"))
+                .build()
+        });
+        let people = cff.authors.iter().filter_map(|author| match author {
+            | Agent::Person(person) => {
+                let parts = [&person.given_names, &person.name_particle, &person.family_names, &person.name_suffix];
+                let name = parts
+                    .into_iter()
+                    .flatten()
+                    .map(|part| part.trim())
+                    .filter(|part| !part.is_empty())
+                    .join(" ");
+                let orcid = person.orcid.clone().map(|value| Identifier { kind: PID::ORCID, value });
+                let identifiers = orcid
+                    .and_then(|identifier| identifier.normalized())
+                    .map(|identifier| AgentIdentifier::init().value(identifier.value).scheme("ORCID").build())
+                    .into_iter()
+                    .collect();
+                (!name.is_empty()).then(|| ActivityContributor::init().name(name).identifiers(identifiers).build())
+            }
+            | Agent::Entity(_) => None,
+        });
+        let entities = cff.authors.iter().filter_map(|author| match author {
+            | Agent::Entity(entity) => Some(entity.name.trim()).filter(|name| !name.is_empty()),
+            | Agent::Person(_) => None,
+        });
+        let organizations = entities.map(|name| ActivityOrganization::from(name.to_string()));
+        let licenses = cff.license.iter().flat_map(|listed| listed.iter()).map(|license| {
+            StructuredRights::init()
+                .rights_identifier(license.trim())
+                .rights_identifier_scheme("SPDX")
+                .build()
+        });
+        let license_url = cff
+            .license_url
+            .as_deref()
+            .map(|url| StructuredRights::init().rights_uri(url.trim()).build());
+        Self::default()
+            .with(MetadataField::Contributors, people)
+            .with(MetadataField::Organizations, organizations)
+            .with(MetadataField::Rights, licenses.chain(license_url))
+            .with(MetadataField::TypedDates, released)
     }
 }
 impl WorkItem {

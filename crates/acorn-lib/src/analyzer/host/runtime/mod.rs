@@ -60,7 +60,7 @@ use acorn_schema::{
     },
     util::{assets::Constant as SchemaConstant, constants::app::RDFS_NAMESPACE},
     validation::Validate,
-    vocabulary::VocabularyFuzzyMode,
+    vocabulary::{VocabularyFuzzyMode, VocabularyKind},
     Organization, ProgrammingLanguage, Website,
 };
 use alloc::collections::BTreeSet;
@@ -1453,13 +1453,12 @@ impl StaticAnalyzer<ValeConfig> for Vale {
                             | Err(why) => error!(directory = parent, "=> {} Create - {why}", Label::fail()),
                         }
                         let acronyms = SchemaConstant::last_values("acronyms");
-                        let partners = SchemaConstant::nth_values("partners", 1);
-                        let sponsors = SchemaConstant::nth_values("sponsors", 1);
+                        let vocabularies = [VocabularyKind::Partners, VocabularyKind::Sponsors].map(|kind| kind.to_string());
+                        let codes = vocabularies.iter().flat_map(|name| SchemaConstant::nth_values(name, 1));
                         let abbreviations = Organization::alternative_names();
                         let words = Constant::read_lines("accept.txt");
                         let accept_content = acronyms
-                            .chain(partners)
-                            .chain(sponsors)
+                            .chain(codes)
                             .chain(abbreviations)
                             .chain(words)
                             .collect::<Vec<String>>()

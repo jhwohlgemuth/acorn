@@ -1,0 +1,122 @@
+{
+  "cff": {
+    "cff-version": "1.2.0",
+    "title": "River Survey",
+    "message": "Cite this software",
+    "doi": "10.1234/river-survey",
+    "date-released": "2024-03-01",
+    "license": "MIT",
+    "authors": [
+      {
+        "given-names": "Josiah",
+        "family-names": "Carberry",
+        "orcid": "https://orcid.org/0000-0002-1825-0097",
+        "affiliation": "Example University"
+      },
+      { "given-names": "Sam", "name-particle": "van", "family-names": "Rivers" },
+      { "name": "River Survey Team" }
+    ]
+  },
+  "orcid": {
+    "@num-found": 1,
+    "@xmlns:expanded-search": "http://www.orcid.org/ns/expanded-search",
+    "expanded-result": [
+      {
+        "orcid-id": "0000-0002-1825-0097",
+        "given-names": "Josiah",
+        "family-names": "Carberry"
+      }
+    ]
+  },
+  "osti": {
+    "code_id": 42,
+    "software_title": "River Survey",
+    "doi": "10.1234/river-survey",
+    "release_date": "2024-03-01",
+    "repository_link": "https://example.org/river-survey",
+    "developers": [
+      {
+        "first_name": "Josiah",
+        "last_name": "Carberry",
+        "orcid": "0000-0002-1825-0097",
+        "affiliations": ["Example University"]
+      },
+      { "first_name": "Sam", "last_name": "Rivers" }
+    ],
+    "contributors": [
+      {
+        "first_name": "Josiah",
+        "last_name": "Carberry",
+        "orcid": "0000-0002-1825-0097",
+        "contributor_type": "DataCurator"
+      },
+      { "first_name": "", "last_name": "", "contributor_type": "ProjectManager" }
+    ],
+    "sponsoring_organizations": [
+      { "organization_name": "US Department of Energy", "primary_award": "AC05-00OR22725" },
+      { "organization_name": "National Science Foundation" },
+      { "organization_name": " ", "primary_award": "UNATTRIBUTED-1" }
+    ],
+    "research_organizations": [{ "organization_name": "Oak Ridge National Laboratory" }]
+  },
+  "raid": [
+    {
+      "title": [
+        {
+          "text": "River Survey",
+          "type": {
+            "id": "https://vocabulary.raid.org/title.type.schema/5",
+            "schemaUri": "https://vocabulary.raid.org/title.type.schema/376"
+          }
+        }
+      ],
+      "date": { "startDate": "2023-01-15", "endDate": "2025" },
+      "metadata": { "created": 1700000000, "updated": 1710000000 },
+      "access": {
+        "type": {
+          "id": "https://vocabularies.coar-repositories.org/access_rights/c_f1cf/",
+          "schemaUri": "https://vocabularies.coar-repositories.org/access_rights/"
+        },
+        "statement": { "text": "Available after the survey ends" },
+        "embargoExpiry": "2026-06-30"
+      },
+      "alternateIdentifier": [{ "id": "10.1234/river-survey", "type": "DOI" }],
+      "organisation": [
+        {
+          "id": "https://ror.org/01qz5mb56",
+          "schemaUri": "https://ror.org/",
+          "role": [
+            {
+              "id": "https://vocabulary.raid.org/organisation.role.schema/182",
+              "schemaUri": "https://vocabulary.raid.org/organisation.role.schema/359",
+              "startDate": "2023-01-15"
+            }
+          ]
+        }
+      ],
+      "contributor": [
+        {
+          "id": "https://orcid.org/0000-0002-1825-0097",
+          "schemaUri": "https://orcid.org/",
+          "position": [
+            {
+              "id": "https://vocabulary.raid.org/contributor.position.schema/307",
+              "schemaUri": "https://vocabulary.raid.org/contributor.position.schema/305",
+              "startDate": "2023-01-15",
+              "endDate": "2024"
+            }
+          ],
+          "leader": true,
+          "contact": false
+        },
+        {
+          "id": "https://orcid.org/0000-0002-1694-233X",
+          "schemaUri": "https://orcid.org/",
+          "position": [],
+          "leader": false,
+          "contact": false
+        }
+      ]
+    }
+  ]
+}

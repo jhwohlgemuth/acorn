@@ -8,8 +8,8 @@ mod types;
 
 #[cfg(feature = "alloc")]
 pub use types::{
-    VocabularyAudit, VocabularyCandidate, VocabularyError, VocabularyFormat, VocabularyFuzzyMode, VocabularyKind, VocabularyLimits,
-    VocabularyMatchKind, VocabularyOptions, VocabularyOutcome, VocabularyReport, VocabularyResolution, VocabularyResolver,
+    VocabularyAudit, VocabularyCandidate, VocabularyError, VocabularyFormat, VocabularyFuzzyMode, VocabularyLimits, VocabularyMatchKind,
+    VocabularyOptions, VocabularyOutcome, VocabularyReport, VocabularyResolution, VocabularyResolver,
 };
 
 use acorn_core::prelude::alloc::{format, String, ToString, Vec};
@@ -27,6 +27,8 @@ use core::iter::once;
 use data::entries;
 #[cfg(feature = "alloc")]
 use matching::{check_limit, compare_scored, gate, normalize, normalize_identifier, score_term};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 #[cfg(feature = "alloc")]
 use types::{Entry, FuzzyGate, ScoredCandidate};
 
@@ -41,6 +43,22 @@ const SOCIO_ECONOMIC_OBJECTIVES_SCHEME_URI: &str = "https://vocabs.ardc.edu.au/v
 /// Prefix of every ANZSRC 2020 Socio-Economic Objectives subject.
 const SOCIO_ECONOMIC_OBJECTIVES_URI: &str = "https://linked.data.gov.au/def/anzsrc-seo/2020/";
 
+/// Embedded controlled-vocabulary identity.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, Ord, PartialEq, PartialOrd, Serialize, strum::Display)]
+#[serde(rename_all = "kebab-case")]
+#[strum(serialize_all = "kebab-case")]
+pub enum VocabularyKind {
+    /// Research keywords.
+    Keywords,
+    /// ORNL organization hierarchy used by contact fields.
+    Organizations,
+    /// Research partner organizations.
+    Partners,
+    /// Research sponsor organizations.
+    Sponsors,
+    /// Software and data technologies.
+    Technology,
+}
 /// Subject in a published classification that a research keyword maps to.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct KeywordSubject {

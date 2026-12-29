@@ -1,6 +1,7 @@
 use acorn_core::util::assets::EmbeddedAssets;
 use acorn_schema::discovery::{RemoteEntity, RemoteOrganizationRole};
 use acorn_schema::util::assets::Constant;
+use acorn_schema::vocabulary::VocabularyKind;
 use clap::ValueEnum;
 use derive_more::Display;
 
@@ -119,8 +120,9 @@ impl DoeLab {
             | Self::Tjnaf => "JLAB",
             | _ => self.code(),
         };
-        ["partners", "sponsors"]
+        [VocabularyKind::Partners, VocabularyKind::Sponsors]
             .into_iter()
+            .map(|vocabulary| vocabulary.to_string())
             .flat_map(Constant::csv)
             .find_map(|row| match row.as_slice() {
                 | [_, code, ror, ..] if code == partner_code && ror != "---" => Some(ror.clone()),

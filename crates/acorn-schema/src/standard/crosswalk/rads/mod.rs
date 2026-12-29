@@ -45,8 +45,8 @@ use crate::standard::crosswalk::{Conversion, ConversionWarning, Crosswalk, Cross
 use crate::standard::rads::output::Funding;
 use crate::standard::rads::{
     is_attribute_pid_list, ActivityContributor, ActivityDateType, ActivityOrganization, ActivityRaid, AgentIdentifier, ControlledSubject,
-    DatedAgentRole, DatedOrganizationRole, ResearchActivity, ResearchActivityMetadata, RightsAccess, StructuredRights, TypedActivityDate,
-    TypedIdentifier, TypedRelatedResource,
+    DatedAgentRole, DatedOrganizationRole, MetadataField, ResearchActivity, ResearchActivityMetadata, RightsAccess, StructuredRights,
+    TypedActivityDate, TypedIdentifier, TypedRelatedResource,
 };
 use crate::util::constants::app::{CREDIT_SCHEMA_URI, ISNI_SCHEMA_URI, ORCID_SCHEMA_URI, RAID_SCHEMA_URI};
 use crate::validation::{rules, Validate};
@@ -57,6 +57,8 @@ use acorn_core::util::constants::app::APPLICATION;
 use acorn_core::util::{to_rfc3339, StringConversion};
 use alloc::collections::BTreeMap;
 use jiff::{fmt::temporal::DateTimeParser, Timestamp};
+use serde::Serialize;
+use serde_with::skip_serializing_none;
 
 static DATE_TIME_PARSER: DateTimeParser = DateTimeParser::new();
 type ExportedRelated = Conversion<(Option<Vec<raid::RelatedRaid>>, Option<Vec<raid::RelatedObject>>)>;
@@ -91,6 +93,18 @@ trait Import {
     fn import_organizations(&self, options: &RaidImportOptions) -> Conversion<(Vec<ActivityOrganization>, Vec<Funding>)>;
     fn import_related(&self) -> Conversion<Vec<TypedRelatedResource>>;
     fn import_title(&self) -> Result<(String, Option<String>), CrosswalkError>;
+}
+/// Dates, people and organizations that RAiD metadata states explicitly.
+#[skip_serializing_none]
+#[derive(Clone, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RaidAssertions {
+    /// Contributors for whom the caller supplied a display name.
+    pub contributors: Vec<ActivityContributor>,
+    /// Organizations with their roles. The ROR stands in for a name that the caller did not supply.
+    pub organizations: Vec<ActivityOrganization>,
+    /// Start and end of the activity.
+    pub typed_dates: Vec<TypedActivityDate>,
 }
 /// Options for converting research activity data to RAiD metadata.
 #[derive(Clone, Debug, Default)]
@@ -300,12 +314,12 @@ impl TryFrom<&ResearchActivity> for Conversion<Option<raid::MetadataMetadata>> {
                     date.date
                         .parse::<Timestamp>()
                         .map_err(|error| CrosswalkError::TransformationFailed {
-                            field: "typedDates".to_string(),
+                            field: MetadataField::TypedDates.to_string(),
                             reason: error.to_string(),
                         })
                         .and_then(|timestamp| {
                             usize::try_from(timestamp.as_second()).map_err(|error| CrosswalkError::TransformationFailed {
-                                field: "typedDates".to_string(),
+                                field: MetadataField::TypedDates.to_string(),
                                 reason: error.to_string(),
                             })
                         })
@@ -321,6 +335,22 @@ impl TryFrom<&ResearchActivity> for Conversion<Option<raid::MetadataMetadata>> {
                 )),
             })
         })
+    }
+}
+impl Date {
+    /// Report how RAD changes the dates of a RAiD, which have day or year precision.
+    fn import_warnings(&self, start: &'static str, end: &'static str) -> Vec<ConversionWarning> {
+        let dates = [(start, &self.start_date), (end, &self.end_date)].into_iter();
+        dates
+            .filter_map(|(field, value)| value.as_deref().map(|value| (field, value)))
+            .map(|(field, value)| match value.to_complete_date() {
+                | Some(_) => ConversionWarning::approximated(RAID_STANDARD, RAD, field, "day precision was expanded to midnight UTC"),
+                | None => {
+                    let reason = "year-only dates cannot be expanded without inventing month and day";
+                    ConversionWarning::omitted(RAID_STANDARD, RAD, field, reason)
+                }
+            })
+            .collect()
     }
 }
 impl raid::Access {
@@ -361,13 +391,8 @@ impl raid::Contributor {
             agent: identifier.clone(),
             role: Some(position.id.to_string()),
             role_scheme_uri: Some(position.schema_uri.clone()),
-            start_date: position.date.start_date.as_deref().map(append_midnight_utc_suffix),
-            end_date: position
-                .date
-                .end_date
-                .as_deref()
-                .and_then(StringConversion::to_complete_date)
-                .map(append_midnight_utc_suffix),
+            start_date: to_midnight(position.date.start_date.as_deref()),
+            end_date: to_midnight(position.date.end_date.as_deref()),
             contact: Some(self.contact),
             leader: Some(self.leader),
         });
@@ -517,26 +542,9 @@ impl Import for raid::Metadata {
                             .position
                             .iter()
                             .flat_map(|position| {
-                                [
-                                    position.date.start_date.as_ref().map(|_| {
-                                        ConversionWarning::approximated(
-                                            RAID_STANDARD,
-                                            RAD,
-                                            "contributor[].position[].startDate",
-                                            "day precision was expanded to midnight UTC",
-                                        )
-                                    }),
-                                    position.date.end_date.as_ref().map(|_| {
-                                        ConversionWarning::approximated(
-                                            RAID_STANDARD,
-                                            RAD,
-                                            "contributor[].position[].endDate",
-                                            "day precision was expanded to midnight UTC",
-                                        )
-                                    }),
-                                ]
-                                .into_iter()
-                                .flatten()
+                                position
+                                    .date
+                                    .import_warnings("contributor[].position[].startDate", "contributor[].position[].endDate")
                             })
                             .collect();
                         (
@@ -564,20 +572,16 @@ impl Import for raid::Metadata {
     fn import_dates(&self) -> Conversion<Vec<TypedActivityDate>> {
         let activity_dates = self.date.as_ref().into_iter().flat_map(|date| {
             [
-                date.start_date.as_deref().map(append_midnight_utc_suffix).map(|date| TypedActivityDate {
+                to_midnight(date.start_date.as_deref()).map(|date| TypedActivityDate {
                     date_type: ActivityDateType::StartDate,
                     date,
                     information: None,
                 }),
-                date.end_date
-                    .as_deref()
-                    .and_then(StringConversion::to_complete_date)
-                    .map(append_midnight_utc_suffix)
-                    .map(|date| TypedActivityDate {
-                        date_type: ActivityDateType::EndDate,
-                        date,
-                        information: None,
-                    }),
+                to_midnight(date.end_date.as_deref()).map(|date| TypedActivityDate {
+                    date_type: ActivityDateType::EndDate,
+                    date,
+                    information: None,
+                }),
             ]
             .into_iter()
             .flatten()
@@ -606,24 +610,7 @@ impl Import for raid::Metadata {
             .into_iter()
             .flatten()
         });
-        let warnings = self.date.as_ref().into_iter().flat_map(|date| {
-            [
-                date.start_date
-                    .as_ref()
-                    .map(|_| ConversionWarning::approximated(RAID_STANDARD, RAD, "date.startDate", "day precision was expanded to midnight UTC")),
-                date.end_date.as_ref().map(|value| match value.to_complete_date() {
-                    | Some(_) => ConversionWarning::approximated(RAID_STANDARD, RAD, "date.endDate", "day precision was expanded to midnight UTC"),
-                    | None => ConversionWarning::omitted(
-                        RAID_STANDARD,
-                        RAD,
-                        "date.endDate",
-                        "year-only dates cannot be expanded without inventing month and day",
-                    ),
-                }),
-            ]
-            .into_iter()
-            .flatten()
-        });
+        let warnings = self.date.iter().flat_map(|date| date.import_warnings("date.startDate", "date.endDate"));
         Conversion::new(activity_dates.chain(record_dates).collect(), warnings.collect())
     }
     fn import_identifiers(&self) -> Conversion<Vec<TypedIdentifier>> {
@@ -813,13 +800,8 @@ impl Import for raid::Metadata {
                     organization: identifier.clone(),
                     role: Some(role.id.to_string()),
                     role_scheme_uri: role.schema_uri.clone(),
-                    start_date: role.date.start_date.as_deref().map(append_midnight_utc_suffix),
-                    end_date: role
-                        .date
-                        .end_date
-                        .as_deref()
-                        .and_then(StringConversion::to_complete_date)
-                        .map(append_midnight_utc_suffix),
+                    start_date: to_midnight(role.date.start_date.as_deref()),
+                    end_date: to_midnight(role.date.end_date.as_deref()),
                 })
                 .collect::<Vec<_>>();
             let is_funder = organization.role.iter().any(|role| role.id.is_funder());
@@ -833,14 +815,8 @@ impl Import for raid::Metadata {
             });
             let name = name.unwrap_or_else(|| organization.id.clone());
             let role_warnings = organization.role.iter().flat_map(|role| {
-                let dates = [
-                    role.date.start_date.as_ref().map(|_| "organization[].role[].startDate"),
-                    role.date.end_date.as_ref().map(|_| "organization[].role[].endDate"),
-                ];
-                dates
-                    .into_iter()
-                    .flatten()
-                    .map(|field| ConversionWarning::approximated(RAID_STANDARD, RAD, field, "day precision was expanded to midnight UTC"))
+                role.date
+                    .import_warnings("organization[].role[].startDate", "organization[].role[].endDate")
             });
             let warnings = unnamed.into_iter().chain(role_warnings).collect::<Vec<_>>();
             let funder = is_funder.then(|| Funding::init().name(name.clone()).ror(organization.id.clone()).build());
@@ -928,6 +904,27 @@ impl Import for raid::Metadata {
     }
 }
 impl raid::Metadata {
+    /// Read the assertions that have a typed field in RAD, without the local contact and identifier that a complete record needs.
+    ///
+    /// The dates on which the RAiD itself was registered and updated describe the registry record, so they are not activity dates. Its
+    /// access condition covers the RAiD metadata, not the activity, so it is reported as omitted.
+    pub fn assertions(&self, options: &RaidImportOptions) -> Conversion<RaidAssertions> {
+        let (contributors, contributor_warnings) = self.import_contributors(options, None, &ContactPoint::default()).into_parts();
+        let (dates, date_warnings) = self.import_dates().into_parts();
+        let ((organizations, _), organization_warnings) = self.import_organizations(options).into_parts();
+        let access_warnings = self.access.iter().map(|_| {
+            let reason = "the access condition covers the RAiD metadata, not the activity";
+            ConversionWarning::omitted(RAID_STANDARD, RAD, "access", reason)
+        });
+        let is_activity_date = |date: &TypedActivityDate| date.date_type.is_start_date() || date.date_type.is_end_date();
+        let assertions = RaidAssertions {
+            contributors,
+            organizations,
+            typed_dates: dates.into_iter().filter(is_activity_date).collect(),
+        };
+        let warnings = [contributor_warnings, date_warnings, organization_warnings, access_warnings.collect()];
+        Conversion::new(assertions, warnings.into_iter().flatten().collect())
+    }
     /// Convert this RAiD record to research activity data using caller-supplied local identity context.
     pub fn to_research_activity(&self, options: &RaidImportOptions) -> Result<(ResearchActivity, Vec<ConversionWarning>), CrosswalkError> {
         self.import_title().and_then(|(title, subtitle)| {
@@ -1728,11 +1725,14 @@ fn agent_identifier(value: &str, scheme: Option<&str>) -> Option<(String, String
         | _ => None,
     }
 }
-fn append_midnight_utc_suffix(value: &str) -> String {
-    format!("{value}T00:00:00Z")
-}
 fn to_date(value: &str) -> Option<String> {
     DATE_TIME_PARSER.parse_pieces(value).ok().map(|pieces| pieces.date().to_string())
+}
+/// Midnight UTC on a complete date. A year or month alone gives no date.
+fn to_midnight(value: Option<&str>) -> Option<String> {
+    value
+        .and_then(StringConversion::to_complete_date)
+        .map(|value| format!("{value}T00:00:00Z"))
 }
 
 #[cfg(all(test, feature = "std"))]

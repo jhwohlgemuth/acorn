@@ -36,7 +36,7 @@ pub mod schema;
 
 pub use artifact::ArtifactSource;
 pub(crate) use candidate::Provenance;
-pub use candidate::{reviewed, CandidateAction, CandidatePersistence, ResearchActivityCandidate};
+pub use candidate::{reviewed, CandidateAction, CandidatePersistence, ResearchActivityCandidate, StructuredMetadata};
 pub use logbook::LogbookGraduationPersistence;
 use schema::Table;
 

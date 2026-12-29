@@ -1,4 +1,5 @@
 //! Vocabulary resolution data types.
+use super::VocabularyKind;
 use acorn_core::prelude::alloc::{String, ToString, Vec};
 use acorn_core::Noul;
 use alloc::collections::BTreeSet;
@@ -47,22 +48,6 @@ pub enum VocabularyFuzzyMode {
     /// Apply the default high-precision acceptance gates.
     #[default]
     Strict,
-}
-/// Embedded controlled-vocabulary identity.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, Ord, PartialEq, PartialOrd, Serialize, strum::Display)]
-#[serde(rename_all = "kebab-case")]
-#[strum(serialize_all = "kebab-case")]
-pub enum VocabularyKind {
-    /// Research keywords.
-    Keywords,
-    /// ORNL organization hierarchy used by contact fields.
-    Organizations,
-    /// Research partner organizations.
-    Partners,
-    /// Research sponsor organizations.
-    Sponsors,
-    /// Software and data technologies.
-    Technology,
 }
 /// How an accepted or suggested candidate matched an entry.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize, strum::Display)]

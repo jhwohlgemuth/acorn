@@ -148,7 +148,7 @@ This architecture record is coordination-only. Before assigning extraction work,
 - [Installable acornd service](../features/acornd-service.md) composes the server with native job execution and creates the initial `acorn-store` history adapter without moving unrelated database code.
 - [Rust browser and Tauri desktop workspace](../features/acorn-browser-workspace/index.md) adds two thin interface roots over the existing portable, browser-adapter, and native-host owners; it must not create another domain or compatibility layer.
 - [RevealJS presentations](../features/revealjs-presentations.md) (DCK) created `acorn-export` with new, portable deck code only (owner decision, 2026-12-22). It moves no PowerPoint, PDF, chart or report code out of `acorn-lib` or `acorn-cli`; each of those needs a separate extraction plan.
-- [Structured research-activity enrichment](core/research-activity-enrichment-integration.md) owns its schema/service seam.
+- [Architecture](../../ARCHITECTURE.md) records the seam between provider evidence and the candidate merge policy.
 
 No package-extraction work is scheduled by this record. Create a separate atomic plan with current code evidence, one outcome, exact ownership, and focused validation before promoting it to the portfolio.
 

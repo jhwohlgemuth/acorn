@@ -18,7 +18,7 @@ use crate::{
         api::{self, citeas::ToCitations, Configuration},
         database::{
             schema::{IdentifierRow, Table},
-            CandidateAction, CandidatePersistence, Database, Operations, Provenance, ResearchActivityCandidate,
+            CandidateAction, CandidatePersistence, Database, Operations, Provenance, ResearchActivityCandidate, StructuredMetadata,
         },
         document::SourceDocument,
         standard_project_folder, write_file, ApiResult, Fingerprint,
@@ -37,8 +37,11 @@ use acorn_host::terminal::Label;
 use acorn_schema::{
     discovery::{RemoteEntity, RemoteOrganizationRole},
     pid::{self, Arxiv, Handle, Identifier, PersistentIdentifierParse, DOI, PID, SWHID},
-    standard::rads::TypedIdentifier,
-    standard::Standard,
+    standard::{
+        crosswalk::RaidImportOptions,
+        rads::{MetadataField, TypedIdentifier},
+        Standard,
+    },
     vocabulary::{VocabularyFuzzyMode, VocabularyKind},
     Keyword,
 };
@@ -280,6 +283,10 @@ pub struct ArtifactCandidate {
     /// Explicit operational contact asserted by a metadata provider.
     #[serde(default)]
     pub contact: Option<Candidate>,
+    /// Typed dates, people, organizations, funding and rights stated by a metadata provider.
+    #[builder(default)]
+    #[serde(default, skip_serializing_if = "StructuredMetadata::is_empty")]
+    pub structured: StructuredMetadata,
 }
 /// Discovery-specific gather fields composed with shared runtime options.
 #[derive(Clone, Debug, Default)]
@@ -398,6 +405,10 @@ pub struct RemoteMatch {
     #[builder(default = Vec::new())]
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub technology: Vec<String>,
+    /// Typed dates, people, organizations, funding and rights stated by the provider.
+    #[builder(default)]
+    #[serde(default, skip_serializing_if = "StructuredMetadata::is_empty")]
+    pub structured: StructuredMetadata,
     /// Optional metadata-provider outcome requested for raw resolution.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolution: Option<RemoteResolution>,
@@ -504,10 +515,18 @@ impl<'a> From<&'a Records> for &'a [SourceDocument] {
 }
 impl DeserializeMetadata for api::citeas::Citations {}
 impl DeserializeMetadata for api::handle::Record {}
+impl DeserializeMetadata for api::isni::Resolution {}
 impl DeserializeMetadata for api::orcid::SearchResponse {}
-impl<'a> TryFrom<&'a Record> for ArtifactCandidate {
-    type Error = &'a Record;
-    fn try_from(record: &'a Record) -> Result<Self, Self::Error> {
+impl ArtifactCandidate {
+    fn new(identifiers: Vec<Identifier>, provenance: Vec<serde_json::Value>) -> Self {
+        Self {
+            identifiers,
+            provenance,
+            ..Default::default()
+        }
+    }
+    /// Read a project-like discovery. `names` holds display names of people by ORCID or ISNI, because a RAiD holds none.
+    fn from_record(record: &Record, names: &BTreeMap<String, String>) -> Option<Self> {
         match record {
             | Record::Discovery {
                 identifier,
@@ -518,39 +537,24 @@ impl<'a> TryFrom<&'a Record> for ArtifactCandidate {
                 source_format,
             } => {
                 let kind = identifier_type.clone();
-                kind.is_project_identifier()
-                    .then(|| {
-                        let value = Identifier {
-                            kind,
-                            value: identifier.clone(),
-                        };
-                        let normalized = value.normalized().unwrap_or_else(|| Identifier::new(identifier.clone()));
-                        let provenance = Provenance::Discovery {
-                            source: source.clone(),
-                            source_format: source_format.clone(),
-                            identifier: identifier.clone(),
-                            resolution_status: resolution_status.to_string(),
-                            observed_at: Timestamp::now().to_string(),
-                        };
-                        let candidate = Self {
-                            identifiers: vec![normalized],
-                            provenance: vec![serde_json::to_value(provenance).unwrap_or_default()],
-                            ..Self::default()
-                        };
-                        candidate.resolved(metadata.as_deref(), identifier_type)
-                    })
-                    .ok_or(record)
+                kind.is_project_identifier().then(|| {
+                    let value = Identifier {
+                        kind,
+                        value: identifier.clone(),
+                    };
+                    let normalized = value.normalized().unwrap_or_else(|| Identifier::new(identifier.clone()));
+                    let provenance = Provenance::Discovery {
+                        source: source.clone(),
+                        source_format: source_format.clone(),
+                        identifier: identifier.clone(),
+                        resolution_status: resolution_status.to_string(),
+                        observed_at: Timestamp::now().to_string(),
+                    };
+                    let candidate = Self::new(vec![normalized], vec![serde_json::to_value(provenance).unwrap_or_default()]);
+                    candidate.resolved_with_names(metadata.as_deref(), identifier_type, names)
+                })
             }
-            | Record::Check { .. } | Record::Finding { .. } => Err(record),
-        }
-    }
-}
-impl ArtifactCandidate {
-    fn new(identifiers: Vec<Identifier>, provenance: Vec<serde_json::Value>) -> Self {
-        Self {
-            identifiers,
-            provenance,
-            ..Default::default()
+            | Record::Check { .. } | Record::Finding { .. } => None,
         }
     }
     fn has_source(&self, source: &str) -> bool {
@@ -618,24 +622,30 @@ impl ArtifactCandidate {
         let Self { sponsors, partners, .. } = self;
         let raids = self.identifiers.iter().filter(|identifier| identifier.kind == PID::RAID);
         let mut raids = raids.map(|identifier| identifier.value.clone());
-        let raid = raids.next().map(|raid| ("raid".to_string(), serde_json::Value::String(raid)));
+        let raid = raids
+            .next()
+            .map(|value| (MetadataField::Raid.to_string(), serde_json::Value::String(value)));
         let related = merge_unique(self.related.clone(), raids).into_iter().map(serde_json::Value::String);
         let related = related.chain(works).collect::<Vec<_>>();
         let lists = [
-            ("organizations", organizations),
-            ("pid", own),
-            ("related", related),
-            ("websites", websites),
+            (MetadataField::Organizations, organizations),
+            (MetadataField::Pid, own),
+            (MetadataField::Related, related),
+            (MetadataField::Websites, websites),
         ];
-        let lists = lists.into_iter().filter(|(_, values)| !values.is_empty());
-        let metadata = lists
+        let plain = lists
+            .into_iter()
+            .filter(|(_, values)| !values.is_empty())
             .map(|(field, values)| (field.to_string(), serde_json::Value::Array(values)))
-            .chain(metadata_values("keywords", &keywords))
-            .chain(metadata_values("technology", &technology))
-            .chain(metadata_values("sponsors", sponsors))
-            .chain(metadata_values("partners", partners))
+            .chain(metadata_values(MetadataField::Keywords, &keywords))
+            .chain(metadata_values(MetadataField::Technology, &technology))
+            .chain(metadata_values(MetadataField::Funders, sponsors))
+            .chain(metadata_values(MetadataField::Partners, partners))
             .chain(raid)
             .collect::<serde_json::Map<_, _>>();
+        // Plain values only repeat what the same provider states in typed form, so this merge has no conflicts to report.
+        let (merged, _) = self.structured.clone().merge(StructuredMetadata::from(plain));
+        let metadata = serde_json::Map::from(merged);
         let title = self
             .title
             .as_ref()
@@ -660,6 +670,9 @@ impl ArtifactCandidate {
     }
     /// Enrich this candidate with losslessly mapped resolver metadata
     pub fn resolved(self, metadata: Option<&str>, identifier_type: &PID) -> Self {
+        self.resolved_with_names(metadata, identifier_type, &BTreeMap::new())
+    }
+    fn resolved_with_names(self, metadata: Option<&str>, identifier_type: &PID, names: &BTreeMap<String, String>) -> Self {
         match identifier_type {
             | PID::Arxiv | PID::DOI => match api::citeas::Citations::deserialize_metadata(metadata) {
                 | Some(value) => self.with_citeas(value),
@@ -670,7 +683,7 @@ impl ArtifactCandidate {
                 | None => self,
             },
             | PID::RAID => match Vec::<pid::raid::Metadata>::deserialize_metadata(metadata) {
-                | Some(records) => self.with_raid(records),
+                | Some(records) => self.with_raid(records, names),
                 | None => self,
             },
             | _ => self,
@@ -721,7 +734,17 @@ impl ArtifactCandidate {
             ..self
         }
     }
-    fn with_raid(self, records: Vec<pid::raid::Metadata>) -> Self {
+    /// Add typed evidence. Values already present win, and contradictions become provenance.
+    pub(crate) fn with_structured(self, observed: StructuredMetadata) -> Self {
+        let (structured, conflicts) = self.structured.merge(observed);
+        let provenance = self.provenance.into_iter().chain(conflicts).unique().collect();
+        Self {
+            structured,
+            provenance,
+            ..self
+        }
+    }
+    fn with_raid(self, records: Vec<pid::raid::Metadata>, names: &BTreeMap<String, String>) -> Self {
         let extractor = pid::raid::Extractor::new(&records);
         let title = extractor.title().or(self.title);
         let description = records
@@ -785,13 +808,28 @@ impl ArtifactCandidate {
             })
             .filter(Candidate::is_populated_contact)
             .or(self.contact);
-        let prov = Provenance::Raid { records };
+        let organization_names = records
+            .iter()
+            .flat_map(|record| record.organization.iter().flatten())
+            .filter_map(|organization| {
+                let name = organization.controlled_name([VocabularyKind::Partners, VocabularyKind::Sponsors]);
+                name.map(|name| (organization.id.clone(), name))
+            })
+            .collect();
+        let options = RaidImportOptions {
+            contributor_names: names.clone(),
+            organization_names,
+            ..RaidImportOptions::default()
+        };
+        let (assertions, omissions): (Vec<_>, Vec<_>) = records.iter().map(|record| record.assertions(&options).into_parts()).unzip();
+        let losses = omissions.into_iter().flatten().collect();
+        let prov = Provenance::Raid { records, losses };
         let provenance = self
             .provenance
             .into_iter()
             .chain(once(serde_json::to_value(prov).unwrap_or_default()))
             .collect();
-        Self {
+        let candidate = Self {
             identifiers,
             title,
             description,
@@ -803,9 +841,14 @@ impl ArtifactCandidate {
             contact,
             provenance,
             ..self
-        }
+        };
+        assertions
+            .into_iter()
+            .map(StructuredMetadata::from)
+            .fold(candidate, Self::with_structured)
     }
     fn merge(self, candidate: Self) -> Self {
+        let Self { structured, .. } = candidate.clone();
         let identifiers = merge_unique(self.identifiers, candidate.identifiers);
         let provider_ids = merge_unique(self.provider_ids, candidate.provider_ids);
         let provenance = self.provenance.into_iter().chain(candidate.provenance).unique().collect();
@@ -830,7 +873,15 @@ impl ArtifactCandidate {
             related,
             technology,
             contact: self.contact.or(candidate.contact),
+            structured: self.structured,
         }
+        .with_structured(structured)
+    }
+}
+impl<'a> TryFrom<&'a Record> for ArtifactCandidate {
+    type Error = &'a Record;
+    fn try_from(record: &'a Record) -> Result<Self, Self::Error> {
+        Self::from_record(record, &BTreeMap::new()).ok_or(record)
     }
 }
 impl Candidate {
@@ -1126,6 +1177,30 @@ impl Record {
         match self {
             | Self::Finding { category, .. } => Some(category),
             | Self::Check { .. } | Self::Discovery { .. } => None,
+        }
+    }
+    /// Identifier and public display name of a resolved person.
+    fn agent_name(&self) -> Option<(String, String)> {
+        let kind = match self {
+            | Self::Discovery { identifier_type, .. } => Some(identifier_type),
+            | Self::Check { .. } | Self::Finding { .. } => None,
+        };
+        match self {
+            | Self::Discovery { identifier, metadata, .. } => {
+                let response = metadata.as_deref();
+                let name = match kind {
+                    | Some(PID::ISNI) => {
+                        api::isni::Resolution::deserialize_metadata(response).and_then(|resolution| resolution.record.display_name())
+                    }
+                    | Some(PID::ORCID) => {
+                        let profiles = api::orcid::SearchResponse::deserialize_metadata(response).map(|found| found.results);
+                        profiles.and_then(|profiles| profiles.iter().find_map(api::orcid::SearchResult::display_name))
+                    }
+                    | _ => None,
+                };
+                name.map(|name| (identifier.clone(), name))
+            }
+            | Self::Check { .. } | Self::Finding { .. } => None,
         }
     }
     fn supporting_handle(&self) -> Option<(String, ArtifactCandidate)> {
@@ -1430,10 +1505,11 @@ impl Records {
     }
     /// Convert project-like discoveries into exact-identity artifact candidates.
     pub fn candidates(&self) -> Vec<ArtifactCandidate> {
+        let names = self.0.iter().filter_map(Record::agent_name).collect::<BTreeMap<_, _>>();
         let candidates = self
             .0
             .iter()
-            .filter_map(|record| ArtifactCandidate::try_from(record).ok())
+            .filter_map(|record| ArtifactCandidate::from_record(record, &names))
             .fold(Vec::new(), |grouped, candidate| {
                 let keys = candidate.identity_keys();
                 let (matching, remaining): (Vec<_>, Vec<_>) = grouped
@@ -1827,6 +1903,7 @@ impl RemoteSearchResponse {
                     url,
                     websites,
                     description,
+                    structured,
                     ..
                 } = value;
                 let candidate = ArtifactCandidate::init()
@@ -1843,7 +1920,8 @@ impl RemoteSearchResponse {
                     .partners(partners)
                     .related(related)
                     .technology(technology)
-                    .build();
+                    .build()
+                    .with_structured(structured);
                 Some(candidate)
             }
             | RemoteEntity::Person | RemoteEntity::Organization | RemoteEntity::Repository => None,
@@ -2186,7 +2264,7 @@ fn merge_websites(left: impl IntoIterator<Item = Candidate>, right: impl IntoIte
         .unique_by(|candidate| candidate.url().unwrap_or_default().to_string())
         .collect()
 }
-fn metadata_values(field: &str, values: &[String]) -> Option<(String, serde_json::Value)> {
+fn metadata_values(field: MetadataField, values: &[String]) -> Option<(String, serde_json::Value)> {
     (!values.is_empty()).then(|| (field.to_string(), serde_json::json!(values)))
 }
 fn normalized_authors(values: &[String]) -> Vec<String> {
@@ -2203,15 +2281,8 @@ fn resolved_pid_output(identifier: &str, kind: PID, metadata: &serde_json::Value
         | PID::ORCID => serde_json::from_value::<api::orcid::SearchResponse>(metadata.clone())
             .ok()
             .and_then(|response| {
-                response.results.into_iter().find_map(|profile| {
-                    let name = match (profile.given_names, profile.family_names) {
-                        | (Some(given), Some(family)) if !given.trim().is_empty() && !family.trim().is_empty() => {
-                            Some(format!("{} {}", given.trim(), family.trim()))
-                        }
-                        | _ => profile.credit_name.map(|name| name.trim().to_string()).filter(|name| !name.is_empty()),
-                    };
-                    name.map(|name| format!("{name} ({identifier})"))
-                })
+                let name = response.results.iter().find_map(api::orcid::SearchResult::display_name);
+                name.map(|name| format!("{name} ({identifier})"))
             })
             .ok_or_else(|| format!("Public name not found for ORCID {identifier}")),
         | PID::ISNI => serde_json::from_value::<api::isni::Resolution>(metadata.clone())

@@ -1,6 +1,6 @@
 #![allow(clippy::panic)] // Unexpected review callbacks must fail the test, even on expected-error paths.
 use super::*;
-use acorn_schema::standard::rads::{GraduationCandidate, GraduationTarget, Logbook, ResearchActivityMetadata};
+use acorn_schema::standard::rads::{GraduationCandidate, Logbook, MetadataField, ResearchActivityMetadata};
 use std::fs;
 
 fn fixture(directory: &Path, extension: &str) -> PathBuf {
@@ -54,8 +54,9 @@ fn preview(index: &Path) -> Result<Value> {
 fn test_ambiguous_selection_is_rejected() {
     let candidate = GraduationCandidate {
         entry_identifier: "entry".into(),
-        target: GraduationTarget::Contributors,
+        target: MetadataField::Contributors,
         value: "Example, Avery".into(),
+        conflict: None,
     };
     assert!(validate_selection(&GraduationCandidates(vec![candidate.clone(), candidate]), &["entry".into()]).is_err());
 }
@@ -99,6 +100,77 @@ fn test_candidates_and_selected_graduation_preserve_evidence() {
         assert!(apply(&path, &["person-one".into()], &digest_text(&after)).is_err());
         assert_eq!(fs::read_to_string(&path).unwrap(), after);
     }
+}
+#[test]
+fn test_conflicting_entry_is_reported_and_kept_while_others_graduate() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = fixture(directory.path(), "json");
+    let mut activity = decode(&fs::read_to_string(&path).unwrap(), &MimeType::Json).unwrap();
+    let namesake = || acorn_schema::standard::rads::ActivityContributor::init().name("Example, Avery").build();
+    activity.meta.contributors = Some([namesake(), namesake()].into_iter().collect());
+    let before = activity.encode(&MimeType::Json).unwrap();
+    fs::write(&path, &before).unwrap();
+    let review = preview(&path).unwrap();
+    assert_eq!(review.get("accepted").unwrap(), &json!(["person-two"]));
+    assert!(review
+        .pointer("/candidates/0/conflict")
+        .unwrap()
+        .as_str()
+        .unwrap()
+        .contains("several contributors"));
+    let error = apply(&path, &["person-one".into()], &digest_text(&before)).unwrap_err().to_string();
+    assert!(error.contains("person-one"), "{error}");
+    assert_eq!(fs::read_to_string(&path).unwrap(), before);
+    let options = IntakeRunArguments {
+        force: true,
+        ..Default::default()
+    };
+    let receipt = execute(&path, &options, |_| panic!("--force must not prompt")).unwrap();
+    assert_eq!(receipt.get("accepted").unwrap(), &json!(["person-two"]));
+    assert_eq!(receipt.pointer("/conflicts/0/entryIdentifier").unwrap(), "person-one");
+    let after = decode(&fs::read_to_string(&path).unwrap(), &MimeType::Json).unwrap();
+    let archived = after.logbook.unwrap().entries.iter().map(|entry| entry.archived()).collect::<Vec<_>>();
+    assert_eq!(archived, [false, true]);
+}
+#[test]
+fn test_contradicting_entries_are_previewed_and_accepted_one_at_a_time() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = fixture(directory.path(), "json");
+    let mut activity = decode(&fs::read_to_string(&path).unwrap(), &MimeType::Json).unwrap();
+    let start = |identifier: &str, date: &str| {
+        acorn_schema::standard::rads::ActivityEntry::init()
+            .identifier(identifier)
+            .project_id("acorn")
+            .timestamp("2026-10-24T12:00:00Z")
+            .category("administration")
+            .event_type("other")
+            .state("completed")
+            .summary("Recorded the start")
+            .items(vec![format!("Start date: {date}")])
+            .build()
+    };
+    let entries = vec![start("january", "2026-01-15").into(), start("february", "2026-02-01").into()];
+    activity.logbook = Some(Logbook::init().entries(entries).build());
+    let before = activity.encode(&MimeType::Json).unwrap();
+    fs::write(&path, &before).unwrap();
+    let review = preview(&path).unwrap();
+    assert_eq!(review.get("candidates").unwrap().as_array().unwrap().len(), 2);
+    assert_eq!(review.get("accepted").unwrap(), &json!([]));
+    assert_eq!(review.get("proposedDigest"), review.get("baseDigest"));
+    assert!(review.get("conflict").unwrap().as_str().unwrap().contains("february"));
+    let options = IntakeRunArguments {
+        force: true,
+        ..Default::default()
+    };
+    assert!(execute(&path, &options, |_| panic!("--force must not prompt")).is_err());
+    assert_eq!(fs::read_to_string(&path).unwrap(), before);
+    let options = IntakeRunArguments {
+        accept: vec!["february".into()],
+        expected_digest: Some(review.get("baseDigest").unwrap().as_str().unwrap().into()),
+        ..Default::default()
+    };
+    let receipt = execute(&path, &options, |_| panic!("explicit selection must not prompt")).unwrap();
+    assert_eq!(receipt.get("accepted").unwrap(), &json!(["february"]));
 }
 #[test]
 fn test_invalid_and_unknown_selections_never_write() {
@@ -276,8 +348,9 @@ fn test_run_interactive_dry_run_and_declining_all_never_write() {
 fn test_run_interactive_escapes_control_characters_in_values() {
     let candidates = GraduationCandidates(vec![GraduationCandidate {
         entry_identifier: "entry".into(),
-        target: GraduationTarget::Contributors,
+        target: MetadataField::Contributors,
         value: "Example\n\u{1b}[2J".into(),
+        conflict: None,
     }]);
     let options = IntakeRunArguments {
         interactive: true,

@@ -397,6 +397,14 @@ fn test_stable_deduplicate_retains_first_occurrence_order() {
     assert_eq!(stable_deduplicate(["beta", "alpha", "beta", "gamma"]), vec!["beta", "alpha", "gamma"]);
 }
 #[test]
+fn test_string_conversion_as_day() {
+    assert_eq!("2024-02-29".as_day(), Some("2024-02-29"));
+    assert_eq!("2024-02-29T23:30:00-05:00".to_string().as_day(), Some("2024-02-29"));
+    assert_eq!("2023-02-29T00:00:00Z".as_day(), None);
+    assert_eq!("2024-02".as_day(), None);
+    assert_eq!("2024-02-2é".as_day(), None);
+}
+#[test]
 fn test_string_conversion_complete_date() {
     assert_eq!("2024-02-29".to_complete_date(), Some("2024-02-29"));
     assert_eq!("2023-02-29".to_complete_date(), None);

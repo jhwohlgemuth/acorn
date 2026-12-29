@@ -6,7 +6,7 @@
 use crate::pid::{PersistentIdentifier, PersistentIdentifierConvert, PersistentIdentifierParse};
 use crate::util::constants::{RE_DOI, RE_RAID_EXACT};
 use crate::validation::{is_iso_639_3_language_code, report_of, validate_license, IntoValidationReport, Validate, ValidationReport};
-use crate::vocabulary;
+use crate::vocabulary::{self, VocabularyKind};
 use crate::Date;
 use crate::OneOrMany;
 use acorn_core::prelude::alloc::{format, String, ToString, Vec};
@@ -1138,14 +1138,10 @@ impl<'a> Extractor<'a> {
             })
             .filter_map(|organization| {
                 let vocabularies = match sponsors {
-                    | true => ["sponsors", "partners"],
-                    | false => ["partners", "sponsors"],
+                    | true => [VocabularyKind::Sponsors, VocabularyKind::Partners],
+                    | false => [VocabularyKind::Partners, VocabularyKind::Sponsors],
                 };
-                let ror = organization.id.trim_end_matches('/').rsplit('/').next().unwrap_or(&organization.id);
-                vocabularies.iter().flat_map(vocabulary::csv).find_map(|row| match row.as_slice() {
-                    | [name, _, value, ..] if value.eq_ignore_ascii_case(ror) => Some(name.clone()),
-                    | _ => None,
-                })
+                organization.controlled_name(vocabularies)
             })
             .collect::<BTreeSet<_>>()
             .into_iter()
@@ -1197,6 +1193,18 @@ impl From<&str> for ObjectType {
     }
 }
 impl Organization {
+    /// Name that ACORN's vocabularies give this ROR, trying each vocabulary in turn.
+    pub fn controlled_name(&self, vocabularies: [VocabularyKind; 2]) -> Option<String> {
+        let ror = self.id.trim_end_matches('/').rsplit('/').next().unwrap_or(&self.id);
+        vocabularies
+            .iter()
+            .map(ToString::to_string)
+            .flat_map(vocabulary::csv)
+            .find_map(|row| match row.as_slice() {
+                | [name, _, value, ..] if value.eq_ignore_ascii_case(ror) => Some(name.clone()),
+                | _ => None,
+            })
+    }
     fn is_lead_research_organization(&self) -> bool {
         self.role.iter().any(|role| role.id.is_lead_research_organization())
     }

@@ -11,7 +11,7 @@
     "no-early-return": 95,
     "no-println": 110,
     "no-question-mark": 127,
-    "no-shadow-rebind": 1127,
+    "no-shadow-rebind": 1458,
     "no-unsafe": 0,
     "no-wrapper-fn": 61,
     "one-line-conditions": 1793,

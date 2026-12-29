@@ -70,7 +70,10 @@ pub(super) struct VocabularyAuditSource {
 pub(super) fn audit_source(source: &str, before: &str, after: &str, changes: Vec<VocabularyAuditEntry>) -> VocabularyAuditSource {
     let deduplicated_scalar_values = changes
         .iter()
-        .filter(|change| matches!(change.vocabulary.as_str(), "keywords" | "partners" | "technology"))
+        .filter(|change| {
+            let kind = VocabularyKind::try_from(change.vocabulary.as_str());
+            matches!(kind, Ok(VocabularyKind::Keywords | VocabularyKind::Partners | VocabularyKind::Technology))
+        })
         .filter_map(|change| {
             change
                 .replacement

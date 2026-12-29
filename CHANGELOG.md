@@ -39,6 +39,9 @@ Research activity records use fewer `meta` fields. The old names are no longer r
 - Errors in RADS lists name the position of each bad entry.
 - DataCite and RAiD exports and the research graph recognize identifiers written as plain text, and a ROR written without a `scheme`.
 - RAiD imports leave out identifiers, subject links and embargo dates that they cannot read, and warn about each one.
+- `acorn gather` adds typed dates, people, organizations and awards from DOE CODE and RAiD records to research activity candidates. Stored values are kept, and values that differ are recorded in provenance. New drafts name funders in `meta.funders` instead of the older `meta.sponsors`.
+- `acorn intake run --index` can promote dates, rights and funding from labelled items in logbook entries. The preview explains each value that contradicts the record, and those entries stay unarchived.
+- RAiD imports leave out start dates that are only a year or month, and warn about each one. They used to write an invalid date.
 
 ## [0.7.1](https://code.ornl.gov/research-enablement/acorn/compare/v0.7.0..v0.7.1) - 2026-11-26
 

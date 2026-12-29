@@ -2,6 +2,7 @@
 
 mod drafts;
 mod finalization;
+mod providers;
 use super::*;
 use crate::io::api::osti::SearchResults;
 use crate::io::api::{isni, orcid, osti};
@@ -657,7 +658,7 @@ fn test_partial_rad_mapping_preserves_supported_identifiers() {
     assert_eq!(rad["meta"]["websites"][0]["url"], "https://example.org/project");
     assert_eq!(rad["meta"]["websites"][1]["url"], "https://example.org/docs");
     assert_eq!(rad["meta"]["keywords"], serde_json::json!(["artificial-intelligence"]));
-    assert_eq!(rad["meta"]["sponsors"], serde_json::json!(["US Department of Energy"]));
+    assert_eq!(rad["meta"]["funders"], serde_json::json!(["US Department of Energy"]));
     assert_eq!(rad["meta"]["partners"], serde_json::json!(["Oak Ridge National Laboratory"]));
     assert_eq!(
         rad["meta"]["related"],
@@ -748,13 +749,22 @@ fn test_raid_resolution_maps_typed_candidate_metadata() {
     assert_eq!(rad["title"], "RAiD project");
     assert_eq!(rad["notes"], "RAiD project description");
     assert_eq!(rad["meta"]["pid"], serde_json::json!(["10.1234/example"]));
+    let organizations = rad["meta"]["organizations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|value| [&value["name"], &value["identifiers"][0]["value"], &value["roles"][0]["role"]].map(|value| value.as_str().unwrap()))
+        .collect::<Vec<_>>();
     assert_eq!(
-        rad["meta"]["organizations"],
-        serde_json::json!(["https://ror.org/01qz5mb56", "https://ror.org/03q1rgc19"])
+        organizations,
+        [
+            ["Oak Ridge National Laboratory", "https://ror.org/01qz5mb56", "lead-research-organization"],
+            ["Advanced Research Projects Agency-Energy", "https://ror.org/03q1rgc19", "funder"],
+        ]
     );
     assert_eq!(rad["meta"]["websites"][0]["url"], "https://example.org/raid-project");
     assert_eq!(rad["meta"]["keywords"], serde_json::json!(["artificial-intelligence"]));
-    assert_eq!(rad["meta"]["sponsors"], serde_json::json!(["Advanced Research Projects Agency-Energy"]));
+    assert_eq!(rad["meta"]["funders"], serde_json::json!(["Advanced Research Projects Agency-Energy"]));
     assert_eq!(rad["meta"]["partners"], serde_json::json!(["Oak Ridge National Laboratory"]));
     assert_eq!(rad["meta"]["related"], serde_json::json!(["10.99999/related"]));
     assert_eq!(rad["contact"]["identifier"], "https://orcid.org/0000-0002-2057-9115");
@@ -839,7 +849,7 @@ fn test_remote_persistence_keeps_non_projects_report_only() {
     assert_eq!(rad["meta"]["organizations"], serde_json::json!(["https://ror.org/01qz5mb56"]));
     assert_eq!(rad["meta"]["websites"][1]["url"], "https://example.org/docs");
     assert_eq!(rad["meta"]["keywords"], serde_json::json!(["artificial-intelligence"]));
-    assert_eq!(rad["meta"]["sponsors"], serde_json::json!(["US Department of Energy"]));
+    assert_eq!(rad["meta"]["funders"], serde_json::json!(["US Department of Energy"]));
     assert_eq!(rad["meta"]["partners"], serde_json::json!(["Oak Ridge National Laboratory"]));
     assert_eq!(rad["meta"]["related"], serde_json::json!(["https://raid.org/10.99999/example"]));
     assert_eq!(rad["meta"]["technology"], serde_json::json!(["rust"]));

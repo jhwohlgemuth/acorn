@@ -1,5 +1,5 @@
 //! Time-coded developments for a research activity.
-use super::{ActivityContributor, ResearchActivity, ResearchActivityMetadata};
+use super::{MetadataField, ResearchActivity};
 use crate::enrichment::Provider;
 use crate::validation::{rules, Validate, ValidationReport};
 use crate::{ClassificationLevel, OneOrMany};
@@ -16,20 +16,11 @@ use serde::{Deserialize, Serialize};
 use serde_trim::{option_string_trim, string_trim};
 use serde_with::skip_serializing_none;
 use sophia::api::ns::Namespace;
-use strum::EnumIter;
+use strum::{EnumIs, EnumIter};
 
 /// Maximum number of characters in one accepted logbook summary.
 pub const MAX_LOGBOOK_SUMMARY_CHARACTERS: usize = 1200;
 
-/// Supported canonical destination for a logbook graduation.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum GraduationTarget {
-    /// `meta.classification`.
-    Classification,
-    /// `meta.contributors`.
-    Contributors,
-}
 /// Subject category for a logbook entry.
 #[derive(Clone, Copy, Debug, Deserialize, EnumIter, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -83,8 +74,15 @@ pub enum LogbookEntryOrigin {
     Discovered,
 }
 /// Failure to select or graduate logbook entries.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, EnumIs, Eq, PartialEq)]
 pub enum LogbookError {
+    /// An accepted entry contradicts the canonical metadata, so nothing was graduated.
+    GraduationConflict {
+        /// Identifier of the entry.
+        identifier: String,
+        /// What the record holds instead.
+        reason: String,
+    },
     /// A timestamp was not a complete RFC 3339 instant with an offset.
     InvalidTimestamp(String),
     /// A reporting window did not have an exclusive upper bound after its lower bound.
@@ -233,15 +231,18 @@ pub struct ActivityEntry {
     pub archived: bool,
 }
 /// A deterministic, reviewable proposal to graduate one logbook entry.
+#[skip_serializing_none]
 #[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct GraduationCandidate {
     /// Identifier of the source logbook entry.
     pub entry_identifier: String,
     /// Canonical destination field.
-    pub target: GraduationTarget,
+    pub target: MetadataField,
     /// Value proposed for the canonical destination.
     pub value: String,
+    /// What the record holds instead, when it contradicts the value. Such a candidate cannot be accepted until one of them is corrected.
+    pub conflict: Option<String>,
 }
 /// Deterministic, reviewable proposals to graduate logbook entries.
 #[derive(Clone, Debug, Default, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
@@ -434,22 +435,13 @@ impl From<&ResearchActivity> for GraduationCandidates {
                 .flat_map(|logbook| &logbook.entries)
                 .filter_map(LogbookEntry::activity)
                 .filter(|entry| !entry.archived)
-                .flat_map(|entry| {
-                    let classification = entry
-                        .classification
-                        .as_ref()
-                        .filter(|_| entry.category == LogbookCategory::Administration && entry.event_type == Some(LogbookEventType::Other))
-                        .map(|classification| GraduationCandidate {
-                            entry_identifier: entry.identifier.clone(),
-                            target: GraduationTarget::Classification,
-                            value: classification.to_string(),
-                        });
-                    let contributor = (entry.category == LogbookCategory::Personnel).then(|| GraduationCandidate {
+                .filter_map(|entry| {
+                    entry.assertion().map(|assertion| GraduationCandidate {
                         entry_identifier: entry.identifier.clone(),
-                        target: GraduationTarget::Contributors,
-                        value: entry.summary.clone(),
-                    });
-                    [classification, contributor].into_iter().flatten()
+                        target: assertion.target(),
+                        value: assertion.value(),
+                        conflict: activity.meta.clone().accept(assertion).err(),
+                    })
                 })
                 .collect(),
         )
@@ -466,7 +458,17 @@ impl GraduationCandidates {
         let candidates = self
             .0
             .iter()
-            .map(|candidate| format!("- `{}` → `{:?}`: {}", candidate.entry_identifier, candidate.target, candidate.value))
+            .map(|candidate| {
+                let conflict = candidate
+                    .conflict
+                    .as_ref()
+                    .map(|reason| format!(" (conflict: {reason})"))
+                    .unwrap_or_default();
+                format!(
+                    "- `{}` → `{:?}`: {}{conflict}",
+                    candidate.entry_identifier, candidate.target, candidate.value
+                )
+            })
             .collect::<Vec<_>>()
             .join("\n");
         let candidates = match candidates.is_empty() {
@@ -747,6 +749,10 @@ impl core::error::Error for LogbookError {}
 impl fmt::Display for LogbookError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            | Self::GraduationConflict { identifier, reason } => {
+                let action = "Correct the entry or the record, then graduate it again";
+                write!(formatter, "Logbook entry '{identifier}' was not graduated: {reason}. {action}")
+            }
             | Self::UnknownGraduationIdentifier(identifier) => write!(formatter, "No graduation candidate has identifier '{identifier}'"),
             | Self::InvalidTimestamp(value) => write!(formatter, "Invalid RFC 3339 timestamp with explicit offset: {value}"),
             | Self::InvalidWindow(value) => write!(formatter, "Invalid reporting window: {value}"),
@@ -930,79 +936,45 @@ impl ResearchActivity {
         }
     }
     /// Apply accepted graduation candidates, retaining and archiving their source entries.
+    ///
+    /// A value already in the record changes nothing. When one accepted value contradicts the record, no entry is graduated or archived.
     pub fn graduate(self, accepted_ids: &[String]) -> Result<Self, LogbookError> {
-        let candidates = GraduationCandidates::from(&self).0;
-        accepted_ids
+        let entries = self
+            .logbook
             .iter()
-            .find(|identifier| {
-                !candidates
-                    .iter()
-                    .any(|candidate| candidate.entry_identifier.as_str() == identifier.as_str())
+            .flat_map(|logbook| &logbook.entries)
+            .filter_map(LogbookEntry::activity);
+        let proposed = entries
+            .filter(|entry| !entry.archived)
+            .filter_map(|entry| entry.assertion().map(|assertion| (entry.identifier.clone(), assertion)))
+            .collect::<Vec<_>>();
+        let unknown = accepted_ids
+            .iter()
+            .find(|accepted| !proposed.iter().any(|(identifier, _)| identifier == *accepted));
+        let known = unknown.map_or(Ok(()), |identifier| Err(LogbookError::UnknownGraduationIdentifier(identifier.clone())));
+        let accepted = proposed.into_iter().filter(|(identifier, _)| accepted_ids.contains(identifier));
+        let archive = |entry: LogbookEntry| match entry {
+            | LogbookEntry::Activity(activity) if accepted_ids.contains(&activity.identifier) => {
+                let (archived, state) = (true, LogbookState::Completed);
+                LogbookEntry::Activity(ActivityEntry { archived, state, ..activity })
+            }
+            | other => other,
+        };
+        known
+            .and_then(|()| {
+                accepted.into_iter().try_fold(self.meta, |meta, (identifier, assertion)| {
+                    meta.accept(assertion)
+                        .map_err(|reason| LogbookError::GraduationConflict { identifier, reason })
+                })
             })
-            .map(|identifier| LogbookError::UnknownGraduationIdentifier(identifier.clone()))
-            .map_or_else(
-                || {
-                    let accepted = candidates
-                        .into_iter()
-                        .filter(|candidate| accepted_ids.contains(&candidate.entry_identifier))
-                        .collect::<Vec<_>>();
-                    let classification = self
-                        .meta
-                        .classification
-                        .clone()
-                        .into_iter()
-                        .chain(
-                            self.logbook
-                                .as_ref()
-                                .into_iter()
-                                .flat_map(|logbook| &logbook.entries)
-                                .filter_map(LogbookEntry::activity)
-                                .filter(|entry| {
-                                    accepted_ids.contains(&entry.identifier)
-                                        && entry.category == LogbookCategory::Administration
-                                        && entry.event_type == Some(LogbookEventType::Other)
-                                })
-                                .filter_map(|entry| entry.classification.clone()),
-                        )
-                        .max();
-                    let existing = self.meta.contributors.clone().unwrap_or_default();
-                    let additions = accepted
-                        .into_iter()
-                        .filter(|candidate| candidate.target == GraduationTarget::Contributors)
-                        .map(|candidate| candidate.value)
-                        .filter(|name| !existing.iter().any(|contributor| contributor.name.eq_ignore_ascii_case(name)))
-                        .map(ActivityContributor::from)
-                        .collect::<Vec<_>>();
-                    let contributors =
-                        (!existing.is_empty() || !additions.is_empty()).then(|| existing.into_iter().chain(additions).collect::<OneOrMany<_>>());
-                    Ok(Self {
-                        meta: ResearchActivityMetadata {
-                            classification,
-                            contributors,
-                            ..self.meta
-                        },
-                        logbook: self.logbook.map(|logbook| Logbook {
-                            entries: logbook
-                                .entries
-                                .into_iter()
-                                .map(|entry| match entry {
-                                    | LogbookEntry::Activity(activity) if accepted_ids.contains(&activity.identifier) => {
-                                        LogbookEntry::Activity(ActivityEntry {
-                                            archived: true,
-                                            state: LogbookState::Completed,
-                                            ..activity
-                                        })
-                                    }
-                                    | other => other,
-                                })
-                                .collect(),
-                            ..logbook
-                        }),
-                        ..self
-                    })
-                },
-                Err,
-            )
+            .map(|meta| Self {
+                meta,
+                logbook: self.logbook.map(|logbook| Logbook {
+                    entries: logbook.entries.into_iter().map(archive).collect(),
+                    ..logbook
+                }),
+                ..self
+            })
     }
     /// Select entries at or after an inclusive RFC 3339 instant and order them newest first.
     pub fn updates_since(&self, since: &str) -> Result<LogbookUpdates, LogbookError> {

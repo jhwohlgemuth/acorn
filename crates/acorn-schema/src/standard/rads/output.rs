@@ -4,7 +4,8 @@ use crate::standard::datacite::{self, Description, GeoLocation, Publisher, Resou
 use crate::standard::rads::common::{ControlledSubject, StructuredRights, TypedActivityDate, TypedIdentifier, TypedRelatedResource};
 use crate::validation::{is_iso_639_1_language_code, rules::nonempty, validate_output_funding_identifier, Property, PropertySet, Validate};
 use crate::{Keyword, Website};
-use acorn_core::prelude::alloc::{String, Vec};
+use acorn_core::prelude::alloc::{String, ToString, Vec};
+use acorn_core::util::StringConversion;
 use bon::Builder;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -217,6 +218,17 @@ pub struct ResearchOutput {
     /// Open-access information associated with this output.
     #[validate(nested)]
     pub access: Option<Access>,
+}
+impl Award {
+    /// Form in which two spellings of an award number are equal. DOE contract numbers are written with and without a leading `DE-`.
+    pub fn comparable_number(number: &str) -> String {
+        let written = number.normalized();
+        let contract = written.strip_prefix("de-").filter(|number| match number.as_bytes() {
+            | [first, second, third, ..] => first.is_ascii_alphabetic() && second.is_ascii_alphabetic() && third.is_ascii_digit(),
+            | _ => false,
+        });
+        contract.map(str::to_string).unwrap_or(written)
+    }
 }
 impl ResearchOutput {
     /// Validate that the output contains every DataCite deposit-mandatory property.

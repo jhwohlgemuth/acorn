@@ -48,7 +48,7 @@ Configuration is `sgconfig.yml`, rules are in `rubric/`, shared matchers in `uti
 | PRX-RUST-05 | `core` before `std` | prose | — | — | — |
 | PRX-RUST-06 | Named exit codes (`exitcode`) | `ast-grep:exit-code-literal` | warning | no | `exit-code-literal` |
 | PRX-RUST-07 | Functional style | prose | — | — | — |
-| PRX-RUST-08 | No `let` that shadows the variable its value is derived from | `ast-grep:no-shadow-rebind` | warning | no | `no-shadow-rebind` |
+| PRX-RUST-08 | No `let` that reuses the name of the variable its value is derived from, or of a closure parameter in that value | `ast-grep:no-shadow-rebind` | warning | no | `no-shadow-rebind` |
 
 ## Sorting
 

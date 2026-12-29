@@ -544,7 +544,13 @@ impl webhooks::Delivery<HookPayload> {
                     | Ok(policy) if required_effects.into_iter().all(|effect| policy.allows(effect)) => {
                         IntakeReport::analyze(&options, &actor, note_id)
                             .await
-                            .inspect(|report| info!("Processed GitLab work-item intake operation: {report:?}"))
+                            .inspect(|report| {
+                                info!(
+                                    work_item = report.iid,
+                                    candidates = report.candidates.len(),
+                                    "Processed GitLab work-item intake operation"
+                                )
+                            })
                             .map(|_| ())
                     }
                     | Ok(_) => Err(eyre!("Citation intake requires branch, commit, draft-merge-request, and note effects")),

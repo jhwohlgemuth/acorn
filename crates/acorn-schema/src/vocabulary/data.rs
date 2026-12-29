@@ -1,6 +1,7 @@
 //! Embedded vocabulary preparation.
 use super::matching::{normalize_identifier, valid_asset_value};
-use super::types::{Entry, VocabularyError, VocabularyKind};
+use super::types::{Entry, VocabularyError};
+use super::VocabularyKind;
 use crate::vocabulary::{csv, from_asset};
 use crate::Organization;
 use acorn_core::prelude::alloc::{format, String, ToString, Vec};

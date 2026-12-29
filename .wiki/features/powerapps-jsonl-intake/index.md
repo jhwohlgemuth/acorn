@@ -94,7 +94,7 @@ Rollback freezes the last verified collected file and disables further publicati
 - [Power Automate Teams workflow bot](../powerautomate-teams-bot/index.md) may add a future bounded intake or approval capability only through an accepted target-system contract and effect ledger. It does not own review state, finalization, or publication.
 - [Vergil automation](../vergil-gitlab-jsonl-automation/index.md) consumes only its approved GitLab inbox. The scheduled approved-export mirror is separate from that inbox; there is no implicit mirror-to-intake admission, acknowledgement, or SharePoint cleanup path.
 - [Sponsor highlights clarity](../sponsor-highlights-clarity.md) owns future editorial synthesis, ASPECT evidence, renderer changes, accessibility of generated PDFs, and sponsor publication. This portfolio owns the pre-export review of fields already admitted by the intake schema; it does not invent the future editorial schema.
-- [Structured enrichment](../../refactors/core/research-activity-enrichment-integration.md) owns canonical enrichment and conflict policy. Reviewer edits here do not silently graduate or enrich canonical research-activity metadata.
+- The [merge rules](../../../docs/src/cli-reference/commands/gather.md#merge-rules-for-typed-fields) and the [graduation rules](../../../docs/src/cli-reference/commands/intake.md#entries-that-can-be-promoted) hold the canonical enrichment and conflict policy. Reviewer edits here do not silently graduate or enrich canonical research-activity metadata.
 - [Runner-pool isolation](../../refactors/ci-runner-pools.md) owns reporting-worker credentials and concurrency. It is unrelated to the interactive SharePoint approval gate.
 
 # Portfolio acceptance

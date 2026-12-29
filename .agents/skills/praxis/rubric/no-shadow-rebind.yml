@@ -1,8 +1,8 @@
 id: no-shadow-rebind
 language: rust
 severity: warning
-message: This `let` reuses the name of the variable its value is derived from; name the new value for what it now holds, or extend the original expression.
-note: "Praxis rule PRX-RUST-08. Plain rebinds (`let x = x;`, `let x = &x;`) and clones (`let x = x.clone();`) keep the same value and are allowed. Code inside macro calls, and uses that appear only inside a closure, block or match arm, are not seen."
+message: This `let` reuses the name of the variable its value is derived from, or of a closure parameter in that value; give the two values different names, or extend the original expression.
+note: "Praxis rule PRX-RUST-08. Plain rebinds (`let x = x;`, `let x = &x;`) and clones (`let x = x.clone();`) keep the same value and are allowed. So is a closure that is itself the value (`let name = |name| …;`). Code inside macro calls, and names used or bound only inside a nested closure body, block or match arm, are not seen."
 utils:
   same-value:
     any:
@@ -41,6 +41,16 @@ rule:
               kind: identifier
               pattern: $NAME
               not: { matches: callee-or-path }
+              stopBy: { matches: new-scope }
+          - has:
+              kind: closure_expression
+              has:
+                field: parameters
+                has:
+                  any: [{ kind: identifier }, { kind: shorthand_field_identifier }]
+                  pattern: $NAME
+                  not: { any: [{ inside: { kind: scoped_identifier } }, { inside: { kind: scoped_type_identifier } }] }
+                  stopBy: end
               stopBy: { matches: new-scope }
           - kind: if_expression
             has: { field: condition, kind: let_condition, has: { field: value, any: [{ kind: identifier, pattern: $NAME }, { has: { kind: identifier, pattern: $NAME, not: { matches: callee-or-path }, stopBy: { matches: new-scope } } }] } }
