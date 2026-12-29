@@ -5,8 +5,8 @@ use super::{
     Endpoint, ErrorResponse, EventFilterKey, EventsResponse, Fallback, FutureExt, GitLabIdentity, GroupsResponse, InstanceVersion,
     MergeRequestDetails, MergeRequestDiffsResponse, Note, NoteMetadata, NotesResponse, Options, PaginationKey, Params,
     ProgrammingLanguageUseResponse, ProgrammingLanguagesResponse, ProjectDetails, ProjectMember, ProjectWebhook, ProjectWebhookRequest,
-    ProjectWebhooksResponse, RemoteResource, RepositoryFile, ResponseContent, RunnerCreationResponse, RunnerMetadata, RunnersResponse, Searchable,
-    TreeResponse, Validate, WebhookOptions, WebhookRegistration, WorkItem, INCLUDED_ENDPOINTS,
+    ProjectWebhooksResponse, RemoteResource, RepositoryFile, ResponseContent, RunnerCreationResponse, RunnerMetadata, RunnersResponse, TreeResponse,
+    Validate, WebhookOptions, WebhookRegistration, WorkItem,
 };
 use crate::io::api;
 use crate::util::constants::app::APPLICATION;
@@ -309,15 +309,15 @@ pub async fn languages() -> ApiResult<ProgrammingLanguagesResponse> {
     let names = ["gitlab::org", "github::org"];
     let action = "languages";
     async fn fetch(name: &str, action: &str) -> ApiResult<ProgrammingLanguagesResponse> {
-        match INCLUDED_ENDPOINTS.find_by_name(name) {
-            | Some(endpoint) => {
+        match Endpoint::from_template(name) {
+            | Ok(endpoint) => {
                 let response = endpoint.invoke(action, None).await.map(|content| match content {
                     | ResponseContent::Raw(content) => ResponseContent::Yaml(content),
                     | other => other,
                 });
                 endpoint.handle::<ProgrammingLanguagesResponse>(response)
             }
-            | None => Err(eyre!("{name} API endpoint not found")),
+            | Err(why) => Err(why),
         }
     }
     let mut response: Option<ProgrammingLanguagesResponse> = None;

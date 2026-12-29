@@ -1,6 +1,7 @@
 //! Module for interacting with GitHub API
 //!
-use crate::io::api::{Endpoint, Params, RemoteResource, TreeEntryType};
+use crate::io::api::{Endpoint, NoFallback, Params, TreeEntryType};
+use crate::io::http::ReqwestHttpService;
 use crate::io::ApiResult;
 use alloc::collections::BTreeMap;
 use color_eyre::eyre::eyre;
@@ -110,20 +111,23 @@ pub(crate) async fn commit_sha(host: impl Into<String>, path: impl Into<String>,
     let revision = revision.into();
     let encoded_revision = urlencoding::encode(&revision);
     let params = Params::new()
-        .with_template("path", Some(path.as_str()))
-        .with_template("revision", Some(encoded_revision.as_ref()))
+        .with_required_template("path", &path)
+        .with_required_template("revision", &encoded_revision)
         .build();
-    let response = endpoint.invoke(action, Some(params)).await;
-    endpoint.handle::<CommitResponse>(response).map(|commit| commit.sha)
+    endpoint
+        .fetch::<CommitResponse, NoFallback>(&ReqwestHttpService::default(), action, params)
+        .await
+        .map(|commit| commit.sha)
 }
 async fn fetch_tree(endpoint: &Endpoint, path: &str, branch: &str, recursive: bool) -> ApiResult<TreeResponse> {
     let params = Params::new()
-        .with_template("path", Some(path))
-        .with_template("branch", Some(branch))
+        .with_required_template("path", path)
+        .with_required_template("branch", branch)
         .with_keyvalue("recursive", recursive.then_some("1"))
         .build();
-    let response = endpoint.invoke("tree", Some(params)).await;
-    endpoint.handle::<TreeResponse>(response)
+    endpoint
+        .fetch::<TreeResponse, NoFallback>(&ReqwestHttpService::default(), "tree", params)
+        .await
 }
 /// Fetch programming language names for a GitHub repository path.
 pub(crate) async fn languages(path: impl Into<String>) -> ApiResult<Vec<String>> {
@@ -132,10 +136,10 @@ pub(crate) async fn languages(path: impl Into<String>) -> ApiResult<Vec<String>>
         | Err(why) => return Err(why),
     };
     let path = path.into();
-    let params = Params::new().with_template("path", Some(path.as_str())).build();
-    let response = endpoint.invoke("languages", Some(params)).await;
+    let params = Params::new().with_required_template("path", &path).build();
     endpoint
-        .handle::<LanguagesResponse>(response)
+        .fetch::<LanguagesResponse, NoFallback>(&ReqwestHttpService::default(), "languages", params)
+        .await
         .map(|response| response.0.into_keys().collect())
 }
 pub(crate) fn path_for(prefix: &str, path: &str) -> String {

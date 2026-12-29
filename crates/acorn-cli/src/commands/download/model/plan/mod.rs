@@ -9,7 +9,7 @@ use acorn::{
                 self, CandidateSelection, Downloaded, HuggingFaceError, HuggingFaceRepository, HuggingFaceWeightsExt, ModelDetailsExt,
                 ModelInfoExtension, RepositoryResolution,
             },
-            models_dev,
+            models_dev, Environment,
         },
         config::{AuthenticationRequirement, FilterSet, ModelEntry, ModelEntryOptions, RegistryKind, RegistryProfile},
         database::{schema::ModelRow, Row},
@@ -385,7 +385,9 @@ impl ModelDownloadPlan {
                 let selected = match reference.reference() {
                     | OciReferenceValue::Tag(value) | OciReferenceValue::Digest(value) => value,
                 };
-                let artifact = match HarborOptions::from_repository(profile, reference.repository()).map(|options| options.with_reference(selected)) {
+                let environment = Environment::from_process();
+                let options = HarborOptions::from_repository(profile, reference.repository(), &environment);
+                let artifact = match options.map(|options| options.with_reference(selected)) {
                     | Ok(options) => harbor::artifact(&options).await,
                     | Err(why) => Err(why),
                 };

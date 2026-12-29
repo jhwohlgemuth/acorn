@@ -2,8 +2,8 @@
 //!
 //! See <https://metadata.raid.org> for more information
 //!
-use crate::io::api::{self, require_non_empty_secret, ApiResult, Configuration, Endpoint, Fallback, Param, Params, RemoteResource};
-use crate::param;
+use crate::io::api::{self, is_success, require_non_empty_secret, ApiResult, Configuration, Endpoint, Fallback, Param, Params, RemoteResource};
+use crate::io::http::{HttpService, ReqwestHttpService};
 use crate::util::constants::app::DEFAULT_RAID_DOMAIN;
 use crate::util::constants::env::{RAID_API_TOKEN, RAID_SERVER_HOST, RAID_TOKEN_VARIABLE_NAMES};
 use acorn_core::options::{ApiExtension, ApiOptions};
@@ -11,10 +11,13 @@ use acorn_schema::pid::raid::Metadata;
 use acorn_schema::validation::Validate;
 use bon::Builder;
 use color_eyre::eyre::eyre;
-use secrecy::ExposeSecret;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use veil::Redact;
 
+/// A service point's full record list has no paging, so this bounds the largest list ACORN will read.
+const MAXIMUM_RESPONSE_BYTES: usize = 64 * 1024 * 1024;
+const TEMPLATE: &str = "raid::api";
 /// RAiD API options
 ///
 /// Configuration options for RAiD API operations
@@ -164,30 +167,72 @@ impl ApiExtension for Extension {
         RAID_SERVER_HOST
     }
 }
+/// Resolve the endpoint and the authentication parameter every RAiD request needs, before any request exists
+fn authenticate(options: &Options, action: &str) -> ApiResult<(Endpoint, Params)> {
+    let path = format!("{TEMPLATE}::{action}");
+    require_non_empty_secret(&options.token, &path, &RAID_TOKEN_VARIABLE_NAMES).and_then(|token| {
+        Endpoint::from_template(TEMPLATE).map(|endpoint| (endpoint.with_domain(options.domain()), Params::new().with_auth_secret(&token, None)))
+    })
+}
 /// Create a RAiD record with provided metadata
+///
+/// The metadata must be valid, so a record that RAiD would reject is never sent.
 pub async fn create_record(options: &Options) -> ApiResult<Metadata> {
-    let template = "raid::api";
+    create_record_with(options, &ReqwestHttpService::default()).await
+}
+/// Create a RAiD record through a bounded, credential-safe injectable transport.
+pub(crate) async fn create_record_with(options: &Options, service: &(impl HttpService + Sync)) -> ApiResult<Metadata> {
     let action = "record::create";
-    let path = format!("{template}::{action}");
-    match require_non_empty_secret(&options.token, &path, &RAID_TOKEN_VARIABLE_NAMES) {
-        | Ok(token) => match Endpoint::from_template(template).map(|e| e.with_domain(&options.domain)) {
-            | Ok(endpoint) => match &options.extension.metadata {
-                | Some(value) => match serde_json::to_string(value) {
-                    | Ok(body) => {
-                        let params = Params::new()
-                            .with_auth(ExposeSecret::expose_secret(&token), None)
-                            .with(param!(Body, &body))
-                            .with_custom(options.params())
-                            .build();
-                        let response = endpoint.invoke(action, Some(params)).await;
-                        endpoint.handle_or::<Metadata, Fallback<ErrorResponse>>(response)
-                    }
-                    | Err(why) => Err(eyre!("Failed to serialize RAiD metadata to JSON — {why:#?}")),
-                },
-                | None => Err(eyre!("RAiD metadata is required for creating a record")),
-            },
-            | Err(why) => Err(why),
-        },
+    let metadata = options.extension.metadata.as_ref();
+    let body = metadata
+        .ok_or_else(|| eyre!("RAiD metadata is required for creating a record"))
+        .and_then(|metadata| {
+            metadata
+                .validate()
+                .map_err(|why| eyre!("RAiD metadata is not valid — {why}"))
+                .map(|()| metadata)
+        })
+        .and_then(|metadata| serde_json::to_vec(metadata).map_err(|why| eyre!("Failed to serialize RAiD metadata to JSON — {why}")));
+    match (body, authenticate(options, action)) {
+        | (Ok(body), Ok((endpoint, params))) => {
+            let params = params.with_custom(options.params()).build();
+            let response = endpoint
+                .execute_resource(
+                    service,
+                    action,
+                    Some(params),
+                    Some(body),
+                    Some("application/json"),
+                    MAXIMUM_RESPONSE_BYTES,
+                )
+                .await;
+            endpoint
+                .handle_response_or::<Metadata, Fallback<ErrorResponse>>(response, is_success)
+                .map(|response| response.value)
+        }
+        | (Err(why), _) | (_, Err(why)) => Err(why),
+    }
+}
+/// Read the one item `options` identifies, or every item when it has no identifier.
+async fn read<T>(options: &Options, action: &str, service: &(impl HttpService + Sync)) -> ApiResult<Vec<T>>
+where
+    T: DeserializeOwned,
+{
+    match authenticate(options, action) {
+        | Ok((endpoint, params)) => {
+            let identifier = options.identifier().filter(|value| !value.is_empty());
+            let params = params.with_template("identifier", identifier).with_custom(options.params()).build();
+            let response = endpoint
+                .execute_resource(service, action, Some(params), None, None, MAXIMUM_RESPONSE_BYTES)
+                .await;
+            if identifier.is_some() {
+                let item = endpoint.handle_response_or::<T, Fallback<ErrorResponse>>(response, is_success);
+                item.map(|response| vec![response.value])
+            } else {
+                let items = endpoint.handle_response_or::<Vec<T>, Fallback<ErrorResponse>>(response, is_success);
+                items.map(|response| response.value)
+            }
+        }
         | Err(why) => Err(why),
     }
 }
@@ -203,34 +248,11 @@ pub async fn create_record(options: &Options) -> ApiResult<Metadata> {
 /// let result = raid::record(&options).await;
 /// ```
 pub async fn record(options: &Options) -> ApiResult<Vec<Metadata>> {
-    let template = "raid::api";
-    let action = "record";
-    let path = format!("{template}::{action}");
-    match require_non_empty_secret(&options.token, &path, &RAID_TOKEN_VARIABLE_NAMES) {
-        | Ok(token) => match Endpoint::from_template(template).map(|e| e.with_domain(&options.domain)) {
-            | Ok(endpoint) => match &options.identifier {
-                | Some(value) if !value.is_empty() => {
-                    let params = Params::new()
-                        .with_auth(ExposeSecret::expose_secret(&token), None)
-                        .with_template("identifier", Some(value))
-                        .with_custom(options.params())
-                        .build();
-                    let response = endpoint.invoke(action, Some(params)).await;
-                    endpoint.handle::<Metadata>(response).map(|r| vec![r])
-                }
-                | Some(_) | None => {
-                    let params = Params::new()
-                        .with_auth(ExposeSecret::expose_secret(&token), None)
-                        .with_custom(options.params())
-                        .build();
-                    let response = endpoint.invoke(action, Some(params)).await;
-                    endpoint.handle::<Vec<Metadata>>(response)
-                }
-            },
-            | Err(why) => Err(why),
-        },
-        | Err(why) => Err(why),
-    }
+    record_with(options, &ReqwestHttpService::default()).await
+}
+/// Retrieve RAiD record(s) through a bounded, credential-safe injectable transport.
+pub(crate) async fn record_with(options: &Options, service: &(impl HttpService + Sync)) -> ApiResult<Vec<Metadata>> {
+    read(options, "record", service).await
 }
 /// Retrieve all service point(s) for a given server
 ///
@@ -244,32 +266,9 @@ pub async fn record(options: &Options) -> ApiResult<Vec<Metadata>> {
 /// let result = raid::service_point(&options).await;
 /// ```
 pub async fn service_point(options: &Options) -> ApiResult<Vec<ServicePointResponse>> {
-    let template = "raid::api";
-    let action = "service-point";
-    let path = format!("{template}::{action}");
-    match require_non_empty_secret(&options.token, &path, &RAID_TOKEN_VARIABLE_NAMES) {
-        | Ok(token) => match Endpoint::from_template(template).map(|e| e.with_domain(&options.domain)) {
-            | Ok(endpoint) => match &options.identifier {
-                | Some(value) if !value.is_empty() => {
-                    let params = Params::new()
-                        .with_auth(ExposeSecret::expose_secret(&token), None)
-                        .with_template("identifier", Some(value))
-                        .with_custom(options.params())
-                        .build();
-                    let response = endpoint.invoke(action, Some(params)).await;
-                    endpoint.handle::<ServicePointResponse>(response).map(|r| vec![r])
-                }
-                | Some(_) | None => {
-                    let params = Params::new()
-                        .with_auth(ExposeSecret::expose_secret(&token), None)
-                        .with_custom(options.params())
-                        .build();
-                    let response = endpoint.invoke(action, Some(params)).await;
-                    endpoint.handle::<Vec<ServicePointResponse>>(response)
-                }
-            },
-            | Err(why) => Err(why),
-        },
-        | Err(why) => Err(why),
-    }
+    service_point_with(options, &ReqwestHttpService::default()).await
+}
+/// Retrieve service point(s) through a bounded, credential-safe injectable transport.
+pub(crate) async fn service_point_with(options: &Options, service: &(impl HttpService + Sync)) -> ApiResult<Vec<ServicePointResponse>> {
+    read(options, "service-point", service).await
 }

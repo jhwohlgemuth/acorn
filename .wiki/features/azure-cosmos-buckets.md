@@ -36,7 +36,7 @@ Scope: `crates/acorn-lib/src/io/api/`, `crates/acorn-lib/src/io/config/`, `crate
 
 This plan requires the implemented provider-neutral `BucketSource` and `BucketSourceAdapter` contracts and the item-aware manifest, filtering, destination-safety, canonicalization, provenance, and ingestion pipeline reused by the landed BagIt archive import and download path. Cosmos integration must extend the landed source and item contracts rather than revise them in the provider plan.
 
-It must preserve the landed dependency capability boundary, the existing HTTP/offline policy, and the provider/authentication boundary in the [shared API client contract](../refactors/api/shared-client-contract.md).
+It must preserve the landed dependency capability boundary, the existing HTTP/offline policy, and the provider/authentication boundary in the [shared API client contract](../../docs/src/packages/acorn-lib.md#api-clients).
 
 The first release uses Azure Cosmos DB for NoSQL. Other Cosmos APIs, writes, change-feed synchronization, and database-backend replacement are outside this plan.
 

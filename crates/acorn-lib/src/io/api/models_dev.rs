@@ -2,14 +2,14 @@
 //!
 //! See <https://models.dev> for more information.
 use crate::io::{
-    api::{ApiResult, DatabasePersistence, RemoteResource, INCLUDED_ENDPOINTS},
+    api::{ApiResult, DatabasePersistence, Endpoint, NoFallback},
     database::{
         schema::{ModelRow, ProviderRow, Table},
         Database, Operations,
     },
+    http::ReqwestHttpService,
     with_progress, ProgressType,
 };
-use acorn_core::util::Searchable;
 use acorn_host::terminal::Label;
 use acorn_schema::agent::{ModelDetails, ProviderDetails};
 use async_trait::async_trait;
@@ -224,12 +224,12 @@ impl DatabasePersistence for Providers {
 /// println!("Found {} providers and {} models", catalog.providers.len(), catalog.models.len());
 /// ```
 pub async fn download() -> ApiResult<CatalogResponse> {
-    match INCLUDED_ENDPOINTS.find_by_name("models-dev") {
-        | Some(endpoint) => {
-            let response = endpoint.invoke("catalog", None).await;
-            endpoint.handle::<CatalogResponse>(response)
+    match Endpoint::from_template("models-dev") {
+        | Ok(endpoint) => {
+            let service = ReqwestHttpService::default();
+            endpoint.fetch::<CatalogResponse, NoFallback>(&service, "catalog", Vec::new()).await
         }
-        | None => Err(eyre!("No models.dev endpoint found")),
+        | Err(why) => Err(why),
     }
 }
 /// Download catalog data from models.dev, using a process-wide cache

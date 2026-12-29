@@ -4,18 +4,18 @@
 //!
 //! See `https://spdx.org/rdf/terms/` for SPDX RDF terms.
 use crate::io::{
-    api::{DatabasePersistence, RemoteResource, INCLUDED_ENDPOINTS},
+    api::{DatabasePersistence, Endpoint, NoFallback},
     database::{
         schema::{LicenseRow, Table},
         Database, Operations,
     },
+    http::ReqwestHttpService,
     with_progress, ApiResult, ProgressType,
 };
-use acorn_core::util::Searchable;
 use acorn_host::terminal::Label;
 use acorn_schema::validation::Validate;
 use async_trait::async_trait;
-use color_eyre::eyre::{eyre, Report};
+use color_eyre::eyre::Report;
 use serde::{Deserialize, Serialize};
 
 /// SPDX license metadata
@@ -120,11 +120,11 @@ impl DatabasePersistence for LicensesResponse {
 /// let result = spdx::download().await;
 /// ```
 pub async fn download() -> ApiResult<LicensesResponse> {
-    match INCLUDED_ENDPOINTS.find_by_name("spdx") {
-        | Some(endpoint) => {
-            let response = endpoint.invoke("licenses", None).await;
-            endpoint.handle::<LicensesResponse>(response)
+    match Endpoint::from_template("spdx") {
+        | Ok(endpoint) => {
+            let service = ReqwestHttpService::default();
+            endpoint.fetch::<LicensesResponse, NoFallback>(&service, "licenses", Vec::new()).await
         }
-        | None => Err(eyre!("No SPDX endpoint found")),
+        | Err(why) => Err(why),
     }
 }

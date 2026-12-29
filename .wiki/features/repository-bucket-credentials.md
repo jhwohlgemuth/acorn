@@ -65,7 +65,6 @@ RBC-01 confirms or replaces each of these with primary-source evidence and the o
 # Dependencies
 
 - The retired netrc archive work supplies the parser, loader, preflight pattern, and `NetrcArchiveContext`. No open plan blocks this one.
-- [Shared API client contract](../refactors/api/shared-client-contract.md) API-04 also writes `crates/acorn-lib/src/io/api/github/mod.rs`. RBC-02 and API-04 must not run concurrently; whichever lands second rebases onto the other. Neither depends on the other's outcome.
 - Bucket source and transfer files are under the Transfer/archive integration lock. CLI flag help and `CommandLineHelp.md` follow the CLI contract and Documentation generation locks.
 
 # Acceptance criteria
@@ -95,7 +94,7 @@ RBC-01 confirms or replaces each of these with primary-source evidence and the o
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: RBC-01 decisions 1, 2, 5, and 6 frozen; API-04 not running concurrently.
+- Prerequisites: RBC-01 decisions 1, 2, 5, and 6 frozen.
 - Exact write set: `crates/acorn-lib/src/util/constants/app.rs`, `crates/acorn-lib/src/io/api/github/mod.rs`, `crates/acorn-lib/src/io/api/github/tests.rs`, `crates/acorn-lib/src/io/config/bucket/source.rs`, `crates/acorn-lib/src/io/config/bucket/tests.rs`
 - Primary integration lock: Transfer/archive
 - Outcome: GitHub bucket enumeration and file downloads send the frozen GitHub token form when `GITHUB_TOKEN` or `GH_TOKEN` is set, scoped to their own origins. Anonymous behavior is unchanged when neither is set.

@@ -53,7 +53,7 @@ async fn test_repository_gitlab() {
 #[tokio::test]
 #[ignore = "Requires internet connection and citeas.org to be up"]
 async fn test_citeas() {
-    let status = citeas::status().await;
+    let status = citeas::status(&citeas::Options::from_env()).await;
     assert!(status.is_ok());
     if let Ok(citeas::StatusResponse { documentation_url, .. }) = status {
         assert_eq!(documentation_url, "https://citeas.org/api");
@@ -68,7 +68,7 @@ async fn test_citeas() {
     };
     let doi = DOI::from_string("10.11578/dc.20250604.1");
     if let Some(citeas::Citation { text, .. }) = PublicationIdentifierType::from(doi.clone())
-        .to_citations()
+        .to_citations(&citeas::Options::from_env())
         .await
         .unwrap()
         .match_style(CitationFormat::Apa)

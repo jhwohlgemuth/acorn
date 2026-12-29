@@ -5,7 +5,7 @@ use super::{
 };
 use crate::analyzer::host::runtime::{CheckBatchExt, LinkEvidence};
 use crate::analyzer::CheckBatch;
-use crate::io::api::citeas::ToCitations;
+use crate::io::api::citeas::{self, ToCitations};
 use crate::io::api::osti::SearchResults;
 use crate::io::api::{gitlab, orcid, osti, Configuration};
 use crate::io::ApiResult;
@@ -55,7 +55,7 @@ impl RemoteMatch {
     async fn resolve_project(self) -> Self {
         match self.normalized_pid() {
             | Some(identifier) if identifier.kind == PID::DOI => {
-                let result = DOI::from_string(identifier.value).to_citations().await;
+                let result = DOI::from_string(identifier.value).to_citations(&citeas::Options::from_env()).await;
                 Self {
                     resolution: Some(RemoteResolution::from_result("citeas", result)),
                     ..self

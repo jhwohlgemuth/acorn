@@ -491,18 +491,17 @@ async fn execute_with_policy(client: reqwest::Client, request: HttpRequest) -> A
                 "=> {} Configured HTTP credentials were rejected; retrying without authentication",
                 Label::using()
             );
+            let rejected = |fallback: String| {
+                let reason = format!("Configured HTTP credentials were rejected; anonymous fallback also failed {fallback}");
+                eyre!(HttpResponseError::new(credential_status, reason))
+            };
             match execute_with_policy_attempts(client, request).await {
                 | Ok(HttpResponse {
                     status_code: anonymous_status @ (401 | 403),
                     ..
-                }) => Err(eyre!(
-                    "Configured HTTP credentials were rejected (HTTP {credential_status}); anonymous fallback also failed (HTTP {})",
-                    anonymous_status
-                )),
-                | Err(why) => Err(eyre!(
-                    "Configured HTTP credentials were rejected (HTTP {credential_status}); anonymous fallback also failed — {why}"
-                )),
-                | result => result,
+                }) => Err(rejected(format!("(HTTP {anonymous_status})"))),
+                | Ok(response) => Ok(response),
+                | Err(why) => Err(rejected(format!("— {why}"))),
             }
         }
         | (result, _) => result,

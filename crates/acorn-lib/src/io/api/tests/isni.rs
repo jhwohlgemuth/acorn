@@ -15,6 +15,7 @@ fn options(domain: &str, identifier: &str) -> Options {
 fn response(name: &str) -> String {
     read_file(fixture_path("isni").join(name)).expect("ISNI fixture should load")
 }
+
 #[tokio::test]
 async fn test_record_parses_organization_and_request_parameters() {
     let xml = response("organization.xml");
@@ -63,6 +64,23 @@ async fn test_record_parses_person_and_merged_alias() {
     server.stop().await.expect("server should stop");
 }
 #[tokio::test]
+async fn test_record_rejects_http_and_non_xml_responses() {
+    let cases = [
+        (StatusCode::INTERNAL_SERVER_ERROR, "failed", "HTTP 500"),
+        (StatusCode::OK, "plain response", "non-XML response"),
+    ];
+    for (status, body, message) in cases {
+        let router = Router::new().route("/sru/", get(move || async move { (status, body) }));
+        let server = TestServer::start(router).await.expect("server should start");
+        let error = record(&options(&server.base_url, "0000000492299539"))
+            .await
+            .expect_err("response should fail")
+            .to_string();
+        assert!(error.contains(message), "expected {message} in {error}");
+        server.stop().await.expect("server should stop");
+    }
+}
+#[tokio::test]
 async fn test_record_rejects_invalid_identifier_without_network_access() {
     let error = record(&options("http://127.0.0.1:1", "0000000492299538"))
         .await
@@ -90,19 +108,4 @@ async fn test_record_rejects_registry_failures() {
         assert!(error.contains(message), "expected {message} in {error}");
         server.stop().await.expect("server should stop");
     }
-}
-#[tokio::test]
-async fn test_record_rejects_http_and_non_xml_responses() {
-    let router = Router::new()
-        .route("/sru/", get(|| async { (StatusCode::INTERNAL_SERVER_ERROR, "failed") }))
-        .route("/plain/sru/", get(|| async { "plain response" }));
-    let server = TestServer::start(router).await.expect("server should start");
-    assert!(record(&options(&server.base_url, "0000000492299539")).await.is_err());
-    let plain = format!("{}/plain", server.base_url);
-    let error = record(&options(&plain, "0000000492299539"))
-        .await
-        .expect_err("plain response should fail")
-        .to_string();
-    assert!(error.contains("non-XML response"));
-    server.stop().await.expect("server should stop");
 }

@@ -6,9 +6,10 @@
 //!
 //! ### Get API status
 //! ```ignore
-//! use acorn_lib::io::api;
+//! use acorn_lib::io::api::orcid::{is_healthy, Options};
+//! use acorn_lib::io::api::Configuration;
 //!
-//! println!("ORCiD REST API is healthy: {}", api::orcid::is_healthy().await);
+//! println!("ORCiD REST API is healthy: {}", is_healthy(&Options::from_env()).await);
 //! ```
 //!
 //! ### Search for last names of people affiliated with Lyrasis and ORNL
@@ -26,14 +27,13 @@
 //! ];
 //! println!("ORCiD Search Response: {:#?}", api::orcid::search(params).await);
 //! ```
-use crate::io::api::{self, Configuration, Param, Params, RemoteResource, ValueValidator, INCLUDED_ENDPOINTS};
+use crate::io::api::{self, is_success, Configuration, Endpoint, NoFallback, Param, Params, RemoteResource, ValueValidator};
 use crate::io::http::{HttpService, ReqwestHttpService};
 use crate::io::ApiResult;
 use crate::param;
 use crate::util::constants::app::DEFAULT_ORCID_DOMAIN;
 use crate::util::constants::env::{ORCID_API_TOKEN, ORCID_SERVER_HOST};
 use acorn_core::options::{ApiExtension, ApiOptions};
-use acorn_core::util::Searchable;
 use acorn_schema::namespaces::ORCID_EXPANDED_SEARCH_SCHEMA_URI;
 use acorn_schema::pid::{PersistentIdentifier, PersistentIdentifierConvert, PersistentIdentifierParse, ORCID};
 use bon::Builder;
@@ -297,18 +297,20 @@ impl From<SearchResult> for SearchResponse {
         }
     }
 }
-/// Check if API is healthy
+/// Check if the API at the configured host is healthy
 /// ### Example
 /// ```ignore
-/// use acorn_lib::io::api;
+/// use acorn_lib::io::api::orcid::{is_healthy, Options};
+/// use acorn_lib::io::api::Configuration;
 ///
-/// println!("ORCiD API is healthy: {}", api::orcid::is_healthy().await);
+/// println!("ORCiD API is healthy: {}", is_healthy(&Options::from_env()).await);
 /// ```
-pub async fn is_healthy() -> bool {
-    match status().await {
-        | Ok(StatusResponse { overall, .. }) => overall,
-        | Err(_) => false,
-    }
+pub async fn is_healthy(options: &Options) -> bool {
+    is_healthy_with(options, &ReqwestHttpService::default()).await
+}
+/// Check API health through an injectable transport. ORCiD is healthy when it reports its overall status as OK.
+pub(crate) async fn is_healthy_with(options: &Options, service: &(impl HttpService + Sync)) -> bool {
+    status_with(options, service).await.is_ok_and(|status| status.overall)
 }
 /// Construct query string for ORCiD API search endpoint
 pub fn query_string(query_pairs: Vec<(&str, &str)>, field_list: Vec<&str>, query_fields: Vec<&str>) -> String {
@@ -371,33 +373,31 @@ pub async fn search(options: &Options) -> ApiResult<SearchResponse> {
 }
 /// Search through a bounded, credential-safe injectable transport.
 pub(crate) async fn search_with(options: &Options, service: &(impl HttpService + Sync)) -> ApiResult<SearchResponse> {
-    let name = "ORCiD";
-    let action = "search";
     let params = Params::new().with_auth_secret(&options.token, None).with_custom(options.params()).build();
-    match INCLUDED_ENDPOINTS.find_by_name(name) {
-        | Some(endpoint) => {
-            let endpoint = endpoint.with_domain(options.domain());
+    match Endpoint::from_template("orcid").map(|endpoint| endpoint.with_domain(options.domain())) {
+        | Ok(endpoint) => {
             let response = endpoint
-                .execute_resource_with::<SearchField, OutputColumn>(service, action, Some(params), None, None, 4 * 1024 * 1024)
-                .await
-                .and_then(|response| response.success("read ORCID search"))
-                .and_then(super::response_content);
-            endpoint.handle::<SearchResponse>(response)
+                .execute_resource_with::<SearchField, OutputColumn>(service, "search", Some(params), None, None, 4 * 1024 * 1024)
+                .await;
+            endpoint
+                .handle_response_or::<SearchResponse, NoFallback>(response, is_success)
+                .map(|response| response.value)
+                .map_err(|why| {
+                    let message = format!("Failed to read ORCID search — {why}");
+                    why.wrap_err(message)
+                })
         }
-        | None => Err(eyre!("{name} API endpoint not found")),
+        | Err(why) => Err(why),
     }
 }
-/// Get status of ORCiD API
-pub async fn status() -> ApiResult<StatusResponse> {
-    let name = "ORCiD";
-    let action = "status";
-    let data = None;
-    match INCLUDED_ENDPOINTS.find_by_name(name) {
-        | Some(endpoint) => {
-            let response = endpoint.invoke(action, data).await;
-            endpoint.handle::<StatusResponse>(response)
-        }
-        | None => Err(eyre!("{name} API endpoint not found")),
+/// Get status of the ORCiD API at the configured host
+pub async fn status(options: &Options) -> ApiResult<StatusResponse> {
+    status_with(options, &ReqwestHttpService::default()).await
+}
+pub(crate) async fn status_with(options: &Options, service: &(impl HttpService + Sync)) -> ApiResult<StatusResponse> {
+    match Endpoint::from_template("orcid").map(|endpoint| endpoint.with_domain(options.domain())) {
+        | Ok(endpoint) => endpoint.fetch::<StatusResponse, NoFallback>(service, "status", Vec::new()).await,
+        | Err(why) => Err(why),
     }
 }
 

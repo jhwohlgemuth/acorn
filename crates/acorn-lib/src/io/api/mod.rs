@@ -2,12 +2,12 @@
 //!
 //! Interact with RESTful APIs, handling requests and responses, authentication, and data serialization.
 //! Also supports communicating with interfaces like large language model (LLM) interfaces like Ollama.
-use crate::io::http::{HttpRequest, HttpService};
+use crate::io::http::{HttpRequest, HttpService, ReqwestHttpService};
 use crate::{
     io::{
         config::ApplicationConfiguration,
         database::{schema::Table, Database},
-        http::{delete, get, patch, post, put, HttpMethod, HttpResponse, HttpResponseError},
+        http::{HttpMethod, HttpResponse, HttpResponseError},
         ApiResult,
     },
     param,
@@ -19,11 +19,12 @@ use crate::{
 use acorn_core::OneOrMany;
 use acorn_core::{
     options::{ApiExtension, ApiOptions as CoreApiOptions},
-    util::{assets::EmbeddedAssets, detect_json, detect_xml, Searchable},
+    util::{assets::EmbeddedAssets, detect_json, detect_xml, redact_sensitive_text, Searchable},
     Location, Repository, Scheme,
 };
 use acorn_host::terminal::Label;
 use acorn_schema::{agent::AuthenticationScheme, validation::Validate};
+use alloc::collections::BTreeMap;
 use async_trait::async_trait;
 use bon::Builder;
 use color_eyre::eyre::{self, eyre};
@@ -42,7 +43,7 @@ use schemars::JsonSchema;
 use secrecy::ExposeSecret;
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
-use std::env::var;
+use std::env::vars_os;
 use strum::EnumIs;
 use tera::{Context, Tera};
 use tracing::{debug, trace, warn};
@@ -86,6 +87,8 @@ pub mod swhid;
 #[cfg(feature = "agentic")]
 pub mod webhooks;
 
+const MAXIMUM_DIAGNOSTIC_CHARACTERS: usize = 4096;
+const SENSITIVE_KEY_SUFFIXES: [&str; 7] = ["apikey", "authorization", "cookie", "password", "privatekey", "secret", "token"];
 lazy_static! {
     /// Vector of API endpoints used during the endeavor of scientific research, communication, and collaboration
     pub static ref INCLUDED_ENDPOINTS: Vec<Endpoint> = Constant::json::<ApplicationConfiguration>("application")
@@ -95,15 +98,29 @@ lazy_static! {
 }
 /// Resolves an API credential from ordered environment-variable and header pairs
 pub trait Authenticator {
-    /// Return the first configured non-empty credential in `variables` precedence order
+    /// Read the process environment and return the first configured non-empty credential in `variables` precedence order
     fn from_env(variables: &[(&str, &'static str)]) -> Option<Self>
+    where
+        Self: Sized,
+    {
+        Self::from_environment(&Environment::from_process(), variables)
+    }
+    /// Return the first configured non-empty credential in `variables` precedence order
+    fn from_environment(environment: &Environment, variables: &[(&str, &'static str)]) -> Option<Self>
     where
         Self: Sized;
 }
 /// Trait to standardize configuration loading from environment variables and modification with new values
 pub trait Configuration {
-    /// Populate values from environment (e.g., `.env` file or environment variables)
-    fn from_env() -> Self;
+    /// Read the `.env` file and environment variables once, then populate values from them
+    fn from_env() -> Self
+    where
+        Self: Sized,
+    {
+        Self::from_environment(&Environment::load())
+    }
+    /// Populate values from an environment the host has already read
+    fn from_environment(environment: &Environment) -> Self;
     /// Return a copy of this configuration with the specified request body payload set
     fn with_body(self, value: impl Into<String>) -> Self;
     /// Return a copy of this configuration with the specified domain set
@@ -203,15 +220,31 @@ pub trait RemoteResource {
     where
         R: for<'de> Deserialize<'de>,
     {
+        self.handle_response_or::<R, NoFallback>(response, is_success)
+    }
+    /// Handle a raw HTTP response, parsing it as `R` when the provider `accepts` its status.
+    ///
+    /// Any other status is an [`HttpResponseError`] whose detail comes from the provider error type `E`, or from the body when `E` does not match.
+    /// Credentials in the detail are masked.
+    fn handle_response_or<R, E>(&self, response: ApiResult<HttpResponse>, accepts: impl Fn(u16) -> bool) -> ApiResult<TypedResponse<R>>
+    where
+        R: for<'de> Deserialize<'de>,
+        E: FallbackResponse,
+    {
         match response {
             | Ok(response) => {
                 let status_code = response.status_code;
                 let headers = response.headers.clone();
                 match response_content(response) {
-                    | Ok(content) if (200..=299).contains(&status_code) => {
-                        self.handle(Ok(content)).map(|value| TypedResponse { value, headers, status_code })
+                    | Ok(content) if accepts(status_code) => {
+                        self.handle_or::<R, E>(Ok(content))
+                            .map(|value| TypedResponse { value, headers, status_code })
                     }
-                    | Ok(content) => Err(eyre!(HttpResponseError::new(status_code, content.to_string()))),
+                    | Ok(content) => {
+                        let text = content.to_string();
+                        let detail = E::into_error(&text).map_or_else(|| diagnostic(&text), |why| why.to_string());
+                        Err(eyre!(HttpResponseError::new(status_code, detail)))
+                    }
                     | Err(why) => Err(why),
                 }
             }
@@ -347,6 +380,11 @@ pub struct Endpoint {
     #[builder(default)]
     pub resources: OneOrMany<Resource>,
 }
+/// Environment variables a host reads once and passes to the providers it composes
+///
+/// Process variables take precedence over `.env` values. Blank values count as missing.
+#[derive(Clone, Default)]
+pub struct Environment(BTreeMap<String, Secret>);
 /// Wrapper that enables any `Deserialize + fmt::Debug` type as a fallback
 /// error response parser
 ///
@@ -472,14 +510,11 @@ impl<E> Configuration for CoreApiOptions<E, Param>
 where
     E: ApiExtension,
 {
-    fn from_env() -> Self {
-        if let Err(why) = dotenvy::from_filename(".env") {
-            debug!("=> {} Load .env — {why}", Label::skip());
-        }
+    fn from_environment(environment: &Environment) -> Self {
         Self {
-            token: Secret::from(var(E::env_token_var()).unwrap_or_default()),
+            token: environment.secret(&[E::env_token_var()]).unwrap_or_default(),
             body: None,
-            domain: var(E::env_domain_var()).unwrap_or_else(|_| E::default_domain()),
+            domain: environment.first(&[E::env_domain_var()]).map_or_else(E::default_domain, str::to_string),
             identifier: None,
             custom_params: Vec::new(),
             extension: E::default(),
@@ -523,17 +558,10 @@ where
     }
 }
 impl Authenticator for Credential {
-    fn from_env(variables: &[(&str, &'static str)]) -> Option<Self> {
-        variables.iter().find_map(|(name, header)| {
-            var(name)
-                .ok()
-                .map(|value| value.trim().to_string())
-                .filter(|value| !value.is_empty())
-                .map(|token| Self {
-                    header: *header,
-                    token: Secret::from(token),
-                })
-        })
+    fn from_environment(environment: &Environment, variables: &[(&str, &'static str)]) -> Option<Self> {
+        variables
+            .iter()
+            .find_map(|(name, header)| environment.secret(&[*name]).map(|token| Self { header: *header, token }))
     }
 }
 impl Credential {
@@ -808,10 +836,11 @@ impl Endpoint {
         Q: QueryField + ValueValidator,
         F: QueryField,
     {
-        let context = self.context_with::<Q, F>(data.clone());
-        let request = match self.resources.find_by_name(name) {
-            | Some(Resource { method, template, .. }) => {
-                let headers = data.unwrap_or_default().into_headers();
+        let params = data.unwrap_or_default();
+        let request = match self.resource(name, &params) {
+            | Ok(Resource { method, template, .. }) => {
+                let context = self.context_with::<Q, F>(Some(params.clone()));
+                let headers = params.into_headers();
                 let headers = match content_type {
                     | Some(content_type) => HeaderValue::from_str(content_type)
                         .map_err(|why| eyre!("Invalid API content type — {why}"))
@@ -835,12 +864,23 @@ impl Endpoint {
                         .build()
                 })
             }
-            | None => Err(eyre!("Resource '{name}' not found")),
+            | Err(why) => Err(why),
         };
         match request {
             | Ok(request) => service.execute(request).await,
             | Err(why) => Err(why),
         }
+    }
+    /// Request a resource through `service` and parse a successful response as `R`.
+    ///
+    /// `E` names the provider's error body. Use [`NoFallback`] to report the response text instead.
+    pub(crate) async fn fetch<R, E>(&self, service: &(impl HttpService + Sync), name: &str, data: Vec<Param>) -> ApiResult<R>
+    where
+        R: for<'de> Deserialize<'de>,
+        E: FallbackResponse,
+    {
+        let response = self.send::<EmptyField, EmptyField>(service, name, data).await;
+        self.handle_response_or::<R, E>(response, is_success).map(|response| response.value)
     }
     /// Create an endpoint from explicit domain, scheme, and port parts.
     ///
@@ -878,25 +918,25 @@ impl Endpoint {
         Q: QueryField + ValueValidator,
         F: QueryField,
     {
-        let Self { resources, .. } = self;
-        let context = self.context_with::<Q, F>(data.clone());
-        match resources.find_by_name(name) {
-            | Some(Resource { method, template, .. }) => {
-                let path = render(&template, &context);
-                let params = data.unwrap_or_default();
-                let headers = params.clone().into_headers();
-                let body = params.into_body();
-                let request = match method {
-                    | HttpMethod::Delete => delete(path),
-                    | HttpMethod::Get => get(path),
-                    | HttpMethod::Patch => patch(path).json(&body),
-                    | HttpMethod::Post => post(path).json(&body),
-                    | HttpMethod::Put => put(path).json(&body),
-                };
-                debug!("=> {} {}", Label::run(), request.cyan());
-                request.headers(headers).send().await
+        let name: String = name.into();
+        self.send::<Q, F>(&ReqwestHttpService::default(), &name, data.unwrap_or_default()).await
+    }
+    /// Find a resource and check the parameters its caller marked as required, before any request exists.
+    fn resource(&self, name: &str, params: &[Param]) -> ApiResult<Resource> {
+        match self.resources.find_by_name(name) {
+            | Some(resource) => {
+                let keys = extract_template_keys(&resource.template);
+                let blank = params.iter().find(|param| param.required && param.is_blank());
+                let unplaced = params
+                    .iter()
+                    .find(|param| param.required && param.style.is_template_value() && !keys.contains(&param.name));
+                match (blank, unplaced) {
+                    | (Some(param), _) => Err(eyre!("Resource '{name}' requires a value for '{}'", param.name)),
+                    | (None, Some(param)) => Err(eyre!("Resource '{name}' has no '{}' placeholder", param.name)),
+                    | (None, None) => Ok(resource),
+                }
             }
-            | None => Err(eyre!("Resource not found")),
+            | None => Err(eyre!("Resource '{name}' not found")),
         }
     }
     /// Render a configured resource URL without issuing its request.
@@ -906,6 +946,29 @@ impl Endpoint {
             .find_by_name(name)
             .map(|resource| render(&resource.template, &context))
             .ok_or_else(|| eyre!("Resource '{name}' not found"))
+    }
+    /// Send a resource request through `service` and return the response whatever its status.
+    pub(crate) async fn send<Q, F>(&self, service: &(impl HttpService + Sync), name: &str, params: Vec<Param>) -> ApiResult<HttpResponse>
+    where
+        Q: QueryField + ValueValidator,
+        F: QueryField,
+    {
+        match self.resource(name, &params) {
+            | Ok(Resource { method, template, .. }) => {
+                let url = render(&template, &self.context_with::<Q, F>(Some(params.clone())));
+                debug!("=> {} {}", Label::run(), format!("{method} {url}").cyan());
+                let headers = params.clone().into_headers();
+                let has_body = matches!(method, HttpMethod::Patch | HttpMethod::Post | HttpMethod::Put);
+                let request = HttpRequest::init()
+                    .headers(headers)
+                    .maybe_json_body(has_body.then(|| params.into_body()))
+                    .method(method)
+                    .url(url)
+                    .build();
+                service.execute(request).await
+            }
+            | Err(why) => Err(why),
+        }
     }
     fn split_domain(value: &str) -> (String, Option<Scheme>, Option<u16>) {
         Uri::parse(value)
@@ -951,6 +1014,61 @@ impl From<Repository> for Endpoint {
         value.location().into()
     }
 }
+impl Environment {
+    /// Return the first configured non-blank value in `names` precedence order, without surrounding whitespace
+    pub fn first(&self, names: &[&str]) -> Option<&str> {
+        names
+            .iter()
+            .filter_map(|name| self.0.get(&Self::key(name)))
+            .map(|value| ExposeSecret::expose_secret(value).trim())
+            .find(|value| !value.is_empty())
+    }
+    /// Read the process environment without loading `.env`
+    pub fn from_process() -> Self {
+        vars_os()
+            .filter_map(|(name, value)| name.into_string().ok().zip(value.into_string().ok()))
+            .collect()
+    }
+    /// Variable names ignore case on Windows, as they do in the process environment
+    fn key(name: &str) -> String {
+        if cfg!(windows) {
+            name.to_uppercase()
+        } else {
+            name.to_string()
+        }
+    }
+    /// Load `.env` into variables the process has not set, then read the process environment
+    pub fn load() -> Self {
+        if let Err(why) = dotenvy::from_filename(".env") {
+            debug!("=> {} Load .env — {why}", Label::skip());
+        }
+        Self::from_process()
+    }
+    /// Return [`Environment::first`] as a secret
+    pub fn secret(&self, names: &[&str]) -> Option<Secret> {
+        self.first(names).map(Secret::from)
+    }
+}
+impl fmt::Debug for Environment {
+    /// List variable names only, because any value may be a credential
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_set().entries(self.0.keys()).finish()
+    }
+}
+impl<K, V> FromIterator<(K, V)> for Environment
+where
+    K: AsRef<str>,
+    V: Into<String>,
+{
+    fn from_iter<T: IntoIterator<Item = (K, V)>>(values: T) -> Self {
+        Self(
+            values
+                .into_iter()
+                .map(|(name, value)| (Self::key(name.as_ref()), Secret::from(value.into())))
+                .collect(),
+        )
+    }
+}
 impl<T> FallbackResponse for Fallback<T>
 where
     T: for<'de> Deserialize<'de> + fmt::Debug,
@@ -958,7 +1076,7 @@ where
     fn into_error(content: &str) -> Option<eyre::Report> {
         serde_json::from_str::<T>(content).ok().map(|why| {
             let message = Self::to_string(content).unwrap_or_else(|| format!("{why:#?}"));
-            eyre!("{message}")
+            eyre!("{}", diagnostic(&message))
         })
     }
 }
@@ -986,6 +1104,10 @@ impl FallbackResponse for NoFallback {
     }
 }
 impl Param {
+    /// Check if every value of this parameter is missing or blank
+    fn is_blank(&self) -> bool {
+        self.values.iter().flatten().flatten().all(|value| value.trim().is_empty())
+    }
     /// Check if this parameter is a query parameter (either a query pair, boosted query field, or field list)
     pub fn is_query(&self) -> bool {
         self.style.is_query_pair() | self.style.is_query_field() | self.style.is_field_list()
@@ -1166,6 +1288,15 @@ impl Params {
             | _ => self,
         }
     }
+    /// Add a template value the request cannot be sent without
+    ///
+    /// A blank value, or a resource without a `key` placeholder, fails before any request is sent.
+    pub fn with_required_template(self, key: &str, value: &str) -> Self {
+        self.with(Param {
+            required: true,
+            ..param!(ParamStyle::TemplateValue, key, value)
+        })
+    }
     /// Add a query key-value pair, skipping if the value is `None` or empty
     pub fn with_keyvalue(self, key: &str, value: Option<&str>) -> Self {
         match value {
@@ -1284,6 +1415,18 @@ impl IntoHeaders for Vec<Param> {
         headers
     }
 }
+/// Provider error detail with its credentials masked and its length bounded, so it can go in errors and logs
+pub(crate) fn diagnostic(detail: &str) -> String {
+    let masked = match serde_json::from_str::<serde_json::Value>(detail) {
+        | Ok(value) if value.is_array() || value.is_object() => serde_json::to_string_pretty(&mask_json(value)).unwrap_or_default(),
+        | _ => redact_sensitive_text(detail.trim()),
+    };
+    if masked.is_empty() {
+        "no response detail".to_string()
+    } else {
+        masked.chars().take(MAXIMUM_DIAGNOSTIC_CHARACTERS).collect()
+    }
+}
 pub(crate) fn extract_template_keys(template: &str) -> Vec<String> {
     fn extract_key(expression: &str) -> Option<String> {
         let trimmed = expression.trim().trim_matches('-');
@@ -1305,6 +1448,24 @@ pub(crate) fn extract_template_keys(template: &str) -> Vec<String> {
 /// Returns the value of the first header in `names` that is present and valid UTF-8.
 pub fn first_header<'a>(headers: &'a HeaderMap, names: &[&str]) -> Option<&'a str> {
     names.iter().filter_map(|name| headers.get(*name)).find_map(|value| value.to_str().ok())
+}
+/// Whether an HTTP status reports success
+pub(crate) fn is_success(status_code: u16) -> bool {
+    (200..=299).contains(&status_code)
+}
+fn mask_json(value: serde_json::Value) -> serde_json::Value {
+    let mask_entry = |(key, value): (String, serde_json::Value)| {
+        let normalized = key.replace(['-', '_'], "").to_ascii_lowercase();
+        let is_sensitive = SENSITIVE_KEY_SUFFIXES.iter().any(|suffix| normalized.ends_with(suffix));
+        let value = if is_sensitive { "[REDACTED]".into() } else { mask_json(value) };
+        (key, value)
+    };
+    match value {
+        | serde_json::Value::Array(items) => items.into_iter().map(mask_json).collect(),
+        | serde_json::Value::Object(entries) => entries.into_iter().map(mask_entry).collect(),
+        | serde_json::Value::String(text) => redact_sensitive_text(&text).into(),
+        | value => value,
+    }
 }
 /// Create a query string from a list of field values
 pub(crate) fn param_from_field_list<T: QueryField>(key: &str, separator: &str, fields: Vec<&str>) -> Option<String> {

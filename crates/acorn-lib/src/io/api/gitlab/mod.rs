@@ -5,8 +5,8 @@ use crate::io::api::webhooks::store::OperationQueue;
 use crate::{
     io::{
         api::{
-            self, require_non_empty_secret, Authenticator, Configuration, Credential, DatabasePersistence, EmptyField, Endpoint, Fallback,
-            Identifier, Param, Params, RemoteResource, RepositoryFileMetadata, ResponseContent, TreeEntry, ValueValidator, INCLUDED_ENDPOINTS,
+            self, require_non_empty_secret, Authenticator, Configuration, Credential, DatabasePersistence, EmptyField, Endpoint, Environment,
+            Fallback, Identifier, Param, Params, RemoteResource, RepositoryFileMetadata, ResponseContent, TreeEntry, ValueValidator,
         },
         config::{RunnerDetails, RunnerStatus, RunnerType},
         database::{
@@ -18,11 +18,7 @@ use crate::{
     util::constants::app::{GITLAB_CREDENTIAL_VARIABLE_PAIRS, GITLAB_PRIVATE_TOKEN_HEADER},
     With,
 };
-use acorn_core::{
-    prelude::HashMap,
-    util::{Searchable, SemanticVersion},
-    OneOrMany,
-};
+use acorn_core::{prelude::HashMap, util::SemanticVersion, OneOrMany};
 use acorn_host::terminal::Label;
 use acorn_schema::validation::{is_iso_date_or_rfc3339_timestamp, Validate};
 use async_trait::async_trait;
@@ -41,7 +37,6 @@ use serde_with::skip_serializing_none;
 pub use service::*;
 use std::env::var;
 use strum::EnumIs;
-use tracing::debug;
 use veil::Redact;
 #[cfg(feature = "agentic")]
 pub use webhook::{HookActor, HookPayload, MergeRequestAction, WebhookDelivery, WebhookOperation, WebhookOperationHandler};
@@ -1354,20 +1349,18 @@ impl Configuration for Options {
     /// - `CI_SERVER_HOST` -> `domain` (defaults to gitlab.com when unset)
     ///
     /// See <https://docs.gitlab.com/ci/variables/predefined_variables> for more information on available GitLab CI environment variables
-    fn from_env() -> Self {
-        if let Err(why) = dotenvy::from_filename(".env") {
-            debug!("=> {} Load .env — {why}", Label::skip());
-        }
-        let (token_header, token) = Credential::from_env(&GITLAB_CREDENTIAL_VARIABLE_PAIRS)
+    fn from_environment(environment: &Environment) -> Self {
+        let value = |name| environment.first(&[name]).map(str::to_string);
+        let (token_header, token) = Credential::from_environment(environment, &GITLAB_CREDENTIAL_VARIABLE_PAIRS)
             .map(Credential::into_header_pair)
             .unwrap_or_else(|| (GITLAB_PRIVATE_TOKEN_HEADER, api::Secret::from(String::new())));
         Self {
             token,
             token_header,
-            identifier: var("CI_PROJECT_ID").ok(),
-            internal_identifier: var("CI_MERGE_REQUEST_IID").ok(),
-            sha: var("CI_COMMIT_SHA").ok(),
-            domain: var("CI_SERVER_HOST").unwrap_or_else(|_| "gitlab.com".to_string()),
+            identifier: value("CI_PROJECT_ID"),
+            internal_identifier: value("CI_MERGE_REQUEST_IID"),
+            sha: value("CI_COMMIT_SHA"),
+            domain: value("CI_SERVER_HOST").unwrap_or_else(|| "gitlab.com".to_string()),
             body: None,
             branch: None,
             description: None,

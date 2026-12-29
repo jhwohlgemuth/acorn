@@ -1,6 +1,6 @@
 //! Search the public [DOE CODE API](https://www.osti.gov/doecodeapi/services/docs/search).
-use crate::io::api::{ApiResult, Param, Params, RemoteResource, INCLUDED_ENDPOINTS};
-use acorn_core::util::Searchable;
+use crate::io::api::{ApiResult, Endpoint, NoFallback, Param, Params};
+use crate::io::http::ReqwestHttpService;
 use acorn_schema::discovery::{Organization, Person, ProjectOrganization, ProjectPerson, RemoteEntity, RemoteOrganizationRole};
 use acorn_schema::pid::{Identifier, PersistentIdentifier, PersistentIdentifierParse, DOI, ORCID, PID};
 use acorn_schema::standard::rads::{ResearchActivity, ResearchActivityMetadata};
@@ -318,15 +318,12 @@ fn organizations_with_role(
         .map(move |organization| (organization.organization_name.clone(), role))
 }
 async fn page(options: &Options) -> ApiResult<RawSearchResponse> {
-    match INCLUDED_ENDPOINTS.find_by_name("osti") {
-        | Some(endpoint) => match request_params(options) {
-            | Ok(params) => {
-                let response = endpoint.invoke("search", Some(params)).await;
-                endpoint.handle::<RawSearchResponse>(response)
-            }
-            | Err(why) => Err(why),
-        },
-        | None => Err(eyre!("OSTI API endpoint not found")),
+    match (Endpoint::from_template("osti"), request_params(options)) {
+        | (Ok(endpoint), Ok(params)) => {
+            let service = ReqwestHttpService::default();
+            endpoint.fetch::<RawSearchResponse, NoFallback>(&service, "search", params).await
+        }
+        | (Err(why), _) | (_, Err(why)) => Err(why),
     }
 }
 fn people(projects: &[Project]) -> Vec<Person> {
@@ -436,14 +433,16 @@ async fn project_pages(options: &Options, first: RawSearchResponse) -> ApiResult
 /// # }
 /// ```
 pub async fn record(code_id: u64) -> ApiResult<Project> {
-    match INCLUDED_ENDPOINTS.find_by_name("osti") {
-        | Some(endpoint) => {
-            let identifier = code_id.to_string();
-            let params = Params::new().with_template("identifier", Some(&identifier)).build();
-            let response = endpoint.invoke("record", Some(params)).await;
-            endpoint.handle::<RecordResponse>(response).map(|response| response.metadata)
+    match Endpoint::from_template("osti") {
+        | Ok(endpoint) => {
+            let service = ReqwestHttpService::default();
+            let params = Params::new().with_required_template("identifier", &code_id.to_string()).build();
+            endpoint
+                .fetch::<RecordResponse, NoFallback>(&service, "record", params)
+                .await
+                .map(|response| response.metadata)
         }
-        | None => Err(eyre!("OSTI API endpoint not found")),
+        | Err(why) => Err(why),
     }
 }
 fn request_params(options: &Options) -> ApiResult<Vec<Param>> {

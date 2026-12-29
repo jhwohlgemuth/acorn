@@ -163,6 +163,24 @@ fn test_raid_read() {
     });
 }
 #[test]
+fn test_raid_title_end_date_requires_only_a_year() {
+    ["2024", "2024-12", "2024-12-31", "2030", "2031-06-30"]
+        .into_iter()
+        .for_each(|value| assert!(is_year_or_date(value).is_ok(), "expected valid date: {value}"));
+    [
+        "",
+        "24",
+        "2024-13",
+        "2023-02-29",
+        "2024-1-1",
+        "20241231",
+        "2024-12-31T00:00:00Z",
+        "2024é1",
+    ]
+    .into_iter()
+    .for_each(|value| assert!(is_year_or_date(value).is_err(), "expected invalid date: {value}"));
+}
+#[test]
 fn test_raid_trait_contract() {
     assert_eq!(RAID::new().to_string(), RAID::default().to_string());
     assert!(RAID::is_valid(CONTRACT_VALID));
