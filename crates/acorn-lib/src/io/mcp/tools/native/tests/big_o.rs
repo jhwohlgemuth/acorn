@@ -1,6 +1,6 @@
 use crate::io::mcp::tools::{CapabilitySelectionContext, ExecutionContext, ExecutionOutcome};
 use crate::io::mcp::ToolRegistry;
-use acorn_core::big_o::{compare_notation, ComparisonInput, ComparisonOutput, Dominance};
+use acorn_core::big_o::{ComparisonInput, ComparisonOutput, Dominance};
 use acorn_core::util::SemanticVersion;
 use serde_json::json;
 
@@ -46,7 +46,10 @@ async fn test_big_o_offline_discovery_and_explicit_dispatch_match_core() {
     assert_eq!(selected.binding.effects, selected.capability.effects);
     assert!(selected.binding.offline_safe);
     let arguments = json!({"left":"O(n^2)","right":"O(n log n)"});
-    let expected = compare_notation(serde_json::from_value(arguments.clone()).expect("typed input")).expect("core comparison");
+    let expected = serde_json::from_value::<ComparisonInput>(arguments.clone())
+        .expect("typed input")
+        .compare()
+        .expect("core comparison");
     assert_eq!(expected.dominance, Dominance::Left);
     let result = registry
         .execute_selected(

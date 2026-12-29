@@ -12,6 +12,7 @@ trait ValueExt {
     fn contains(&self) -> bool;
     fn display(&self) -> Option<String>;
     fn find(&self, keys: &[&str]) -> Option<FairEvidenceItem>;
+    /// Find the first of these keys that holds a value, in the outermost object that has one.
     fn find_value<'a>(&'a self, keys: &[&str], path: String) -> Option<(String, &'a Value)>;
 }
 /// Identifier from the [RDA FAIR Data Maturity Model](https://doi.org/10.15497/RDA00050).
@@ -659,7 +660,10 @@ impl ValueExt for Value {
             | Value::Array(values) if !values.is_empty() => values.iter().find_map(ValueExt::display),
             | Value::Bool(value) => Some(value.to_string()),
             | Value::Number(value) => Some(value.to_string()),
-            | Value::Object(values) if !values.is_empty() => values.values().find_map(ValueExt::display),
+            | Value::Object(values) if !values.is_empty() => {
+                let named = values.get("value").and_then(ValueExt::display);
+                named.or_else(|| values.values().find_map(ValueExt::display))
+            }
             | _ => None,
         }
     }
@@ -669,11 +673,13 @@ impl ValueExt for Value {
     }
     fn find_value<'a>(&'a self, keys: &[&str], path: String) -> Option<(String, &'a Value)> {
         match self {
-            | Value::Object(values) => values
-                .iter()
-                .find(|(key, value)| keys.iter().any(|candidate| key.eq_ignore_ascii_case(candidate)) && value.contains())
-                .map(|(key, value)| (format!("{path}.{key}"), value))
-                .or_else(|| values.iter().find_map(|(key, value)| value.find_value(keys, format!("{path}.{key}")))),
+            | Value::Object(values) => {
+                let listed = |name: &&str| values.iter().find(|(key, value)| key.eq_ignore_ascii_case(name) && value.contains());
+                keys.iter()
+                    .find_map(listed)
+                    .map(|(key, value)| (format!("{path}.{key}"), value))
+                    .or_else(|| values.iter().find_map(|(key, value)| value.find_value(keys, format!("{path}.{key}"))))
+            }
             | Value::Array(values) => values
                 .iter()
                 .enumerate()

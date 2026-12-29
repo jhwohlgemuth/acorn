@@ -13,7 +13,13 @@ meta:
   rights:
   - MIT
   - open
-  typedDates:
+  infrastructure:
+  - GPU:
+      architecture: AppleM3
+      backend: Metal
+      memory: 16GB
+      vendor: Apple
+  dates:
   - dateType: Issued
     date: "2026-06-01T15:00:00Z"
     information: Fictional record publication

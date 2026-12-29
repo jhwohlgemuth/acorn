@@ -24,7 +24,7 @@ use serde_with::skip_serializing_none;
 use strum::EnumIs;
 
 /// Allowed values for access types
-#[derive(Clone, Debug, Default, Deserialize, Display, JsonSchema, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Display, JsonSchema, Serialize)]
 pub enum AccessType {
     /// Open access
     #[default]

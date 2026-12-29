@@ -449,19 +449,27 @@ impl ResearchActivityEnrichment for ResearchActivity {
         }
     }
     /// Give the ROR to the organization with this name, which is added when the activity does not list it.
+    ///
+    /// Nothing changes when an organization already has the ROR, because the activity then lists it under another name.
     fn with_organization_ror(self, name: &str, ror: &str) -> Self {
         let mut organizations = self.meta.organizations.clone().map(OneOrMany::into_vec).unwrap_or_default();
         let identifier = TypedIdentifier::init().value(ror).scheme("ROR").build();
-        match organizations.iter_mut().find(|listed| listed.name.normalized() == name.normalized()) {
-            | Some(listed) => listed.identifiers.push(identifier),
-            | None => organizations.push(ActivityOrganization::init().name(name).identifiers(vec![identifier]).build()),
-        }
-        Self {
-            meta: ResearchActivityMetadata {
-                organizations: Some(organizations.into()),
-                ..self.meta
-            },
-            ..self
+        let found = identifier.identify(None);
+        let mut known = organizations.iter().flat_map(|listed| listed.identifiers.iter());
+        if known.any(|known| known.identify(None) == found) {
+            self
+        } else {
+            match organizations.iter_mut().find(|listed| listed.name.normalized() == name.normalized()) {
+                | Some(listed) => listed.identifiers.push(identifier),
+                | None => organizations.push(ActivityOrganization::init().name(name).identifiers(vec![identifier]).build()),
+            }
+            Self {
+                meta: ResearchActivityMetadata {
+                    organizations: Some(organizations.into()),
+                    ..self.meta
+                },
+                ..self
+            }
         }
     }
 }

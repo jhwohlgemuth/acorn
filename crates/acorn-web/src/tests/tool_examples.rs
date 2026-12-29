@@ -35,12 +35,12 @@ fn test_examples_give_fictional_people_placeholder_orcids() {
 fn test_examples_show_short_mixed_and_detailed_forms() {
     let forms = VALID.map(|(name, content)| {
         let record = serde_json::from_str::<Value>(content).expect(name);
-        ["/meta/pid", "/meta/raid", "/meta/rights"].map(|field| record.pointer(field).is_some_and(is_text))
+        ["/meta/pid", "/meta/raid", "/meta/rights", "/meta/infrastructure"].map(|field| record.pointer(field).is_some_and(is_text))
     });
     let [computing, publications, summary] = forms;
-    assert_eq!(computing, [false; 3], "detailed form");
-    assert_eq!(publications, [false, true, false], "mixed form");
-    assert_eq!(summary, [true; 3], "short form");
+    assert_eq!(computing, [false; 4], "detailed form");
+    assert_eq!(publications, [false, true, false, false], "mixed form");
+    assert_eq!(summary, [true; 4], "short form");
 }
 #[test]
 fn test_examples_validate_and_export() {

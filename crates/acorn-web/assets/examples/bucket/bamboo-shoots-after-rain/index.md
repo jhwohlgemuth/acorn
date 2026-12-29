@@ -6,7 +6,8 @@ meta:
   rights:
     - CC0-1.0
     - open
-  typedDates:
+  infrastructure: CPU
+  dates:
     - dateType: Issued
       date: "2026-06-01T15:00:00Z"
       information: Fictional record publication

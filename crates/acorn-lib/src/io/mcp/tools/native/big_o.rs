@@ -2,7 +2,7 @@
 use super::{NativeCapability, NativeEffect, Register};
 use crate::error::ApiResult;
 use crate::io::mcp::ToolRegistry;
-use acorn_core::big_o::{compare_notation, ComparisonInput, ComparisonOutput};
+use acorn_core::big_o::{ComparisonInput, ComparisonOutput};
 
 impl ToolRegistry {
     /// Register the offline-safe Big-O comparison capability and native binding.
@@ -14,7 +14,7 @@ impl ToolRegistry {
                 NativeEffect::LocalRead,
             )
             .with_offline_support(),
-            |input| async move { compare_notation(input).map_err(Into::into) },
+            |input| async move { input.compare().map_err(Into::into) },
         )
     }
 }

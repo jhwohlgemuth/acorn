@@ -173,7 +173,7 @@ These are the tiles, with the ID each has in a saved layout. The first form is t
 
 Counts can be shown as bars, a table and, when each item counts once, a donut; choose the form with the icons beside the size icon. A donut shows at most five categories and adds up the rest as **Other**. A category keeps its color wherever it appears: colors are assigned by name in `src/dashboard/chart/mod.rs`, never by position, and each has at least 3:1 contrast with the tile in every theme.
 
-Trend tiles count logbook entries, activities started and outputs by year. They use recorded dates only: `StartDate` under `typedDates` or its older name `dates`, logbook timestamps other than upcoming ones, and `publicationYear`. A date belongs to the month written in it, in its own time zone. Up to 36 months are drawn by month, up to 120 months by quarter and longer spans by year; outputs are always by year. Periods without a date count as zero, and the tile says how many activities have none.
+Trend tiles count logbook entries, activities started and outputs by year. They use recorded dates only: `StartDate` under `typedDates` or its short name `dates`, logbook timestamps other than upcoming ones, and `publicationYear`. A date belongs to the month written in it, in its own time zone. Up to 36 months are drawn by month, up to 120 months by quarter and longer spans by year; outputs are always by year. Periods without a date count as zero, and the tile says how many activities have none.
 
 The metadata coverage tile shows how many activities have a DOI, a contributor with an ORCID, a funder, dates, outputs and an image, under any field name ACORN accepts. It reports which fields are filled in, not whether they are valid; use Review for that.
 

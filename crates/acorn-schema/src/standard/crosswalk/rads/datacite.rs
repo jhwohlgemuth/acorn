@@ -20,6 +20,8 @@ use acorn_core::prelude::alloc::{format, vec, String, ToString, Vec};
 use core::iter::once;
 
 const ACORN_IDENTIFIER_TYPE: &str = "ACORN";
+/// Relation of a related work that is written as plain text. DataCite has no relation with this name.
+const GENERIC_RELATION: &str = "Related";
 const OUTPUT_FIELD_REBASE: [(&str, &str); 9] = [
     ("alternateIdentifiers", "meta.pid"),
     ("contributors", "meta.organizations"),
@@ -121,8 +123,8 @@ impl ResearchActivity {
         };
         let project = self.project_doi().unwrap_or_default();
         let others = self.meta.identifiers().into_iter();
-        let others = others.filter(|(_, identifier)| identifier.value != project && !identifier.kind.is_raid());
-        let others = others.filter_map(|(index, identifier)| self.meta.pid.get(index).map(|authored| (authored, identifier)));
+        let others = others.filter(|(_, identifier, _)| identifier.value != project && !identifier.kind.is_raid());
+        let others = others.filter_map(|(index, identifier, _)| self.meta.pid.get(index).map(|authored| (authored, identifier)));
         let others = others.map(|(authored, identifier)| TypedIdentifier {
             scheme: authored.scheme.clone().or_else(|| Some(identifier.kind.label().to_string())),
             scheme_uri: authored
@@ -420,13 +422,12 @@ impl ResearchActivity {
                             .and_then(|role| ContributorType::try_from(role).ok())
                             .map(|kind| (role_index, kind))
                     });
-                let ror_index = organization
-                    .identifiers
-                    .iter()
-                    .position(|identifier| identifier.scheme.as_deref().is_some_and(|scheme| PID::from(scheme) == PID::ROR));
-                let ror = ror_index
-                    .and_then(|ror_index| organization.identifiers.get(ror_index))
-                    .map(|identifier| identifier.value.clone());
+                let identifiers = organization.identifiers.iter().map(|identifier| identifier.identify(None));
+                let (ror_index, ror) = identifiers
+                    .enumerate()
+                    .find(|(_, identifier)| identifier.kind.is_ror())
+                    .map(|(index, identifier)| (index, identifier.value))
+                    .unzip();
                 let value = selected.as_ref().map(|(_, contributor_type)| Contributor {
                     name: organization.name.clone(),
                     name_type: Some(NameType::Organizational),
@@ -519,11 +520,7 @@ impl ResearchActivity {
             .collect::<Vec<_>>();
         match publishers.as_slice() {
             | [publisher] => {
-                let identifier = publisher
-                    .identifiers
-                    .iter()
-                    .find(|identifier| identifier.scheme.as_deref().is_some_and(|scheme| PID::from(scheme) == PID::ROR))
-                    .map(|identifier| identifier.value.clone());
+                let identifier = publisher.ror().map(|identifier| identifier.identify(None).value);
                 Ok(Publisher {
                     name: publisher.name.clone(),
                     publisher_identifier: identifier.clone(),
@@ -566,14 +563,9 @@ impl ResearchActivity {
     }
     fn project_related(&self) -> Conversion<Vec<TypedRelatedResource>> {
         let authored = self.meta.related.as_ref().into_iter().flat_map(|values| values.iter().cloned());
-        let authored = authored.map(|mut related| {
-            if related.identifier.scheme().is_patent() {
-                related.identifier.scheme = Some("URN".to_string());
-            }
-            related
-        });
-        let own = self.meta.identifiers().into_iter().filter(|(_, identifier)| identifier.kind.is_raid());
-        let own = own.map(|(_, identifier)| identifier.value);
+        let authored = authored.map(TypedRelatedResource::with_datacite_terms);
+        let own = self.meta.identifiers().into_iter().filter(|(_, identifier, _)| identifier.kind.is_raid());
+        let own = own.map(|(_, identifier, _)| identifier.value);
         let raids = self.meta.raid.iter().map(|raid| RAID::format(&raid.id)).chain(own);
         let raids = raids.fold(Vec::new(), |raids, raid| match raids.contains(&raid) {
             | true => raids,
@@ -599,7 +591,7 @@ impl ResearchActivity {
                 .chain(outputs)
                 .enumerate()
                 .fold((Vec::new(), Vec::new()), |(mut values, mut warnings), (index, value)| {
-                    let reason = "DataCite related identifiers require an authored identifier scheme";
+                    let reason = "DataCite related identifiers require an identifier type that DataCite lists";
                     let omitted = ConversionWarning::omitted(RAD, DATACITE, format!("meta.related[{index}]"), reason);
                     match value.identifier.scheme.as_deref() {
                         | Some(_) => values.push(value),
@@ -702,6 +694,43 @@ impl TypedRelatedResource {
             relation_type_information: None,
             resource_type_general: resource_type_general.map(ToString::to_string),
             category: None,
+        }
+    }
+    /// Name the type of an identifier written as plain text, and use the relation and identifier types that DataCite knows.
+    ///
+    /// Text of a type that DataCite does not list stays without a scheme.
+    fn with_datacite_terms(self) -> Self {
+        let Self {
+            identifier: authored,
+            relation_type,
+            relation_type_information,
+            ..
+        } = self;
+        let recognized = authored.recognize(None).filter(|_| authored.scheme.is_none());
+        let recognized = recognized.filter(|found| !matches!(found.kind, PID::ISNI | PID::ORCID | PID::PIDINST | PID::ROR));
+        let named = match recognized {
+            | Some(found) => {
+                let scheme = Some(found.kind.label().to_string());
+                let value = found.value;
+                TypedIdentifier { scheme, value, ..authored }
+            }
+            | None => authored,
+        };
+        let is_generic = relation_type.eq_ignore_ascii_case(GENERIC_RELATION);
+        let information = relation_type_information.or_else(|| is_generic.then(|| relation_type.clone()));
+        let identifier = TypedIdentifier {
+            scheme: if named.scheme().is_patent() {
+                Some("URN".to_string())
+            } else {
+                named.scheme
+            },
+            ..named
+        };
+        Self {
+            identifier,
+            relation_type: if is_generic { RelationType::Other.to_string() } else { relation_type },
+            relation_type_information: information,
+            ..self
         }
     }
 }

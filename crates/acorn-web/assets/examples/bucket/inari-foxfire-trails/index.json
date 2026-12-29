@@ -19,7 +19,17 @@
       },
       "open"
     ],
-    "typedDates": [
+    "infrastructure": [
+      "CPU",
+      {
+        "GPU": {
+          "backend": "WebGpu",
+          "memory": "4GB",
+          "required": false
+        }
+      }
+    ],
+    "dates": [
       {
         "dateType": "StartDate",
         "date": "2025-04-07T09:00:00Z",

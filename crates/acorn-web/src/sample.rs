@@ -256,9 +256,26 @@ mod tests {
     /// Project folder, licenses, access and identifiers of a sample record.
     type Variety = (&'static str, &'static [&'static str], Option<RightsAccess>, &'static [PID]);
 
+    /// Hardware that each record requires: its kind, architecture and GPU backend, with a question mark when it is optional.
+    const COMPUTE: [(&str, &[&str]); 14] = [
+        ("amaterasu-mirror-garden", &["CPU X86_64"]),
+        ("bamboo-shoots-after-rain", &["CPU"]),
+        ("chang-e-moon-ledger", &["CPU AArch64"]),
+        ("inari-foxfire-trails", &["CPU", "GPU WebGpu?"]),
+        ("jade-hare-observatory", &["CPU X86_64", "GPU Ampere Cuda"]),
+        ("jade-river-crossing", &["CPU X86_64"]),
+        ("kaguya-bamboo-signal", &["CPU AArch64", "GPU Orin Cuda"]),
+        ("kitsune-lantern-atlas", &["GPU AppleM3 Metal"]),
+        ("moonlit-bamboo-grove", &["CPU X86_64", "GPU Cdna2 RoCm"]),
+        ("nuwa-stone-bridges", &["CPU X86_64", "GPU Xe2 Sycl?"]),
+        ("seven-rivers-one-sea", &["CPU X86_64"]),
+        ("susanoo-storm-loom", &["CPU Grace", "GPU Blackwell Cuda"]),
+        ("thousand-mile-wayfinder", &[]),
+        ("torii-wind-compass", &["CPU RiscV"]),
+    ];
     /// Licenses, access and identifiers besides the DOI, ROR and ORCID that each record shows.
     const VARIETY: [Variety; 14] = [
-        ("amaterasu-mirror-garden", &["CC-BY-4.0"], Some(RightsAccess::Open), &[]),
+        ("amaterasu-mirror-garden", &["BSD-3-Clause"], Some(RightsAccess::Open), &[]),
         ("bamboo-shoots-after-rain", &["CC0-1.0"], Some(RightsAccess::Open), &[PID::ISNI]),
         ("chang-e-moon-ledger", &["CC-BY-SA-4.0"], Some(RightsAccess::Open), &[PID::ARK]),
         (
@@ -268,7 +285,12 @@ mod tests {
             &[PID::SWHID],
         ),
         ("jade-hare-observatory", &["CC-BY-NC-4.0"], Some(RightsAccess::Open), &[PID::RAID]),
-        ("jade-river-crossing", &["CC-BY-4.0"], Some(RightsAccess::Embargoed), &[PID::RAID]),
+        (
+            "jade-river-crossing",
+            &["CC-BY-4.0", "LicenseRef-Example-Commercial"],
+            Some(RightsAccess::Embargoed),
+            &[PID::RAID],
+        ),
         ("kaguya-bamboo-signal", &["MIT OR Apache-2.0"], Some(RightsAccess::Open), &[PID::Handle]),
         ("kitsune-lantern-atlas", &["MIT"], Some(RightsAccess::Open), &[PID::URN]),
         ("moonlit-bamboo-grove", &["ODbL-1.0"], Some(RightsAccess::Open), &[PID::Arxiv]),
@@ -292,6 +314,15 @@ mod tests {
             .collect()
     }
 
+    #[test]
+    fn test_sample_dates_use_both_names() {
+        assert!(records().values().all(|record| record.meta.typed_dates.is_some()));
+        let full = FILES
+            .iter()
+            .filter(|(path, content)| path.contains("/index.") && content.contains("typedDates"));
+        let full = full.map(|(path, _)| *path).collect::<Vec<_>>();
+        assert_eq!(full, ["jade-hare-observatory/index.json", "susanoo-storm-loom/index.md"]);
+    }
     #[test]
     fn test_sample_exports_to_datacite_and_raid() {
         let inferred = RaidExportOptions {
@@ -393,6 +424,22 @@ mod tests {
         assert_eq!(restored.without_folder(FOLDER), own);
     }
     #[test]
+    fn test_sample_shows_varied_compute_requirements() {
+        let records = records();
+        for (name, expected) in COMPUTE {
+            let requirements = records.get(name).expect("sample record").meta.requirements();
+            let shown = requirements.iter().map(|resource| {
+                let written = serde_json::to_value(resource).expect("serialize resource");
+                let (kind, fields) = written.as_object().and_then(|entry| entry.iter().next()).expect("kind of hardware");
+                let details = ["architecture", "backend"].into_iter().filter_map(|name| fields[name].as_str());
+                let is_optional = fields["required"] == false;
+                let words = [kind.as_str()].into_iter().chain(details).collect::<Vec<_>>();
+                format!("{}{}", words.join(" "), if is_optional { "?" } else { "" })
+            });
+            assert_eq!(shown.collect::<Vec<_>>(), expected, "{name}");
+        }
+    }
+    #[test]
     fn test_sample_shows_varied_rights_and_identifiers() {
         let records = records();
         let mut kinds = BTreeSet::from(["DOI", "ORCID", "ROR"].map(String::from));
@@ -418,7 +465,7 @@ mod tests {
                 .iter()
                 .all(|details| matches!(details.availability, Some(Availability::Unrestricted)));
             assert_eq!(is_open, access == Some(RightsAccess::Open), "{name}: data availability");
-            let own = record.meta.identifiers().into_iter().skip(1).map(|(_, identifier)| identifier.kind);
+            let own = record.meta.identifiers().into_iter().skip(1).map(|(_, identifier, _)| identifier.kind);
             let raid = record.meta.raid.iter().map(|_| PID::RAID);
             let related = record.meta.related.iter().flat_map(OneOrMany::iter).map(|related| &related.identifier);
             let people = record

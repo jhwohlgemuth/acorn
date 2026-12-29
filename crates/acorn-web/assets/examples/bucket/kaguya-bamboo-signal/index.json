@@ -14,7 +14,24 @@
       },
       "open"
     ],
-    "typedDates": [
+    "infrastructure": [
+      {
+        "CPU": {
+          "architecture": "AArch64",
+          "cores": 6,
+          "memory": "8GB"
+        }
+      },
+      {
+        "GPU": {
+          "architecture": "Orin",
+          "backend": "Cuda",
+          "memory": "8GB",
+          "vendor": "Nvidia"
+        }
+      }
+    ],
+    "dates": [
       {
         "dateType": "Issued",
         "date": "2026-06-01T15:00:00Z",

@@ -12,7 +12,14 @@
       "BUSL-1.1",
       "open"
     ],
-    "typedDates": [
+    "infrastructure": {
+      "CPU": {
+        "architecture": "RiscV",
+        "cores": 4,
+        "memory": "4GB"
+      }
+    },
+    "dates": [
       {
         "dateType": "StartDate",
         "date": "2026-01-19T09:00:00Z",

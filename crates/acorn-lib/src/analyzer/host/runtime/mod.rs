@@ -80,6 +80,7 @@ use std::{
     fs::{create_dir_all, remove_file, write, File},
     io::{self as std_io, Read},
     path::{Path, PathBuf},
+    sync::OnceLock,
 };
 use tar::Archive;
 #[cfg(any(feature = "analysis", feature = "std"))]
@@ -1058,6 +1059,11 @@ impl Analysis for ResearchActivity {
     async fn check_readability(paths: &[PathBuf], options: Option<&AnalysisContext>) -> CheckBatch {
         check_readability_for::<Self>(paths, options)
     }
+    async fn check_schema(paths: &[PathBuf], _options: Option<&AnalysisContext>) -> CheckBatch {
+        let licenses = OnceLock::new();
+        let checks = paths.par_iter().map(|path| check_activity_path(path, &licenses)).collect::<Vec<_>>();
+        Self::flatten_checks(checks).await
+    }
     #[cfg(any(feature = "analysis", feature = "std"))]
     async fn check_links(paths: &[PathBuf], _options: Option<&AnalysisContext>) -> CheckBatch {
         let futures = paths.iter().map(|path| {
@@ -1097,6 +1103,11 @@ impl Analysis for ResearchActivity {
             .join(filename)
     }
 }
+impl SchemaCheck for ResearchActivity {
+    fn check_schema_path(path: &PathBuf) -> Option<BoxFuture<'static, CheckBatch>> {
+        Some(check_activity_path(path, &OnceLock::new()))
+    }
+}
 #[cfg(feature = "analysis")]
 #[async_trait]
 impl Analysis for Text {
@@ -1114,21 +1125,6 @@ impl Analysis for Text {
     }
     fn output_path(path: &Path, _data: &Self) -> PathBuf {
         standard_project_folder("check", None).join(path.to_path_buf().file_name_with_parent())
-    }
-}
-impl SchemaCheck for ResearchActivity {
-    fn check_schema_path(path: &PathBuf) -> Option<BoxFuture<'static, CheckBatch>> {
-        let document = Self::read(path);
-        let uri = path.file_name_with_parent();
-        let licenses = document
-            .as_ref()
-            .map_or_else(|_| CheckBatch::empty(), |data| license_checks(data, || LicenseCatalog::read(None), &uri));
-        let hardware = read_file(path.clone()).map_or_else(
-            |_| CheckBatch::empty(),
-            |source| CheckBatch::unknown_hardware(&source, &MimeType::from_path_or_content(path, &source), &uri),
-        );
-        let advice = licenses.combine(hardware);
-        Some(check_schema_path(path.clone(), document).map(|checks| checks.combine(advice)).boxed())
     }
 }
 #[async_trait]
@@ -1625,6 +1621,23 @@ impl ValeConfig {
         });
         conf
     }
+}
+/// Validate one research activity and add advice about its licenses and hardware.
+///
+/// The license list is read at most once for all records that share `licenses`.
+fn check_activity_path(path: &PathBuf, licenses: &OnceLock<LicenseCatalog>) -> BoxFuture<'static, CheckBatch> {
+    let document = ResearchActivity::read(path);
+    let uri = path.file_name_with_parent();
+    let catalog = || licenses.get_or_init(|| LicenseCatalog::read(None));
+    let licenses = document
+        .as_ref()
+        .map_or_else(|_| CheckBatch::empty(), |data| license_checks(data, catalog, &uri));
+    let hardware = read_file(path.clone()).map_or_else(
+        |_| CheckBatch::empty(),
+        |source| CheckBatch::unknown_hardware(&source, &MimeType::from_path_or_content(path, &source), &uri),
+    );
+    let advice = licenses.combine(hardware);
+    check_schema_path(path.clone(), document).map(|checks| checks.combine(advice)).boxed()
 }
 async fn check_schema_path<T, E>(path: PathBuf, document: Result<T, E>) -> CheckBatch
 where

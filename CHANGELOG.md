@@ -28,14 +28,17 @@ Research activity records use fewer `meta` fields. The old names are no longer r
 - Enrichment looks up, and presentations and reports cite, the DOIs and arXiv IDs in `pid` and `related`. They skip entries in `related` with the relation `Cites` or `References`.
 - Records drafted by `acorn gather` list arXiv IDs in `related`.
 - Check results name hardware by its new path, such as `meta.infrastructure.requires[0]`.
+- Records and revisions already stored in the local database are not converted. ACORN cannot read those that still use the old names.
 
 ### Features
 
-- `acorn check` warns about deprecated and unknown SPDX license IDs. Without a downloaded license list, it says that they were not checked.
+- `acorn check` warns about deprecated and unknown SPDX license IDs. If the license list is not downloaded or cannot be read, it says that they were not checked.
 - `acorn check` warns about unknown hardware names and properties.
 - `raid` can hold the owner and agency of a RAiD, so a record exports to RAiD without extra options. An imported RAiD keeps them.
 - RAiD exports turn keywords into ANZSRC subjects and include the embargo date. They warn about keywords that RAiD does not list.
 - Errors in RADS lists name the position of each bad entry.
+- DataCite and RAiD exports and the research graph recognize identifiers written as plain text, and a ROR written without a `scheme`.
+- RAiD imports leave out identifiers, subject links and embargo dates that they cannot read, and warn about each one.
 
 ## [0.7.1](https://code.ornl.gov/research-enablement/acorn/compare/v0.7.0..v0.7.1) - 2026-11-26
 

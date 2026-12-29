@@ -23,7 +23,27 @@
       "ODbL-1.0",
       "open"
     ],
-    "typedDates": [
+    "infrastructure": [
+      {
+        "CPU": {
+          "architecture": "x86_64",
+          "cores": 64,
+          "memory": "512GB",
+          "vendor": "AMD"
+        }
+      },
+      {
+        "GPU": {
+          "name": "MI250X",
+          "architecture": "Cdna2",
+          "backend": "RoCm",
+          "count": 4,
+          "memory": "128GB",
+          "vendor": "AMD"
+        }
+      }
+    ],
+    "dates": [
       {
         "dateType": "StartDate",
         "date": "2025-03-03T09:00:00Z",

@@ -348,6 +348,28 @@ fn test_fair_identifier_checks_reject_non_pids() {
         });
 }
 #[test]
+fn test_fair_identifier_prefers_the_persistent_one_of_an_activity() {
+    for (pid, expected) in [
+        (serde_json::json!(["10.5072/example"]), "10.5072/example"),
+        (
+            serde_json::json!([{"scheme":"DOI", "schemeUri":"https://doi.org", "value":"10.5072/example"}]),
+            "10.5072/example",
+        ),
+        (serde_json::json!([]), "jade-hare-observatory"),
+    ] {
+        let value = serde_json::json!({"meta":{"identifier":"jade-hare-observatory", "pid":pid}, "title":"Example"});
+        let evidence = FairEvidence::from_value("fixture", "RADS", &value);
+        let item = evidence.data_identifier.as_ref().map(|item| item.value.as_str());
+        assert_eq!(item, Some(expected));
+        let findings = evidence.assess();
+        let persistent = findings
+            .iter()
+            .filter(|finding| matches!(finding.indicator.id, FairIndicatorId::RdaF1_01D | FairIndicatorId::RdaF1_02D));
+        let supported = persistent.filter(|finding| finding.state == FairState::Supported).count();
+        assert_eq!(supported, if expected.starts_with("10.") { 2 } else { 0 });
+    }
+}
+#[test]
 fn test_fair_indicator_uri_selection_uses_evidence_kind() {
     let evidence = FairEvidence {
         direct_uri: Some(FairEvidenceItem {

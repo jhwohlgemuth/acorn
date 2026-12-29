@@ -866,7 +866,7 @@ mod research_graph_tests {
         analysis_request, analysis_view, diagram, entity_href, keywords, metric_spectrum, pid_href, points, project, visible, DIAGRAM_EDGE_LIMIT,
         DIAGRAM_NODE_LIMIT,
     };
-    use acorn_core::graph_analysis::{analyze, GraphMetrics};
+    use acorn_core::graph_analysis::GraphMetrics;
     use acorn_schema::standard::rads::graph::{GraphEdge, GraphEdgeKind, GraphNode, GraphNodeKind, ResearchGraph};
     use acorn_web::{
         search::SearchPattern,
@@ -939,7 +939,7 @@ mod research_graph_tests {
         let request = analysis_request(&graph);
         assert_eq!(request.nodes, 4);
         assert_eq!(request.edges.first(), Some(&(0, 1)));
-        let analysis = analysis_view(&graph, analyze(&request).expect("graph analysis"))
+        let analysis = analysis_view(&graph, request.analyze().expect("graph analysis"))
             .expect("analysis for this graph")
             .metrics;
         let a = analysis.get("a").expect("metrics for node a");
@@ -995,7 +995,7 @@ mod research_graph_tests {
             })
             .collect();
         let mut graph = ResearchGraph { nodes, edges: Vec::new() };
-        assert!(analysis_view(&graph, analyze(&analysis_request(&graph)).expect("graph analysis")).is_ok());
+        assert!(analysis_view(&graph, analysis_request(&graph).analyze().expect("graph analysis")).is_ok());
         graph.nodes.push(GraphNode {
             id: "extra".into(),
             kind: GraphNodeKind::Activity,
@@ -1073,7 +1073,7 @@ mod research_graph_tests {
             })
             .collect();
         let graph = ResearchGraph { nodes, edges };
-        let parameters = analyze(&analysis_request(&graph)).expect("graph analysis").parameters;
+        let parameters = analysis_request(&graph).analyze().expect("graph analysis").parameters;
         assert_eq!(parameters.diameter, 3);
         assert_eq!(parameters.components, 2);
         assert!((parameters.average_shortest_path - 5.0 / 3.0).abs() < 1e-12);

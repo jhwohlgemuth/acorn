@@ -12,7 +12,15 @@
       "CC-BY-SA-4.0",
       "open"
     ],
-    "typedDates": [
+    "infrastructure": {
+      "CPU": {
+        "architecture": "AArch64",
+        "cores": 4,
+        "memory": "8GB",
+        "vendor": "ARM"
+      }
+    },
+    "dates": [
       {
         "dateType": "StartDate",
         "date": "2025-06-16T09:00:00Z",

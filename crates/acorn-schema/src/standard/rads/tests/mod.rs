@@ -21,6 +21,17 @@ use pretty_assertions::assert_eq;
 use std::path::PathBuf;
 
 /// Deposit-ready drone campaign naming its aircraft as an `ACORN model` keyword and its site as a `geo:` spatial coverage.
+/// JSON fields that a doc comment shows as examples, in a fenced block or in inline code.
+fn documented_examples(description: &str) -> Vec<serde_json::Map<String, serde_json::Value>> {
+    let parts = description.split("```").collect::<Vec<_>>();
+    let inline = parts.iter().step_by(2).flat_map(|text| text.split('`').skip(1).step_by(2));
+    let inline = inline.filter(|code| code.starts_with('"'));
+    let fenced = parts.iter().skip(1).step_by(2).filter_map(|block| block.strip_prefix("json"));
+    inline
+        .chain(fenced)
+        .map(|snippet| serde_json::from_str(&format!("{{{snippet}}}")).unwrap_or_else(|why| panic!("{why}: {snippet}")))
+        .collect()
+}
 fn drone_campaign_activity(coverage: serde_json::Value) -> ResearchActivity {
     let publisher_identifier = TypedIdentifier::init()
         .value("https://ror.org/01qz5mb56".to_string())
@@ -715,6 +726,38 @@ fn test_deserialize_metadata_with_unit_resources() {
     assert!(matches!(resources[3], Resource::ASIC { .. }));
     assert!(matches!(resources[4], Resource::DSP { .. }));
     assert!(matches!(&resources[5], Resource::Other(s) if s == "unique-hardware"));
+}
+#[test]
+fn test_documented_examples_are_valid() {
+    let schema = serde_json::to_value(schemars::schema_for!(ResearchActivity)).expect("schema");
+    let base = serde_json::to_value(
+        ResearchActivity::init()
+            .meta(ResearchActivityMetadata::init().identifier("river-crossing-survey".to_string()).build())
+            .sections(Sections::default())
+            .build(),
+    );
+    let base = base.expect("base record");
+    let written_by_acorn = ["@context", "@type"];
+    let documented = [("", "/properties"), ("/meta", "/$defs/ResearchActivityMetadata/properties")];
+    for (parent, properties) in documented {
+        let properties = schema.pointer(properties).and_then(serde_json::Value::as_object).expect("properties");
+        for (name, property) in properties.iter().filter(|(name, _)| !written_by_acorn.contains(&name.as_str())) {
+            let examples = documented_examples(property["description"].as_str().expect("description"));
+            assert!(!examples.is_empty(), "{parent}/{name} has no example");
+            for example in examples {
+                let mut record = base.clone();
+                let target = record.pointer_mut(parent).and_then(serde_json::Value::as_object_mut).expect("fields");
+                target.extend(example.clone());
+                let activity: ResearchActivity = eserde::json::from_str(&record.to_string()).unwrap_or_else(|why| panic!("{parent}/{name}: {why}"));
+                assert!(activity.validate().is_ok(), "{parent}/{name}: {:?}", activity.validate());
+                let written = serde_json::to_value(&activity).expect("serialize record");
+                assert!(
+                    !written[parent.trim_start_matches('/')][name].is_null() || !written[name].is_null(),
+                    "{name}: {example:?}"
+                );
+            }
+        }
+    }
 }
 #[test]
 fn test_drone_campaign_schema_uri_on_the_site_is_simplified_for_datacite() {
@@ -1563,7 +1606,7 @@ fn test_metadata_pid_list_types_entries_and_keeps_text() {
     let kinds = metadata
         .identifiers()
         .into_iter()
-        .map(|(index, identifier)| (index, identifier.kind))
+        .map(|(index, identifier, _)| (index, identifier.kind))
         .collect::<Vec<_>>();
     assert_eq!(kinds, [(0, PID::RAID), (1, PID::DOI), (3, PID::DOI), (4, PID::Unknown)]);
     assert_eq!(metadata.dois(), ["10.1000/182", "10.1000/one"]);
@@ -1785,6 +1828,29 @@ fn test_output_related_item_identifier_validation() {
     }
 }
 #[test]
+fn test_research_activity_cff_reads_each_identifier_type() {
+    let raid = "https://raid.org/10.83962/fb5be317".to_string().into();
+    let named = TypedIdentifier::init().value("ornl-42").scheme("Local register").build();
+    let meta = ResearchActivityMetadata::init()
+        .pid(["10.1000/182".to_string().into(), raid, named])
+        .build();
+    let cff: Cff = ResearchActivity::init().meta(meta).build().into();
+    assert_eq!(cff.doi.as_deref(), Some("10.1000/182"));
+    let identifiers = cff
+        .identifiers
+        .unwrap()
+        .into_iter()
+        .map(|identifier| (identifier.kind, identifier.description))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        identifiers,
+        [
+            (IdentifierType::Other, Some("RAiD identifier".to_string())),
+            (IdentifierType::Other, Some("Local register identifier".to_string()))
+        ]
+    );
+}
+#[test]
 fn test_research_activity_default() {
     let data = ResearchActivity::default();
     let actual = data.to_markdown().replace("\r\n", "\n");
@@ -1891,29 +1957,6 @@ fn test_research_activity_into_cff() {
     assert_eq!(identifier.kind, IdentifierType::Other);
     assert_eq!(identifier.value, "10013/epic.10033");
     assert_eq!(identifier.description.as_deref(), Some("Handle identifier"));
-}
-#[test]
-fn test_research_activity_cff_reads_each_identifier_type() {
-    let raid = "https://raid.org/10.83962/fb5be317".to_string().into();
-    let named = TypedIdentifier::init().value("ornl-42").scheme("Local register").build();
-    let meta = ResearchActivityMetadata::init()
-        .pid(["10.1000/182".to_string().into(), raid, named])
-        .build();
-    let cff: Cff = ResearchActivity::init().meta(meta).build().into();
-    assert_eq!(cff.doi.as_deref(), Some("10.1000/182"));
-    let identifiers = cff
-        .identifiers
-        .unwrap()
-        .into_iter()
-        .map(|identifier| (identifier.kind, identifier.description))
-        .collect::<Vec<_>>();
-    assert_eq!(
-        identifiers,
-        [
-            (IdentifierType::Other, Some("RAiD identifier".to_string())),
-            (IdentifierType::Other, None)
-        ]
-    );
 }
 #[test]
 fn test_research_activity_metadata_defaults_are_applied_and_serialized() {

@@ -6,8 +6,8 @@ example domains. The browser checks syntax locally without resolving identifiers
 
 | Example | What it exercises |
 | --- | --- |
-| `summary.json` | Valid multi-site research in the short form: identifiers, rights, keywords, related works and most organizations are plain text. |
-| `publications.json` | Valid multi-institution RAD in the mixed form, where plain text and detailed entries share a list, with project and output DOIs, authors, affiliations, funding, languages, rights, geography and logbook milestones. Also the Convert and FAIR input. |
+| `summary.json` | Valid multi-site research in the short form: identifiers, rights, a CPU requirement, keywords, related works and most organizations are plain text. |
+| `publications.json` | Valid multi-institution RAD in the mixed form, where plain text and detailed entries share a list, with project and output DOIs, authors, affiliations, funding, languages, rights, CPU and GPU requirements, geography and logbook milestones. Also the Convert and FAIR input. |
 | `computing.json` | Valid RAD in the detailed form, with an embargo, a RAiD owner and agency, heterogeneous CPU/GPU/TPU/FPGA resources, multiple compute environments, software provenance, real and synthetic data. |
 | `validation-review.json` | Intentionally invalid RAD for Research Activity and Metadata standard. A focused set of issues covers a malformed `pid` entry, an embargo without a date, two access entries, required text, contact details, dates, chronology, languages, rights, geography, hardware/vendor consistency, duplicate IDs, data licenses and logbook ownership. Other records contain corrected values for comparison. It parses successfully so schema errors and local FAIR suggestions and information appear together. |
 | `discovery.txt` | Multiple distinct examples of all 13 supported PID kinds, varied forms, duplicate aliases, and malformed lookalikes. |

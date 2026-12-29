@@ -9,7 +9,26 @@
       "GPL-3.0-or-later",
       "open"
     ],
-    "typedDates": [
+    "infrastructure": [
+      {
+        "CPU": {
+          "architecture": "x86_64",
+          "cores": 24,
+          "memory": "128GB",
+          "vendor": "Intel"
+        }
+      },
+      {
+        "GPU": {
+          "architecture": "Xe2",
+          "backend": "Sycl",
+          "memory": "12GB",
+          "required": false,
+          "vendor": "Intel"
+        }
+      }
+    ],
+    "dates": [
       {
         "dateType": "StartDate",
         "date": "2025-08-18T09:00:00Z",

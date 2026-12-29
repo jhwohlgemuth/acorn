@@ -1,5 +1,5 @@
 //! Deterministic, source-backed connections among validated research activities.
-use super::{ResearchActivity, TypedIdentifier};
+use super::ResearchActivity;
 use crate::pid::{Identifier, PublicationIdentifierType, PID};
 use acorn_core::prelude::{format, String, ToString, Vec};
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -207,9 +207,8 @@ fn add_record(
         GraphNode::new(GraphNodeKind::Project, &key(&[record.source, &meta.identifier]), &meta.identifier, record),
     );
     add_edge(edges, GraphEdgeKind::Contains, &project, &activity, record, "meta.identifier", None);
-    for (index, identifier) in meta.identifiers() {
+    for (index, identifier, normalized) in meta.identifiers() {
         let field = format!("meta.pid[{index}]");
-        let normalized = identifier.identity_key();
         add_identifier(nodes, edges, &activity, &identifier.value, &normalized, record, &field);
     }
     if let Some(raid) = &meta.raid {
@@ -223,7 +222,10 @@ fn add_record(
         .flat_map(|values| values.iter())
         .enumerate()
         .for_each(|(index, organization)| {
-            let primary = organization.identifiers.iter().find_map(typed_identifier);
+            let primary = organization
+                .identifiers
+                .iter()
+                .find_map(|identifier| identifier.recognize(None).map(|value| value.identity_key()));
             let identity = primary
                 .clone()
                 .unwrap_or_else(|| key(&[record.source, record.path, "organization", &index.to_string()]));
@@ -238,7 +240,7 @@ fn add_record(
                 None,
             );
             organization.identifiers.iter().enumerate().for_each(|(id_index, identifier)| {
-                if let Some(normalized) = typed_identifier(identifier) {
+                if let Some(normalized) = identifier.recognize(None).map(|value| value.identity_key()) {
                     add_identifier(
                         nodes,
                         edges,
@@ -296,7 +298,11 @@ fn add_record(
         .enumerate()
         .for_each(|(index, related)| {
             let reference = &related.identifier;
-            let lookup = typed_identifier(reference).unwrap_or_else(|| reference.value.trim().to_ascii_lowercase());
+            let is_named = reference.scheme.is_some() || reference.scheme_uri.is_some();
+            let text = reference.value.trim().to_ascii_lowercase();
+            let alias = (record.source.to_string(), text.clone());
+            let is_plain = !is_named && (aliases.contains_key(&alias) || reference.recognize(None).is_none());
+            let lookup = if is_plain { text } else { reference.identity_key(None) };
             let matches = aliases.get(&(record.source.to_string(), lookup.clone()));
             let target = matches
                 .filter(|matches| matches.len() == 1)
@@ -325,14 +331,7 @@ fn aliases(records: &[GraphRecord<'_>]) -> BTreeMap<(String, String), BTreeSet<S
         let values = [record.path, record.activity.meta.identifier.as_str()]
             .into_iter()
             .map(|value| value.trim().to_ascii_lowercase())
-            .chain(
-                record
-                    .activity
-                    .meta
-                    .identifiers()
-                    .into_iter()
-                    .map(|(_, identifier)| identifier.identity_key()),
-            )
+            .chain(record.activity.meta.identifiers().into_iter().map(|(_, _, key)| key))
             .chain(
                 record
                     .activity
@@ -364,9 +363,6 @@ fn normalized_identifier(value: &str, scheme: Option<&str>) -> Option<String> {
             .normalized()
         })
         .map(|identifier| identifier.identity_key())
-}
-fn typed_identifier(identifier: &TypedIdentifier) -> Option<String> {
-    normalized_identifier(&identifier.value, identifier.scheme.as_deref().or(identifier.scheme_uri.as_deref()))
 }
 fn urn(kind: &str, key: &str) -> String {
     let hex = key.as_bytes().iter().map(|byte| format!("{byte:02x}")).collect::<String>();

@@ -20,10 +20,17 @@
     ],
     "pid": "10.5072/acorn-sample-amaterasu-mirror-garden",
     "rights": [
-      "CC-BY-4.0",
+      "BSD-3-Clause",
       "open"
     ],
-    "typedDates": [
+    "infrastructure": {
+      "CPU": {
+        "architecture": "x86_64",
+        "cores": 8,
+        "memory": "32GB"
+      }
+    },
+    "dates": [
       {
         "dateType": "StartDate",
         "date": "2025-09-08T09:00:00Z",
@@ -109,7 +116,7 @@
       {
         "Synthetic": {
           "availability": 2,
-          "license": "CC-BY-4.0",
+          "license": "BSD-3-Clause",
           "modality": "image",
           "quality": "Silver"
         }

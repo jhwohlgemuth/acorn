@@ -16,6 +16,26 @@
       },
       "open"
     ],
+    "infrastructure": [
+      {
+        "CPU": {
+          "architecture": "x86_64",
+          "cores": 16,
+          "memory": "64GB"
+        }
+      },
+      {
+        "GPU": {
+          "name": "A100",
+          "architecture": "Ampere",
+          "backend": "Cuda",
+          "compute_capability": 8.0,
+          "count": 1,
+          "memory": "40GB",
+          "vendor": "Nvidia"
+        }
+      }
+    ],
     "typedDates": [
       {
         "dateType": "StartDate",

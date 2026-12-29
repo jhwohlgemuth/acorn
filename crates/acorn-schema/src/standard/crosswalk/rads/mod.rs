@@ -44,9 +44,9 @@ use crate::standard::crosswalk::CrosswalkSchema::{Rad as RAD, Raid as RAID_STAND
 use crate::standard::crosswalk::{Conversion, ConversionWarning, Crosswalk, CrosswalkError};
 use crate::standard::rads::output::Funding;
 use crate::standard::rads::{
-    ActivityContributor, ActivityDateType, ActivityOrganization, ActivityRaid, AgentIdentifier, ControlledSubject, DatedAgentRole,
-    DatedOrganizationRole, ResearchActivity, ResearchActivityMetadata, RightsAccess, StructuredRights, TypedActivityDate, TypedIdentifier,
-    TypedRelatedResource,
+    is_attribute_pid_list, ActivityContributor, ActivityDateType, ActivityOrganization, ActivityRaid, AgentIdentifier, ControlledSubject,
+    DatedAgentRole, DatedOrganizationRole, ResearchActivity, ResearchActivityMetadata, RightsAccess, StructuredRights, TypedActivityDate,
+    TypedIdentifier, TypedRelatedResource,
 };
 use crate::util::constants::app::{CREDIT_SCHEMA_URI, ISNI_SCHEMA_URI, ORCID_SCHEMA_URI, RAID_SCHEMA_URI};
 use crate::validation::{rules, Validate};
@@ -84,8 +84,8 @@ trait Import {
         contact: &ContactPoint,
     ) -> Conversion<Vec<ActivityContributor>>;
     fn import_dates(&self) -> Conversion<Vec<TypedActivityDate>>;
-    fn import_identifiers(&self) -> Vec<TypedIdentifier>;
-    fn import_keywords(&self) -> Vec<ControlledSubject>;
+    fn import_identifiers(&self) -> Conversion<Vec<TypedIdentifier>>;
+    fn import_keywords(&self) -> Conversion<Vec<ControlledSubject>>;
     fn import_local_identifier(&self, options: &RaidImportOptions) -> Result<String, CrosswalkError>;
     fn import_local_warnings(&self) -> Vec<ConversionWarning>;
     fn import_organizations(&self, options: &RaidImportOptions) -> Conversion<(Vec<ActivityOrganization>, Vec<Funding>)>;
@@ -246,7 +246,7 @@ impl ActivityOrganization {
                     .collect();
                 Conversion::new(
                     Some(raid::Organization {
-                        id: ror.value.clone(),
+                        id: ror.identify(None).value,
                         schema_uri: Some(ror.scheme_uri.clone().unwrap_or_else(|| DEFAULT_ROR_SCHEMA_URI.to_string())),
                         role: roles,
                     }),
@@ -271,8 +271,10 @@ impl From<&ResearchActivity> for Conversion<Option<Vec<raid::AlternateIdentifier
             id: value.meta.identifier.clone(),
             alternate_identifier_type: APPLICATION.to_ascii_uppercase(),
         });
+        let primary = value.meta.raid.as_ref().map(|raid| RAID::format(&raid.id));
+        let is_primary = |identifier: &Identifier| identifier.kind.is_raid() && primary.as_ref() == Some(&RAID::format(&identifier.value));
         let others = value.meta.identifiers().into_iter();
-        let others = others.filter(|(_, identifier)| !identifier.kind.is_raid()).map(|(index, identifier)| {
+        let others = others.filter(|(_, identifier, _)| !is_primary(identifier)).map(|(index, identifier, _)| {
             let scheme = value.meta.pid.get(index).and_then(|authored| authored.scheme.clone());
             raid::AlternateIdentifier {
                 id: identifier.value,
@@ -319,6 +321,38 @@ impl TryFrom<&ResearchActivity> for Conversion<Option<raid::MetadataMetadata>> {
                 )),
             })
         })
+    }
+}
+impl raid::Access {
+    /// Read the access condition. An embargo that has no end date becomes a rights statement, so that the restriction is not lost.
+    fn import(&self) -> (StructuredRights, Vec<ConversionWarning>) {
+        const UNDATED: &str = "Embargoed access";
+        let statement = self.statement.as_ref().and_then(|statement| statement.text.clone());
+        let expiry = self.embargo_expiry.clone().filter(|value| rules::date(value).is_ok());
+        let is_embargoed = self
+            .access_type
+            .as_ref()
+            .is_some_and(|access| matches!(access.id, AccessType::EmbargoedAccess));
+        let is_undated = is_embargoed && expiry.is_none();
+        let access = self.access_type.as_ref().filter(|_| !is_undated).map(|value| value.id.into());
+        let undated = is_undated.then(|| {
+            let reason = "an embargo in RAD needs a date on which it ends, so only a rights statement was kept";
+            ConversionWarning::simplified(RAID_STANDARD, RAD, "access.type", reason)
+        });
+        let unread = (self.embargo_expiry.is_some() && expiry.is_none()).then(|| {
+            let reason = "the end of the embargo is not a date";
+            ConversionWarning::omitted(RAID_STANDARD, RAD, "access.embargoExpiry", reason)
+        });
+        let rights = StructuredRights {
+            rights: statement.or_else(|| is_undated.then(|| UNDATED.to_string())),
+            rights_uri: None,
+            rights_identifier: None,
+            rights_identifier_scheme: None,
+            scheme_uri: None,
+            access,
+            embargo_expiry: expiry,
+        };
+        (rights, undated.into_iter().chain(unread).collect())
     }
 }
 impl raid::Contributor {
@@ -592,35 +626,68 @@ impl Import for raid::Metadata {
         });
         Conversion::new(activity_dates.chain(record_dates).collect(), warnings.collect())
     }
-    fn import_identifiers(&self) -> Vec<TypedIdentifier> {
-        let identifiers = self.alternate_identifier.as_deref().unwrap_or_default().iter();
-        let identifiers = identifiers.filter(|value| !value.alternate_identifier_type.eq_ignore_ascii_case(APPLICATION));
-        identifiers
-            .map(|value| {
-                TypedIdentifier::init()
-                    .value(value.id.clone())
-                    .scheme(value.alternate_identifier_type.clone())
-                    .build()
-            })
-            .collect()
+    fn import_identifiers(&self) -> Conversion<Vec<TypedIdentifier>> {
+        let identifiers = self.alternate_identifier.as_deref().unwrap_or_default().iter().enumerate();
+        let identifiers = identifiers.filter(|(_, value)| !value.alternate_identifier_type.eq_ignore_ascii_case(APPLICATION));
+        let identifiers = identifiers.map(|(index, value)| {
+            let kind = Some(value.alternate_identifier_type.clone()).filter(|kind| !kind.trim().is_empty());
+            let identifier = TypedIdentifier::init().value(value.id.clone()).maybe_scheme(kind).build();
+            (index, identifier)
+        });
+        let is_readable = |(_, identifier): &(usize, TypedIdentifier)| {
+            let is_recognized = is_attribute_pid_list(core::slice::from_ref(identifier)).is_ok();
+            is_recognized && !identifier.value.trim().is_empty() && identifier.validate().is_ok()
+        };
+        let (readable, unreadable) = identifiers.partition::<Vec<_>, _>(is_readable);
+        let warnings = unreadable.into_iter().map(|(index, _)| {
+            let reason = "the identifier is blank or does not match its type";
+            ConversionWarning::omitted(RAID_STANDARD, RAD, format!("alternateIdentifier[{index}]"), reason)
+        });
+        Conversion::new(readable.into_iter().map(|(_, identifier)| identifier).collect(), warnings.collect())
     }
-    fn import_keywords(&self) -> Vec<ControlledSubject> {
-        let subjects = self.subject.as_deref().unwrap_or_default().iter();
-        subjects
-            .flat_map(|subject| {
-                subject.keyword.as_deref().unwrap_or_default().iter().map(|keyword| {
+    fn import_keywords(&self) -> Conversion<Vec<ControlledSubject>> {
+        let subjects = self.subject.as_deref().unwrap_or_default().iter().enumerate();
+        let keywords = subjects
+            .flat_map(|(index, subject)| {
+                let keywords = subject.keyword.as_deref().unwrap_or_default().iter();
+                keywords.map(move |keyword| {
                     let mapped = KeywordSubject::from_keyword(&keyword.text).is_some_and(|mapped| mapped.value_uri == subject.id);
                     let unidentified = subject.schema_uri.is_none() && subject.id == keyword.text;
                     let detailed = !mapped && !unidentified;
-                    ControlledSubject {
+                    let keyword = ControlledSubject {
                         subject: keyword.text.clone(),
                         subject_scheme: None,
                         scheme_uri: subject.schema_uri.clone().filter(|_| detailed),
                         value_uri: (detailed && subject.id != keyword.text).then(|| subject.id.clone()),
-                    }
+                    };
+                    (index, keyword)
                 })
             })
-            .collect()
+            .collect::<Vec<_>>();
+        let is_url = |value: &String| rules::url(value).is_ok();
+        let warnings = keywords
+            .iter()
+            .flat_map(|(index, keyword)| {
+                let addresses = [("id", &keyword.value_uri), ("schemaUri", &keyword.scheme_uri)].into_iter();
+                let addresses = addresses.filter(|(_, uri)| uri.as_ref().is_some_and(|uri| !is_url(uri)));
+                let addresses = addresses.map(|(name, _)| (name, "keyword addresses in RAD must be URLs"));
+                let blank = keyword.subject.trim().is_empty().then_some(("keyword[].text", "the keyword is blank"));
+                let lost = addresses
+                    .chain(blank)
+                    .map(move |(name, reason)| (format!("subject[{index}].{name}"), reason));
+                lost.map(|(field, reason)| ConversionWarning::omitted(RAID_STANDARD, RAD, field, reason))
+            })
+            .collect();
+        let value = keywords
+            .into_iter()
+            .filter(|(_, keyword)| !keyword.subject.trim().is_empty())
+            .map(|(_, keyword)| ControlledSubject {
+                scheme_uri: keyword.scheme_uri.filter(is_url),
+                value_uri: keyword.value_uri.filter(is_url),
+                ..keyword
+            })
+            .collect();
+        Conversion::new(value, warnings)
     }
     fn import_local_identifier(&self, options: &RaidImportOptions) -> Result<String, CrosswalkError> {
         let sources = self
@@ -881,7 +948,9 @@ impl raid::Metadata {
                             })
                             .collect::<Vec<_>>()
                     });
-                    let rights = self.access.as_ref().map(StructuredRights::from);
+                    let (rights, rights_warnings) = self.access.as_ref().map(raid::Access::import).unzip();
+                    let (pid, identifier_warnings) = self.import_identifiers().into_parts();
+                    let (keywords, keyword_warnings) = self.import_keywords().into_parts();
                     let raid = self.identifier.as_ref().and_then(ActivityRaid::from_registry);
                     let mut warnings = contact_warnings
                         .into_iter()
@@ -889,6 +958,9 @@ impl raid::Metadata {
                         .chain(organization_warnings)
                         .chain(related_warnings)
                         .chain(date_warnings)
+                        .chain(identifier_warnings)
+                        .chain(keyword_warnings)
+                        .chain(rights_warnings.into_iter().flatten())
                         .chain(self.import_local_warnings())
                         .collect::<Vec<_>>();
                     warnings.extend(self.description.as_ref().into_iter().flat_map(|descriptions| {
@@ -899,7 +971,7 @@ impl raid::Metadata {
                     }));
                     let meta = ResearchActivityMetadata {
                         identifier,
-                        pid: self.import_identifiers(),
+                        pid,
                         raid,
                         contributors: (!contributors.is_empty()).then_some(contributors).map(OneOrMany::Many),
                         organizations: (!organizations.is_empty()).then_some(organizations).map(OneOrMany::Many),
@@ -907,7 +979,7 @@ impl raid::Metadata {
                         typed_dates: (!typed_dates.is_empty()).then_some(typed_dates).map(OneOrMany::Many),
                         related: (!related.is_empty()).then_some(related).map(OneOrMany::Many),
                         websites: websites.map(OneOrMany::Many),
-                        keywords: self.import_keywords(),
+                        keywords,
                         spatial: self.spatial_coverage.as_ref().map(|values| OneOrMany::Many(values.clone())),
                         rights: rights.map(OneOrMany::One),
                         ..ResearchActivityMetadata::default()
@@ -1392,7 +1464,7 @@ impl Export for ResearchActivity {
             .into_iter()
             .flat_map(|values| values.iter())
             .for_each(|resource| {
-                if resource.identifier.scheme.as_deref().is_some_and(|scheme| PID::from(scheme) == PID::RAID) {
+                if resource.identifier.identify(None).kind.is_raid() {
                     match RelatedRaidType::try_from(resource.relation_type.as_str()) {
                         | Ok(id) => related_raids.push(raid::RelatedRaid {
                             id: RAID::format(&resource.identifier.value),
@@ -1640,20 +1712,11 @@ impl ResearchActivity {
         })
     }
 }
-impl From<&raid::Access> for StructuredRights {
-    fn from(value: &raid::Access) -> Self {
-        let access = value.access_type.as_ref().map(|access| match access.id {
-            | AccessType::OpenAccess => RightsAccess::Open,
-            | AccessType::EmbargoedAccess => RightsAccess::Embargoed,
-        });
-        Self {
-            rights: value.statement.as_ref().and_then(|statement| statement.text.clone()),
-            rights_uri: None,
-            rights_identifier: None,
-            rights_identifier_scheme: None,
-            scheme_uri: None,
-            access,
-            embargo_expiry: value.embargo_expiry.clone(),
+impl From<AccessType> for RightsAccess {
+    fn from(value: AccessType) -> Self {
+        match value {
+            | AccessType::EmbargoedAccess => Self::Embargoed,
+            | AccessType::OpenAccess => Self::Open,
         }
     }
 }

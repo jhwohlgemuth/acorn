@@ -24,14 +24,55 @@
       "version": 1
     },
     "rights": [
-      "CC-BY-4.0",
+      {
+        "rights": "Data",
+        "rightsIdentifier": "CC-BY-4.0"
+      },
+      {
+        "rights": "Closed-source software. Ask for a commercial license.",
+        "rightsIdentifier": "LicenseRef-Example-Commercial"
+      },
       {
         "access": "embargoed",
         "embargoExpiry": "2027-12-31",
         "rights": "The route maps open after the final season is reviewed."
       }
     ],
-    "typedDates": [
+    "infrastructure": {
+      "requires": [
+        {
+          "CPU": {
+            "architecture": "x86_64",
+            "cores": 32,
+            "memory": "256GB"
+          }
+        }
+      ],
+      "environments": [
+        {
+          "identifier": "jade-river-crossing-environment",
+          "name": "Fictional river modeling cluster",
+          "platforms": [
+            {
+              "identifier": "jade-river-crossing-platform",
+              "name": "Fictional river modeling cluster",
+              "resources": [
+                {
+                  "CPU": {
+                    "architecture": "x86_64",
+                    "cores": 64,
+                    "count": 4,
+                    "memory": "1TB",
+                    "vendor": "AMD"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "dates": [
       {
         "dateType": "StartDate",
         "date": "2025-05-12T09:00:00Z",
@@ -140,6 +181,14 @@
           "license": "CC-BY-4.0",
           "modality": "text",
           "quality": "Bronze"
+        }
+      },
+      {
+        "Synthetic": {
+          "availability": 0,
+          "license": "LicenseRef-Example-Commercial",
+          "modality": "graph",
+          "quality": "Silver"
         }
       }
     ],

@@ -73,10 +73,7 @@ pub fn character_ngrams(
                             .ok_or(err)
                             .and_then(|capacity| {
                                 check_ngram_work(capacity, options.width, limits).and_then(|_| {
-                                    let padded = repeat_n(start, padding)
-                                        .chain(scalars)
-                                        .chain(repeat_n(end, padding))
-                                        .collect::<Vec<_>>();
+                                    let padded = repeat_n(start, padding).chain(scalars).chain(repeat_n(end, padding)).collect::<Vec<_>>();
                                     debug_assert_eq!(padded.len(), capacity);
                                     ngrams(&padded, options.width, limits)
                                 })

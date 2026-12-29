@@ -137,7 +137,7 @@ impl<'a> Writer<'a, '_> {
         if let Some(raid) = &meta.raid {
             self.pid(&activity, "hasActivityPID", "meta.raid", PID::RAID, &raid.id);
         }
-        for (i, identifier) in meta.identifiers() {
+        for (i, identifier, _) in meta.identifiers() {
             self.pid(&activity, "hasActivityPID", &format!("meta.pid[{i}]"), identifier.kind, &identifier.value);
         }
         for (i, related) in meta.related.iter().flat_map(|v| v.iter()).enumerate() {

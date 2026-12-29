@@ -255,7 +255,7 @@ impl TransferManifest {
             let raid = Identifier::init().kind(PID::RAID).value(raid.id.clone()).build();
             raid.normalized()
         });
-        let own = rad.meta.identifiers().into_iter().map(|(_, identifier)| identifier);
+        let own = rad.meta.identifiers().into_iter().map(|(_, identifier, _)| identifier);
         let own = own.filter(|identifier| !identifier.kind.is_unknown() && !identifier.kind.is_url());
         let pid_keys = own
             .chain(raid)

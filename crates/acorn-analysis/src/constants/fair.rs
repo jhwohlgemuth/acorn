@@ -8,8 +8,10 @@ pub const AUTHENTICATION_NAMES: [&str; 5] = ["accessRestriction", "accessRights"
 pub const CREATOR_NAMES: [&str; 4] = ["contributor", "contributors", "creator", "creators"];
 /// Metadata names that describe data formats.
 pub const DATA_FORMAT_NAMES: [&str; 5] = ["compressFormat", "format", "formats", "mediaType", "packageFormat"];
-/// Metadata names that identify data or digital objects.
-pub const DATA_IDENTIFIER_NAMES: [&str; 5] = ["@id", "dataset_id", "doi", "id", "identifier"];
+/// Metadata names that identify data or digital objects, the preferred ones first.
+///
+/// A research activity has persistent identifiers in `pid` and a name that is only unique locally in `identifier`.
+pub const DATA_IDENTIFIER_NAMES: [&str; 6] = ["@id", "dataset_id", "doi", "pid", "id", "identifier"];
 /// Metadata names that contain descriptions or abstracts.
 pub const DESCRIPTION_NAMES: [&str; 3] = ["abstract", "description", "descriptions"];
 /// Metadata names that identify direct, machine-retrievable data locations.

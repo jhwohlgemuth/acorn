@@ -120,7 +120,7 @@ pub mod planning;
 use acorn_acre::AcreConfiguration;
 use acorn_analysis::readability::ReadabilityType;
 use acorn_analysis::{CheckCategory, CheckSeverity, DiagnosticKind, FairDetails, FairEvidence, FairPrinciple, FairProfile};
-use acorn_core::big_o::{compare_notation, ComparisonInput, ComparisonOutput, Expression};
+use acorn_core::big_o::{ComparisonInput, ComparisonOutput, Expression};
 use acorn_core::util::MimeType;
 use acorn_diff::{JsonDiffOptions, JsonPatch, UnifiedDiffOptions};
 use acorn_schema::codec::{decode_value, DocumentCodec};
@@ -631,7 +631,7 @@ pub fn compare_big_o(input: JsBigOComparisonInput) -> Result<JsBigOComparisonOut
 }
 /// Compare one native Big-O request without crossing the JavaScript boundary.
 pub fn compare_big_o_input(input: ComparisonInput) -> Result<ComparisonOutput, String> {
-    compare_notation(input).map_err(|why| why.to_string())
+    input.compare().map_err(|why| why.to_string())
 }
 /// Compare bounded native Big-O requests without crossing the JavaScript boundary.
 pub fn compare_big_o_inputs(inputs: Vec<ComparisonInput>) -> Result<Vec<ComparisonOutput>, String> {

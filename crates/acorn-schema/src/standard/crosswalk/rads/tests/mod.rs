@@ -7,6 +7,7 @@
 )]
 use crate::infrastructure::ComputeEnvironment;
 use crate::pid::raid::{self, CreditRole};
+use crate::standard::cff::Cff;
 use crate::standard::crosswalk::*;
 use crate::standard::crosswalk::{
     mapping::{
@@ -1097,6 +1098,66 @@ fn test_raid_research_activity_crosswalk_rejects_ambiguous_or_conflicting_identi
     ));
 }
 #[test]
+fn test_raid_research_activity_crosswalk_reports_values_that_it_cannot_read() {
+    let (metadata, _) = raid_ready_activity().to_raid(&RaidExportOptions::default()).unwrap();
+    let mut document = serde_json::to_value(metadata).unwrap();
+    document["alternateIdentifier"] = json!([
+        {"id":"raid-crosswalk", "type":"ACORN"},
+        {"id":"see registry", "type":"DOI"},
+        {"id":" ", "type":"Handle"},
+        {"id":"10.5072/kept", "type":"DOI"},
+        {"id":"nothing known", "type":""},
+    ]);
+    document["subject"] = json!([
+        {"id":"4611", "schemaUri":"anzsrc", "keyword":[{"text":"Machine learning"}, {"text":" "}]},
+        {"id":"https://example.org/kept", "schemaUri":"https://example.org/", "keyword":[{"text":"Kept"}]},
+    ]);
+    let access = document["access"].clone();
+    let embargoed = serde_json::to_value(raid::AccessType::EmbargoedAccess).unwrap();
+    let options = RaidImportOptions {
+        contact: Some(raid_contact()),
+        contributor_names: BTreeMap::from([("https://orcid.org/0000-0002-1825-0097".to_string(), "Jane Doe".to_string())]),
+        ..RaidImportOptions::default()
+    };
+    for (statement, expiry, kept, expected) in [
+        (json!(null), json!(null), json!("Embargoed access"), vec!["access.type"]),
+        (json!({"text":"Under review"}), json!(null), json!("Under review"), vec!["access.type"]),
+        (
+            json!(null),
+            json!("soon"),
+            json!("Embargoed access"),
+            vec!["access.type", "access.embargoExpiry"],
+        ),
+    ] {
+        document["access"] = access.clone();
+        document["access"]["type"]["id"] = embargoed.clone();
+        document["access"]["statement"] = statement;
+        document["access"]["embargoExpiry"] = expiry;
+        let metadata: raid::Metadata = serde_json::from_value(document.clone()).unwrap();
+        let (activity, warnings) = metadata.to_research_activity(&options).unwrap();
+        let fields = warnings.iter().map(|warning| warning.field.as_str());
+        let fields = fields.filter(|field| ["access", "alternate", "subject"].iter().any(|start| field.starts_with(start)));
+        let lost = [
+            "alternateIdentifier[1]",
+            "alternateIdentifier[2]",
+            "alternateIdentifier[4]",
+            "subject[0].id",
+            "subject[0].schemaUri",
+            "subject[0].id",
+            "subject[0].schemaUri",
+            "subject[0].keyword[].text",
+        ];
+        assert_eq!(fields.collect::<Vec<_>>(), [lost.to_vec(), expected].concat());
+        let meta = serde_json::to_value(&activity.meta).unwrap();
+        assert_eq!(meta["pid"], json!([{"value":"10.5072/kept", "scheme":"DOI"}]));
+        assert_eq!(meta["keywords"][0], "Machine learning");
+        assert_eq!(meta["keywords"][1]["valueUri"], "https://example.org/kept");
+        let rights = activity.meta.rights.as_ref().and_then(OneOrMany::first).unwrap();
+        assert_eq!(json!(rights.rights), kept);
+        assert!(rights.access.is_none() && rights.embargo_expiry.is_none());
+    }
+}
+#[test]
 fn test_raid_research_activity_crosswalk_requires_local_identity_context() {
     let (metadata, _) = raid_ready_activity().to_raid(&RaidExportOptions::default()).unwrap();
     assert!(matches!(
@@ -1243,6 +1304,31 @@ fn test_research_activity_datacite_project_crosswalk_rejects_missing_or_ambiguou
     let alternates = alternates.iter().filter(|alternate| alternate.alternate_identifier_type == "DOI");
     let alternates = alternates.map(|alternate| alternate.alternate_identifier.as_str()).collect::<Vec<_>>();
     assert_eq!(alternates, ["10.5072/one.v2", "10.5072/one.v1"]);
+}
+#[test]
+fn test_research_activity_exports_keep_custom_schemes_apart() {
+    let custom = ["LabA", "LabB", "labb "].map(|scheme| TypedIdentifier::init().value("42").scheme(scheme).build());
+    let mut activity = raid_ready_activity();
+    activity.meta.pid = custom.to_vec();
+    let written = Cff::from(&activity).identifiers.unwrap();
+    let descriptions = written
+        .iter()
+        .map(|identifier| (identifier.value.as_str(), identifier.description.as_deref()));
+    assert_eq!(
+        descriptions.collect::<Vec<_>>(),
+        [("42", Some("LabA identifier")), ("42", Some("LabB identifier"))]
+    );
+    let (metadata, _) = activity.to_raid(&RaidExportOptions::default()).unwrap();
+    let alternates = metadata.alternate_identifier.unwrap();
+    let types = alternates.iter().map(|alternate| alternate.alternate_identifier_type.as_str());
+    assert_eq!(types.collect::<Vec<_>>(), ["ACORN", "LabA", "LabB"]);
+    let mut project = datacite_project_activity();
+    project.meta.pid.extend(custom);
+    let (record, _) = project.to_datacite_project().unwrap();
+    let alternates = serde_json::to_value(record.attributes.alternate_identifiers.unwrap()).unwrap();
+    let alternates = alternates.as_array().unwrap().iter();
+    let labs = alternates.filter(|alternate| alternate["alternateIdentifier"] == "42");
+    assert_eq!(labs.count(), 2);
 }
 #[test]
 fn test_research_activity_infrastructure_is_reported_as_local_only() {
@@ -1490,6 +1576,66 @@ fn test_research_activity_pid_list_crosses_to_raid_and_back() {
     assert!(imported.validate().is_ok());
 }
 #[test]
+fn test_research_activity_plain_related_works_reach_datacite_and_raid() {
+    let related = json!([
+        "10.1038/nature12373",
+        "arXiv:2101.00001",
+        "https://raid.org/10.83962/fb5be317",
+        "US1234567B2",
+        "other-activity"
+    ]);
+    let project = with_metadata(datacite_project_activity(), "related", related);
+    let (record, warnings) = project.to_datacite_project().unwrap();
+    let written = serde_json::to_value(record.attributes.related_identifiers.unwrap()).unwrap();
+    let written = written.as_array().unwrap().iter();
+    let written = written.map(|value| {
+        assert_eq!(value["relationType"], "Other");
+        assert_eq!(value["relationTypeInformation"], "Related");
+        value["relatedIdentifierType"].as_str().unwrap().to_string()
+    });
+    assert_eq!(written.collect::<Vec<_>>(), ["DOI", "arXiv", "RAiD", "URN"]);
+    let omitted = warnings.iter().filter(|warning| warning.loss_type == FieldLossType::Omitted);
+    let omitted = omitted
+        .map(|warning| warning.field.as_str())
+        .filter(|field| field.starts_with("meta.related"));
+    assert_eq!(omitted.collect::<Vec<_>>(), ["meta.related[4]"]);
+    let relation = json!([{"identifier":{"value":"https://raid.org/10.83962/fb5be317"}, "relationType":"is-part-of"}]);
+    let activity = with_metadata(raid_ready_activity(), "related", relation);
+    let (metadata, _) = activity.to_raid(&RaidExportOptions::default()).unwrap();
+    assert_eq!(metadata.related_raid.unwrap()[0].id, "10.83962/fb5be317");
+}
+#[test]
+fn test_research_activity_plain_ror_identifies_an_organization() {
+    let ror = "https://ror.org/01qz5mb56";
+    for identifier in [
+        json!({"value":ror}),
+        json!({"value":ror, "schemeUri":"https://ror.org"}),
+        json!({"value":ror, "scheme":"ROR"}),
+    ] {
+        let publisher = json!([{"name":"Lab", "identifiers":[identifier], "roles":[
+            {"organization":{"value":ror}, "role":"Publisher"},
+            {"organization":{"value":ror}, "role":"Sponsor"},
+        ]}]);
+        let project = with_metadata(datacite_project_activity(), "organizations", publisher);
+        let (record, _) = project.to_datacite_project().unwrap();
+        let publisher = record.attributes.publisher.unwrap();
+        assert_eq!(publisher.publisher_identifier.as_deref(), Some(ror), "{identifier}");
+        let contributors = serde_json::to_value(record.attributes.contributors.unwrap()).unwrap();
+        assert_eq!(contributors[0]["nameIdentifiers"][0]["nameIdentifier"], ror, "{identifier}");
+        let named = json!([{"name":"Lab", "identifiers":[identifier]}]);
+        let activity = with_metadata(raid_ready_activity(), "organizations", named);
+        let activity = with_metadata(activity, "raid", json!("https://raid.org/10.83962/fb5be317"));
+        let options = RaidExportOptions {
+            allow_infer: true,
+            inference_date: Some("2026-09-17".to_string()),
+            ..RaidExportOptions::default()
+        };
+        let (metadata, _) = activity.to_raid(&options).unwrap();
+        assert_eq!(metadata.organization.unwrap()[0].id, ror);
+        assert_eq!(metadata.identifier.unwrap().owner.unwrap().id, ror);
+    }
+}
+#[test]
 fn test_research_activity_raid_crosswalk_inference_is_explicit() {
     let activity = ResearchActivity {
         meta: ResearchActivityMetadata {
@@ -1595,6 +1741,27 @@ fn test_research_activity_raid_crosswalk_is_strict_and_warning_aware() {
         ambiguous_leader.to_raid(&RaidExportOptions::default()),
         Err(CrosswalkError::TransformationFailed { field, .. }) if field == "contributors[].leader"
     ));
+}
+#[test]
+fn test_research_activity_second_raid_is_an_alternate_identifier() {
+    let own = "https://raid.org/10.83962/fb5be317";
+    let other = "https://raid.org/10.83962/aaaaaaaa";
+    let options = RaidExportOptions {
+        allow_infer: true,
+        inference_date: Some("2026-09-17".to_string()),
+        ..RaidExportOptions::default()
+    };
+    let listed = json!([{"value":own, "scheme":"RAiD"}, {"value":other, "scheme":"RAiD"}]);
+    let unowned = with_metadata(raid_ready_activity(), "pid", listed);
+    let organization = json!([{"name":"Lab", "identifiers":[{"value":"https://ror.org/01qz5mb56", "scheme":"ROR"}]}]);
+    let owned = with_metadata(with_metadata(unowned.clone(), "raid", json!(own)), "organizations", organization);
+    for (activity, expected) in [(unowned, vec![own, other]), (owned, vec![other])] {
+        let (metadata, _) = activity.to_raid(&options).unwrap();
+        let alternates = metadata.alternate_identifier.unwrap();
+        let raids = alternates.iter().filter(|alternate| alternate.alternate_identifier_type == "RAiD");
+        let raids = raids.map(|alternate| format!("https://raid.org/{}", alternate.id));
+        assert_eq!(raids.collect::<Vec<_>>(), expected);
+    }
 }
 #[test]
 fn test_research_output_crosswalk_rejects_incomplete_deposit_metadata() {

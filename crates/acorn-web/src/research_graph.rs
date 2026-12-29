@@ -3,7 +3,7 @@ use crate::graph_view::{self, edge_ends, GraphControls, GraphMinimap};
 use crate::script;
 use crate::tabs::{TabItem, TabPanels, Tabs};
 use crate::ui::{self, Icon, NumberStepper, Route, SegmentedChoice};
-use acorn_core::graph_analysis::{self, GraphAnalysis, GraphAnalysisRequest, GraphMetrics, GraphParameters};
+use acorn_core::graph_analysis::{GraphAnalysis, GraphAnalysisRequest, GraphMetrics, GraphParameters};
 use acorn_schema::{
     pid::{Arxiv, Handle, Identifier, PersistentIdentifier, PersistentIdentifierParse, DOI, ISNI, PID, RRID, SWHID},
     standard::rads::{
@@ -100,7 +100,7 @@ pub(crate) async fn analyze_off_thread(request: GraphAnalysisRequest) -> Result<
         | None => {
             // Let the pending state paint before a synchronous analysis holds the main thread.
             let _ = script::yield_main_thread().await;
-            graph_analysis::analyze(&request)
+            request.analyze()
         }
     }
 }

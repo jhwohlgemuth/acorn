@@ -11,7 +11,7 @@ use crate::types::OrganizationType;
 use crate::util::constants::app::{HANDLE_RESOLVER_URI, RRID_SCHEMA_URI, SWHID_SCHEMA_URI};
 use crate::validation::{is_license, report_of, rules, validate_agent_identifier, IntoValidationReport, Validate, ValidationReport};
 use crate::vocabulary::KeywordSubject;
-use acorn_core::prelude::alloc::{String, ToString, Vec};
+use acorn_core::prelude::alloc::{format, String, ToString, Vec};
 use acorn_core::validation::ValidationError;
 use bon::Builder;
 use core::fmt;
@@ -354,9 +354,9 @@ impl fmt::Display for ActivityDateType {
     }
 }
 impl ActivityOrganization {
-    /// First ROR of the organization.
+    /// First ROR of the organization, named by its scheme or recognized from its text.
     pub fn ror(&self) -> Option<&TypedIdentifier> {
-        self.identifiers.iter().find(|identifier| identifier.scheme().is_ror())
+        self.identifiers.iter().find(|identifier| identifier.identify(None).kind.is_ror())
     }
 }
 impl ActivityRaid {
@@ -452,13 +452,29 @@ impl StructuredRights {
         }
     }
 }
+impl From<String> for TypedIdentifier {
+    fn from(value: String) -> Self {
+        Self::init().value(value.trim().to_string()).build()
+    }
+}
 impl TypedIdentifier {
+    /// Lowercase scheme, or scheme URI, of an identifier whose authored type ACORN does not know.
+    fn custom_scheme(&self) -> Option<String> {
+        let named = self.scheme.as_deref().or(self.scheme_uri.as_deref());
+        named.filter(|_| self.scheme().is_unknown()).map(|named| named.trim().to_lowercase())
+    }
     /// Identifier with its type, normalized when ACORN recognizes it and as written otherwise.
     pub fn identify(&self, raid: Option<&ActivityRaid>) -> Identifier {
         self.recognize(raid).unwrap_or_else(|| Identifier {
             kind: self.scheme(),
             value: self.value.clone(),
         })
+    }
+    /// Key shared by every spelling of the identifier. A type that ACORN does not know keeps the name that the author gave it.
+    pub(super) fn identity_key(&self, raid: Option<&ActivityRaid>) -> String {
+        let identifier = self.identify(raid);
+        self.custom_scheme()
+            .map_or_else(|| identifier.identity_key(), |scheme| format!("{scheme}:{}", identifier.value.trim()))
     }
     pub(crate) fn is_valid(&self, _context: &()) -> Result<(), ValidationReport> {
         let named = self.scheme.as_deref().map(PID::from);
@@ -527,11 +543,6 @@ impl TypedIdentifier {
         ]
         .into_iter()
         .find_map(|(uri, kind)| (value == uri.trim_end_matches('/')).then_some(kind))
-    }
-}
-impl From<String> for TypedIdentifier {
-    fn from(value: String) -> Self {
-        Self::init().value(value.trim().to_string()).build()
     }
 }
 fn validate_role_dates(start: Option<&str>, end: Option<&str>) -> Result<(), ValidationReport> {

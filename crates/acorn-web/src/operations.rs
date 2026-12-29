@@ -2,7 +2,7 @@
 #[cfg(target_arch = "wasm32")]
 use acorn_analysis::{CheckCategory, FairPrinciple};
 use acorn_core::big_o::MAX_INPUT_BYTES as BIG_O_EXPRESSION_LIMIT;
-use acorn_core::graph_analysis::{self, GraphAnalysisRequest};
+use acorn_core::graph_analysis::GraphAnalysisRequest;
 use acorn_core::util::MimeType;
 use acorn_schema::standard::Standard;
 #[cfg(target_arch = "wasm32")]
@@ -446,7 +446,8 @@ pub fn handle(message: &str) -> String {
     let reply = match serde_json::from_str::<(Tool, Request)>(message) {
         | Ok((tool, request)) => run(tool, &request).map_or_else(Reply::Error, Reply::Ok),
         | Err(_) => match serde_json::from_str::<GraphAnalysisRequest>(message) {
-            | Ok(request) => graph_analysis::analyze(&request)
+            | Ok(request) => request
+                .analyze()
                 .and_then(|analysis| serde_json::to_value(analysis).map_err(|_| "The graph analysis could not be serialized.".to_owned()))
                 .map_or_else(Reply::Error, Reply::Ok),
             | Err(_) => Reply::Error("The operation request was malformed.".into()),

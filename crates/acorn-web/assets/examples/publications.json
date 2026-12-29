@@ -18,6 +18,18 @@
         "access": "open"
       }
     ],
+    "infrastructure": [
+      "CPU",
+      {
+        "GPU": {
+          "architecture": "Ampere",
+          "backend": "Cuda",
+          "count": 2,
+          "memory": "40GB",
+          "vendor": "Nvidia"
+        }
+      }
+    ],
     "keywords": [
       "research data",
       "metadata",

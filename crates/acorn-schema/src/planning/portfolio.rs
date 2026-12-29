@@ -5,7 +5,7 @@ use super::projection::ranking;
 use super::{DiagnosticCode, Edges, Id, Kind, Link, LinkKind, LinkTarget, Plan, Portfolio, RankedPlan, Source, SourceMode, WikiKey, WorkspaceFile};
 use crate::bucket::Bucket;
 use crate::util::constants::app::{MAX_PLANNING_DOCUMENT_BYTES, MAX_PLANNING_FILES, MAX_PLANNING_TOTAL_BYTES, PLANNING_SKIP_DIRECTORIES};
-use acorn_core::graph_analysis::{analyze, GraphAnalysis, GraphAnalysisRequest};
+use acorn_core::graph_analysis::{GraphAnalysis, GraphAnalysisRequest};
 use acorn_core::prelude::alloc::{format, String, ToString, Vec};
 use acorn_core::util::MimeType;
 use acorn_core::{Diagnostic, Severity};
@@ -103,7 +103,7 @@ impl Portfolio {
             edges: self.edge_positions(),
             nodes: self.plans.len(),
         };
-        analyze(&request)
+        request.analyze()
     }
     /// Every relationship as a pair of positions in [`plans`](Portfolio::plans), source first; edges naming a plan that is not loaded are left out.
     pub fn edge_positions(&self) -> Vec<(usize, usize)> {

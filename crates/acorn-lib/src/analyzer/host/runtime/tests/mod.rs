@@ -17,9 +17,10 @@ use crate::analyzer::host::{
 use crate::{
     analyzer::host::{
         context::{ExecutionExtension, ExecutionOptions},
+        license::LicenseCatalog,
         runtime::{
-            check_schema_path, collect_validation_checks, parse_vale_checksums, vale_package_url, ContentPaths, KitfileStandard, LinkEvidence,
-            LinkOutcome, ModelKitStandard, StaticAnalyzer, StaticAnalyzerConfig,
+            check_activity_path, check_schema_path, collect_validation_checks, parse_vale_checksums, vale_package_url, ContentPaths, KitfileStandard,
+            LinkEvidence, LinkOutcome, ModelKitStandard, StaticAnalyzer, StaticAnalyzerConfig,
         },
         service::Analysis,
         vale::{parse_vale_output, preprocess_vale_output, try_parse_vale_output, Vale, ValeConfig, ValeOutputItem, ValeOutputItemSeverity},
@@ -145,6 +146,21 @@ fn write_mcp_bundle(path: &PathBuf, include_entry_point: bool) {
     archive.finish().expect("MCP bundle should be finalized");
 }
 
+#[tokio::test]
+async fn test_activity_checks_of_one_run_share_the_license_list() {
+    let directory = tempfile::tempdir().expect("create activity directory");
+    let source = include_str!("../../../../../../../tests/fixtures/data/valid_project/index.json");
+    let mut document: serde_json::Value = serde_json::from_str(source).expect("parse activity fixture");
+    document["meta"]["rights"] = serde_json::json!(["MIT"]);
+    let licenses = std::sync::OnceLock::from(LicenseCatalog::Unreadable("the shared list was asked".to_string()));
+    for name in ["first.json", "second.json"] {
+        let path = directory.path().join(name);
+        write(&path, document.to_string()).expect("write activity");
+        let checks = check_activity_path(&path, &licenses).await;
+        let answers = checks.iter().filter(|check| check.message.contains("the shared list was asked"));
+        assert_eq!(answers.count(), 1, "{name}");
+    }
+}
 #[tokio::test]
 async fn test_cff_check_quality_returns_ok_for_readable_file() {
     let path = unique_path("cff-quality-valid", "cff");

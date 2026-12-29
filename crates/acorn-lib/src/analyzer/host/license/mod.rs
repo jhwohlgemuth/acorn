@@ -9,33 +9,58 @@ use alloc::collections::BTreeMap;
 use std::path::PathBuf;
 
 const DEPRECATED_RULE: &str = "license.deprecated";
+/// How SQLite and DuckDB say that a database has no license table yet.
+const NO_TABLE: [&str; 2] = ["no such table", "does not exist"];
 const UNCHECKED_RULE: &str = "license.unchecked";
 const UNKNOWN_RULE: &str = "license.unknown";
-
-/// SPDX license IDs in lower case, each with whether it is deprecated.
-pub(crate) struct LicenseCatalog(BTreeMap<String, bool>);
+/// Result of reading the SPDX license list. Share one between the records of a run, because reading it is slow.
+pub(crate) enum LicenseCatalog {
+    /// License IDs in lower case, each with whether it is deprecated.
+    Listed(BTreeMap<String, bool>),
+    /// The list was never downloaded.
+    Missing,
+    /// The list may exist but could not be read, for this reason.
+    Unreadable(String),
+}
 struct LicenseUse<'a> {
     expression: &'a str,
     locator: String,
 }
 impl LicenseCatalog {
-    /// Read the downloaded catalog. Returns `None` when there is no database or it holds no licenses.
-    pub(crate) fn read(path: Option<PathBuf>) -> Option<Self> {
-        let path = resolve_database_path(path.as_ref()).ok().filter(|path| path.is_file());
-        let rows = path
-            .and_then(|path| LicenseRow::default().select_all(Some(path)).ok())
-            .unwrap_or_default();
-        let licenses = rows.into_iter().filter_map(|row| {
-            let deprecated = row.is_deprecated.unwrap_or_default();
-            row.identifier.map(|identifier| (identifier.to_lowercase(), deprecated))
+    /// Read the downloaded catalog. It is missing when there is no database or the database holds no licenses.
+    pub(crate) fn read(path: Option<PathBuf>) -> Self {
+        let rows = resolve_database_path(path.as_ref()).and_then(|path| match path.is_file() {
+            | true => LicenseRow::default().select_all(Some(path)),
+            | false => Ok(Vec::new()),
         });
-        let licenses = licenses.collect::<BTreeMap<_, _>>();
-        (!licenses.is_empty()).then_some(Self(licenses))
+        match rows {
+            | Ok(rows) => {
+                let licenses = rows.into_iter().filter_map(|row| {
+                    let deprecated = row.is_deprecated.unwrap_or_default();
+                    row.identifier.map(|identifier| (identifier.to_lowercase(), deprecated))
+                });
+                let licenses = licenses.collect::<BTreeMap<_, _>>();
+                if licenses.is_empty() {
+                    Self::Missing
+                } else {
+                    Self::Listed(licenses)
+                }
+            }
+            | Err(why) => {
+                let why = why.to_string();
+                let is_missing = NO_TABLE.iter().any(|text| why.contains(text));
+                if is_missing {
+                    Self::Missing
+                } else {
+                    Self::Unreadable(why)
+                }
+            }
+        }
     }
-    fn check(&self, license: &LicenseUse<'_>, uri: &str) -> Vec<Check> {
+    fn check(licenses: &BTreeMap<String, bool>, license: &LicenseUse<'_>, uri: &str) -> Vec<Check> {
         let findings = license.identifiers().filter_map(|identifier| {
             let name = identifier.to_lowercase();
-            let deprecated = self.0.get(&name).or_else(|| self.0.get(name.trim_end_matches('+')));
+            let deprecated = licenses.get(&name).or_else(|| licenses.get(name.trim_end_matches('+')));
             match deprecated {
                 | Some(false) => None,
                 | Some(true) => Some((identifier, "is deprecated in the SPDX license list", DEPRECATED_RULE)),
@@ -92,24 +117,29 @@ impl LicenseUse<'_> {
 }
 /// Warn about unknown and deprecated license IDs without failing the record, or say once that they were not checked.
 ///
-/// The catalog is read only when the record names a license.
-pub(crate) fn license_checks(activity: &ResearchActivity, catalog: impl FnOnce() -> Option<LicenseCatalog>, uri: &str) -> CheckBatch {
+/// The catalog is asked for only when the record names a license.
+pub(crate) fn license_checks<'a>(activity: &ResearchActivity, catalog: impl FnOnce() -> &'a LicenseCatalog, uri: &str) -> CheckBatch {
     let licenses = LicenseUse::listed(activity);
-    let first = licenses.first();
-    match (first.and_then(|_| catalog()), first) {
-        | (_, None) => CheckBatch::empty(),
-        | (Some(catalog), Some(_)) => licenses.iter().flat_map(|license| catalog.check(license, uri)).collect(),
-        | (None, Some(first)) => {
+    licenses.first().map_or_else(CheckBatch::empty, |first| {
+        let unchecked = |reason: &str| {
             let notice = check!(
                 CheckCategory::Schema,
                 false,
-                message: "License IDs were not checked because the SPDX license list is not downloaded",
+                message: format!("License IDs were not checked because the SPDX license list {reason}"),
                 severity: CheckSeverity::Suggestion,
                 uri: uri.to_string()
             );
             CheckBatch::single(notice.with_locator(Some(first.locator.clone())).with_rule_id(UNCHECKED_RULE))
+        };
+        match catalog() {
+            | LicenseCatalog::Listed(catalog) => {
+                let checks = licenses.iter().flat_map(|license| LicenseCatalog::check(catalog, license, uri));
+                checks.collect()
+            }
+            | LicenseCatalog::Missing => unchecked("is not downloaded"),
+            | LicenseCatalog::Unreadable(why) => unchecked(&format!("could not be read: {why}")),
         }
-    }
+    })
 }
 
 #[cfg(test)]

@@ -132,7 +132,36 @@ pub struct Research {
     pub areas: Vec<String>,
 }
 /// # Research Activity
-/// Identifiable package of work involving organized, systematic investigation
+/// Organized, systematic research with a name and an identifier, such as a project or program
+///
+/// `meta`, `title` and `contact` are required. `sections` is also required once `meta.draft` is `false`.
+///
+/// ### Example
+/// ```
+/// use acorn_schema::standard::rads::ResearchActivity;
+/// use acorn_schema::validation::Validate;
+///
+/// let record = r#"{
+///     "meta": {
+///         "identifier": "river-crossing-survey",
+///         "keywords": ["geospatial"],
+///         "rights": ["open", "CC-BY-4.0"]
+///     },
+///     "title": "River Crossing Survey",
+///     "contact": {
+///         "jobTitle": "Principal Investigator",
+///         "givenName": "Jane",
+///         "familyName": "Doe",
+///         "email": "jane.doe@example.org",
+///         "telephone": "202-555-0101",
+///         "url": "https://example.org/jane-doe",
+///         "organization": "Example Laboratory"
+///     }
+/// }"#;
+/// let activity: ResearchActivity = eserde::json::from_str(record).expect("research activity");
+/// assert!(activity.validate().is_ok());
+/// assert!(activity.meta.draft, "records are drafts unless they say otherwise");
+/// ```
 #[skip_serializing_none]
 #[derive(Builder, Clone, Debug, Display, eserde::Deserialize, Serialize, JsonSchema, Validate, With)]
 #[builder(start_fn = init)]
@@ -140,49 +169,122 @@ pub struct Research {
 #[serde(deny_unknown_fields)]
 #[validate(schema(function = "ResearchActivity::is_valid", skip_on_field_errors = false))]
 pub struct ResearchActivity {
-    /// Linked data (e.g., JSON-LD) context for research activity
+    /// JSON-LD context that maps each field to a published vocabulary term
+    ///
+    /// ACORN adds this when it exports linked data. You can leave it out. See <https://www.w3.org/TR/json-ld11/#the-context>.
     #[serde(rename = "@context", default)]
     #[eserde(compat)]
     #[with(skip)]
     pub context: Option<ResearchActivityContext>,
-    /// Linked data (e.g., JSON-LD) type for research activity
+    /// JSON-LD type of the record
+    ///
+    /// You can leave this out. ACORN drops it when it adds a `@context`. See <https://www.w3.org/TR/json-ld11/#specifying-the-type>.
     #[serde(rename = "@type", default)]
     pub research_activity_type: Option<String>,
-    /// Associated metadata
+    /// Identifiers, dates, people, rights and other facts about the activity
+    ///
+    /// ### Example
+    /// `"meta": {"identifier": "river-crossing-survey", "status": "active", "keywords": ["geospatial"]}`
     #[validate(nested)]
     #[builder(default)]
     pub meta: ResearchActivityMetadata,
-    /// Technology ASPECT of associated research activity - describes the data, compute, and algorithms used in the associated research activity
+    /// Technology profile (ASPECT): the data, computation and algorithms that the activity uses, and how mature, portable and autonomous they are
+    ///
+    /// ### Example
+    /// ```json
+    /// "aspect": {
+    ///     "data": [{"Real": {"modality": "text", "license": "CC-BY-4.0", "availability": 1, "quality": "Bronze"}}],
+    ///     "portability": "Source",
+    ///     "motivity": "Perceptive",
+    ///     "autonomy": "Manual",
+    ///     "maturity": 3
+    /// }
+    /// ```
     #[eserde(compat)]
     #[validate(nested)]
     #[serde(default)]
     pub aspect: Option<AspectFramework>,
-    /// Heading that identifies and describes the associated research activity
+    /// Name of the activity, from 4 to 45 characters
+    ///
+    /// ### Example
+    /// `"title": "River Crossing Survey"`
     #[validate(length(min = 4, max = "MAX_LENGTH_TITLE"))]
     #[builder(default = "Research Activity Title".to_string())]
     #[serde(deserialize_with = "string_trim")]
     pub title: String,
-    /// Short description that augments the title of the associated research activity
+    /// Short phrase that adds to the title, up to 75 characters
+    ///
+    /// ### Example
+    /// `"subtitle": "Mapping safe routes through a flood plain"`
     #[validate(length(max = "MAX_LENGTH_SUBTITLE", message = "Subtitle is too long, reduce the length below 75 characters."))]
     #[serde(default, deserialize_with = "option_string_trim")]
     pub subtitle: Option<String>,
-    /// Prose components of associated research activity
+    /// Prose that explains the activity: its mission, challenge, approach, impact and research focus
+    ///
+    /// Required unless `meta.draft` is `true`.
+    ///
+    /// ### Example
+    /// ```json
+    /// "sections": {
+    ///     "mission": "Map safe river crossings for field crews.",
+    ///     "challenge": "Seasonal floods move the river bed, so older maps are unreliable.",
+    ///     "approach": ["Measure river depth at five candidate crossings"],
+    ///     "impact": ["Field crews choose a safe route before they travel"],
+    ///     "research": {"focus": "River hydrology and routing", "areas": ["Hydrology"]}
+    /// }
+    /// ```
     #[validate(nested)]
     #[eserde(compat)]
     #[serde(default)]
     pub sections: Option<Sections>,
-    /// Contact point (i.e. point of contact) for research activity
+    /// Person to ask about the activity
+    ///
+    /// List everyone who worked on it in `meta.contributors`.
+    ///
+    /// ### Example
+    /// ```json
+    /// "contact": {
+    ///     "jobTitle": "Principal Investigator",
+    ///     "givenName": "Jane",
+    ///     "familyName": "Doe",
+    ///     "identifier": "https://orcid.org/0000-0002-1825-0097",
+    ///     "email": "jane.doe@example.org",
+    ///     "telephone": "202-555-0101",
+    ///     "url": "https://example.org/jane-doe",
+    ///     "organization": "Example Laboratory"
+    /// }
+    /// ```
     #[validate(nested)]
     #[builder(default)]
     #[eserde(compat)]
     pub contact: ContactPoint,
-    /// Other information related to the associated research activity not easily captured in structured areas of the schema
+    /// Information that has no field of its own, as text or grouped into managers, programs and presentation notes
+    ///
+    /// ### Examples
+    /// - Simple: `"notes": "Field work pauses during the spring floods."`
+    /// - Detailed: `"notes": {"managers": ["Jane Doe"], "programs": ["Example Program"], "presentation": "Mention the flood season."}`
     #[eserde(compat)]
     #[serde(default)]
     pub notes: Option<Other>,
-    /// Time-coded developments augmenting canonical metadata and contact data.
+    /// Dated developments and status updates, in the order in which they were written
     ///
-    /// Entry timestamps are distinct from activity dates, record update timestamps, and lifecycle status.
+    /// Each entry's `projectId` must match `meta.identifier`. Adding an entry leaves the activity's own dates (`meta.typedDates`) and `meta.status` as they are.
+    ///
+    /// ### Example
+    /// ```json
+    /// "logbook": {
+    ///     "entries": [
+    ///         {
+    ///             "identifier": "river-crossing-survey-1",
+    ///             "projectId": "river-crossing-survey",
+    ///             "timestamp": "2025-09-17T15:00:00Z",
+    ///             "category": "research",
+    ///             "state": "completed",
+    ///             "summary": "Measured river depth at the five candidate crossings."
+    ///         }
+    ///     ]
+    /// }
+    /// ```
     #[validate(nested)]
     #[eserde(compat)]
     #[serde(default)]
@@ -212,57 +314,101 @@ pub struct ResearchActivityContext {
     pub logbook: String,
 }
 /// ## Research Activity Metadata
+/// Identifiers, dates, people, rights and other facts about a research activity
+///
+/// Only `identifier` is required. Most fields that hold a list also accept a single value. Where the examples show a simple and a detailed form, either one works, and most lists can mix them.
+///
+/// ### Example
+/// ```
+/// use acorn_schema::standard::rads::ResearchActivityMetadata;
+///
+/// let metadata: ResearchActivityMetadata = eserde::json::from_str(
+///     r#"{
+///         "identifier": "river-crossing-survey",
+///         "draft": false,
+///         "pid": "10.5281/zenodo.1234",
+///         "keywords": ["geospatial", {"subject": "hydrology", "subjectScheme": "ANZSRC"}],
+///         "infrastructure": ["CPU"]
+///     }"#,
+/// )
+/// .expect("metadata");
+/// assert_eq!(metadata.pid.len(), 1);
+/// assert_eq!(metadata.keywords.len(), 2);
+/// ```
 #[skip_serializing_none]
 #[derive(Builder, Clone, Debug, Serialize, eserde::Deserialize, JsonSchema, Validate, With)]
 #[builder(start_fn = init)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ResearchActivityMetadata {
-    /// Linked data (e.g., JSON-LD) context for contact point
+    /// JSON-LD context that maps each metadata field to a published vocabulary term
+    ///
+    /// ACORN adds this when it exports linked data. You can leave it out. See <https://www.w3.org/TR/json-ld11/#the-context>.
     #[serde(rename = "@context", default)]
     #[eserde(compat)]
     #[with(skip)]
     pub context: Option<ResearchActivityMetadataContext>,
-    /// Linked data (e.g., JSON-LD) type for contact point
+    /// JSON-LD type of the metadata
+    ///
+    /// You can leave this out. ACORN drops it when it adds a `@context`. See <https://www.w3.org/TR/json-ld11/#specifying-the-type>.
     #[serde(rename = "@type", default)]
     pub metadata_type: Option<String>,
-    /// Deterministic record of metadata added by enrichment providers.
-    #[builder(into)]
-    #[serde(default, deserialize_with = "deserialize_optional_one_or_many")]
-    pub enrichment: Option<OneOrMany<EnrichmentProvenance>>,
-    /// Classification level of associated research activity data
+    /// Highest U.S. national security classification of the information in the record: `unclassified`, `confidential`, `secret` or `topsecret`
+    ///
+    /// A record without it is treated as unclassified. No logbook entry may have a higher level.
+    ///
+    /// ### Example
+    /// `"classification": "unclassified"`
     #[eserde(compat)]
     #[serde(default)]
     pub classification: Option<ClassificationLevel>,
-    /// Describes the active status of the associated research activity data
+    /// Whether the record is kept for reference only (default: `false`)
     ///
-    /// <div class="warning">Archived content typically will be omitted from public artifacts such as <a href="https://research.ornl.gov">the ORNL research activity index</a></div>
+    /// <div class="warning">Public artifacts, such as <a href="https://research.ornl.gov">the ORNL research activity index</a>, typically leave out archived records</div>
+    ///
+    /// ### Example
+    /// `"archive": true`
     #[builder(default = false)]
     #[serde(default)]
     #[schemars(default)]
     pub archive: bool,
-    /// Describes the draft status of the associated research activity data
+    /// Whether the record is still being written (default: `true`)
     ///
-    /// <div class="warning">Draft content typically will be omitted from public artifacts such as <a href="https://research.ornl.gov">the ORNL research activity index</a></div>
+    /// To publish the record, set this to `false` and fill in `sections`.
+    ///
+    /// <div class="warning">Public artifacts, such as <a href="https://research.ornl.gov">the ORNL research activity index</a>, typically leave out drafts</div>
+    ///
+    /// ### Example
+    /// `"draft": false`
     #[builder(default = true)]
     #[serde(default = "default_draft")]
     #[schemars(default = "default_draft")]
     pub draft: bool,
-    /// Describes the status of the associated research activity data
+    /// Stage of the activity: `active` (default), `paused`, `completed` or `canceled`
+    ///
+    /// Use `draft` and `archive` to describe the record itself.
+    ///
+    /// ### Example
+    /// `"status": "paused"`
     #[builder(default = Status::Active)]
     #[serde(default)]
     #[eserde(compat)]
     pub status: Status,
-    /// Identifier for associated research activity data
+    /// Short name that identifies the activity within ACORN, written in [kebab-case](https://developer.mozilla.org/en-US/docs/Glossary/Kebab_case)
+    ///
+    /// Logbook entries use it to name the activity they belong to. Put registered identifiers, such as a [DOI](https://www.doi.org/), in [`pid`](#structfield-pid).
+    ///
     /// ### Example
-    /// > `my-research-project`
-    ///
-    /// <div class="warning">Should be <a href="https://developer.mozilla.org/en-US/docs/Glossary/Kebab_case">lower-kebab-case</a></div>
-    ///
+    /// `"identifier": "river-crossing-survey"`
     #[validate(kebabcase)]
     #[builder(default = "some-research-project".to_string())]
     #[serde(alias = "id", rename = "identifier", deserialize_with = "string_trim")]
     pub identifier: String,
-    /// Persistent identifiers of this activity itself, besides its `raid`. Papers and other works belong in `related` or `outputs`.
+    /// Persistent identifiers of the activity itself, such as a DOI or Handle
+    ///
+    /// ACORN recognizes common types from the value alone: `ARK`, `arXiv`, `DOI`, `Handle`, `ISBN`, `ISNI`, `ORCID`, `Patent`, `PIDINST`, `RAiD`, `ROR`, `RRID`, `SWHID`, `URN`, and `URL`.
+    /// For an unrecognized identifier type, use the structured form and set `scheme` to name the identifier system explicitly (for example, `{"value": "example:123", "scheme": "Example"}`).
+    /// This prevents ACORN from guessing the identifier's type.
+    /// The activity's RAiD goes in `raid`, and the works it produced go in `outputs`.
     ///
     /// ### Examples
     /// - Simple: `"pid": ["10.5281/zenodo.1234"]`
@@ -277,33 +423,64 @@ pub struct ResearchActivityMetadata {
     )]
     #[schemars(with = "Option<OneOrMany<StringOrStructured<TypedIdentifier>>>")]
     pub pid: Vec<TypedIdentifier>,
-    /// Structured publications, datasets, software, and other products of this research activity.
-    #[builder(into)]
-    #[validate(nested)]
-    #[serde(default, deserialize_with = "deserialize_optional_one_or_many")]
-    pub outputs: Option<OneOrMany<ResearchOutput>>,
-    /// Research Activity Identifier (RAiD) of this activity. Other RAiDs belong in `related`.
+    /// Research Activity Identifier (RAiD) of this activity
+    ///
+    /// The identifier alone is enough unless you export to RAiD, which also needs the owner, agency, license and version. Put the RAiDs of other activities in `related`.
     ///
     /// ### Examples
     /// - Simple: `"raid": "https://raid.org/10.83962/fb5be317"`
-    /// - Detailed: `"raid": {"id": "https://raid.org/10.83962/fb5be317", "owner": {"id": "https://ror.org/01qz5mb56", "servicePoint": 20000003}, "registrationAgency": {"id": "https://ror.org/038sjwq14"}, "raidAgencyUrl": "https://raid.org/", "license": "CC0-1.0", "version": 1}`
+    /// - Detailed:
+    ///   ```json
+    ///   "raid": {
+    ///       "id": "https://raid.org/10.83962/fb5be317",
+    ///       "owner": {"id": "https://ror.org/01qz5mb56", "servicePoint": 20000003},
+    ///       "registrationAgency": {"id": "https://ror.org/038sjwq14"},
+    ///       "raidAgencyUrl": "https://raid.org/",
+    ///       "license": "CC0-1.0",
+    ///       "version": 1
+    ///   }
+    ///   ```
     #[builder(into)]
     #[validate(nested)]
     #[serde(default, deserialize_with = "deserialize_string_or_structured")]
     #[schemars(with = "Option<StringOrStructured<raid::MetadataIdentifier>>")]
     pub raid: Option<ActivityRaid>,
-    /// Images, videos, and other media related to the associated research activity data
+    /// Publications, datasets, software and other products of the activity
+    ///
+    /// Each one needs a `title` and a `keywords` list, which may be empty.
+    ///
+    /// ### Examples
+    /// - Simple: `"outputs": [{"title": "River Depth Measurements", "keywords": []}]`
+    /// - Detailed: `"outputs": [{"title": "River Depth Measurements", "type": "dataset", "doi": "10.5281/zenodo.1234", "publicationYear": 2026, "keywords": ["hydrology"]}]`
+    #[builder(into)]
+    #[validate(nested)]
+    #[serde(default, deserialize_with = "deserialize_optional_one_or_many")]
+    pub outputs: Option<OneOrMany<ResearchOutput>>,
+    /// Images and videos that illustrate the activity
+    ///
+    /// Exports such as slides and web pages show the first image. An image needs a `caption` of up to 100 characters, and a video needs a `description`.
+    ///
+    /// ### Examples
+    /// - Image: `"media": [{"caption": "Survey crew at the river", "contentUrl": "./crew.png"}]`
+    /// - Video: `"media": [{"description": "Flight over the river", "contentUrl": "https://example.org/flight.mp4"}]`
     #[builder(into)]
     #[validate(nested)]
     #[serde(alias = "graphics")]
     #[serde(default, deserialize_with = "deserialize_optional_one_or_many")]
     pub media: Option<OneOrMany<MediaObject>>,
-    /// Websites related to the associated research activity data
+    /// Web pages about the activity, each with a `description` that can serve as link text
+    ///
+    /// ### Example
+    /// `"websites": [{"description": "Project home page", "url": "https://example.org"}]`
     #[builder(into)]
     #[validate(nested)]
     #[serde(default, deserialize_with = "deserialize_optional_one_or_many")]
     pub websites: Option<OneOrMany<Website>>,
-    /// Keywords related to the associated research activity data, as text or with the scheme and URIs that identify each term
+    /// Topics of the activity, as text or with the scheme and URIs that identify each term
+    ///
+    /// Use keywords for subject topics.
+    /// Use `technology` for software and `infrastructure` for hardware and compute environments.
+    /// Keywords map to RAiD subjects and DataCite subjects when the activity is exported.
     ///
     /// ### Examples
     /// - Simple: `"keywords": ["machine learning"]`
@@ -318,70 +495,115 @@ pub struct ResearchActivityMetadata {
     )]
     #[schemars(with = "Option<OneOrMany<StringOrStructured<ControlledSubject>>>")]
     pub keywords: Vec<ControlledSubject>,
-    /// Software, programmings languages, and digital resources (e.g., tools, libraries, frameworks, data) related to the associated research activity data
-    /// ### Examples
-    /// - Rust
-    /// - Polars
-    /// - gdal
-    /// - matplotlib
-    /// - LaTeX
+    /// Programming languages, software and other digital tools that the activity uses
     ///
-    /// <div class="warning"><a href="https://code.ornl.gov/research-enablement/acorn/-/blob/main/crates/acorn-schema/assets/constants/technology.csv">Full list of technologies</a></div>
+    /// Prefer names from the [full list of technologies](https://code.ornl.gov/research-enablement/acorn/-/blob/main/crates/acorn-schema/assets/constants/technology.csv). Use `keywords` for subject topics and `infrastructure` for hardware and compute environments.
+    ///
+    /// ### Example
+    /// `"technology": ["Rust", "Polars", "GDAL"]`
     #[builder(default = Vec::<String>::new())]
     #[serde(default, deserialize_with = "deserialize_one_or_many_strings", skip_serializing_if = "Vec::is_empty")]
     #[schemars(with = "Option<OneOrMany<String>>")]
     pub technology: Vec<String>,
-    /// Organization(s) related to the associated research activity data
+    /// Hardware that the activity needs, and the compute environments where it ran
+    ///
+    /// Use `keywords` for subject topics and `technology` for software. Reserve infrastructure for hardware and compute environments.
+    ///
+    /// List the minimum. If training cannot run on a CPU alone, for example, list the GPU and leave out the CPU.
+    ///
     /// ### Examples
-    /// - Los Alamos National Laboratory
-    /// - University of Tennessee
-    /// - IBM
-    /// <div class="warning"><a href="https://code.ornl.gov/research-enablement/acorn/-/blob/main/crates/acorn-schema/assets/constants/partners.csv">Full list of partners</a></div>
-    #[builder(into)]
-    #[serde(default, deserialize_with = "deserialize_optional_one_or_many_strings")]
-    pub partners: Option<OneOrMany<String>>,
-    /// Hardware that the research activity requires and compute environments that it uses.
-    ///
-    /// Requirements should reflect the minimum needed to perform the research activity.
-    ///
-    /// ### Example
-    /// For an AI/ML workflow that requires at least one GPU to perform training that cannot be executed on a CPU alone,
-    /// the requirements should include GPU, but need not include CPU
+    /// - Simple: `"infrastructure": ["GPU"]`
+    /// - Detailed: `"infrastructure": [{"GPU": {"architecture": "Ampere", "backend": "Cuda", "count": 4}}, {"CPU": {"cores": 16, "memory": "64GB"}}]`
+    /// - With environments:
+    ///   ```json
+    ///   "infrastructure": {
+    ///       "requires": ["CPU"],
+    ///       "environments": [
+    ///           {
+    ///               "identifier": "river-model-environment",
+    ///               "name": "River modeling cluster",
+    ///               "platforms": [
+    ///                   {
+    ///                       "identifier": "river-model-platform",
+    ///                       "name": "River modeling cluster",
+    ///                       "resources": [{"CPU": {"cores": 64, "memory": "1TB"}}]
+    ///                   }
+    ///               ]
+    ///           }
+    ///       ]
+    ///   }
+    ///   ```
     #[builder(into)]
     #[validate(nested)]
     #[eserde(compat)]
     #[serde(default)]
     pub infrastructure: Option<Infrastructure>,
-    /// Structured activity dates (e.g. StartDate, EndDate, Created, Updated) with explicit date types.
+    /// People who worked on the activity, with their identifiers, affiliations and dated roles
     ///
-    /// Distinct from `Changelog` entry timestamps and RAiD registry `metadata` timestamps; see `.wiki/_assets/standards-field-matrix.md` Validity Levels.
-    ///
-    /// ### Example
-    /// `"dates": [{"dateType": "StartDate", "date": "2024-01-15T10:00:00Z"}]`
-    #[builder(into)]
-    #[validate(nested)]
-    #[serde(alias = "dates")]
-    #[serde(default, deserialize_with = "deserialize_optional_one_or_many")]
-    pub typed_dates: Option<OneOrMany<TypedActivityDate>>,
-    /// Structured contributors with identifiers, affiliations and dated roles.
-    ///
-    /// Canonical — legacy `contact` remains accepted as input.
+    /// `contact` names the one person to ask about the activity. RAiD exports include only the people who have an ORCID or ISNI.
     ///
     /// ### Examples
     /// - Simple: `"contributors": ["Doe, Jane"]`
-    /// - Detailed: `"contributors": [{"name": "Doe, Jane", "identifiers": [{"value": "https://orcid.org/0000-0002-1825-0097", "scheme": "ORCID"}]}]`
+    /// - Detailed:
+    ///   ```json
+    ///   "contributors": [
+    ///       {
+    ///           "name": "Doe, Jane",
+    ///           "identifiers": [{"value": "https://orcid.org/0000-0002-1825-0097", "scheme": "ORCID"}],
+    ///           "affiliations": [{"value": "https://ror.org/01qz5mb56", "scheme": "ROR"}],
+    ///           "roles": [
+    ///               {
+    ///                   "agent": {"value": "https://orcid.org/0000-0002-1825-0097", "scheme": "ORCID"},
+    ///                   "role": "Principal Investigator",
+    ///                   "startDate": "2024-01-15T10:00:00Z",
+    ///                   "leader": true
+    ///               }
+    ///           ]
+    ///       }
+    ///   ]
+    ///   ```
     #[builder(into)]
     #[validate(nested)]
     #[serde(default, deserialize_with = "deserialize_string_or_structured_vec")]
     #[schemars(with = "Option<OneOrMany<StringOrStructured<ActivityContributor>>>")]
     pub contributors: Option<OneOrMany<ActivityContributor>>,
-    /// Structured organizations with identifiers and dated roles.
+    /// Organizations that pay for the activity, with their awards
     ///
-    /// Canonical — legacy `ror`/`sponsors`/`partners` remain accepted.
+    /// `sponsors` is an older name for this field.
+    ///
+    /// ### Examples
+    /// - Simple: `"funders": ["U.S. Department of Energy"]`
+    /// - Detailed: `"funders": [{"name": "U.S. Department of Energy", "ror": "https://ror.org/01bj3aw27", "awards": [{"identifier": "AWARD-1"}]}]`
+    #[builder(into)]
+    #[validate(nested)]
+    #[serde(alias = "sponsors", default, deserialize_with = "deserialize_string_or_structured_vec")]
+    #[schemars(with = "Option<OneOrMany<StringOrStructured<Funding>>>")]
+    pub funders: Option<OneOrMany<Funding>>,
+    /// Names of organizations that work with the activity
+    ///
+    /// Prefer names from the [full list of partners](https://code.ornl.gov/research-enablement/acorn/-/blob/main/crates/acorn-schema/assets/constants/partners.csv). Use `organizations` to add identifiers or roles, and `funders` for those that pay for the work.
+    ///
+    /// ### Example
+    /// `"partners": ["Los Alamos National Laboratory", "University of Tennessee"]`
+    #[builder(into)]
+    #[serde(default, deserialize_with = "deserialize_optional_one_or_many_strings")]
+    pub partners: Option<OneOrMany<String>>,
+    /// Organizations that take part in the activity, with their type, identifiers and dated roles
+    ///
+    /// A ROR address on its own also works and is kept as the identifier. Use `partners` when only a name matters, and `funders` for those that pay for the work.
     ///
     /// ### Examples
     /// - Simple: `"organizations": ["Oak Ridge National Laboratory"]`
-    /// - Detailed: `"organizations": [{"name": "Oak Ridge National Laboratory", "type": "ffrdc", "identifiers": [{"value": "https://ror.org/01qz5mb56", "scheme": "ROR"}]}]`
+    /// - Detailed:
+    ///   ```json
+    ///   "organizations": [
+    ///       {
+    ///           "name": "Oak Ridge National Laboratory",
+    ///           "type": "ffrdc",
+    ///           "identifiers": [{"value": "https://ror.org/01qz5mb56", "scheme": "ROR"}]
+    ///       }
+    ///   ]
+    ///   ```
     #[builder(into)]
     #[validate(nested)]
     #[serde(
@@ -391,45 +613,9 @@ pub struct ResearchActivityMetadata {
     )]
     #[schemars(with = "Option<OneOrMany<StringOrStructured<ActivityOrganization>>>")]
     pub organizations: Option<OneOrMany<ActivityOrganization>>,
-    /// Activity-level funders reusing structured output funding (funder name, ROR, award identifier/doi/url).
+    /// Places that the activity studies, one entry for each
     ///
-    /// Legacy `sponsors` input is accepted as an alias and normalized to structured funders.
-    ///
-    /// ### Examples
-    /// - Simple: `"funders": ["U.S. Department of Energy"]`
-    /// - Detailed: `"funders": [{"name": "Example Funder", "awards": [{"identifier": "AWARD-1"}]}]`
-    #[builder(into)]
-    #[validate(nested)]
-    #[serde(alias = "sponsors", default, deserialize_with = "deserialize_string_or_structured_vec")]
-    #[schemars(with = "Option<OneOrMany<StringOrStructured<Funding>>>")]
-    pub funders: Option<OneOrMany<Funding>>,
-    /// Typed related resources (activities, objects) with identifier, relation and resource type.
-    ///
-    /// ### Examples
-    /// - Simple: `"related": ["related-activity"]`
-    /// - Detailed: `"related": [{"identifier": {"value": "10.1038/nature12373", "scheme": "DOI"}, "relationType": "References"}]`
-    #[builder(into)]
-    #[validate(nested)]
-    #[serde(
-        default,
-        deserialize_with = "deserialize_string_or_structured_vec",
-        serialize_with = "serialize_optional_entries"
-    )]
-    #[schemars(with = "Option<OneOrMany<StringOrStructured<TypedRelatedResource>>>")]
-    pub related: Option<OneOrMany<TypedRelatedResource>>,
-    /// Languages using RAiD `Language` (`id` 3-letter `eng`, `schemaUri` URL).
-    ///
-    /// Direct reuse of `crate::pid::raid::Language`; see `.wiki/_assets/standards-field-matrix.md` Language row.
-    ///
-    /// ### Examples
-    /// - Simple: `"languages": ["eng"]`
-    /// - Detailed: `"languages": [{"id": "eng", "schemaUri": "https://iso639-3.sil.org/code/eng"}]`
-    #[builder(into)]
-    #[validate(nested)]
-    #[serde(default, deserialize_with = "deserialize_string_or_structured_vec")]
-    #[schemars(with = "Option<OneOrMany<StringOrStructured<Language>>>")]
-    pub languages: Option<OneOrMany<Language>>,
-    /// Spatial coverage (repeated per location, do not duplicate organisational locations).
+    /// Leave out where its organizations are based.
     ///
     /// ### Examples
     /// - Simple: `"spatial": ["US-TN"]`
@@ -443,9 +629,46 @@ pub struct ResearchActivityMetadata {
     )]
     #[schemars(with = "Option<OneOrMany<StringOrStructured<SpatialCoverage>>>")]
     pub spatial: Option<OneOrMany<SpatialCoverage>>,
-    /// Licenses, rights statements and at most one access condition.
+    /// Dates of the activity, each with a type such as `StartDate`, `EndDate` or `Issued`
     ///
-    /// Plain text is `open` or `embargoed` for access, any other single word for a license ID, and otherwise a rights statement.
+    /// `dates` is a shorter name for this field. Each `date` is a timestamp with a time zone. Use `logbook` for developments along the way.
+    ///
+    /// ### Example
+    /// `"dates": [{"dateType": "StartDate", "date": "2024-01-15T10:00:00Z"}]`
+    #[builder(into)]
+    #[validate(nested)]
+    #[serde(alias = "dates")]
+    #[serde(default, deserialize_with = "deserialize_optional_one_or_many")]
+    pub typed_dates: Option<OneOrMany<TypedActivityDate>>,
+    /// Other activities and works that this one builds on, cites or otherwise relates to
+    ///
+    /// Use the detailed form to say how it relates, because plain text only names it. The activity's own products go in `outputs`.
+    ///
+    /// ### Examples
+    /// - Simple: `"related": ["river-flood-forecast"]`
+    /// - Detailed: `"related": [{"identifier": {"value": "10.1038/nature12373", "scheme": "DOI"}, "relationType": "References"}]`
+    #[builder(into)]
+    #[validate(nested)]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_string_or_structured_vec",
+        serialize_with = "serialize_optional_entries"
+    )]
+    #[schemars(with = "Option<OneOrMany<StringOrStructured<TypedRelatedResource>>>")]
+    pub related: Option<OneOrMany<TypedRelatedResource>>,
+    /// Languages of the activity, as three-letter ISO 639-3 codes
+    ///
+    /// ### Examples
+    /// - Simple: `"languages": ["eng"]`
+    /// - Detailed: `"languages": [{"id": "eng", "schemaUri": "https://iso639-3.sil.org/code/eng"}]`
+    #[builder(into)]
+    #[validate(nested)]
+    #[serde(default, deserialize_with = "deserialize_string_or_structured_vec")]
+    #[schemars(with = "Option<OneOrMany<StringOrStructured<Language>>>")]
+    pub languages: Option<OneOrMany<Language>>,
+    /// Licenses, rights statements and at most one access condition
+    ///
+    /// ACORN reads text as an access condition when it is `open` or `embargoed`, as a license ID when it is any other single word, and as a rights statement otherwise. An embargo must say when it ends, so it needs the detailed form.
     ///
     /// ### Examples
     /// - Simple: `"rights": ["open", "CC-BY-4.0", "Copyright Example Organization"]`
@@ -459,6 +682,15 @@ pub struct ResearchActivityMetadata {
     )]
     #[schemars(with = "Option<OneOrMany<StringOrStructured<StructuredRights>>>")]
     pub rights: Option<OneOrMany<StructuredRights>>,
+    /// Fields that outside services filled in, and the service that supplied each one
+    ///
+    /// ACORN adds this when it looks up metadata, so you can tell looked-up values from your own.
+    ///
+    /// ### Example
+    /// `"enrichment": [{"provider": "orcid", "source": "0000-0002-1825-0097", "fields": ["meta.contributors"]}]`
+    #[builder(into)]
+    #[serde(default, deserialize_with = "deserialize_optional_one_or_many")]
+    pub enrichment: Option<OneOrMany<EnrichmentProvenance>>,
 }
 /// Linked data (e.g., JSON-LD) context for metadata.
 ///
@@ -654,17 +886,22 @@ impl From<&ResearchActivity> for Cff {
         });
         let topics = meta.topics();
         let keywords = (!topics.is_empty()).then_some(topics);
-        let pids = meta.identifiers().into_iter().map(|(_, pid)| pid).collect::<Vec<_>>();
-        let dois = pids.iter().filter(|pid| pid.kind.is_doi()).collect::<Vec<_>>();
-        let doi = if let [doi] = dois.as_slice() { Some(doi.value.clone()) } else { None };
-        let identifiers = pids.iter().filter(|pid| doi.is_none() || !pid.kind.is_doi());
+        let pids = meta.identifiers();
+        let dois = pids.iter().filter(|(_, pid, _)| pid.kind.is_doi()).collect::<Vec<_>>();
+        let doi = if let [(_, doi, _)] = dois.as_slice() {
+            Some(doi.value.clone())
+        } else {
+            None
+        };
+        let identifiers = pids.iter().filter(|(_, pid, _)| doi.is_none() || !pid.kind.is_doi());
         let identifiers = identifiers
-            .map(|pid| {
+            .map(|(index, pid, _)| {
+                let scheme = meta.pid.get(*index).and_then(|authored| authored.scheme.as_deref());
                 let (kind, description) = match pid.kind {
                     | PID::DOI => (IdentifierType::Doi, None),
                     | PID::SWHID => (IdentifierType::Swh, None),
                     | PID::URL => (IdentifierType::Url, None),
-                    | PID::Unknown => (IdentifierType::Other, None),
+                    | PID::Unknown => (IdentifierType::Other, scheme.map(|scheme| format!("{scheme} identifier"))),
                     | _ => (IdentifierType::Other, Some(format!("{} identifier", pid.kind.label()))),
                 };
                 let value = pid.value.clone();
@@ -1160,7 +1397,7 @@ impl ResearchActivityMetadata {
     /// DOIs of the activity itself, from `pid`.
     pub fn dois(&self) -> Vec<String> {
         let identifiers = self.identifiers().into_iter();
-        identifiers.filter(|(_, pid)| pid.kind.is_doi()).map(|(_, pid)| pid.value).collect()
+        identifiers.filter(|(_, pid, _)| pid.kind.is_doi()).map(|(_, pid, _)| pid.value).collect()
     }
     /// Return each keyword once, with its position in `keywords`.
     ///
@@ -1176,14 +1413,16 @@ impl ResearchActivityMetadata {
             })
             .collect()
     }
-    /// Return each identifier in `pid` once, with its position and type.
+    /// Return each identifier in `pid` once, with its position, its type and a key that all its spellings share.
     ///
     /// Bare text that could be a RAiD or a DOI is a DOI, unless it is the `raid` of the activity.
-    pub fn identifiers(&self) -> Vec<(usize, pid::Identifier)> {
-        let identifiers = self.pid.iter().map(|identifier| identifier.identify(self.raid.as_ref()));
-        identifiers.enumerate().fold(Vec::new(), |mut distinct, (index, identifier)| {
-            if !distinct.iter().any(|(_, other)| other == &identifier) {
-                distinct.push((index, identifier));
+    pub fn identifiers(&self) -> Vec<(usize, pid::Identifier, String)> {
+        let raid = self.raid.as_ref();
+        let authored = self.pid.iter().enumerate();
+        let identifiers = authored.map(|(index, authored)| (index, authored.identify(raid), authored.identity_key(raid)));
+        identifiers.fold(Vec::new(), |mut distinct, (index, identifier, key)| {
+            if !distinct.iter().any(|(_, other, known)| other == &identifier && known == &key) {
+                distinct.push((index, identifier, key));
             }
             distinct
         })
@@ -1195,7 +1434,7 @@ impl ResearchActivityMetadata {
         let own = self
             .identifiers()
             .into_iter()
-            .map(|(index, identifier)| (format!("pid[{index}]"), identifier));
+            .map(|(index, identifier, _)| (format!("pid[{index}]"), identifier));
         let related = self.related.iter().flat_map(|values| values.iter()).enumerate();
         let related = related.filter(|(_, related)| !matches!(related.relation_type.as_str(), "Cites" | "References"));
         let related = related.map(|(index, related)| (format!("related[{index}].identifier"), related.identifier.identify(None)));

@@ -12,6 +12,29 @@ meta:
   rights:
   - rights: Restricted. Write to sample.person@example.org to request access and sign the data use agreement.
     rightsIdentifier: LicenseRef-Example-Data-Use-Agreement
+  infrastructure:
+    requires:
+    - CPU:
+        architecture: Grace
+        cores: 72
+        memory: 480GB
+        vendor: Nvidia
+    - GPU:
+        name: B200
+        architecture: Blackwell
+        backend: Cuda
+        count: 8
+        memory: 180GB
+        vendor: Nvidia
+    environments:
+    - identifier: susanoo-storm-loom-environment
+      name: Fictional storm forecasting cluster
+      platforms:
+      - identifier: susanoo-storm-loom-platform
+        name: Fictional storm forecasting cluster
+        resources:
+        - CPU
+        - GPU
   typedDates:
   - dateType: StartDate
     date: "2026-01-15T15:00:00Z"

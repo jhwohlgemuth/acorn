@@ -12,7 +12,7 @@ use crate::io::enrichment::{Enrich, Pipeline};
 use crate::io::mcp::ExecutorBindingConfiguration;
 #[cfg(feature = "analysis")]
 use acorn_analysis::StandardCrosswalk;
-use acorn_core::big_o::{compare_notation, ComparisonInput, ComparisonOutput};
+use acorn_core::big_o::{ComparisonInput, ComparisonOutput};
 use acorn_core::prelude::{Box, String, Vec};
 use acorn_core::util::constants::app::APPLICATION;
 use acorn_core::util::SemanticVersion;
@@ -599,7 +599,7 @@ impl ToolRegistry {
                 );
                 definition.exposure = ToolExposure::MCP_ONLY;
                 registry.register(definition, |input: ComparisonInput| async move {
-                    compare_notation(input).map_err(|why| eyre!("{why}"))
+                    input.compare().map_err(|why| eyre!("{why}"))
                 })
             })
             .and_then(|registry| {

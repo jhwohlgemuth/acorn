@@ -28,6 +28,7 @@ fn test_license_checks_find_unknown_and_deprecated_ids() {
     let directory = tempdir().unwrap();
     let path = directory.path().join("acorn.db");
     populate(path.clone());
+    let catalog = LicenseCatalog::read(Some(path));
     for (rights, expected) in [
         (json!(["MIT", "mit", "open", "LicenseRef-Internal", "Copyright NOPE-1"]), Vec::new()),
         (
@@ -42,7 +43,7 @@ fn test_license_checks_find_unknown_and_deprecated_ids() {
             vec![(Some("license.unknown"), Some("meta.rights[0]"))],
         ),
     ] {
-        let checks = license_checks(&activity(rights.clone()), || LicenseCatalog::read(Some(path.clone())), "index.json");
+        let checks = license_checks(&activity(rights.clone()), || &catalog, "index.json");
         assert_eq!(findings(&checks), expected, "{rights}");
         assert!(checks.iter().all(|check| check.is_advisory()), "warnings are reported: {rights}");
     }
@@ -51,14 +52,31 @@ fn test_license_checks_find_unknown_and_deprecated_ids() {
 fn test_license_checks_without_a_catalog_pass_with_a_notice() {
     let directory = tempdir().unwrap();
     let missing = directory.path().join("missing.db");
-    assert!(LicenseCatalog::read(Some(missing.clone())).is_none());
+    assert!(matches!(LicenseCatalog::read(Some(missing.clone())), LicenseCatalog::Missing));
     assert!(!missing.exists(), "reading must not create a database");
     let empty = directory.path().join("empty.db");
     Database::<Table>::from_path(Some(empty.clone())).migrate_table(Table::Licenses).unwrap();
-    assert!(LicenseCatalog::read(Some(empty)).is_none());
-    let checks = license_checks(&activity(json!(["open", "NOPE-1", "MIT"])), || None, "index.json");
+    assert!(matches!(LicenseCatalog::read(Some(empty)), LicenseCatalog::Missing));
+    let checks = license_checks(&activity(json!(["open", "NOPE-1", "MIT"])), || &LicenseCatalog::Missing, "index.json");
     assert_eq!(findings(&checks), [(Some("license.unchecked"), Some("meta.rights[1]"))]);
     assert!(!checks.iter().any(|check| check.is_failure()));
     let unlicensed = activity(json!(["open", "Copyright Example"]));
     assert!(license_checks(&unlicensed, || unreachable!("the catalog is not needed"), "index.json").is_empty());
+}
+#[test]
+fn test_license_checks_without_a_readable_catalog_say_why() {
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("damaged.db");
+    std::fs::write(
+        &path,
+        "this is not a database, only text that is long enough to be read as a header".repeat(20),
+    )
+    .unwrap();
+    let catalog = LicenseCatalog::read(Some(path));
+    assert!(matches!(catalog, LicenseCatalog::Unreadable(_)));
+    let checks = license_checks(&activity(json!("MIT")), || &catalog, "index.json");
+    assert_eq!(findings(&checks), [(Some("license.unchecked"), Some("meta.rights[0]"))]);
+    assert!(checks
+        .iter()
+        .all(|check| check.message.contains("could not be read") && !check.message.contains("not downloaded")));
 }
