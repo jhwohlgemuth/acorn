@@ -350,8 +350,8 @@ export async function checkTilePicker(page) {
         const corners = await picker.locator(".dashboard-catalog-empty").first().evaluate((note) => {
             const workspace = document.querySelector(".workspace");
             const before = workspace.dataset.theme;
-            const radii = ["uswds", "retro", "grid"].map((theme) => { workspace.dataset.theme = theme; return getComputedStyle(note).borderRadius; });
-            workspace.dataset.theme = before;
+            const radii = ["uswds", "retro", "grid"].map((theme) => { workspace.dataset.theme = theme; workspace.dataset.colorScheme = window.acornThemes.find(({ id }) => id === theme).colorScheme; return getComputedStyle(note).borderRadius; });
+            workspace.dataset.theme = before; workspace.dataset.colorScheme = window.acornThemes.find((theme) => theme.id === before).colorScheme;
             return radii;
         });
         assert.deepEqual(corners, ["0px", "0px", "0px"], "Notes on tiles without data have square corners in the USWDS, Retro and Grid themes");
@@ -580,7 +580,8 @@ export async function checkDashboardAppearance(page) {
     const theme = (name) => page.evaluate((next) => {
         const roots = [document.documentElement, document.querySelector(".workspace")];
         const before = roots[1].dataset.theme;
-        for (const root of roots) root.dataset.theme = next;
+        const { colorScheme } = window.acornThemes.find(({ id }) => id === next);
+        for (const root of roots) Object.assign(root.dataset, { colorScheme, theme: next });
         return before;
     }, name);
     const faint = () => page.locator(".dashboard-tile").evaluateAll((tiles) => {
@@ -796,11 +797,11 @@ export async function checkDashboardTab(page) {
         const workspace = document.querySelector(".workspace");
         const before = workspace.dataset.theme;
         const drawn = ["dark", "light", "retro", "uswds", "grid"].map((theme) => {
-            workspace.dataset.theme = theme;
+            workspace.dataset.theme = theme; workspace.dataset.colorScheme = window.acornThemes.find(({ id }) => id === theme).colorScheme;
             const { borderBottomWidth, boxShadow } = getComputedStyle(section);
             return [theme, borderBottomWidth, boxShadow, getComputedStyle(section, "::after").content].join(" ");
         });
-        workspace.dataset.theme = before;
+        workspace.dataset.theme = before; workspace.dataset.colorScheme = window.acornThemes.find((theme) => theme.id === before).colorScheme;
         return drawn;
     });
     assert.deepEqual(frames, ["dark", "light", "retro", "uswds", "grid"].map((theme) => `${theme} 0px none none`), "No theme draws a frame around the dashboard in its own tab");

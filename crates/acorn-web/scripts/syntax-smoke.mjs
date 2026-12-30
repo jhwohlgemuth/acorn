@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
+import { themes } from "../assets/generated/themes/registry.mjs";
 
 const browser = await chromium.launch({ args: ["--disable-features=OverlayScrollbar"] });
 try {
     const page = await browser.newPage();
-    await page.setContent('<div class="workspace" data-theme="dark"><div class="code-block"><div class="code-viewport"><pre><code class="syntax"></code></pre><div class="line-numbers" aria-hidden="true"></div></div></div></div>');
+    await page.addInitScript((themes) => { window.acornThemes = themes; }, themes);
+    await page.goto("about:blank");
+    await page.setContent('<div class="workspace" data-theme="dark" data-color-scheme="dark"><div class="code-block"><div class="code-viewport"><pre><code class="syntax"></code></pre><div class="line-numbers" aria-hidden="true"></div></div></div></div>');
     await page.addStyleTag({ content: await readFile(new URL("../assets/app.css", import.meta.url), "utf8") });
     // Force a measurable classic scrollbar even on hosts configured for overlay scrollbars.
     await page.addStyleTag({ content: "::-webkit-scrollbar{width:16px;height:16px}" });
@@ -15,7 +18,7 @@ try {
     for (const theme of ["dark", "light"]) {
         for (const width of [220, 640]) {
             await page.evaluate(({ theme, width, wrapped }) => {
-                document.querySelector(".workspace").dataset.theme = theme;
+                Object.assign(document.querySelector(".workspace").dataset, { colorScheme: window.acornThemes.find(({ id }) => id === theme).colorScheme, theme });
                 const viewport = document.querySelector(".code-viewport");
                 viewport.style.width = `${width}px`;
                 viewport.querySelector("code").innerHTML = highlightCode(Prism, wrapped, "json");
@@ -52,7 +55,7 @@ try {
         for (const syntax of ["auto", "github", "vscode"]) {
             await page.evaluate(({ theme, syntax, yaml }) => {
                 const workspace = document.querySelector(".workspace");
-                workspace.dataset.theme = theme;
+                Object.assign(workspace.dataset, { colorScheme: window.acornThemes.find(({ id }) => id === theme).colorScheme, theme });
                 workspace.dataset.syntaxTheme = syntax;
                 const code = document.querySelector(".syntax");
                 code.className = "syntax language-yaml";
@@ -81,7 +84,7 @@ try {
         for (const theme of ["dark", "light", "grid", "uswds", "retro"]) {
             await page.evaluate(({ language, source, theme }) => {
                 Object.assign(Prism.languages, diagramGrammars);
-                document.querySelector(".workspace").dataset.theme = theme;
+                Object.assign(document.querySelector(".workspace").dataset, { colorScheme: window.acornThemes.find(({ id }) => id === theme).colorScheme, theme });
                 document.querySelector(".workspace").dataset.syntaxTheme = "auto";
                 document.querySelector(".syntax").innerHTML = highlightCode(Prism, source, language);
             }, { language, source, theme });

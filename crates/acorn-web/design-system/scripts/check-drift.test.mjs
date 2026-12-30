@@ -71,9 +71,23 @@ test("every kind of drift is reported", () => {
       "app.css themes: unexpected sepia",
     ],
     [
-      { catalog: sources.catalog.replace('<option value="grid">', '<option value="gird">') },
-      "catalog appearance menu: missing grid",
+      { catalog: sources.catalog.replace("registry.js", "themes.js") },
+      "catalog appearance menu: does not use the theme registry",
     ],
+    [
+      {
+        catalog: sources.catalog.replace(
+          'aria-label="Appearance">',
+          'aria-label="Appearance"><option value="gird">',
+        ),
+      },
+      "catalog appearance menu: unexpected gird",
+    ],
+    [
+      { registry: sources.registry.filter(({ id }) => id !== "grid") },
+      "theme packages: missing grid",
+    ],
+    [{ registry: [...sources.registry, { id: "sepia" }] }, "theme packages: unexpected sepia"],
     [
       {
         catalog: sources.catalog.replace(
@@ -88,8 +102,8 @@ test("every kind of drift is reported", () => {
       "HTML example theme menu: missing retro",
     ],
     [
-      { preview: sources.preview.replace('"uswds", ', "") },
-      "Storybook appearance menu: missing uswds",
+      { preview: sources.preview.replace("items: themeIds", 'items: ["dark"]') },
+      "Storybook appearance menu: does not use the theme registry",
     ],
     [{ stories: sources.stories.slice(1) }, "Storybook stories: missing "],
     [{ pkg: { ...sources.pkg, version: "9.9.9" } }, "agent-manifest.json: version "],

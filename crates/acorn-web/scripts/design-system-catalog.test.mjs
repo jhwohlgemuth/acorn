@@ -65,7 +65,7 @@ test("catalog renders offline at desktop and mobile widths", async () => {
         const unlabeled = await page.locator(sampleSelectors.map((selector) => `section.specimen .workspace ${selector}`).join(", ")).evaluateAll((elements) => elements.filter((element) => !element.closest(".catalog-item")?.querySelector(":scope > .catalog-item-label")).map((element) => element.outerHTML.slice(0, 80)));
         assert.deepEqual(unlabeled, []);
         assert.equal(await page.locator("section.specimen details").evaluateAll((details) => details.every((item) => item.firstElementChild?.tagName === "SUMMARY")), true);
-        for (const theme of ["dark", "light", "uswds"]) {
+        for (const theme of themeIds) {
             await page.locator("#catalog-theme").selectOption(theme);
             assert.equal(await page.locator("#buttons .workspace").getAttribute("data-theme"), theme);
             assert.notEqual(await page.locator("#buttons .workspace").evaluate((element) => getComputedStyle(element).backgroundColor), "rgba(0, 0, 0, 0)");

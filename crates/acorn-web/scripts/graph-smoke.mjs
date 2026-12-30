@@ -273,12 +273,12 @@ try {
     const selectedCircle = diagram.locator('.graph-node.selected circle');
     assert.equal(await selectedCircle.evaluate(element => getComputedStyle(element).stroke), 'rgb(171, 0, 93)', 'light theme selected outline uses magenta');
     assert.ok(await selectedCircle.evaluate(element => parseFloat(getComputedStyle(element).strokeWidth)) < 3, 'selected outline stays thin');
-    await page.locator('.workspace').evaluate(element => { element.dataset.theme = 'uswds'; });
+    await page.locator('.workspace').evaluate(element => { element.dataset.theme = 'uswds'; element.dataset.colorScheme = 'light'; });
     assert.equal(await selectedCircle.evaluate(element => getComputedStyle(element).stroke), 'rgb(171, 0, 93)', 'USWDS selected outline uses magenta');
     if (screenshot) await page.screenshot({ path: screenshot.replace(/\.png$/, '-uswds.png'), fullPage: true });
-    await page.locator('.workspace').evaluate(element => { element.dataset.theme = 'dark'; });
+    await page.locator('.workspace').evaluate(element => { element.dataset.theme = 'dark'; element.dataset.colorScheme = 'dark'; });
     assert.equal(await selectedCircle.evaluate(element => getComputedStyle(element).stroke), 'rgb(255, 121, 183)', 'dark theme selected outline uses light magenta');
-    await page.locator('.workspace').evaluate(element => { element.dataset.theme = 'light'; });
+    await page.locator('.workspace').evaluate(element => { element.dataset.theme = 'light'; element.dataset.colorScheme = 'light'; });
     assert.ok(await diagram.locator('.graph-edge').evaluateAll(edges => edges.some(edge => edge.style.opacity === '1')), 'selection emphasizes incident edges');
     const stableEdge = diagram.locator('.graph-edge').first();
     const stableWidth = await stableEdge.evaluate(element => getComputedStyle(element).strokeWidth);

@@ -70,8 +70,19 @@ function difference(label, actual, expected) {
 
 /** Compares every hand-maintained copy of the package's IDs; `sources` comes from `readSources`. */
 export function driftErrors(sources) {
-  const { agent, appCss, catalog, components, files, pkg, preview, stories, themes, usage } =
-    sources;
+  const {
+    agent,
+    appCss,
+    catalog,
+    components,
+    files,
+    pkg,
+    preview,
+    registry,
+    stories,
+    themes,
+    usage,
+  } = sources;
   const ids = themes.themes.map(({ id }) => id);
   const named = ids.filter((id) => id !== themes.defaultTheme);
   const recipes = [...components.components, ...components.patterns];
@@ -80,7 +91,7 @@ export function driftErrors(sources) {
       html.match(new RegExp(`<select id="${id}"[^>]*>([\\s\\S]*?)</select>`))?.[1] ?? "",
       /<option value="([a-z-]+)"/g,
     );
-  const toolbar = preview.match(/title: "Appearance"[^\n]*items: \[([^\]]*)\]/)?.[1] ?? "";
+  const generated = (label, uses) => (uses ? [] : [`${label}: does not use the theme registry`]);
   const owned = (path, entry) => (entry.endsWith("/") ? path.startsWith(entry) : path === entry);
   const listed = (path, entries) => entries.some((entry) => owned(path, entry));
   return [
@@ -92,9 +103,27 @@ export function driftErrors(sources) {
       ),
       named,
     ),
-    ...difference("catalog appearance menu", select(catalog, "catalog-theme"), ids),
+    ...difference(
+      "theme packages",
+      registry.map(({ id }) => id),
+      ids,
+    ),
+    // Both menus are filled from the generated registry, so an option written by hand is an extra copy.
+    ...difference("catalog appearance menu", select(catalog, "catalog-theme"), []),
+    ...generated(
+      "catalog appearance menu",
+      catalog.includes('<script src="../assets/generated/themes/registry.js"></script>') &&
+        /const themes = globalThis\.acornThemes;[\s\S]*for \(const theme of themes\) picker\.add\(/.test(
+          catalog,
+        ),
+    ),
     ...difference("HTML example theme menu", select(usage, "theme"), ids),
-    ...difference("Storybook appearance menu", matches(toolbar, /"([a-z-]+)"/g), ids),
+    ...generated(
+      "Storybook appearance menu",
+      preview.includes(
+        'import { themeIds } from "../../../assets/generated/themes/registry.mjs";',
+      ) && /title: "Appearance"[^\n]*items: themeIds\b/.test(preview),
+    ),
     ...difference(
       "catalog sections",
       matches(catalog, /<section class="specimen" id="([a-z-]+)"/g),
@@ -283,6 +312,7 @@ export async function readSources() {
     files: tracked.split("\0").filter(Boolean),
     pkg: await json("package.json"),
     preview: await text("storybook/.storybook/preview.js"),
+    registry: await json("../assets/generated/themes/registry.json"),
     stories: await Promise.all(
       storyFiles
         .filter((name) => name.endsWith(".stories.js"))

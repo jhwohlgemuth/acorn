@@ -8,7 +8,7 @@ const server = createServer(async (request, response) => {
         response.setHeader("Content-Type", request.url === "/editor.js" ? "text/javascript" : "text/css");
         response.end(await readFile(new URL(request.url === "/editor.js" ? "../assets/generated/editor/editor.js" : "../assets/app.css", import.meta.url)));
     } else {
-        response.end(`<div class="workspace" data-theme="dark"><div class="code-editor" data-language="json" style="--editor-height:170px"><div class="editor-toolbar"><button onclick="acornEditors.fold('content')">Fold all</button><button onclick="acornEditors.expand('content')">Expand all</button><div class="editor-annotation-nav editor-issue-nav" data-kind="issue" role="group" aria-label="Issue navigation" hidden><button type="button" class="copy-code" aria-label="Previous issue" aria-keyshortcuts="ArrowLeft" onclick="acornEditors.navigateAnnotation('content', 'issue', -1)">prev</button><span class="editor-annotation-position" aria-live="polite">0 of 0</span><button type="button" class="copy-code" aria-label="Next issue" aria-keyshortcuts="ArrowRight" onclick="acornEditors.navigateAnnotation('content', 'issue', 1)">next</button><span class="editor-annotation-message"></span></div><div class="editor-annotation-nav editor-fix-nav" data-kind="fix" role="group" aria-label="Fix navigation" hidden><button type="button" class="copy-code" aria-label="Previous fix" aria-keyshortcuts="ArrowLeft" onclick="acornEditors.navigateAnnotation('content', 'fix', -1)">prev</button><span class="editor-annotation-position" aria-live="polite">0 of 0</span><button type="button" class="copy-code" aria-label="Next fix" aria-keyshortcuts="ArrowRight" onclick="acornEditors.navigateAnnotation('content', 'fix', 1)">next</button><span class="editor-annotation-message"></span><span class="editor-fix-decision" role="group" aria-label="Decision about this fix" hidden><button type="button" class="copy-code editor-fix-accept" aria-label="Accept fix" onclick="acornEditors.decideFix('content', true)">Accept</button><button type="button" class="copy-code editor-fix-decline" aria-label="Decline fix" onclick="acornEditors.decideFix('content', false)">Decline</button></span></div><button class="copy-code editor-fullscreen-toggle" aria-label="Full screen" onclick="acornEditors.toggleFullscreen('content')"><span class="enter-fullscreen-label">Full screen</span><span class="exit-fullscreen-label">Exit full screen</span></button></div><div class="editor-surface"></div><textarea id="content" aria-label="Content" rows="7"></textarea></div></div>`);
+        response.end(`<div class="workspace" data-theme="dark" data-color-scheme="dark"><div class="code-editor" data-language="json" style="--editor-height:170px"><div class="editor-toolbar"><button onclick="acornEditors.fold('content')">Fold all</button><button onclick="acornEditors.expand('content')">Expand all</button><div class="editor-annotation-nav editor-issue-nav" data-kind="issue" role="group" aria-label="Issue navigation" hidden><button type="button" class="copy-code" aria-label="Previous issue" aria-keyshortcuts="ArrowLeft" onclick="acornEditors.navigateAnnotation('content', 'issue', -1)">prev</button><span class="editor-annotation-position" aria-live="polite">0 of 0</span><button type="button" class="copy-code" aria-label="Next issue" aria-keyshortcuts="ArrowRight" onclick="acornEditors.navigateAnnotation('content', 'issue', 1)">next</button><span class="editor-annotation-message"></span></div><div class="editor-annotation-nav editor-fix-nav" data-kind="fix" role="group" aria-label="Fix navigation" hidden><button type="button" class="copy-code" aria-label="Previous fix" aria-keyshortcuts="ArrowLeft" onclick="acornEditors.navigateAnnotation('content', 'fix', -1)">prev</button><span class="editor-annotation-position" aria-live="polite">0 of 0</span><button type="button" class="copy-code" aria-label="Next fix" aria-keyshortcuts="ArrowRight" onclick="acornEditors.navigateAnnotation('content', 'fix', 1)">next</button><span class="editor-annotation-message"></span><span class="editor-fix-decision" role="group" aria-label="Decision about this fix" hidden><button type="button" class="copy-code editor-fix-accept" aria-label="Accept fix" onclick="acornEditors.decideFix('content', true)">Accept</button><button type="button" class="copy-code editor-fix-decline" aria-label="Decline fix" onclick="acornEditors.decideFix('content', false)">Decline</button></span></div><button class="copy-code editor-fullscreen-toggle" aria-label="Full screen" onclick="acornEditors.toggleFullscreen('content')"><span class="enter-fullscreen-label">Full screen</span><span class="exit-fullscreen-label">Exit full screen</span></button></div><div class="editor-surface"></div><textarea id="content" aria-label="Content" rows="7"></textarea></div></div>`);
     }
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -150,10 +150,10 @@ try {
     assert.equal(await page.locator(".cm-lineNumbers .cm-diagnostic-line").count(), 1, "error line receives a gutter marker");
     assert.match(await page.locator(".cm-lineNumbers .cm-diagnostic-line").first().evaluate(node => getComputedStyle(node).boxShadow), /235, 133, 140/, "gutter marker is red");
     assert.equal(await page.locator(".cm-lineNumbers .cm-diagnostic-line").first().evaluate(node => getComputedStyle(node).color), "rgb(235, 133, 140)", "issue line number is red in dark mode");
-    await page.locator(".workspace").evaluate(node => { node.dataset.theme = "light"; });
+    await page.locator(".workspace").evaluate(node => { node.dataset.theme = "light"; node.dataset.colorScheme = "light"; });
     assert.equal(await page.locator(".cm-lineNumbers .cm-diagnostic-line").first().evaluate(node => getComputedStyle(node).color), "rgb(155, 51, 45)", "issue line number is red in light mode");
     assert.equal(await tooltip.evaluate(node => getComputedStyle(node).borderLeftColor), "rgb(161, 38, 34)", "tooltip uses the light theme error accent");
-    await page.locator(".workspace").evaluate(node => { node.dataset.theme = "dark"; });
+    await page.locator(".workspace").evaluate(node => { node.dataset.theme = "dark"; node.dataset.colorScheme = "dark"; });
     await page.getByRole("button", { name: "Full screen", exact: true }).click();
     assert.equal(await page.locator(".cm-diagnostic").count() > 0, true, "full screen retains check underlines");
     assert.equal(await page.locator(".cm-lineNumbers .cm-diagnostic-line").count(), 1, "full screen retains issue gutter markers");
@@ -232,7 +232,7 @@ try {
     await page.getByRole("button", { name: "Exit full screen", exact: true }).click();
     const markColors = { dark: { changed: "rgb(199, 155, 242)", proposed: "rgb(121, 184, 255)" }, light: { changed: "rgb(107, 53, 168)", proposed: "rgb(11, 87, 164)" } };
     for (const [theme, colors] of Object.entries(markColors)) {
-        await page.locator(".workspace").evaluate((node, theme) => { node.dataset.theme = theme; }, theme);
+        await page.locator(".workspace").evaluate((node, theme) => { node.dataset.theme = theme; node.dataset.colorScheme = theme; }, theme);
         for (const [severity, color] of Object.entries(colors)) {
             assert.equal(await page.locator(`.cm-fix-${severity}`).first().evaluate(node => getComputedStyle(node).textDecorationColor), color, `a ${severity} fix has its own ${theme} color`);
         }
@@ -240,7 +240,7 @@ try {
         const shared = await page.locator(".cm-diagnostic-line.cm-fix-line").evaluate(node => getComputedStyle(node).boxShadow);
         assert.ok(shared.includes(colors.proposed) && shared.split("inset").length === 3, "a line with an issue and a fix shows both");
     }
-    await page.locator(".workspace").evaluate(node => { node.dataset.theme = "dark"; });
+    await page.locator(".workspace").evaluate(node => { node.dataset.theme = "dark"; node.dataset.colorScheme = "dark"; });
     await page.locator(".cm-fix-proposed").first().hover();
     await tooltip.first().waitFor();
     assert.deepEqual(await tooltip.locator(".cm-diagnostic-tooltip-badge").allInnerTexts(), ["ERROR", "SUGGESTED FIX"], "hovering explains the issue and its fix");
@@ -429,7 +429,7 @@ try {
     for (const theme of ["light", "dark"]) {
         for (const width of [220, 640]) {
             await page.evaluate(({ theme, width }) => {
-                document.querySelector(".workspace").dataset.theme = theme;
+                Object.assign(document.querySelector(".workspace").dataset, { colorScheme: theme, theme });
                 document.querySelector(".code-editor").style.width = `${width}px`;
             }, { theme, width });
             await resizeEditor(40);

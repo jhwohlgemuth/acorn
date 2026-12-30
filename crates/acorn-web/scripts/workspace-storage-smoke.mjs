@@ -62,12 +62,12 @@ try {
     const moonlitProject = page.locator(".catalog-project").filter({ hasText: "Moonlit Bamboo Grove" });
     assert.deepEqual(await moonlitProject.locator(".catalog-keyword").allInnerTexts(), ["plant-science", "visualization"]);
     assert.equal(await moonlitProject.locator("h3 button").evaluate(button => getComputedStyle(button).boxShadow), "none");
-    await page.locator(".workspace").evaluate(workspace => { workspace.dataset.theme = "dark"; });
+    await page.locator(".workspace").evaluate(workspace => { workspace.dataset.theme = "dark"; workspace.dataset.colorScheme = "dark"; });
     assert.equal(await moonlitProject.locator("h3 button").evaluate(button => getComputedStyle(button).color), "rgb(134, 185, 151)");
     assert.equal(await moonlitProject.locator("h3 button").evaluate(button => getComputedStyle(button).textDecorationLine), "none");
-    await page.locator(".workspace").evaluate(workspace => { workspace.dataset.theme = "light"; });
+    await page.locator(".workspace").evaluate(workspace => { workspace.dataset.theme = "light"; workspace.dataset.colorScheme = "light"; });
     assert.equal(await moonlitProject.locator("h3 button").evaluate(button => getComputedStyle(button).color), "rgb(0, 102, 44)");
-    await page.locator(".workspace").evaluate(workspace => { workspace.dataset.theme = "dark"; });
+    await page.locator(".workspace").evaluate(workspace => { workspace.dataset.theme = "dark"; workspace.dataset.colorScheme = "dark"; });
     const projectCarousel = moonlitProject.locator(".image-carousel");
     assert.equal(await projectCarousel.locator(".carousel-slide").count(), 2);
     assert.equal(await projectCarousel.locator(".carousel-track").evaluate(track => Math.round(track.firstElementChild.getBoundingClientRect().width) === Math.round(track.clientWidth)), true);

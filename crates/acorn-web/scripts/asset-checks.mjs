@@ -175,7 +175,7 @@ async function shootThemes(page, drawer, cards) {
     const theme = await page.locator(".workspace").getAttribute("data-theme");
     const csv = cards.filter({ has: page.getByText("sensor-archive/_assets/readings.csv", { exact: true }) });
     for (const name of ["dark", "light", "retro", "uswds", "grid"]) {
-        await page.locator(".workspace").evaluate((node, value) => { node.dataset.theme = value; }, name);
+        await page.locator(".workspace").evaluate((node, value) => { node.dataset.theme = value; node.dataset.colorScheme = window.acornThemes.find((theme) => theme.id === value).colorScheme; }, name);
         for (const width of [1440, 390]) {
             await page.setViewportSize({ width, height: 900 });
             await csv.scrollIntoViewIfNeeded();
@@ -188,6 +188,6 @@ async function shootThemes(page, drawer, cards) {
             await page.locator("#asset-slideshow").waitFor({ state: "detached" });
         }
     }
-    await page.locator(".workspace").evaluate((node, value) => { node.dataset.theme = value; }, theme);
+    await page.locator(".workspace").evaluate((node, value) => { node.dataset.theme = value; node.dataset.colorScheme = window.acornThemes.find((theme) => theme.id === value).colorScheme; }, theme);
     await page.setViewportSize(before);
 }

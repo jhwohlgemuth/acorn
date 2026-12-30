@@ -73,7 +73,7 @@ try {
             await page.evaluate(() => window.acornWorkspaceStorage.status());
             await visit("/review");
             await page.locator(".tool-settings > summary").click();
-            const choice = page.locator('.choice-bar').first().locator('button').nth(1);
+            const choice = page.locator('.tool-settings .choice-bar').first().locator('button').nth(1);
             await choice.click();
             assert.equal(await choice.getAttribute("aria-pressed"), "true");
             const bar = choice.locator("..");

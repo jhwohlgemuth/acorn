@@ -11,13 +11,19 @@ Run `make web-themes` after an edit. Cargo, the map/editor builds and Storybook 
 - Optional `overrides.css` owns scoped presentation that needs more than token values. Keep selectors under the package's theme root or its thumbnail class. Preserve control visibility, accessible names and interaction behavior. The existing icon, Oakley and Grid effects implementations remain shared application capabilities.
 - Optional local images and fonts are listed in `assets`. CSS URLs name those paths relative to the package. Generation validates containment and supported formats, then embeds the bytes as data URLs, which work under `/`, `/acorn/` and offline. Remote imports/URLs and undeclared files fail generation.
 
-To add a package, create a directory with the manifest and complete token declarations. Use an existing manifest as a reference, change its ID, label and picker class, and use an empty `group` and `accents` for a standalone appearance. Copy token declarations into a new scoped rule, rather than copying legacy cascade markers. Generate, run the checks below, and review production controls at mobile and desktop widths. No application theme list, Rust match arm, map union or Storybook list needs editing.
+To add a package, create a directory with the manifest and complete token declarations. Use an existing manifest as a reference, change its ID, label and picker class, and use an empty `group` and `accents` for a standalone appearance. Copy token declarations into a new scoped rule, rather than copying legacy cascade markers. Generate, run the checks below, and review production controls at mobile and desktop widths. No application theme list, Rust match arm, map union, catalog menu or Storybook list needs editing.
+
+The published LEAF package still needs three manual edits, because it states facts that a manifest does not hold. `make design-check` fails until the first two are done:
+
+1. Add the theme to `THEMES` in `design-system/build.mjs` with its summary, artwork, accessibility notes and nonportable behavior, then run `node crates/acorn-web/design-system/build.mjs`.
+2. Add an option to the theme menu in `design-system/examples/html/index.html`.
+3. Add a color preview to `docs/src/concepts/leaf.md`; `design-system/scripts/check-drift.test.mjs` compares it with the published values.
 
 ## Cascade preservation
 
 `assets/app.template.css`, `geospatial/src/map.template.css` and `index.template.html` retain shared structure. Existing package rules have numbered `slot` comments; matching `theme-slot` comments preserve their original cascade positions. These markers relocate existing rules without changing their priority. New packages need no slots: their scoped CSS is appended automatically. Unknown or duplicate slots fail generation. Dark and Light remain required because system preference depends on them; deleting another package removes its metadata and slotted styles.
 
-Generated `assets/app.css`, `geospatial/src/map.css`, `index.html`, `src/themes_generated.rs`, `assets/generated/themes/*` and the catalog's `themes` field must not be edited directly. Generation validates the whole input set first, replaces output files atomically and leaves unchanged files untouched. Build callers wait for generation before compilation; `--check` reports missing or stale outputs. Generated registries and styles are committed so review can inspect the concrete result.
+Generated `assets/app.css`, `geospatial/src/map.css`, `index.html`, `src/themes_generated.rs` and `assets/generated/themes/*` must not be edited directly. Generation validates the whole input set first, replaces output files atomically and leaves unchanged files untouched. Build callers wait for generation before compilation; `--check` reports missing or stale outputs. Generated registries and styles are committed so review can inspect the concrete result.
 
 The first extraction retained exact app/map CSS bytes. The following integration replaces shared light-theme name lists with `data-color-scheme`, propagates package branding and default syntax, and supplies generic previews. Legacy overrides intentionally retain their existing selectors and values. Further token normalization is a separate presentation change requiring matched screenshots.
 

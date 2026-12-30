@@ -194,6 +194,7 @@ async function start() {
     const theme = document.getElementById("theme-toggle");
     function setTheme(value) {
         document.body.dataset.theme = value;
+        document.body.dataset.colorScheme = value;
         theme.setAttribute("aria-pressed", String(value === "dark"));
         theme.setAttribute("aria-label", `Switch to ${value === "dark" ? "light" : "dark"} theme (current: ${value === "dark" ? "Dark" : "Light"})`);
         document.getElementById("theme-label").textContent = value === "dark" ? "Dark" : "Light";

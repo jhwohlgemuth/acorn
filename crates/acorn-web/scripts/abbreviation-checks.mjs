@@ -35,7 +35,7 @@ export async function checkEveryAbbreviation(page, address) {
     await page.goto(address);
     await page.locator(".home-banner").waitFor();
     for (const theme of ["dark", "grid"]) {
-        await page.evaluate((name) => { document.querySelector(".workspace").dataset.theme = name; document.documentElement.dataset.theme = name; }, theme);
+        await page.evaluate((name) => { document.querySelector(".workspace").dataset.theme = name; document.querySelector(".workspace").dataset.colorScheme = window.acornThemes.find((theme) => theme.id === name).colorScheme; document.documentElement.dataset.theme = name; document.documentElement.dataset.colorScheme = window.acornThemes.find((theme) => theme.id === name).colorScheme; }, theme);
         await checkBannerAbbreviation(page);
     }
     for (const route of ["crosswalk", "install", "webmcp", "skills", "settings", "about", "host", "bot", "export"]) {

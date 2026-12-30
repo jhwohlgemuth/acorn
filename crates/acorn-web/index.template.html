@@ -31,20 +31,63 @@ if (new URLSearchParams(location.search).get('preview-loader') === '1') document
 window.acornThemeOverride = new URLSearchParams(location.search).get('theme');
 if (window.acornThemeOverride === 'gridcn') window.acornThemeOverride = 'grid';
 window.acornInitialEditorId = new URLSearchParams(location.search).get('acorn-editor') || /^acorn-editor:([^:]+):/.exec(window.name)?.[1] || '';
+window.acornInitialOakleyWindow = new URLSearchParams(location.search).get('acorn-oakley') === 'chat' || window.name.startsWith('acorn-oakley:');
 if (!window.acornThemes.some(theme => theme.id === window.acornThemeOverride)) window.acornThemeOverride = '';
+// For scripts that need window-sync.js before it has loaded.
+window.acornWindowSyncReady = new Promise((resolve) => { window.addEventListener('acorn-window-sync-ready', () => resolve(window.acornWindowSync), { once: true }); });
+// Values saved under the names that older versions used, moved before anything reads them. STORAGE.md describes the names in use now.
+const renamedLocal = {
+    "acorn-debug-log": "acorn.v1.state.debug-log.open",
+    "acorn-oakley-avatar": "acorn.v1.appearance.oakley",
+    "acorn-oakley-hidden": "acorn.v1.state.oakley.hidden",
+    "acorn-saved-note-hidden": "acorn.v1.state.saved-note.hidden",
+    "acorn-sidebar-collapsed": "acorn.v1.state.sidebar.closed",
+    "acorn.bucket-history.v1": "acorn.v1.history.bucket",
+    "acorn.dashboard.layout.v1": "acorn.v1.layout.dashboard",
+    "acorn.geospatial.v1": "acorn.v1.view.globe",
+    "acorn.graph.view.v1": "acorn.v1.view.graph",
+    "acorn.grid.accent.v1": "acorn.v1.appearance.grid-accent",
+    "acorn.loader.v1": "acorn.v1.settings.loader",
+    "acorn.planning.bookmarks.v1": "acorn.v1.bookmarks.planning",
+    "acorn.planning.network.view.v1": "acorn.v1.view.planning-graph",
+    "acorn.portfolio.bookmarks.v1": "acorn.v1.bookmarks.portfolio",
+    "acorn.portfolio.v1": "acorn.v1.settings.portfolio",
+    "acorn.settings.sections.v1": "acorn.v1.state.settings-sections.open",
+    "acorn.syntax.theme.v1": "acorn.v1.appearance.syntax-theme",
+    "acorn.tabs.v1": "acorn.v1.layout.tabs",
+    "acorn.theme.v1": "acorn.v1.appearance.theme",
+    "acorn.tour.completed.v1": "acorn.v1.state.tour.completed",
+    "acorn.workspace.fallback.v1": "acorn.v1.workspace.fallback"
+};
+const renamedSession = {
+    "acorn.repository-credentials.v2": "acorn.v1.credentials.repository"
+};
+const moveRenamed = (storage, names) => {
+    for (const [before, after] of Object.entries(names)) {
+        const saved = storage.getItem(before);
+        if (saved === null) continue;
+        // Removed first, because a large value may not fit twice.
+        storage.removeItem(before);
+        if (storage.getItem(after) !== null) continue;
+        try { storage.setItem(after, saved); } catch { storage.setItem(before, saved); }
+    }
+};
+// The notice of the latest save only matters to windows that were open then.
+try { moveRenamed(localStorage, renamedLocal); localStorage.removeItem('acorn.workspace.changed.v1'); } catch {}
+try { moveRenamed(sessionStorage, renamedSession); } catch {}
 window.acornInitialThemeMode = 'system';
 try {
-    const savedTheme = localStorage.getItem('acorn.theme.v1');
-    if ((savedTheme === 'system' || window.acornThemes.some(theme => theme.id === savedTheme))) window.acornInitialThemeMode = savedTheme;
+    const savedTheme = localStorage.getItem('acorn.v1.appearance.theme');
+    if (savedTheme === 'system' || window.acornThemes.some(theme => theme.id === savedTheme)) window.acornInitialThemeMode = savedTheme;
 } catch {}
 window.acornInitialGridAccent = 'tron';
 try {
-    const savedAccent = localStorage.getItem('acorn.grid.accent.v1');
+    const savedAccent = localStorage.getItem('acorn.v1.appearance.grid-accent');
     if (['clu', 'neon', 'quorra', 'rinzler', 'tron'].includes(savedAccent)) window.acornInitialGridAccent = savedAccent;
 } catch {}
 window.acornInitialSyntaxTheme = 'auto';
 try {
-    const savedSyntax = localStorage.getItem('acorn.syntax.theme.v1');
+    const savedSyntax = localStorage.getItem('acorn.v1.appearance.syntax-theme');
     if (['acorn-light', 'auto', 'dracula', 'github', 'gruvbox', 'material-dark', 'night-owl', 'nord', 'one-dark', 'solarized', 'uswds', 'vscode'].includes(savedSyntax)) window.acornInitialSyntaxTheme = savedSyntax;
 } catch {}
 const systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -57,10 +100,19 @@ window.acornInitialReviewFragment = '';
 if (/\/(review|metadata|research-activity|metadata-standard)$/.test(location.pathname)) window.acornInitialReviewFragment = location.hash.slice(1);
 window.acornInitialSoftwareFragment = /\/software$/.test(location.pathname) ? location.hash.slice(1) : '';
 window.acornInitialSkillsFragment = /\/skills?$/.test(location.pathname) ? location.hash.slice(1) : '';
-try { window.acornInitialSidebarCollapsed = localStorage.getItem('acorn-sidebar-collapsed') === 'true'; }
+try { window.acornInitialSidebarCollapsed = localStorage.getItem('acorn.v1.state.sidebar.closed') === 'true'; }
 catch { window.acornInitialSidebarCollapsed = false; }
-try { const savedOakley = localStorage.getItem('acorn-oakley-hidden'); window.acornInitialOakleyHidden = savedOakley === null ? undefined : savedOakley === 'true'; }
+try { const savedOakley = localStorage.getItem('acorn.v1.state.oakley.hidden'); window.acornInitialOakleyHidden = savedOakley === null ? undefined : savedOakley === 'true'; }
 catch { window.acornInitialOakleyHidden = undefined; }
+// A browser that no longer allows notifications leaves them off, whatever was saved.
+try { const savedNotices = localStorage.getItem('acorn.v1.state.oakley.notices'); window.acornInitialOakleyNotices = savedNotices === null ? undefined : savedNotices === 'true' && ('__TAURI_INTERNALS__' in window || window.Notification?.permission === 'granted'); }
+catch { window.acornInitialOakleyNotices = undefined; }
+try { window.acornInitialOakleyAvatar = localStorage.getItem('acorn.v1.appearance.oakley') ?? undefined; }
+catch { window.acornInitialOakleyAvatar = undefined; }
+try { window.acornInitialOakleyDock = localStorage.getItem('acorn.v1.appearance.oakley-dock') ?? undefined; }
+catch { window.acornInitialOakleyDock = undefined; }
+try { window.acornInitialSavedNoteHidden = localStorage.getItem('acorn.v1.state.saved-note.hidden') === 'true'; }
+catch { window.acornInitialSavedNoteHidden = false; }
 const markStylesReady = () => {
     const main = document.getElementById('main');
     if (main) main.setAttribute('data-styles-ready', '');
@@ -108,5 +160,5 @@ if (!watchAppStylesheet()) new MutationObserver((_, observer) => {
 }).observe(document.head, { childList: true, subtree: true });
 </script>
 </head>
-<body><div id="main"></div><div id="boot" role="status" aria-label="Loading ACORN Research Intelligence"><img src="/{base_path}/assets/acorn-loader.svg" alt=""><span>Plant an acorn, grow your science 🌱</span></div><script>document.querySelector('#boot img').src += ['dark', 'grid'].includes(document.documentElement.dataset.theme) ? '#theme-dark' : '#theme-light';</script><noscript>ACORN Research Intelligence requires JavaScript and WebAssembly.</noscript></body>
+<body><div id="main"></div><div id="boot" role="status" aria-label="Loading ACORN Research Intelligence"><img src="/{base_path}/assets/acorn-loader.svg" alt=""><span>Plant an acorn, grow your science 🌱</span></div><script>document.querySelector('#boot img').src += document.documentElement.dataset.colorScheme === 'dark' ? '#theme-dark' : '#theme-light';</script><noscript>ACORN Research Intelligence requires JavaScript and WebAssembly.</noscript></body>
 </html>

@@ -18,11 +18,22 @@ const DERIVED = {
   "font-family": ["div", "fontFamily"],
   "radius-control": ["button", "borderRadius"],
 };
+// The app sets both attributes; its light rules read the color scheme, and the published tokens read only the theme.
 const cases = themes.flatMap((theme) => [
-  { name: theme.id, attributes: theme.id === "dark" ? {} : { "data-theme": theme.id } },
+  {
+    name: theme.id,
+    attributes:
+      theme.id === "dark"
+        ? {}
+        : { "data-theme": theme.id, "data-color-scheme": theme.colorScheme },
+  },
   ...theme.variants.map((variant) => ({
     name: `${theme.id}/${variant.id}`,
-    attributes: { "data-theme": theme.id, [variant.attribute]: variant.value },
+    attributes: {
+      "data-theme": theme.id,
+      "data-color-scheme": theme.colorScheme,
+      [variant.attribute]: variant.value,
+    },
   })),
 ]);
 

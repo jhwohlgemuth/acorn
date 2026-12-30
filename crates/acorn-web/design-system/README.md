@@ -26,7 +26,7 @@ Storybook and LEAF are built from the workspace, but only part of that is automa
 
 | You changed | Update in the same change |
 | --- | --- |
-| Theme values in `assets/app.css`, or shared artwork | Run `node crates/acorn-web/design-system/build.mjs`. If a theme color changed, also update the previews in `docs/src/concepts/leaf.md`. |
+| Theme values in `themes/*/tokens.css`, or shared artwork | Run `make web-themes`, then `node crates/acorn-web/design-system/build.mjs`. If a theme color changed, also update the previews in `docs/src/concepts/leaf.md`. |
 | A component's markup, classes, states, ARIA or keyboard behavior | Its specimen in `index.html`, its recipe in `components.json`, and the HTML and Dioxus examples if they use it |
 | A composed page, such as Portfolio or the details drawer | Its pattern in `components.json` and its story in `storybook/stories/` |
 | A new or removed component, pattern or theme | The rows above, plus its story and the theme lists. `make design-check` names what is missing. |

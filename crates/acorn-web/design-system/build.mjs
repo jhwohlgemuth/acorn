@@ -104,7 +104,7 @@ const firstLine = (rules, selectors) =>
 // Theme and token inventory. IDs here are public under contract.md.
 // ---------------------------------------------------------------------------
 
-const LIGHT_FAMILY = ".workspace:is([data-theme=light],[data-theme=retro],[data-theme=uswds])";
+const LIGHT_FAMILY = ".workspace[data-color-scheme=light]";
 const GRID = ".workspace[data-theme=grid]";
 const GRID_ACCENT =
   /^:is\(\.workspace\[data-theme=grid\],\.theme-selector-grid-theme\)\[data-grid-accent=([a-z]+)\]$/;

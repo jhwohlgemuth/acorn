@@ -11,7 +11,7 @@ html[data-theme=uswds],html[data-theme=uswds] #boot{background:#fff;color:#1b1b1
 /* slot:31 */
 .workspace[data-theme=uswds] .sample-action .nav-icon>.usa-icon{display:none}
 /* slot:36 */
-.workspace[data-theme=uswds] .oakley-preview{color:#005ea2;border-radius:4px}
+.workspace[data-theme=uswds] .oakley-dock{color:#005ea2}
 /* slot:40 */
 .workspace[data-theme=uswds] .theme-toggle{display:none}
 /* slot:41 */
@@ -82,7 +82,7 @@ html[data-theme=uswds],html[data-theme=uswds] #boot{background:#fff;color:#1b1b1
 /* slot:162 */
 .workspace[data-theme=uswds] .proportion progress:not([data-tone=red]):not([data-tone=yellow]),.workspace[data-theme=uswds] .browser-storage progress{accent-color:#005ea2}
 /* slot:163 */
-.workspace[data-theme=uswds] .identifier-donut .donut-content{--identifier-2:#1a4480;--identifier-3:#775540;--identifier-5:#07648d;--identifier-6:#3d4551;--identifier-7:#216e1f}
+.workspace[data-theme=uswds] .donut-content{--category-2:#1a4480;--category-3:#54278f;--category-5:#07648d;--category-6:#c05600;--category-7:#216e1f}
 /* slot:164 */
 .workspace[data-theme=uswds] .readability-result[data-status=pass]{--score-color:#005ea2}
 /* slot:165 */
@@ -130,19 +130,9 @@ html[data-theme=uswds],html[data-theme=uswds] #boot{background:#fff;color:#1b1b1
 /* slot:190 */
 .workspace[data-theme=uswds] .code-editor.is-fullscreen .editor-run-action:focus-visible{background:#005ea2}
 /* slot:191 */
-.workspace[data-theme=uswds] .code-editor.is-fullscreen .editor-issue-nav{--issue-accent:#b50909}
-/* slot:192 */
-.workspace[data-theme=uswds] .code-editor.is-fullscreen .editor-issue-nav:has(.editor-issue-message[data-severity=warning]){--issue-accent:#775540}
+.workspace[data-theme=uswds] .code-editor{--mark-added:#216e1f;--mark-changed:#6b2fb3;--mark-error:#b50909;--mark-proposed:#005ea2;--mark-warning:#775540}
 /* slot:193 */
 .workspace[data-theme=uswds] .code-editor.is-fullscreen .editor-run-error{color:#b50909}
-/* slot:194 */
-.workspace[data-theme=uswds] .code-editor .cm-lineNumbers .cm-gutterElement.cm-diagnostic-line{box-shadow:inset 3px 0 #b50909;color:#b50909}
-/* slot:195 */
-.workspace[data-theme=uswds] .code-editor .cm-lineNumbers .cm-gutterElement.cm-diagnostic-line-warning{box-shadow:inset 3px 0 #775540;color:#775540}
-/* slot:196 */
-.workspace[data-theme=uswds] .code-editor .cm-diagnostic{text-decoration-color:#b50909}
-/* slot:197 */
-.workspace[data-theme=uswds] .code-editor .cm-diagnostic-warning{text-decoration-color:#775540}
 /* slot:198 */
 html[data-theme=uswds] .cm-diagnostic-tooltip{border-radius:0!important}
 /* slot:199 */
@@ -191,12 +181,17 @@ html[data-theme=uswds] .skip{background:#005ea2}
 .workspace[data-theme=uswds] .nav-icon>.legacy-icon:not(:only-child){display:none}
 /* slot:419 */
 .workspace[data-theme=uswds] button[data-font-change=decrease] .nav-icon{width:14px;height:14px}
-/* slot:422 */
-    .workspace[data-theme=uswds] .code-editor:not(.is-fullscreen) .editor-issue-nav{--issue-accent:#b50909}
-    .workspace[data-theme=uswds] .code-editor:not(.is-fullscreen) .editor-issue-nav:has(.editor-issue-message[data-severity=warning]){--issue-accent:#775540}
 /* slot:423 */
 .workspace[data-theme=uswds] .workflow-example[data-tone="1"]{--workflow-accent:#005ea2}
 .workspace[data-theme=uswds] .workflow-example[data-tone="2"]{--workflow-accent:#775540}
 .workspace[data-theme=uswds] .workflow-example[data-tone="3"]{--workflow-accent:#1a4480}
 /* slot:424 */
 .workspace[data-theme=uswds] :is(.carousel-controls button,.carousel-count,.details-images-expand,.slideshow-close){background:#162e51cc}
+/* slot:445 */
+.workspace[data-theme=uswds] .planning-page{--planning-critical:#6b2fb3}
+/* slot:449 */
+[data-theme=uswds] :is(.batch-discovered,.batch-discovered>summary,.batch-file,.identifier-card,.identifier-citation .code-block){border-radius:0}
+/* slot:465 */
+.workspace[data-theme=uswds] :is(.count-bars,.trend){--bar:#005ea2}
+/* slot:472 */
+.workspace[data-theme=uswds] .file-row{--row-edge:#005ea2;border-radius:0}

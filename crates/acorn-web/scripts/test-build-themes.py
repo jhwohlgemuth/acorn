@@ -1,8 +1,10 @@
 """Contract tests for package discovery, publication, and incremental regeneration."""
 import importlib.util
 import json
+import os
 import re
 import subprocess
+import sys
 import time
 from pathlib import Path
 import shutil
@@ -20,7 +22,7 @@ class ThemeBuildTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         shutil.copytree(BUILD.ROOT / 'themes', self.root / 'themes')
-        for name in ['assets/app.template.css', 'index.template.html', 'geospatial/src/map.template.css', 'design-system/components.json']:
+        for name in ['assets/app.template.css', 'index.template.html', 'geospatial/src/map.template.css']:
             target = self.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(BUILD.ROOT / name, target)
@@ -29,74 +31,84 @@ class ThemeBuildTests(unittest.TestCase):
     def fixture(self):
         directory = self.root / 'themes/example'
         directory.mkdir()
-        manifest = json.loads((self.root / 'themes/acorn-light/theme.json').read_text())
+        manifest = json.loads((self.root / 'themes/acorn-light/theme.json').read_text(encoding='utf-8'))
         manifest.update(id='example', label='Example', group='', pickerClass='theme-selector-example', order=10)
-        (directory / 'theme.json').write_text(json.dumps(manifest))
-        tokens = (self.root / 'themes/acorn-light/tokens.css').read_text()
+        (directory / 'theme.json').write_text(json.dumps(manifest), encoding='utf-8')
+        tokens = (self.root / 'themes/acorn-light/tokens.css').read_text(encoding='utf-8')
         declarations = re.search(r'--canvas:[^}]+', tokens)[0]
-        (directory / 'tokens.css').write_text(f'.workspace[data-theme=example]{{{declarations}}}')
+        (directory / 'tokens.css').write_text(f'.workspace[data-theme=example]{{{declarations}}}', encoding='utf-8')
         return directory
 
     def test_add_edit_remove_package_updates_every_consumer(self):
         directory = self.fixture()
         original = BUILD.fingerprint(self.root)
         BUILD.generate(self.root)
-        for name in ['index.html', 'assets/generated/themes/registry.mjs', 'assets/generated/themes/registry.ts', 'src/themes_generated.rs', 'design-system/components.json']:
-            self.assertIn('example', (self.root / name).read_text(), name)
-        self.assertIn('.workspace[data-theme=example]', (self.root / 'assets/app.css').read_text())
+        for name in ['index.html', 'assets/generated/themes/registry.mjs', 'assets/generated/themes/registry.ts', 'src/themes_generated.rs']:
+            self.assertIn('example', (self.root / name).read_text(encoding='utf-8'), name)
+        self.assertIn('.workspace[data-theme=example]', (self.root / 'assets/app.css').read_text(encoding='utf-8'))
         tokens = directory / 'tokens.css'
-        tokens.write_text(tokens.read_text().replace('#f7f8fa', '#ffffff'))
+        tokens.write_text(tokens.read_text(encoding='utf-8').replace('#f7f8fa', '#ffffff'), encoding='utf-8')
         self.assertNotEqual(original, BUILD.fingerprint(self.root))
         BUILD.generate(self.root)
-        self.assertIn('#ffffff', (self.root / 'assets/app.css').read_text())
+        self.assertIn('#ffffff', (self.root / 'assets/app.css').read_text(encoding='utf-8'))
         shutil.rmtree(directory)
         BUILD.generate(self.root)
-        self.assertNotIn('example', (self.root / 'assets/generated/themes/registry.mjs').read_text())
-        self.assertNotIn('theme=example', (self.root / 'assets/app.css').read_text())
+        self.assertNotIn('example', (self.root / 'assets/generated/themes/registry.mjs').read_text(encoding='utf-8'))
+        self.assertNotIn('theme=example', (self.root / 'assets/app.css').read_text(encoding='utf-8'))
 
     def test_formatted_token_declarations_preserve_root_palette_and_preview(self):
         directory = self.fixture()
         tokens = directory / 'tokens.css'
-        formatted = tokens.read_text().replace('{', '{\n    ').replace(';', ';\n    ').replace('}', '\n}')
-        tokens.write_text(re.sub(r'(--[\w-]+):', r'\1 : ', formatted))
+        formatted = tokens.read_text(encoding='utf-8').replace('{', '{\n    ').replace(';', ';\n    ').replace('}', '\n}')
+        tokens.write_text(re.sub(r'(--[\w-]+):', r'\1 : ', formatted), encoding='utf-8')
         BUILD.generate(self.root)
-        self.assertIn('--preview-canvas:#f7f8fa', (self.root / 'assets/app.css').read_text())
-        self.assertRegex((self.root / 'index.html').read_text(), r'html\[data-theme=example\]\{--canvas\s*:\s*#f7f8fa')
+        self.assertIn('--preview-canvas:#f7f8fa', (self.root / 'assets/app.css').read_text(encoding='utf-8'))
+        self.assertRegex((self.root / 'index.html').read_text(encoding='utf-8'), r'html\[data-theme=example\]\{--canvas\s*:\s*#f7f8fa')
 
     def test_declared_assets_are_bundled_and_cannot_escape_package(self):
         directory = self.fixture()
         asset = directory / 'sample.svg'
-        asset.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
+        asset.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>', encoding='utf-8')
         manifest = directory / 'theme.json'
-        data = json.loads(manifest.read_text())
+        data = json.loads(manifest.read_text(encoding='utf-8'))
         data['assets'] = ['sample.svg']
-        manifest.write_text(json.dumps(data))
-        (directory / 'overrides.css').write_text('.workspace[data-theme=example]{background-image:url(sample.svg)}')
+        manifest.write_text(json.dumps(data), encoding='utf-8')
+        (directory / 'overrides.css').write_text('.workspace[data-theme=example]{background-image:url(sample.svg)}', encoding='utf-8')
         BUILD.generate(self.root)
-        self.assertIn('data:image/svg+xml;base64,', (self.root / 'assets/app.css').read_text())
+        self.assertIn('data:image/svg+xml;base64,', (self.root / 'assets/app.css').read_text(encoding='utf-8'))
         data['assets'] = ['../acorn-light/theme.json']
-        manifest.write_text(json.dumps(data))
+        manifest.write_text(json.dumps(data), encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'invalid local asset'):
             BUILD.generate(self.root)
+
+    def test_generation_is_utf_8_under_another_default_encoding(self):
+        source = (BUILD.ROOT / 'index.template.html').read_text(encoding='utf-8')
+        self.assertFalse(source.isascii())
+        environment = {**os.environ, 'LC_ALL': 'C', 'PYTHONCOERCECLOCALE': '0', 'PYTHONUTF8': '0'}
+        command = [sys.executable, str(BUILD.ROOT / 'scripts/build-themes.py'), '--root', str(self.root)]
+        (self.root / 'index.html').unlink()
+        subprocess.run(command, env=environment, check=True, capture_output=True)
+        subprocess.run([*command, '--check'], env=environment, check=True, capture_output=True)
+        self.assertIn('🌱', (self.root / 'index.html').read_text(encoding='utf-8'))
 
     def test_failed_validation_does_not_publish_partial_outputs(self):
         old = {p: p.read_bytes() for p in BUILD.render(self.root)}
         directory = self.fixture()
-        (directory / 'tokens.css').write_text('.workspace[data-theme=example]{--canvas:red}')
+        (directory / 'tokens.css').write_text('.workspace[data-theme=example]{--canvas:red}', encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'missing tokens'):
             BUILD.generate(self.root)
         self.assertEqual(old, {p: p.read_bytes() for p in old})
 
     def test_manifest_rejects_ids_capabilities_and_duplicate_slots(self):
         path = self.root / 'themes/retro/theme.json'
-        original = json.loads(path.read_text())
+        original = json.loads(path.read_text(encoding='utf-8'))
         for update in [{'id': 'system'}, {'id': 'dark'}, {'id': '../bad'}, {'effect': 'eval'}, {'colorScheme': 'unknown'}, {'unexpected': True}]:
-            path.write_text(json.dumps({**original, **update}))
+            path.write_text(json.dumps({**original, **update}), encoding='utf-8')
             with self.assertRaises(ValueError):
                 BUILD.generate(self.root)
-        path.write_text(json.dumps(original))
+        path.write_text(json.dumps(original), encoding='utf-8')
         css = self.root / 'themes/retro/overrides.css'
-        css.write_text(css.read_text() + '\n/* slot:1 */\n.workspace[data-theme=retro]{color:red}')
+        css.write_text(css.read_text(encoding='utf-8') + '\n/* slot:1 */\n.workspace[data-theme=retro]{color:red}', encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'Duplicate cascade slot'):
             BUILD.generate(self.root)
 
@@ -106,7 +118,7 @@ class ThemeBuildTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Stale theme outputs'):
             BUILD.generate(self.root, check=True)
         BUILD.generate(self.root)
-        path.write_text('stale')
+        path.write_text('stale', encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'Stale theme outputs'):
             BUILD.generate(self.root, check=True)
 
@@ -121,30 +133,30 @@ class ThemeBuildTests(unittest.TestCase):
         directory = self.fixture()
         override = directory / 'overrides.css'
         for css in ['@import "https://example.com/theme.css";', '/* slot:99999 */\n.workspace[data-theme=example]{color:red}']:
-            override.write_text(css)
+            override.write_text(css, encoding='utf-8')
             with self.assertRaises(ValueError):
                 BUILD.generate(self.root)
 
     def test_watcher_recovers_from_incomplete_package_and_detects_removal(self):
-        process = subprocess.Popen(['python3', str(BUILD.ROOT / 'scripts/build-themes.py'), '--watch', '--root', str(self.root)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        process = subprocess.Popen([sys.executable, str(BUILD.ROOT / 'scripts/build-themes.py'), '--watch', '--root', str(self.root)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             directory = self.fixture()
             tokens = directory / 'tokens.css'
-            content = tokens.read_text()
+            content = tokens.read_text(encoding='utf-8')
             tokens.unlink()
             time.sleep(0.4)
             self.assertIsNone(process.poll())
-            tokens.write_text(content)
+            tokens.write_text(content, encoding='utf-8')
             registry = self.root / 'assets/generated/themes/registry.mjs'
             deadline = time.monotonic() + 5
-            while 'example' not in registry.read_text() and time.monotonic() < deadline:
+            while 'example' not in registry.read_text(encoding='utf-8') and time.monotonic() < deadline:
                 time.sleep(0.05)
-            self.assertIn('example', registry.read_text())
+            self.assertIn('example', registry.read_text(encoding='utf-8'))
             shutil.rmtree(directory)
             deadline = time.monotonic() + 5
-            while 'example' in registry.read_text() and time.monotonic() < deadline:
+            while 'example' in registry.read_text(encoding='utf-8') and time.monotonic() < deadline:
                 time.sleep(0.05)
-            self.assertNotIn('example', registry.read_text())
+            self.assertNotIn('example', registry.read_text(encoding='utf-8'))
             self.assertIsNone(process.poll())
         finally:
             process.terminate()

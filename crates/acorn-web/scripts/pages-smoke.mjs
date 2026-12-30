@@ -679,6 +679,7 @@ try {
         const names = [...Array(8).keys()].map((index) => `--category-${index}`).concat("--status-active", "--status-canceled", "--status-completed", "--status-paused", "--muted");
         const measured = ["dark", "light", "retro", "uswds", "grid"].flatMap((name) => {
             workspace.setAttribute("data-theme", name);
+            workspace.setAttribute("data-color-scheme", window.acornThemes.find(({ id }) => id === name).colorScheme);
             const card = luminance("--card");
             return names.map((color) => {
                 const own = luminance(color);
@@ -687,6 +688,7 @@ try {
         });
         probe.remove();
         workspace.setAttribute("data-theme", theme);
+        workspace.setAttribute("data-color-scheme", window.acornThemes.find(({ id }) => id === theme).colorScheme);
         if (accent) workspace.setAttribute("data-grid-accent", accent);
         return measured;
     });
@@ -1421,7 +1423,7 @@ try {
     );
     const rows = detail.locator(".plan-related-item");
     for (const theme of ["dark", "light", "retro", "uswds", "grid"]) {
-      await planningPage.evaluate((name) => { document.querySelector(".workspace").dataset.theme = name; }, theme);
+      await planningPage.evaluate((name) => { document.querySelector(".workspace").dataset.theme = name; document.querySelector(".workspace").dataset.colorScheme = window.acornThemes.find((theme) => theme.id === name).colorScheme; }, theme);
       for (const width of [360, 1440]) {
         await planningPage.setViewportSize({ width, height: 900 });
         const fits = await rows.evaluateAll((items) => items.every((item) => {
@@ -1434,7 +1436,7 @@ try {
         if (process.env.PORTFOLIO_SHOTS) await planningPage.screenshot({ path: `${process.env.PORTFOLIO_SHOTS}/related-${theme}-${width}.png` });
       }
     }
-    await planningPage.evaluate(() => { document.querySelector(".workspace").dataset.theme = "dark"; });
+    await planningPage.evaluate(() => { document.querySelector(".workspace").dataset.theme = "dark"; document.querySelector(".workspace").dataset.colorScheme = "dark"; });
     await research.first().click();
     await detail.getByRole("heading", { name: "Jade Hare Observatory" }).first().waitFor();
     await planningPage.keyboard.press("Escape");
@@ -1495,12 +1497,12 @@ try {
         const samples = page.appendChild(document.createElement("div"));
         samples.innerHTML = '<span class="planning-impact" data-level="4"></span><span class="planning-plan-blocked"></span><span class="planning-impact" data-level="3"></span>';
         const colours = ["dark", "light", "retro", "uswds", "grid"].map((name) => {
-            workspace.dataset.theme = name;
+            workspace.dataset.theme = name; workspace.dataset.colorScheme = window.acornThemes.find((theme) => theme.id === name).colorScheme;
             return [name, ...[...samples.children].map((sample) => getComputedStyle(sample).color)];
         });
         samples.remove();
-        if (theme === undefined) delete workspace.dataset.theme;
-        else workspace.dataset.theme = theme;
+        workspace.dataset.theme = theme;
+        workspace.dataset.colorScheme = window.acornThemes.find(({ id }) => id === theme).colorScheme;
         return colours;
     });
     for (const [theme, ...colours] of impacts) assert.equal(new Set(colours).size, 3, `critical, blocked and high differ in ${theme}: ${colours}`);
@@ -1841,12 +1843,12 @@ try {
     const drawnByTheme = () => themePage.locator(".workspace").evaluate((workspace) => {
         const before = workspace.dataset.theme;
         const drawn = ["dark", "light", "uswds", "grid", "retro"].map((theme) => {
-            workspace.dataset.theme = theme;
+            workspace.dataset.theme = theme; workspace.dataset.colorScheme = window.acornThemes.find(({ id }) => id === theme).colorScheme;
             const shown = [...document.querySelectorAll("#oakley-launcher :is(.oakley-chat-avatar,.oakley-avatar-pixel)")].filter((drawing) => drawing.getBoundingClientRect().width > 0);
             const ink = getComputedStyle(shown[0].querySelector(".oakley")).color;
             return [theme, ...shown.map((drawing) => drawing.className === "oakley-avatar-pixel" ? "retro" : "smooth"), ink];
         });
-        workspace.dataset.theme = before;
+        workspace.dataset.theme = before; workspace.dataset.colorScheme = window.acornThemes.find((theme) => theme.id === before).colorScheme;
         return drawn;
     });
     const look = async (name) => {
@@ -1866,12 +1868,12 @@ try {
     if (process.env.DIAGRAM_SHOTS) {
         await themePage.setViewportSize({ width: 1280, height: 900 });
         for (const theme of ["dark", "light", "retro", "uswds", "grid"]) {
-            await themePage.locator(".workspace").evaluate((node, name) => { node.dataset.theme = name; }, theme);
+            await themePage.locator(".workspace").evaluate((node, name) => { node.dataset.theme = name; node.dataset.colorScheme = window.acornThemes.find((theme) => theme.id === name).colorScheme; }, theme);
             await themePage.locator(".settings-reset").screenshot({ path: resolve(process.env.DIAGRAM_SHOTS, `reset-${theme}.png`) });
         }
         const roomy = themePage.viewportSize();
         await themePage.setViewportSize({ width: 390, height: 844 });
-        await themePage.locator(".workspace").evaluate((node) => { node.dataset.theme = "dark"; });
+        await themePage.locator(".workspace").evaluate((node) => { node.dataset.theme = "dark"; node.dataset.colorScheme = "dark"; });
         await themePage.locator(".settings-reset").screenshot({ path: resolve(process.env.DIAGRAM_SHOTS, "reset-phone.png") });
         await themePage.setViewportSize(roomy);
     }

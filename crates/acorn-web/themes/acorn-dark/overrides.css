@@ -6,3 +6,17 @@ html[data-theme=dark] #boot img{color-scheme:dark}
 .workspace[data-theme=dark] #webmcp-status .webmcp-state{color:var(--text)}
 /* slot:111 */
 .workspace{--code-selection:#00b38f59;--syntax-call:#61afef;--syntax-deleted:#e06c75;--syntax-keyword:#c678dd;--syntax-name:#e5c07b;--syntax-number:#d19a66;--syntax-operator:#56b6c2;--syntax-property:#e06c75;--syntax-string:#98c379;--syntax-type:#e5c07b}
+/* slot:450 */
+.workspace:where([data-theme=dark]) .details-tools{gap:8px}
+/* slot:452 */
+.workspace:where([data-theme=dark]) .details-tools>button{--tint:14%;min-height:30px;padding:3px 12px;border:1px solid color-mix(in srgb,var(--link) 45%,var(--border));border-radius:8px;background:color-mix(in srgb,var(--link) var(--tint),var(--card));color:var(--link);font-weight:600}
+/* slot:454 */
+.workspace:where([data-theme=dark]) .details-tools>.drone-image-open{--tint:0%;border-color:var(--border);color:var(--heading)}
+/* slot:456 */
+.workspace:where([data-theme=dark]) .details-tools>button:hover:enabled{--tint:22%;border-color:var(--link);background:color-mix(in srgb,var(--link) var(--tint),var(--card));color:var(--heading)}
+/* slot:458 */
+.workspace:where([data-theme=dark]) .details-tools>.drone-image-open:hover:enabled{--tint:8%}
+/* slot:460 */
+.workspace:where([data-theme=dark]) .details-tools>button:disabled{--tint:0%;border-color:var(--border);color:var(--muted)}
+/* slot:462 */
+.workspace:where([data-theme=dark]) .details-tools>button:enabled .nav-icon{color:var(--link)}

@@ -14,6 +14,7 @@ const script = await readFile(new URL("theme.js", here), "utf8");
 const appCss = await readFile(new URL("../assets/app.css", pkg), "utf8");
 const axePath = fileURLToPath(new URL("storybook/node_modules/axe-core/axe.min.js", pkg));
 const THEMES = ["dark", "light", "retro", "uswds", "grid"];
+const { themes } = JSON.parse(await readFile(new URL("themes/themes.json", pkg), "utf8"));
 const ALLOWED = ["tokens/", "themes/", "assets/", "examples/html/"];
 
 /** Resolve once a frame has started the CSS transitions of the last change and all of them have ended. */
@@ -71,7 +72,9 @@ test("renders every theme with production token values, keyboard access and no a
     for (const theme of THEMES) {
       await consumer.locator("#theme").selectOption(theme);
       await settled(consumer);
-      const attributes = theme === "dark" ? {} : { "data-theme": theme };
+      const { colorScheme } = themes.find(({ id }) => id === theme);
+      const attributes =
+        theme === "dark" ? {} : { "data-theme": theme, "data-color-scheme": colorScheme };
       const expected = await reference.evaluate(
         ({ appCss, attributes }) => {
           document.head.innerHTML = `<style>${appCss}</style>`;

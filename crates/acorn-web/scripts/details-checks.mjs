@@ -18,11 +18,11 @@ export async function checkDetailsSize(page) {
             const workspace = panel.closest(".workspace");
             const theme = workspace.dataset.theme;
             const edges = ["dark", "light", "retro", "uswds", "grid"].map((name) => {
-                workspace.dataset.theme = name;
+                workspace.dataset.theme = name; workspace.dataset.colorScheme = window.acornThemes.find((theme) => theme.id === name).colorScheme;
                 const { borderTopWidth, borderLeftWidth, borderTopLeftRadius } = getComputedStyle(panel);
                 return [borderTopWidth, borderLeftWidth, borderTopLeftRadius].map(parseFloat);
             });
-            workspace.dataset.theme = theme;
+            workspace.dataset.theme = theme; workspace.dataset.colorScheme = window.acornThemes.find(({ id }) => id === theme).colorScheme;
             return { box: [left, top, right, bottom].map(Math.round), body: panel.querySelector(".details-body").clientHeight, edges, modal: panel.matches(":modal") };
         });
         if (side) {
