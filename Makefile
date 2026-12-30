@@ -907,12 +907,14 @@ web-test: web-prepare ## Test browser bounds, ten real WASM operations and WebMC
 	@npm --prefix crates/acorn-web/geospatial test
 	@$(MAKE) web-test-wasm
 
-web-test-engines: ## Smoke-test browser effects and page settings in Firefox and WebKit, and repository feedback in WebKit (install their Playwright browsers first).
+web-test-engines: ## Smoke-test browser effects and page settings in Firefox and WebKit, and repository feedback and image storage in WebKit (install their Playwright browsers first).
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/cross-engine-smoke.mjs firefox "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/cross-engine-smoke.mjs webkit "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" ACORN_BROWSER_ENGINE=firefox node crates/acorn-web/scripts/page-settings-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" ACORN_BROWSER_ENGINE=webkit node crates/acorn-web/scripts/page-settings-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" ACORN_BROWSER_ENGINE=webkit node crates/acorn-web/scripts/repository-feedback-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
+	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/local-files-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)" webkit
+	@ACORN_BROWSER_ENGINE=webkit node --test --test-name-pattern 'IndexedDB rejects Blobs' crates/acorn-web/scripts/workspace-storage-browser.test.mjs
 
 web-test-pages: ## Smoke-test the built Pages site with Chromium (npm ci and playwright install first).
 	@$(MAKE) storybook-test

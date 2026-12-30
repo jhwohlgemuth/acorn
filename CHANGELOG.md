@@ -40,6 +40,7 @@ Research activity records use fewer `meta` fields. The old names are no longer r
 - DataCite and RAiD exports and the research graph recognize identifiers written as plain text, and a ROR written without a `scheme`.
 - The browser workspace's Convert page changes the file format of any JSON, JSONC, YAML, TOML or ZON data when **ANY** is chosen as the standard, or when Auto finds no conversion for a standard. It also writes research activity data as TOML.
 - The browser workspace loads and saves `.jsonc`, `.toml` and `.zonf` files.
+- Workspaces that contain images are saved in WebKit private windows. One image used to stop every file from being saved, so all of them were gone after a reload.
 - Content added to the browser workspace without a folder of its own, such as an opened file or a Convert result, goes into a folder named for the current date (`YYYY-MM-DD`).
 - The browser workspace's Portfolio lists only projects with an index file, such as `index.json` or `index.yaml`. Other valid activities, such as records among a plan's assets, stay in the file tree. When no loaded file is a project, Portfolio shows its empty screen.
 - Files kept in the browser workspace can be renamed and deleted one at a time, from the file tree or the details drawer, on touch screens too. Renaming changes only the name; the file type stays the same.

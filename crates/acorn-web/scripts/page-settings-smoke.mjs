@@ -98,13 +98,10 @@ try {
         await page.getByRole("button", { name: "Try Sample Data" }).click();
         await page.locator(".sidebar-session").getByText(/^11 activities/).waitFor();
     };
-    /** Reload the page. Playwright's WebKit forgets the loaded files, though not local storage, so they are loaded again there. */
+    /** Reload the page and wait for the loaded files to come back. */
     const reload = async () => {
         await page.reload();
-        if (engine === "webkit") {
-            await visit("Home");
-            await loadSample();
-        } else await page.locator(".sidebar-session").getByText(/^11 activities/).waitFor();
+        await page.locator(".sidebar-session").getByText(/^11 activities/).waitFor();
     };
     await page.goto(`${origin}${prefix}/`);
     await loadSample();
@@ -243,25 +240,23 @@ try {
     assert.equal((await saved())["graph.entities"].values, undefined, "A value over 4 KiB is not saved");
     await reset(long).click();
     await page.waitForFunction(() => document.querySelector(".graph-tab-settings .page-settings-reset button").disabled);
-    // A graph link shows its own filters without replacing the saved ones. Playwright's WebKit loses the files that a link needs.
-    if (engine !== "webkit") {
-        const filters = await reach({ show: () => visit("Graph"), at: ".graph-settings" });
-        const kind = filters.getByLabel("Entity type", { exact: true });
-        await filters.locator(":scope > summary").click();
-        await kind.selectOption("organization");
-        await until((all) => all["graph.diagram"]?.values?.entity === "organization", "The graph saves a chosen filter");
-        for (const linked of ["activity", ""]) {
-            const link = new URL(page.url());
-            link.searchParams.delete("gkind");
-            if (linked) link.searchParams.set("gkind", linked);
-            await page.goto(link.href);
-            await page.waitForFunction((linked) => document.querySelector(".graph-settings select")?.value === linked, linked);
-            assert.equal((await saved())["graph.diagram"].values.entity, "organization", `A link ${linked ? "with another" : "without a"} filter keeps the saved one`);
-        }
-        await visit("Portfolio");
-        await visit("Graph");
-        await page.waitForFunction(() => document.querySelector(".graph-settings select")?.value === "organization");
+    // A graph link shows its own filters without replacing the saved ones.
+    const filters = await reach({ show: () => visit("Graph"), at: ".graph-settings" });
+    const entityType = filters.getByLabel("Entity type", { exact: true });
+    await filters.locator(":scope > summary").click();
+    await entityType.selectOption("organization");
+    await until((all) => all["graph.diagram"]?.values?.entity === "organization", "The graph saves a chosen filter");
+    for (const linked of ["activity", ""]) {
+        const link = new URL(page.url());
+        link.searchParams.delete("gkind");
+        if (linked) link.searchParams.set("gkind", linked);
+        await page.goto(link.href);
+        await page.waitForFunction((linked) => document.querySelector(".graph-settings select")?.value === linked, linked);
+        assert.equal((await saved())["graph.diagram"].values.entity, "organization", `A link ${linked ? "with another" : "without a"} filter keeps the saved one`);
     }
+    await visit("Portfolio");
+    await visit("Graph");
+    await page.waitForFunction(() => document.querySelector(".graph-settings select")?.value === "organization");
     // Content from a link is checked with the default settings, not with those of the person who opens it.
     await page.evaluate(() => localStorage.setItem("acorn.v1.settings.pages", JSON.stringify({ "tool.review": { open: true, values: { format: "yaml", standard: "datacite" } } })));
     await page.goto(`${origin}${prefix}/review?code=%7B%22linked%22%3Atrue%7D`);

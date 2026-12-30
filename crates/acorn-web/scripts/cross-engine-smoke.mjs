@@ -30,7 +30,7 @@ const temporary = await mkdtemp(resolve(tmpdir(), `acorn-${engine}-effects-`));
 // Playwright WebKit on Windows often cannot read a picked file whose modified time is a whole second, as in a checkout.
 const publications = resolve(temporary, "index.json");
 await writeFile(publications, await readFile("crates/acorn-web/assets/examples/publications.json"));
-/** Arrange the sample dashboard. A normal profile is used, because WebKit forgets loaded files in a private one when the page reloads. */
+/** Arrange the sample dashboard. A normal profile is used; the other checks run in a private one. */
 async function checkDashboard() {
     // Firefox saves a WebP and also opens it in a tab, which Playwright then does not report as a download.
     const firefoxUserPrefs = engine === "firefox" ? { "browser.download.viewableInternally.enabledTypes": "" } : undefined;

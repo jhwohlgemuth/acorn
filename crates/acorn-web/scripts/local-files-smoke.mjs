@@ -25,8 +25,6 @@ const address = `http://127.0.0.1:${server.address().port}${prefix}/`;
 const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 const shots = process.env.LOCAL_FILES_SHOTS;
 const engine = process.argv[4] || "chromium";
-// Playwright's WebKit cannot store images in IndexedDB, which stops all saving, so the image steps run in Chromium only.
-const images = engine !== "webkit";
 const browser = await ({ chromium, webkit })[engine].launch();
 const errors = [];
 const tree = (page) => page.locator(".loaded-tree").first();
@@ -73,10 +71,10 @@ try {
     const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
     const page = await openPage(phone);
     const tap = (locator) => locator.tap();
-    await addFiles(page, tap, [["index.json", "application/json", '{"title": "Site"}'], ["notes.md", "text/markdown", "# Notes\n"], ["plan.md", "text/markdown", "# Plan\n"], ...(images ? [["photo.png", "image/png", pixel]] : [])]);
+    await addFiles(page, tap, [["index.json", "application/json", '{"title": "Site"}'], ["notes.md", "text/markdown", "# Notes\n"], ["plan.md", "text/markdown", "# Plan\n"], ["photo.png", "image/png", pixel]]);
     const today = await todayFolder(page);
     await openTree(page, tap);
-    assert.equal(await tree(page).locator(".file-row").count(), images ? 4 : 3);
+    assert.equal(await tree(page).locator(".file-row").count(), 4);
     await assertTappable(page, ".loaded-tree .file-action");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "The page does not scroll sideways");
     if (shots) { await action(page, "Rename", "notes.md").scrollIntoViewIfNeeded(); await page.screenshot({ path: `${shots}/files-phone.png` }); }
@@ -117,18 +115,16 @@ try {
 
     // From the drawer, held upright and sideways: an image has no Review button but can be renamed.
     const footer = page.locator("#details-drawer .details-footer");
-    if (images) {
-        await tree(page).getByRole("button", { name: "photo.png", exact: true }).tap();
-        await footer.getByRole("button", { name: "Rename photo.png" }).waitFor();
-        await assertTappable(page, ".details-footer button");
-        assert.equal(await footer.getByRole("button", { name: "Open in Review" }).count(), 0);
-        await footer.getByRole("button", { name: "Rename photo.png" }).tap();
-        await dialog(page).getByLabel("File name").fill("site");
-        await dialog(page).getByRole("button", { name: "Rename", exact: true }).tap();
-        await footer.getByRole("button", { name: "Rename site.png" }).waitFor();
-        await page.waitForFunction(() => document.querySelector("#details-drawer .details-standalone-image")?.naturalWidth > 0);
-        await page.locator(".details-close").tap();
-    }
+    await tree(page).getByRole("button", { name: "photo.png", exact: true }).tap();
+    await footer.getByRole("button", { name: "Rename photo.png" }).waitFor();
+    await assertTappable(page, ".details-footer button");
+    assert.equal(await footer.getByRole("button", { name: "Open in Review" }).count(), 0);
+    await footer.getByRole("button", { name: "Rename photo.png" }).tap();
+    await dialog(page).getByLabel("File name").fill("site");
+    await dialog(page).getByRole("button", { name: "Rename", exact: true }).tap();
+    await footer.getByRole("button", { name: "Rename site.png" }).waitFor();
+    await page.waitForFunction(() => document.querySelector("#details-drawer .details-standalone-image")?.naturalWidth > 0);
+    await page.locator(".details-close").tap();
     await page.setViewportSize({ width: 844, height: 390 });
     await tree(page).getByRole("button", { name: "index.json", exact: true }).tap();
     await footer.getByRole("button", { name: "Open in Review" }).waitFor();
@@ -146,10 +142,10 @@ try {
     await page.reload();
     await page.waitForFunction(() => window.acornWorkspace && window.acornDetails);
     await openTree(page, tap);
-    assert.deepEqual(await tree(page).locator(".file-row > .file-leaf").allTextContents(), ["field notes.md", "plan.md", ...(images ? ["site.png"] : [])], "The changes are saved");
-    if (images) await page.waitForFunction(() => document.querySelector(".loaded-tree .file-thumb")?.naturalWidth > 0);
+    assert.deepEqual(await tree(page).locator(".file-row > .file-leaf").allTextContents(), ["field notes.md", "plan.md", "site.png"], "The changes are saved");
+    await page.waitForFunction(() => document.querySelector(".loaded-tree .file-thumb")?.naturalWidth > 0);
     assert.deepEqual(await tree(page).locator(".tree-folder > summary").allTextContents(), [today]);
-    for (const file of ["field notes.md", "plan.md", ...(images ? ["site.png"] : [])]) {
+    for (const file of ["field notes.md", "plan.md", "site.png"]) {
         await action(page, "Delete", file).tap();
         await dialog(page).getByRole("button", { name: "Delete file", exact: true }).tap();
         await dialog(page).waitFor({ state: "detached" });

@@ -50,6 +50,8 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
     let bytes = 0;
     let failed = false;
     let recoveryTimedOut = false;
+    // Whether IndexedDB accepts Blobs, found before this window first writes one.
+    let blobSupport;
     // What the last successful IndexedDB save changed, so other windows can read only those records.
     let lastChange = null;
     // A legacy localStorage or schema 2 workspace read during restore, saved as schema 3 once the read leaves the queue.
@@ -75,8 +77,23 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
     const contentBytes = (content) => assets()?.parse(content)?.size ?? content.length;
     // Only raster images and PDFs hold asset bytes; text that happens to look like a `data:` URL stays text.
     const binaryPath = (path) => /\.(?:png|jpe?g|webp|pdf)$/i.test(String(path ?? ""));
-    // A stored Blob or legacy `data:` URL becomes an asset reference again, keeping the bytes out of the update payload.
-    const restoredContent = async (file) => {
+    // WebKit private sessions reject Blobs. A rejected Blob among other writes leaves the transaction, and every later one,
+    // waiting forever, so one is tried alone first. The transaction is always aborted, so nothing stays stored.
+    const acceptsBlobs = (db) => {
+        blobSupport ??= new Promise((resolve) => {
+            const transaction = db.transaction("state", "readwrite");
+            const trial = transaction.objectStore("state").put({ content: new Blob(["x"]) }, "blob-trial");
+            trial.onsuccess = () => { transaction.abort(); resolve(true); };
+            trial.onerror = () => resolve(false);
+        }).catch(() => false);
+        return blobSupport;
+    };
+    // An asset as stored: a Blob, or its media type and bytes where Blobs are rejected.
+    const storable = async (content, db) => (!(content instanceof Blob) || await acceptsBlobs(db) ? content : { type: content.type, data: await content.arrayBuffer() });
+    const storedContent = (content) => (content?.data instanceof ArrayBuffer ? new Blob([content.data], { type: content.type }) : content);
+    // A stored asset or legacy `data:` URL becomes an asset reference again, keeping the bytes out of the update payload.
+    const restoredContent = async (stored) => {
+        const file = { ...stored, content: storedContent(stored.content) };
         const registry = assets();
         if (!(file.content instanceof Blob)) return registry && binaryPath(file.path) ? registry.fromDataUrl(file.content) : file.content;
         if (!registry) return imageContent(file.content);
@@ -332,7 +349,11 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
         const files = new Map(workspace.files.map((file) => [file.path, file.content]));
         // A schema 2 store is rewritten whole so repository files move into `blobs`.
         const rewrite = knownRevision !== null && pendingSchema === 2;
-        const { manifests, writes } = await plan(workspace, rewrite, given);
+        const { manifests, writes: planned } = await plan(workspace, rewrite, given);
+        const writes = await Promise.all(planned.map(async (write) => {
+            if (write.overlay) return { ...write, overlay: { ...write.overlay, content: await storable(write.overlay.content, db) } };
+            return write.pointer ? { ...write, body: await storable(write.body, db) } : write;
+        }));
         const remote = remoteAfter(files, writes);
         const nextBytes = workspace.files.filter((file) => !remote.has(file.path)).reduce((total, file) => total + contentBytes(file.content), 0);
         const transaction = db.transaction(stores, "readwrite");
@@ -495,14 +516,17 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
                 if (writable) {
                     try {
                         const db = await open();
-                        const prepared = await Promise.all(fresh.map(async (file) => ({ file, ...(await body(file)) })));
+                        const prepared = await Promise.all(fresh.map(async (file) => {
+                            const { record, data } = await body(file);
+                            return { file, record, data, content: await storable(record.content, db) };
+                        }));
                         const transaction = db.transaction(["files", "blobs"], "readwrite");
                         const done = complete(transaction);
                         const added = new Set();
-                        for (const { file, record, data } of prepared) {
+                        for (const { file, record, data, content } of prepared) {
                             transaction.objectStore("files").put({ path: file.path, blob: file.blob, ...(record.reference ? { reference: record.reference } : {}) });
                             if (!knownBlobs.has(file.blob) && !added.has(file.blob)) {
-                                transaction.objectStore("blobs").put({ id: file.blob, content: record.content, bytes: data.byteLength });
+                                transaction.objectStore("blobs").put({ id: file.blob, content, bytes: data.byteLength });
                                 added.add(file.blob);
                             }
                         }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 
 const script = await readFile(new URL("../assets/workspace-storage.js", import.meta.url), "utf8");
 
@@ -489,5 +489,60 @@ test("a remote bucket stores only its manifest and edits, restores without bodie
         assert.equal(result.fallbackManifest, null);
         assert.deepEqual(result.fallbackManifests, [["bucket-1", "remote", 3]]);
         assert.deepEqual(result.fallbackRestored, [["bucket-1/c.json", "local.json"], 3]);
+    } finally { await browser.close(); }
+});
+
+// WebKit rejects Blobs in private sessions, which is what Playwright opens. Chromium accepts them, so there the test aborts
+// any transaction that stores one. `make web-test-engines` runs this test in WebKit.
+test("images survive a reload where IndexedDB rejects Blobs", { timeout: 40000 }, async () => {
+    const engine = process.env.ACORN_BROWSER_ENGINE === "webkit" ? webkit : chromium;
+    const browser = await engine.launch();
+    try {
+        const page = await browser.newPage();
+        page.setDefaultTimeout(20000);
+        await page.route("http://127.0.0.1:7899/**", route => route.fulfill({ body: "<!doctype html><title>storage test</title>", contentType: "text/html" }));
+        const visit = async () => {
+            await page.goto("http://127.0.0.1:7899/");
+            if (engine === chromium) await page.evaluate(() => {
+                const put = IDBObjectStore.prototype.put;
+                IDBObjectStore.prototype.put = function (value, ...args) {
+                    const request = put.call(this, value, ...args);
+                    if (value?.content instanceof Blob) this.transaction.abort();
+                    return request;
+                };
+            });
+            await page.addScriptTag({ content: script });
+        };
+        await visit();
+        const image = "data:image/png;base64,iVBORw0KGgo=";
+        const cover = "data:image/png;base64,iVBORw0KGgoB";
+        const saved = await page.evaluate(async ({ image, cover }) => {
+            const bytes = (content) => Uint8Array.from(atob(content.split(",")[1]), (character) => character.charCodeAt(0));
+            const entry = async (path, content) => ({ path, size: bytes(content).byteLength, blob: await gitBlobId(bytes(content)), mime: "image/png" });
+            const entries = [await entry("bucket-1/a.png", image), await entry("bucket-1/b.png", cover)];
+            const source = { kind: "github", host: "api.github.com", project: "o/r", path: "", revision: "d".repeat(40) };
+            const workspace = { buckets: { "bucket-1": { source, reference: "main", file: false, storage: "cached" } }, selected: "notes.md", validations: {}, skipped: 0 };
+            const storage = window.acornWorkspaceStorage;
+            const changed = [{ path: "notes.md", content: "text" }, { path: "local.png", content: image }, { path: "bucket-1/a.png", content: image }];
+            const first = await storage.saveChanges({ changed, workspace, paths: changed.map((file) => file.path), manifests: { "bucket-1": entries } });
+            const kept = await storage.keepFetched([{ path: "bucket-1/b.png", blob: entries[1].blob, content: cover }]);
+            return { first, kept, failed: (await storage.status()).failed };
+        }, { image, cover });
+        assert.deepEqual(saved, { first: "saved", kept: ["bucket-1/b.png"], failed: false });
+        await visit();
+        const { files } = await page.evaluate(() => window.acornWorkspaceStorage.restore());
+        assert.deepEqual(Object.fromEntries(files.map((file) => [file.path, file.content])), { "bucket-1/a.png": image, "bucket-1/b.png": cover, "local.png": image, "notes.md": "text" });
+        // A fetched image can be the first asset a window writes.
+        const alone = await page.evaluate(async (cover) => {
+            const storage = window.acornWorkspaceStorage;
+            const blob = await gitBlobId(Uint8Array.from(atob(cover.split(",")[1]), (character) => character.charCodeAt(0)));
+            await storage.saveChanges({ changed: [], paths: ["notes.md", "local.png", "bucket-1/a.png"] });
+            const kept = await storage.keepFetched([{ path: "bucket-1/b.png", blob, content: cover }]);
+            const db = await new Promise((resolve, reject) => { const request = indexedDB.open("acorn.workspace", 3); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+            const state = await new Promise((resolve, reject) => { const request = db.transaction("state").objectStore("state").getAllKeys(); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+            db.close();
+            return { kept, state };
+        }, cover);
+        assert.deepEqual(alone, { kept: ["bucket-1/b.png"], state: ["workspace"] }, "the trial Blob is not left in storage");
     } finally { await browser.close(); }
 });

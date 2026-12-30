@@ -346,6 +346,8 @@ IndexedDB `acorn.workspace` uses schema 3, with four stores:
 - `manifests` holds one record per repository bucket: its pinned source, storage mode and upstream entries (path, size, git blob id, media type).
 - `blobs` holds bodies keyed by git blob id.
 
+Images and PDFs are stored as Blobs. WebKit private sessions reject Blobs in IndexedDB, and one rejected among other writes stalls the database, so each window tries one alone before its first asset write. Where it is rejected, assets are stored as their media type and bytes instead. Both forms are read back, and the schema is unchanged.
+
 A repository file whose content still matches its upstream blob id is stored as a pointer to `blobs`. Its body is written once, however many buckets share it. A local file, a locally edited repository file, or any file in a context without Web Crypto keeps its body in the `files` overlay. A bucket's manifest is the one the loader returned, so a file edited before the first save stays in the overlay; a bucket saved before manifests existed is described from its files instead. Rust sends a manifest beside the files only when it changes, never inside the saved metadata. Each save removes bodies that no pointer or kept manifest references. The first save after a schema 2 restore rewrites the store in this layout.
 
 Each repository bucket has a storage mode:
