@@ -1,11 +1,5 @@
 .build-acornd-linux:
   extends: .build-release-target
-  needs:
-    - job: prepare-environment
-      artifacts: true
-    - job: test
-      artifacts: false
-      optional: true
   before_script:
     - rustup target add "${RUST_TARGET}"
     - command -v cargo-zigbuild >/dev/null && command -v zig >/dev/null || sh scripts/install-zigbuild.sh "${XDG_CACHE_HOME}/zigbuild"
