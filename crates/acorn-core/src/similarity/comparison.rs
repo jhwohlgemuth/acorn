@@ -32,8 +32,8 @@ impl Comparison {
             .and_then(|options| options.check_absent(options.length, "length"))
             .and_then(ComparisonOptions::check_default_edit_costs)
             .and_then(|options| values.tokenize(options).map(|values| (values, options)))
-            .and_then(|(values, options)| {
-                let values = values.map(OneOrMany::from);
+            .and_then(|(tokens, options)| {
+                let values = tokens.map(OneOrMany::from);
                 let left = values.left();
                 let right = values.right();
                 let scorer = |left: &str, right: &str| jaro_winkler_similarity(left, right, options.limits);
@@ -277,7 +277,6 @@ impl Comparison {
                 let left = values.left().as_ref();
                 let right = values.right().as_ref();
                 let maximum_length = left.chars().count().max(right.chars().count());
-                let parameters = options.text_parameters();
                 let result = match options.method {
                     | SimilarityMethod::DamerauLevenshtein => {
                         let distance = damerau_levenshtein_distance(left, right, options.limits);
@@ -322,7 +321,7 @@ impl Comparison {
                     .map(|(distance, score)| {
                         let parameters = SimilarityParameters {
                             edit_costs: (options.method == SimilarityMethod::WeightedLevenshtein).then_some(options.edit_costs),
-                            ..parameters
+                            ..options.text_parameters()
                         };
                         Self::builder()
                             .method(options.method)
@@ -386,8 +385,8 @@ impl Comparison {
                     )
                     .map(|values| (values, options))
             })
-            .and_then(|(values, options)| {
-                let values = values.map(OneOrMany::from);
+            .and_then(|(vectors, options)| {
+                let values = vectors.map(OneOrMany::from);
                 cosine_similarity(values.as_ref(), options.limits)
                     .map(|score| {
                         Self::builder()

@@ -7,6 +7,8 @@ Commands:
                          findings fail.
   baseline [--update]    Scan crates/ and compare per-rule counts with baseline.json. A count
                          above its baseline fails; --update rewrites the baseline.
+  list [PATH ...]        Report every finding under the given paths (default crates/), changed or
+                         not. Never fails on findings.
   test                   Run the rule unit tests, check the fixture's expected findings, and
                          check that every rule links to a PRX-* entry in the rule catalog.
 
@@ -74,7 +76,7 @@ def changed_lines(base):
 
 def report(findings):
     for finding in sorted(findings, key=lambda item: (item["file"], start_line(item), item["ruleId"])):
-        print(f"{finding['file']}:{start_line(finding)}: {finding['severity']}[{finding['ruleId']}] {finding['message']}")
+        print(f"{finding['file'].replace(chr(92), '/')}:{start_line(finding)}: {finding['severity']}[{finding['ruleId']}] {finding['message']}")
 
 
 def command_changed(arguments):
@@ -103,6 +105,15 @@ def command_baseline(arguments):
     for rule, (before, after) in rising.items():
         print(f"error: {rule} rose from {before} to {after}")
     return 1 if rising else 0
+
+
+def command_list(arguments):
+    findings = scan(arguments.paths)
+    report(findings)
+    severities = collections.Counter(finding["severity"] for finding in findings)
+    summary = ", ".join(f"{severities[severity]} {severity}(s)" for severity in ("error", "warning", "hint"))
+    print(f"{len(findings)} finding(s) in {len({finding['file'] for finding in findings})} file(s): {summary}.")
+    return 0
 
 
 def catalog_links():
@@ -152,6 +163,9 @@ def main():
     baseline = commands.add_parser("baseline")
     baseline.add_argument("--update", action="store_true")
     baseline.set_defaults(run=command_baseline)
+    listing = commands.add_parser("list")
+    listing.add_argument("paths", nargs="*", default=["crates"], metavar="PATH")
+    listing.set_defaults(run=command_list)
     commands.add_parser("test").set_defaults(run=command_test)
     arguments = parser.parse_args()
     return arguments.run(arguments)

@@ -367,14 +367,14 @@ impl Network {
         }
         let total = count as f64;
         let betweenness_scale = if count > 2 { 1.0 / ((total - 1.0) * (total - 2.0)) } else { 1.0 };
-        let triangles = self.triangles();
+        let triangle_counts = self.triangles();
         let metrics: Vec<_> = (0..count)
             .map(|node| {
                 let degree = self.neighbors(node).len() as f64;
-                let triangles = triangles.get(node).copied().unwrap_or_default() as f64;
+                let triangles = triangle_counts.get(node).copied().unwrap_or_default() as f64;
                 let reached = component_sizes.get(node).copied().unwrap_or(1).saturating_sub(1) as f64;
                 let distances = component_weights.get(node).copied().unwrap_or(1.0) * distance_totals.get(node).copied().unwrap_or_default();
-                let betweenness = betweenness.get(node).copied().unwrap_or_default() * betweenness_scale;
+                let scaled_betweenness = betweenness.get(node).copied().unwrap_or_default() * betweenness_scale;
                 let closeness = if reached > 0.0 && distances > 0.0 {
                     (reached / distances) * (reached / (total - 1.0))
                 } else {
@@ -387,7 +387,7 @@ impl Network {
                 };
                 let degree = if count > 1 { degree / (total - 1.0) } else { 0.0 };
                 GraphMetrics {
-                    betweenness,
+                    betweenness: scaled_betweenness,
                     closeness,
                     clustering,
                     degree,
@@ -426,8 +426,8 @@ fn sources_for(members: &[usize], limit: u64, work: u64, seed: usize) -> Vec<usi
         let mut state = wide(seed) ^ 0x9e37_79b9_7f4a_7c15;
         for position in 0..wanted {
             state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
-            let mixed = (state ^ (state >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-            let mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            let premixed = (state ^ (state >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            let mixed = (premixed ^ (premixed >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
             let span = wide(size.saturating_sub(position)).max(1);
             let offset = usize::try_from((mixed ^ (mixed >> 31)).checked_rem(span).unwrap_or(0)).unwrap_or(0);
             chosen.swap(position, position.saturating_add(offset).min(size.saturating_sub(1)));

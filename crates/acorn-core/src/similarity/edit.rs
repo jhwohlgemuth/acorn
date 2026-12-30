@@ -165,8 +165,7 @@ fn jaro(left: &[char], right: &[char]) -> f64 {
         | (0, 0) => 1.0,
         | (0, _) | (_, 0) => 0.0,
         | (left_len, right_len) => {
-            let search_range = left_len.max(right_len) / 2;
-            let search_range = search_range.saturating_sub(1);
+            let search_range = (left_len.max(right_len) / 2).saturating_sub(1);
             let mut left_matches = vec![false; left_len];
             let mut right_matches = vec![false; right_len];
             for (left_index, left_scalar) in left.iter().enumerate() {
@@ -185,8 +184,8 @@ fn jaro(left: &[char], right: &[char]) -> f64 {
                     let matched_left = left.iter().zip(left_matches).filter_map(|(scalar, matched)| matched.then_some(scalar));
                     let matched_right = right.iter().zip(right_matches).filter_map(|(scalar, matched)| matched.then_some(scalar));
                     let transpositions = matched_left.zip(matched_right).filter(|(left, right)| left != right).count() / 2;
-                    let matches = matches as f64;
-                    ((matches / left_len as f64) + (matches / right_len as f64) + ((matches - transpositions as f64) / matches)) / 3.0
+                    let total = matches as f64;
+                    ((total / left_len as f64) + (total / right_len as f64) + ((total - transpositions as f64) / total)) / 3.0
                 }
             }
         }

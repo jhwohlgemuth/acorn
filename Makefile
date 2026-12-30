@@ -652,6 +652,9 @@ rubric-baseline: ## Compare Praxis ast-grep findings in crates/ with the per-rul
 rubric-check: ## Report Praxis ast-grep findings on Rust lines changed against RUBRIC_BASE (default main).
 	@python3 .agents/skills/praxis/scripts/rubric.py changed --base $(or $(RUBRIC_BASE),main)
 
+rubric-list: ## List every Praxis ast-grep finding in RUBRIC_PATHS (default crates/), changed or not.
+	@python3 .agents/skills/praxis/scripts/rubric.py list $(RUBRIC_PATHS)
+
 rubric-test: ## Run Praxis ast-grep rule tests, fixture expectations and catalog linkage.
 	@python3 .agents/skills/praxis/scripts/rubric.py test
 

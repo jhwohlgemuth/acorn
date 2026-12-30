@@ -106,12 +106,12 @@ fn test_accepted_grammar_and_precedence() {
 }
 #[test]
 fn test_asymptotic_comparison_infers_standard_growth_conventions() {
-    let linear = Expression::parse("O(n)").expect("linear expression");
-    let logarithmic = Expression::parse("O(log_a(n))").expect("named logarithm");
-    let quadratic = Expression::parse("O(n^2)").expect("quadratic expression");
-    let linear = Asymptotic::new(&linear);
-    let logarithmic = Asymptotic::new(&logarithmic);
-    let quadratic = Asymptotic::new(&quadratic);
+    let linear_expression = Expression::parse("O(n)").expect("linear expression");
+    let logarithmic_expression = Expression::parse("O(log_a(n))").expect("named logarithm");
+    let quadratic_expression = Expression::parse("O(n^2)").expect("quadratic expression");
+    let linear = Asymptotic::new(&linear_expression);
+    let logarithmic = Asymptotic::new(&logarithmic_expression);
+    let quadratic = Asymptotic::new(&quadratic_expression);
     assert!(quadratic > linear);
     assert!(linear > logarithmic);
     assert_eq!(quadratic.dominates(linear), Some(true));
@@ -120,15 +120,15 @@ fn test_asymptotic_comparison_infers_standard_growth_conventions() {
 }
 #[test]
 fn test_asymptotic_comparison_preserves_equivalence_and_incomparability() {
-    let linear = Expression::parse("O(n)").expect("linear expression");
-    let scaled = Expression::parse("O(2*n+1)").expect("scaled linear expression");
-    let independent = Expression::parse("O(m)").expect("independent expression");
-    let symbolic = Expression::parse("O(n^m)").expect("symbolic exponent expression");
-    assert_ne!(linear, scaled);
-    let linear = Asymptotic::new(&linear);
-    let scaled = Asymptotic::new(&scaled);
-    let independent = Asymptotic::new(&independent);
-    let symbolic = Asymptotic::new(&symbolic);
+    let linear_expression = Expression::parse("O(n)").expect("linear expression");
+    let scaled_expression = Expression::parse("O(2*n+1)").expect("scaled linear expression");
+    let independent_expression = Expression::parse("O(m)").expect("independent expression");
+    let symbolic_expression = Expression::parse("O(n^m)").expect("symbolic exponent expression");
+    assert_ne!(linear_expression, scaled_expression);
+    let linear = Asymptotic::new(&linear_expression);
+    let scaled = Asymptotic::new(&scaled_expression);
+    let independent = Asymptotic::new(&independent_expression);
+    let symbolic = Asymptotic::new(&symbolic_expression);
     assert_eq!(linear, scaled);
     assert_eq!(linear.dominates(scaled), Some(false));
     assert_eq!(linear.partial_cmp(&independent), None);
@@ -380,9 +380,9 @@ fn test_growth_comparison_handles_canonical_corpus_pairs() {
         .with("G_q", SymbolGrowth::FixedPositive)
         .with("e", SymbolGrowth::ShrinkingPositive)
         .with("t", SymbolGrowth::FixedPositive);
-    let compare = |left, right| {
-        let left = Expression::parse(left).expect("left corpus expression");
-        let right = Expression::parse(right).expect("right corpus expression");
+    let compare = |left_notation, right_notation| {
+        let left = Expression::parse(left_notation).expect("left corpus expression");
+        let right = Expression::parse(right_notation).expect("right corpus expression");
         compare_growth(ThisOrThat::new(&left, &right), &assumptions)
     };
     assert_eq!(compare("O(P*B)", "O(P*B^2+B^3)"), Dominance::Right);
@@ -399,9 +399,9 @@ fn test_growth_comparison_proves_supported_relationships() {
         .with("m", SymbolGrowth::Growing)
         .with("e", SymbolGrowth::ShrinkingPositive)
         .with("a", SymbolGrowth::FixedLogBase);
-    let compare = |left, right| {
-        let left = Expression::parse(left).expect("left expression");
-        let right = Expression::parse(right).expect("right expression");
+    let compare = |left_notation, right_notation| {
+        let left = Expression::parse(left_notation).expect("left expression");
+        let right = Expression::parse(right_notation).expect("right expression");
         compare_growth(ThisOrThat::new(&left, &right), &assumptions)
     };
     assert_eq!(compare("O(n^2)", "O(n*log(n))"), Dominance::Left);
@@ -535,8 +535,8 @@ fn test_named_log_requires_assumptions_for_the_actual_base() {
         .with("n", SymbolGrowth::Growing)
         .with("a", SymbolGrowth::FixedLogBase);
     assert_eq!(compare_growth(ThisOrThat::new(&left, &right), &assumptions), Dominance::Undetermined);
-    let assumptions = assumptions.with("log_a", SymbolGrowth::FixedLogBase);
-    assert_eq!(compare_growth(ThisOrThat::new(&left, &right), &assumptions), Dominance::Equivalent);
+    let extended = assumptions.with("log_a", SymbolGrowth::FixedLogBase);
+    assert_eq!(compare_growth(ThisOrThat::new(&left, &right), &extended), Dominance::Equivalent);
 }
 #[test]
 fn test_notation_and_variables_are_preserved() {

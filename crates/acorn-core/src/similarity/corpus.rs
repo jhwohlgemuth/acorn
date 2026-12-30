@@ -31,19 +31,19 @@ impl TfidfCorpus {
                     .try_fold(
                         (BTreeMap::<String, usize>::new(), 0_usize, FNV_OFFSET),
                         |(frequencies, work, hash), document| {
-                            let document = document.as_ref();
-                            limits.check_collection(document.len()).and_then(|()| {
-                                work.checked_add(document.len())
+                            let tokens = document.as_ref();
+                            limits.check_collection(tokens.len()).and_then(|()| {
+                                work.checked_add(tokens.len())
                                     .ok_or(SimilarityError::ArithmeticOverflow { operation: "corpus work" })
                                     .and_then(|work| limits.check_work(work).map(|()| (frequencies, work, hash)))
                                     .map(|(mut frequencies, work, hash)| {
-                                        let unique = document.iter().cloned().collect::<BTreeSet<_>>();
+                                        let unique = tokens.iter().cloned().collect::<BTreeSet<_>>();
                                         unique.into_iter().for_each(|token| {
                                             let count = frequencies.entry(token).or_default();
                                             *count = count.saturating_add(1);
                                         });
-                                        let hash = document.iter().fold(hash, |hash, token| hash_token(hash, token));
-                                        (frequencies, work, hash_token(hash, "\u{0}"))
+                                        let document_hash = tokens.iter().fold(hash, |state, token| hash_token(state, token));
+                                        (frequencies, work, hash_token(document_hash, "\u{0}"))
                                     })
                             })
                         },
@@ -91,10 +91,10 @@ impl TfidfCorpus {
                     reason: "zero TF-IDF weight",
                 })
             } else {
-                let counts = tokens.iter().fold(BTreeMap::<String, usize>::new(), |mut counts, token| {
-                    let count = counts.entry(token.clone()).or_default();
+                let counts = tokens.iter().fold(BTreeMap::<String, usize>::new(), |mut totals, token| {
+                    let count = totals.entry(token.clone()).or_default();
                     *count = count.saturating_add(1);
-                    counts
+                    totals
                 });
                 let token_count = tokens.len() as f64;
                 let weights = counts
@@ -149,8 +149,8 @@ where
                 })
         })
         .collect::<SimilarityResult<Vec<_>>>()
-        .and_then(|matches| {
-            let matches = matches.into_iter().flatten().collect::<Vec<_>>();
+        .and_then(|candidates| {
+            let matches = candidates.into_iter().flatten().collect::<Vec<_>>();
             let unique = matches.iter().map(|(_, right_index, _)| *right_index).collect::<BTreeSet<_>>();
             match unique.len() == matches.len() {
                 | true => Ok(matches),

@@ -13,6 +13,7 @@ The ast-grep rules enforce the catalog's structural entries with the pinned CLI 
 ```bash
 make rubric-check      # findings on Rust lines changed against main; error findings fail
 make rubric-baseline   # full scan; fails when any rule's count rises above baseline.json
+make rubric-list       # every finding in crates/, changed or not; RUBRIC_PATHS=crates/acorn-core narrows it
 make rubric-test       # rule unit tests, fixture expectations and rule-to-catalog linkage
 ```
 

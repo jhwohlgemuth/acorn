@@ -15,13 +15,13 @@ fn sample(seed: u64, nodes: usize, edges: usize) -> GraphAnalysisRequest {
         state = state.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
         usize::try_from(state >> 33).unwrap().checked_rem(limit).unwrap()
     };
-    let edges = (0..edges)
+    let links = (0..edges)
         .map(|index| {
             let source = if index % 3 == 0 { next(nodes.min(4)) } else { next(nodes) };
             (source, next(nodes))
         })
         .collect();
-    GraphAnalysisRequest { edges, nodes }
+    GraphAnalysisRequest { edges: links, nodes }
 }
 #[test]
 fn test_analysis_deduplicates_links_and_measures_bridge_nodes() {

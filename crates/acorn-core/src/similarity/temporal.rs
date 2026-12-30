@@ -61,8 +61,9 @@ impl FromStr for CalendarDate {
         let parts = value.split('-').collect::<Vec<_>>();
         match parts.as_slice() {
             | [year, month, day] => {
-                let year = year.parse::<i32>().map_err(|_| SimilarityError::InvalidDate);
-                year.and_then(|year| month.parse::<u8>().map_err(|_| SimilarityError::InvalidDate).map(|month| (year, month)))
+                let parsed_year = year.parse::<i32>().map_err(|_| SimilarityError::InvalidDate);
+                parsed_year
+                    .and_then(|year| month.parse::<u8>().map_err(|_| SimilarityError::InvalidDate).map(|month| (year, month)))
                     .and_then(|(year, month)| day.parse::<u8>().map_err(|_| SimilarityError::InvalidDate).map(|day| (year, month, day)))
                     .and_then(|(year, month, day)| Self::new(year, month, day))
             }
@@ -78,9 +79,9 @@ impl CalendarDate {
         reference: CalendarDate,
         cutoff_percentage: f64,
     ) -> SimilarityResult<SimilarityScore> {
-        let reference = reference.serial_day();
-        let left = reference - self.serial_day();
-        let right = reference - right_birth.serial_day();
+        let reference_day = reference.serial_day();
+        let left = reference_day - self.serial_day();
+        let right = reference_day - right_birth.serial_day();
         match left >= 0 && right >= 0 {
             | true => percentage_difference_similarity(left as f64, right as f64, cutoff_percentage),
             | false => Err(SimilarityError::DateAfterReference),

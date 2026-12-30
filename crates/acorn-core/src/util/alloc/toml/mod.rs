@@ -17,9 +17,10 @@ pub fn decode_toml_value(content: &str) -> Result<Value, String> {
     let size = content.len();
     match size > MAX_TOML_BYTES {
         | true => Err(format!("TOML input is {size} bytes, above the {MAX_TOML_BYTES}-byte limit")),
-        | false => ::toml::from_str::<Table>(content)
-            .map_err(|why| why.to_string())
-            .and_then(|table| from_toml(toml::Value::Table(table))),
+        | false => {
+            let parsed = ::toml::from_str::<Table>(content).map_err(|why| why.to_string());
+            parsed.and_then(|table| from_toml(toml::Value::Table(table)))
+        }
     }
 }
 /// Encode a JSON object as a TOML document.
@@ -37,16 +38,16 @@ fn from_toml(value: toml::Value) -> Result<Value, String> {
         | toml::Value::Array(items) => items.into_iter().map(from_toml).collect::<Result<Vec<_>, _>>().map(Value::Array),
         | toml::Value::Boolean(flag) => Ok(Value::Bool(flag)),
         | toml::Value::Datetime(datetime) => Ok(Value::String(datetime.to_string())),
-        | toml::Value::Float(number) => Number::from_f64(number)
-            .map(Value::Number)
-            .ok_or_else(|| format!("TOML float {number} has no JSON representation")),
+        | toml::Value::Float(number) => {
+            let finite = Number::from_f64(number).map(Value::Number);
+            finite.ok_or_else(|| format!("TOML float {number} has no JSON representation"))
+        }
         | toml::Value::Integer(number) => Ok(Value::from(number)),
         | toml::Value::String(text) => Ok(Value::String(text)),
-        | toml::Value::Table(table) => table
-            .into_iter()
-            .map(|(key, value)| from_toml(value).map(|value| (key, value)))
-            .collect::<Result<Map<_, _>, _>>()
-            .map(Value::Object),
+        | toml::Value::Table(table) => {
+            let fields = table.into_iter().map(|(key, value)| from_toml(value).map(|value| (key, value)));
+            fields.collect::<Result<Map<_, _>, _>>().map(Value::Object)
+        }
     }
 }
 fn to_table(fields: &Map<String, Value>) -> Result<Table, String> {
@@ -62,10 +63,10 @@ fn to_toml(value: &Value) -> Result<toml::Value, String> {
         | Value::Bool(flag) => Ok(toml::Value::Boolean(*flag)),
         | Value::Number(number) => match (number.as_i64(), number.is_u64()) {
             | (Some(integer), _) => Ok(toml::Value::Integer(integer)),
-            | (None, false) => number
-                .as_f64()
-                .map(toml::Value::Float)
-                .ok_or_else(|| format!("TOML cannot represent the number {number}")),
+            | (None, false) => {
+                let float = number.as_f64().map(toml::Value::Float);
+                float.ok_or_else(|| format!("TOML cannot represent the number {number}"))
+            }
             | (None, true) => Err(format!("TOML integers cannot exceed {}; found {number}", i64::MAX)),
         },
         | Value::Object(fields) => to_table(fields).map(toml::Value::Table),

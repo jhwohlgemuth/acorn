@@ -56,11 +56,11 @@ fn render_term(term: &Term) -> String {
         | Term::OutputWork(argument) => format!(r"W_{{\mathrm{{out}}}}\left({}\right)", render_term(argument)),
         | Term::Polylog(argument) => format!(r"\operatorname{{polylog}}\left({}\right)", render_term(argument)),
         | Term::Power { base, exponent } => {
-            let base = match base.as_ref() {
+            let operand = match base.as_ref() {
                 | Term::Add(_) | Term::Multiply(_) | Term::Divide(_, _) => format!(r"\left({}\right)", render_term(base)),
                 | _ => render_term(base),
             };
-            format!("{base}^{{{}}}", render_exponent(exponent))
+            format!("{operand}^{{{}}}", render_exponent(exponent))
         }
         | Term::Variable(name) => render_identifier(name),
     }

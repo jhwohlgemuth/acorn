@@ -1351,11 +1351,12 @@ impl<T: MarkdownSupport + MarkdownLabel> MarkdownSupport for OneOrMany<T> {
     fn to_markdown(&self) -> String {
         match self {
             | Self::One(value) => format!("- {}\n{}", T::LABEL, value.to_markdown().with_additional_indent(2)),
-            | Self::Many(values) => values
-                .iter()
-                .map(|value| format!("- {}\n{}", T::LABEL, value.to_markdown().with_additional_indent(2)))
-                .collect::<Vec<_>>()
-                .join("\n"),
+            | Self::Many(values) => {
+                let items = values
+                    .iter()
+                    .map(|value| format!("- {}\n{}", T::LABEL, value.to_markdown().with_additional_indent(2)));
+                items.collect::<Vec<_>>().join("\n")
+            }
         }
     }
 }
@@ -1509,23 +1510,16 @@ impl SemanticVersion {
     }
     /// Parse a canonical numeric semantic version with one to three components.
     pub fn parse_exact(value: impl AsRef<str>) -> Result<Self, ValidationError> {
-        let value = value.as_ref();
-        let parts = value.split('.').collect::<Vec<_>>();
-        let valid_component =
-            |part: &str| !part.is_empty() && part.chars().all(|character| character.is_ascii_digit()) && (part.len() == 1 || !part.starts_with('0'));
-        let parsed = match parts.as_slice() {
-            | [major] if valid_component(major) => major.parse::<u32>().ok().map(|major| (major, 0, 0)),
-            | [major, minor] if [major, minor].iter().all(|part| valid_component(part)) => major
-                .parse::<u32>()
-                .ok()
-                .zip(minor.parse::<u32>().ok())
-                .map(|(major, minor)| (major, minor, 0)),
-            | [major, minor, patch] if [major, minor, patch].iter().all(|part| valid_component(part)) => major
-                .parse::<u32>()
-                .ok()
-                .zip(minor.parse::<u32>().ok())
-                .zip(patch.parse::<u32>().ok())
-                .map(|((major, minor), patch)| (major, minor, patch)),
+        let component = |part: &str| {
+            let is_numeric = !part.is_empty() && part.chars().all(|character| character.is_ascii_digit());
+            let is_canonical = part.len() == 1 || !part.starts_with('0');
+            (is_numeric && is_canonical).then(|| part.parse::<u32>().ok()).flatten()
+        };
+        let components = value.as_ref().split('.').map(component).collect::<Option<Vec<_>>>();
+        let parsed = match components.as_deref() {
+            | Some([major]) => Some((*major, 0, 0)),
+            | Some([major, minor]) => Some((*major, *minor, 0)),
+            | Some([major, minor, patch]) => Some((*major, *minor, *patch)),
             | _ => None,
         };
         parsed
@@ -1587,14 +1581,14 @@ impl StringConversion for str {
     fn truncate_utf8(&self, max_bytes: usize) -> String {
         match self.len() <= max_bytes {
             | true => self.to_string(),
-            | false => self
-                .char_indices()
-                .map(|(index, character)| index.saturating_add(character.len_utf8()))
-                .take_while(|end| *end <= max_bytes)
-                .last()
-                .and_then(|end| self.get(..end))
-                .unwrap_or_default()
-                .to_string(),
+            | false => {
+                let boundary = self
+                    .char_indices()
+                    .map(|(index, character)| index.saturating_add(character.len_utf8()))
+                    .take_while(|end| *end <= max_bytes)
+                    .last();
+                boundary.and_then(|end| self.get(..end)).unwrap_or_default().to_string()
+            }
         }
     }
 }
@@ -1803,19 +1797,18 @@ pub fn case_insensitive_glob(value: &str) -> String {
 }
 fn changed_value_paths(before: &Value, after: &Value, path: &str) -> Vec<String> {
     match (before, after) {
-        | (Value::Object(before), Value::Object(after)) => before
-            .keys()
-            .chain(after.keys())
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .flat_map(|key| {
-                changed_value_paths(
-                    before.get(key).unwrap_or(&Value::Null),
-                    after.get(key).unwrap_or(&Value::Null),
-                    &format!("{path}.{key}"),
-                )
-            })
-            .collect(),
+        | (Value::Object(before), Value::Object(after)) => {
+            let keys = before.keys().chain(after.keys()).collect::<BTreeSet<_>>();
+            keys.into_iter()
+                .flat_map(|key| {
+                    changed_value_paths(
+                        before.get(key).unwrap_or(&Value::Null),
+                        after.get(key).unwrap_or(&Value::Null),
+                        &format!("{path}.{key}"),
+                    )
+                })
+                .collect()
+        }
         | _ if before == after => Vec::new(),
         | _ => vec![path.trim_start_matches('.').to_string()],
     }
@@ -1845,15 +1838,16 @@ fn crockford_digit(value: char) -> Option<u128> {
 }
 #[cfg(feature = "std")]
 fn cross_platform_path(path: &Path) -> String {
-    let value = path.display().to_string();
-    #[cfg(windows)]
-    let value = value.strip_prefix(r"\\?\").unwrap_or(&value).replace('/', "\\");
-    value
+    let displayed = path.display().to_string();
+    match cfg!(windows) {
+        | true => displayed.strip_prefix(r"\\?\").unwrap_or(&displayed).replace('/', "\\"),
+        | false => displayed,
+    }
 }
 /// Try to parse text as JSON or JSONC and return `true` if successful, `false` otherwise
 pub fn detect_json(text: impl ToString) -> bool {
-    let text = text.to_string();
-    serde_json::from_str::<Value>(&text).is_ok() || parse_to_serde_value::<Value>(&text, &ParseOptions::strict_jsonc()).is_ok()
+    let content = text.to_string();
+    serde_json::from_str::<Value>(&content).is_ok() || parse_to_serde_value::<Value>(&content, &ParseOptions::strict_jsonc()).is_ok()
 }
 /// Try to parse text as XML and return `true` if successful, `false` otherwise
 pub fn detect_xml(text: impl ToString) -> bool {
@@ -2147,11 +2141,12 @@ pub fn redact_sensitive_text(value: &str) -> String {
         | Err(_) => "[REDACTED]".to_string(),
     });
     match Regex::new(r#"(?i)https?://[^\s<>"']+"#) {
-        | Ok(pattern) => pattern
-            .replace_all(&masked, |captures: &Captures<'_>| {
+        | Ok(pattern) => {
+            let redacted = pattern.replace_all(&masked, |captures: &Captures<'_>| {
                 captures.get(0).map_or(String::new(), |matched| redact_url_fragment(matched.as_str()))
-            })
-            .into_owned(),
+            });
+            redacted.into_owned()
+        }
         | Err(_) => "[REDACTED]".to_string(),
     }
 }
@@ -2161,8 +2156,8 @@ fn redact_url_fragment(value: &str) -> String {
         | Some((scheme, rest)) => {
             let boundary = rest.find('/').unwrap_or(rest.len());
             let (authority, path) = rest.split_at(boundary);
-            let authority = authority.rsplit_once('@').map_or(authority, |(_, safe)| safe);
-            format!("{scheme}://{authority}{path}")
+            let bare_authority = authority.rsplit_once('@').map_or(authority, |(_, safe)| safe);
+            format!("{scheme}://{bare_authority}{path}")
         }
         | None => bounded.to_string(),
     }
@@ -2308,8 +2303,8 @@ pub fn split_list(value: impl AsRef<str>) -> Vec<String> {
         .collect()
 }
 fn split_markdown_content(content: &str, delimiter: &str) -> (Option<String>, String) {
-    let delimiter = fancy_regex::escape(delimiter);
-    let pattern = format!(r"(?sm)\A\x{{FEFF}}?(?:[ \t]*\r?\n)*{delimiter}[ \t]*\r?\n\s*(?<frontmatter>.*?)\s*^{delimiter}[ \t]*\r?$\s*(?<body>.*)");
+    let fence = fancy_regex::escape(delimiter);
+    let pattern = format!(r"(?sm)\A\x{{FEFF}}?(?:[ \t]*\r?\n)*{fence}[ \t]*\r?\n\s*(?<frontmatter>.*?)\s*^{fence}[ \t]*\r?$\s*(?<body>.*)");
     let lookup = regex_capture_lookup(pattern.as_str(), content, vec!["frontmatter", "body"]);
     (
         lookup.get("frontmatter").cloned().filter(|s| !s.is_empty()),
@@ -2350,10 +2345,11 @@ where
 #[cfg(feature = "std")]
 fn to_absolute_path(path: &Path) -> String {
     let result = canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-    let value = result.display().to_string();
-    #[cfg(windows)]
-    let value = value.strip_prefix(r"\\?\").unwrap_or(&value).to_string();
-    value
+    let displayed = result.display().to_string();
+    match cfg!(windows) {
+        | true => displayed.strip_prefix(r"\\?\").unwrap_or(&displayed).to_string(),
+        | false => displayed,
+    }
 }
 /// Normalize a string to lowercase ASCII alphanumeric characters
 pub fn to_ascii_alphanumeric(value: &str) -> String {

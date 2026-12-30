@@ -263,8 +263,8 @@ impl Location {
     pub fn is_non_loopback_http_or_https(&self) -> bool {
         self.is_http_or_https()
             && self.host().is_some_and(|host| {
-                let host = host.trim_matches(['[', ']']);
-                !host.eq_ignore_ascii_case("localhost") && !host.parse::<core::net::IpAddr>().is_ok_and(|address| address.is_loopback())
+                let bare_host = host.trim_matches(['[', ']']);
+                !bare_host.eq_ignore_ascii_case("localhost") && !bare_host.parse::<core::net::IpAddr>().is_ok_and(|address| address.is_loopback())
             })
     }
     /// Return whether this location is a syntactically valid OCI artifact reference.
@@ -272,16 +272,16 @@ impl Location {
         let value: &str = self.into();
         let has_reference_marker = value.contains(':') || value.contains('@');
         let selected = value.split(',').next().unwrap_or_default();
-        let (repository, reference, digest_reference) = match selected.rsplit_once('@') {
+        let (qualified_repository, reference, digest_reference) = match selected.rsplit_once('@') {
             | Some((repository, reference)) => {
                 let slash = repository.rfind('/').and_then(|index| index.checked_add(1)).unwrap_or(0);
-                let repository = repository
+                let untagged = repository
                     .get(slash..)
                     .and_then(|suffix| suffix.rfind(':'))
                     .and_then(|index| slash.checked_add(index))
                     .and_then(|boundary| repository.get(..boundary))
                     .unwrap_or(repository);
-                (repository, reference, true)
+                (untagged, reference, true)
             }
             | None => {
                 let slash = selected.rfind('/').and_then(|index| index.checked_add(1)).unwrap_or(0);
@@ -294,10 +294,10 @@ impl Location {
                     .map_or((selected, "", false), |(repository, reference)| (repository, reference, false))
             }
         };
-        let repository = repository.split_once('/').map_or(repository, |(first, rest)| {
+        let repository = qualified_repository.split_once('/').map_or(qualified_repository, |(first, rest)| {
             match first.contains('.') || first.contains(':') || first == "localhost" {
                 | true => rest,
-                | false => repository,
+                | false => qualified_repository,
             }
         });
         let lowercase = repository == repository.to_ascii_lowercase();
@@ -371,11 +371,11 @@ impl Location {
                     uri.authority().filter(|authority| !authority.host().is_empty()).and_then(|authority| {
                         authority.port_to_u16().ok().map(|port| {
                             let host = authority.host().to_ascii_lowercase();
-                            let port = port
+                            let port_suffix = port
                                 .filter(|port| *port != default_port)
                                 .map(|port| format!(":{port}"))
                                 .unwrap_or_default();
-                            format!("{scheme}://{host}{port}")
+                            format!("{scheme}://{host}{port_suffix}")
                         })
                     })
                 })
@@ -482,8 +482,8 @@ impl Repository {
     }
     /// Classify a repository URL by provider domain.
     pub fn from_remote(value: &str, domain: &str) -> Option<Self> {
-        let location = Location::from(value);
-        let host = location.host().map(|host| host.trim_start_matches("www.").to_ascii_lowercase());
+        let location = Box::new(Location::from(value));
+        let host = location.host().map(|name| name.trim_start_matches("www.").to_ascii_lowercase());
         let configured = Location::from(
             if domain.contains("://") {
                 domain.to_string()
@@ -494,18 +494,9 @@ impl Repository {
         );
         let is_gitlab = configured.host() == location.host() && configured.port() == location.port();
         match (location.scheme(), host.as_deref()) {
-            | (Scheme::HTTP | Scheme::HTTPS, Some("github.com")) => {
-                let location = Box::new(location);
-                Some(Self::GitHub { location })
-            }
-            | (Scheme::HTTP | Scheme::HTTPS, Some("huggingface.co")) => {
-                let location = Box::new(location);
-                Some(Self::HuggingFace { location })
-            }
-            | (Scheme::HTTP | Scheme::HTTPS, Some(_)) if is_gitlab => {
-                let location = Box::new(location);
-                Some(Self::GitLab { id: None, location })
-            }
+            | (Scheme::HTTP | Scheme::HTTPS, Some("github.com")) => Some(Self::GitHub { location }),
+            | (Scheme::HTTP | Scheme::HTTPS, Some("huggingface.co")) => Some(Self::HuggingFace { location }),
+            | (Scheme::HTTP | Scheme::HTTPS, Some(_)) if is_gitlab => Some(Self::GitLab { id: None, location }),
             | _ => None,
         }
     }
