@@ -100,7 +100,7 @@ async function checkPlugins(context, name) {
     for (const id of ["broken", "stuck"]) assert.ok(errors.some((text) => text.includes(`The plugin ${id} did not start`)), `${name}: ${id} is reported: ${errors}`);
     assert.ok(!errors.some((text) => text.includes("The plugin clock did not start")), `${name}: a plugin that waits for its own styles starts`);
     assert.equal(errors.filter((text) => !/did not start|Content.Security.Policy|Refused to connect|access control checks|connect-src|style-src|local resource: \S+clock\.css/i.test(text)).length, 0, `${name}: ${errors}`);
-    assert.deepEqual(await page.evaluate(() => Object.keys(window.Reveal.getPlugins()).sort()), ["broken", "clock", "copycode", "highlight", "katex", "markdown", "menu", "notes", "pointer", "search", "stuck", "zoom"]);
+    assert.deepEqual(await page.evaluate(() => Object.keys(window.Reveal.getPlugins()).sort()), ["broken", "clock", "copycode", "fill", "highlight", "katex", "markdown", "menu", "notes", "pointer", "search", "stuck", "zoom"]);
     assert.ok(await page.evaluate(() => window.ownCopyCode), `${name}: an added copy of a built-in plugin takes its place`);
     // Markdown shows in steps, and its formulas are typeset and its source code is colored.
     await page.keyboard.press("ArrowRight");
@@ -360,6 +360,79 @@ async function checkScreens(browser, engine, names) {
     };
     assert.deepEqual((await Promise.all(screens.map(check))).flat(), []);
 }
+// Rows move up from the slides that go on with a table where a screen has room, and back down where it has not.
+async function checkFilled(browser, name) {
+    const context = await browser.newContext({ offline: true, viewport: { height: 966, width: 1269 } });
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const url = pathToFileURL(resolve(folder, name)).href;
+    const [one, two] = [["ASPECT by project"], ["ASPECT by project (1 of 2)", "ASPECT by project (2 of 2)"]];
+    const table = (target = page) => target.evaluate(() => {
+        const slides = window.Reveal.getSlides().filter((slide) => slide.querySelector(".profiles"));
+        const names = [...document.querySelectorAll(".slide-menu-item-title")].map((item) => item.textContent);
+        return { menu: names.filter((name) => name.startsWith("ASPECT")), rows: slides.flatMap((slide) => [...slide.querySelectorAll("tbody tr")].map((row) => row.cells[1].textContent)), titles: slides.map((slide) => slide.querySelector("h2").textContent), total: [names.length, window.Reveal.getTotalSlides()] };
+    });
+    const check = async (titles, rows) => {
+        const found = await table();
+        assert.deepEqual([found.titles, found.menu], [titles, titles], `${name}: slides of the table`);
+        assert.equal(found.total[0], found.total[1], `${name}: the menu lists every slide`);
+        assert.equal(found.rows.length, 11, `${name}: every project is shown once`);
+        assert.deepEqual(found.rows, rows ?? found.rows, `${name}: the projects keep their order`);
+        assert.deepEqual(await page.evaluate(inspectSlide), [], `${name}: the slide fits`);
+        return found.rows;
+    };
+    // Slides are 4:3 at the most, a little wider than the taller window here.
+    const resize = async (height, width) => {
+        await page.setViewportSize({ height, width });
+        await page.waitForFunction((shape) => Math.abs(window.Reveal.getConfig().width / window.Reveal.getConfig().height - shape) < 0.05, width / height);
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    };
+    const at = () => page.evaluate(() => { const { h, v } = window.Reveal.getIndices(); return [h, v ?? 0]; });
+    await page.goto(`${url}#/1`);
+    await page.waitForFunction(() => window.Reveal?.isReady() && document.querySelector(".slide-menu-button a"));
+    const rows = await check(one);
+    await resize(720, 1280);
+    await check(two, rows);
+    await page.waitForFunction(() => document.querySelectorAll(".verticator.visible a").length === 2);
+    // An entry that the menu did not have at first works like the others.
+    await page.evaluate(() => [...document.querySelectorAll(".slide-menu-items li")].find((item) => item.textContent.includes("(2 of 2)")).click());
+    await page.waitForFunction(() => window.Reveal.getIndices().v === 1);
+    await check(two, rows);
+    // An address, which RevealJS writes a moment after a move, leads to the same slide again.
+    await page.waitForFunction(() => location.hash === "#/1/1");
+    await page.reload();
+    await page.waitForFunction(() => window.Reveal?.isReady() && document.querySelector(".slide-menu-button a"));
+    assert.deepEqual(await at(), [1, 1]);
+    // The slide that is shown goes, so the one that took its rows is shown.
+    await resize(966, 1269);
+    assert.deepEqual(await at(), [1, 0]);
+    await check(one, rows);
+    // The speaker window has the slides of the presenter's screen, whatever its own size.
+    if (browser.browserType().name() === "chromium") {
+        await page.evaluate(() => window.Reveal.slide(2, 0));
+        const [popup] = await Promise.all([page.waitForEvent("popup"), page.keyboard.press("s")]);
+        await popup.waitForFunction(() => document.querySelectorAll("iframe").length === 2);
+        const frame = await popup.locator("iframe").first().elementHandle().then((node) => node.contentFrame());
+        await frame.waitForFunction(() => window.Reveal?.isReady() && window.Reveal.getIndices().h === 2);
+        assert.deepEqual((await table(frame)).titles, one, `${name}: the speaker window has the same slides`);
+        await popup.close();
+    }
+    // A window as narrow as a phone scrolls through the slides as they were arranged, and one that is widened fills them.
+    await page.setViewportSize({ height: 780, width: 390 });
+    await page.waitForFunction(() => window.Reveal.isScrollView());
+    assert.deepEqual((await page.evaluate(() => [...document.querySelectorAll("section:has(.profiles) h2")].map((heading) => heading.textContent))), two, `${name}: a narrow window keeps the arranged slides`);
+    await page.setViewportSize({ height: 966, width: 1269 });
+    await page.waitForFunction(() => !window.Reveal.isScrollView() && document.querySelector(".slides > section"));
+    assert.deepEqual((await table()).titles, one, `${name}: a widened window fills its slides`);
+    // Printed slides keep their arrangement.
+    await page.goto("about:blank");
+    await page.goto(`${url}?print-pdf`);
+    await page.waitForFunction(() => window.Reveal?.isReady() && document.querySelector(".pdf-page .profiles"));
+    assert.deepEqual((await page.evaluate(() => [...document.querySelectorAll("section:has(.profiles) h2")].map((heading) => heading.textContent))), two, `${name}: printed slides`);
+    assert.deepEqual(errors, []);
+    await context.close();
+}
 async function checkNarrow(browser, name) {
     const context = await browser.newContext({ offline: true, viewport: { height: 780, width: 390 } });
     const page = await context.newPage();
@@ -412,10 +485,10 @@ async function checkEngine(engine) {
         await Promise.all([work(), work(), work()]);
         assert.deepEqual(failures, [], failures.join("\n"));
         const plugins = async () => { for (const name of extended) await checkPlugins(context, name); };
-        const shaped = files.filter((name) => /^(epic|long|plan|program|project|projects)-.*-(acorn-dark|ornl)\.html$/.test(name));
+        const shaped = files.filter((name) => /^(atlas|epic|long|plan|program|project|projects)-.*-(acorn-dark|ornl)\.html$/.test(name));
         await Promise.all([plugins(), checkContent(context, engine), checkScreens(browser, engine, shaped)]);
         const sample = files.find((name) => name.startsWith("project-project-brief")) ?? files[0];
-        await checkNarrow(browser, sample);
+        await Promise.all([checkNarrow(browser, sample), ...["acorn-dark", "ornl"].map((theme) => checkFilled(browser, `atlas-atlas-${theme}.html`))]);
         if (engine === "chromium") await checkPrint(browser, sample, totals[sample]);
         return `${Object.values(totals).reduce((sum, count) => sum + count, 0)} slides in ${read.length} decks passed, and ${extended.length} with every plugin`;
     } finally {

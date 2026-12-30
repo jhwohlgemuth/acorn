@@ -12,6 +12,8 @@ use std::path::Path;
 use std::{env, fs};
 use strum::IntoEnumIterator;
 
+/// A template whose table and list take several slides.
+const ATLAS: &str = include_str!("fixtures/atlas.json");
 const EPIC: &str = include_str!("fixtures/epic.md");
 /// A plugin as people add one, with styles and settings beside its script.
 const EXTENSION: [(&str, &str); 4] = [
@@ -116,6 +118,7 @@ fn main() -> Result<(), String> {
         .and_then(|()| write_plugins(folder, &activity))
         .and_then(|()| write_program(folder, &activity))
         .and_then(|()| write_long_plan(folder))
+        .and_then(|()| write_atlas(folder, &activity))
 }
 /// The sample plan with more phases than one list has room for.
 fn long_plan() -> String {
@@ -247,6 +250,28 @@ fn write(folder: &Path, name: &str, content: &Content, template: &Template, them
     rendered
         .map_err(|error| error.to_string())
         .and_then(|deck| fs::write(path, deck.html).map_err(|error| error.to_string()))
+}
+/// More projects than one table has room for, in every theme.
+fn write_atlas(folder: &Path, activity: &ResearchActivity) -> Result<(), String> {
+    let activities: Vec<ResearchActivity> = program(activity)
+        .into_iter()
+        .cycle()
+        .take(11)
+        .enumerate()
+        .map(|(index, activity)| ResearchActivity {
+            title: format!("{} {}", activity.title, index.saturating_add(1)),
+            ..activity
+        })
+        .collect();
+    let sources: Vec<ActivitySource<'_>> = activities
+        .iter()
+        .map(|activity| ActivitySource::new(activity, "atlas/index.json"))
+        .collect();
+    let content = Content::activities(&sources, &ProjectionOptions::default()).map(|draft| draft.finish(&[]));
+    content
+        .and_then(|content| Template::supplied(ATLAS).map(|template| (content, template)))
+        .map_err(|error| error.to_string())
+        .and_then(|(content, template)| Theme::iter().try_for_each(|theme| write(folder, "atlas", &content, &template, theme, &Plugins::default())))
 }
 /// A plan whose phases take several slides as a list, in every theme.
 fn write_long_plan(folder: &Path) -> Result<(), String> {

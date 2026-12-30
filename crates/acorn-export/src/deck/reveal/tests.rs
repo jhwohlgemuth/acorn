@@ -22,6 +22,7 @@ fn deck(blocks: Vec<Block>) -> Deck {
         slides: Vec::from([Slide {
             below: false,
             cites: Vec::new(),
+            flows: false,
             footer: Some(Footer {
                 end: EVIL.to_string(),
                 start: EVIL.to_string(),
@@ -376,6 +377,18 @@ fn test_reveal_joins_steps_that_show_one_at_a_time() {
     assert_eq!(stepped.matches(" data-more-steps").count(), 1);
     assert!(stepped.contains("data-menu-title=\"Phases\"") && listed.contains("data-menu-title=\"Phases (1 of 2)\""));
     assert!(stepped.contains("<h2>Phases (2 of 2)</h2>"), "printed slides keep their numbers");
+}
+#[test]
+fn test_reveal_marks_slides_whose_items_can_move_up() {
+    let mut source = deck(Vec::new());
+    let more = Slide {
+        below: true,
+        flows: true,
+        ..source.slides[0].clone()
+    };
+    source.slides.push(more);
+    let html = source.to_reveal(&runtime(), Theme::Dark, Notes::Omit, &Plugins::default()).unwrap().html;
+    assert_eq!(body(&html).matches(" data-more>").count(), 1);
 }
 #[test]
 fn test_reveal_leaves_notes_and_speaker_view_out_together() {

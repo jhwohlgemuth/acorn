@@ -16,7 +16,7 @@ const root = resolve(here, "../../..");
 const crate = resolve(root, "crates/acorn-export");
 const { values: options } = parseArgs({
     options: {
-        decks: { default: "^(epic|long|plan|program|project|projects)-", type: "string" },
+        decks: { default: "^(atlas|epic|long|plan|program|project|projects)-", type: "string" },
         keep: { default: false, type: "boolean" },
         once: { default: false, type: "boolean" },
         port: { default: "8790", type: "string" },

@@ -99,6 +99,40 @@ fn test_template_continues_with_numbered_titles() {
     assert_eq!(titles, ["Source", "approach (1 of 2)", "approach (2 of 2)"]);
 }
 #[test]
+fn test_template_divides_only_whole_items_that_can_move_between_slides() {
+    let flows = |blocks: Vec<Block>, limit: &str| {
+        let rule = format!(
+            r#"{{"version":1,"id":"t","title":"T","description":"d","sources":["project"],"slides":[{{"layout":"list","panels":[{{"content":"approach"{limit}}}]}}]}}"#
+        );
+        let source = content(SourceKind::Project, vec![section(Key::Approach, blocks)]);
+        let deck = Template::parse(&rule).unwrap().arrange(&source).unwrap();
+        deck.slides.iter().map(|slide| slide.flows).collect::<Vec<_>>()
+    };
+    let texts = |count: usize| (0..count).map(|index| format!("Item {index}")).collect::<Vec<_>>();
+    let nested = |depth: u8| Item {
+        depth,
+        ..Item::bullet("Item")
+    };
+    let table = Block::Table {
+        header: Vec::new(),
+        rows: texts(30).into_iter().map(|text| vec![Run::plain(text)]).collect(),
+    };
+    assert_eq!(flows(vec![bullets(&texts(20))], ""), [false, true]);
+    assert!(flows(vec![table], "").iter().skip(1).all(|flows| *flows));
+    assert_eq!(
+        flows(vec![bullets(&texts(4))], r#","limit":2"#),
+        [false, false],
+        "a limit holds on every screen"
+    );
+    let mixed = vec![Block::Paragraph(Run::plain("Text")), bullets(&texts(20))];
+    let deep = vec![Block::List((0..20).map(|index| nested(u8::from(index % 2 == 1))).collect())];
+    let long = vec![bullets(&[texts(400).join(" ")])];
+    for blocks in [mixed, deep, long] {
+        let found = flows(blocks, "");
+        assert!(found.len() > 1 && !found.contains(&true), "{found:?}");
+    }
+}
+#[test]
 fn test_template_fits_seven_aspect_profiles_on_a_slide() {
     let profile = |index: usize| {
         let levels = ["1 Machine-assisted", "3 Computational", "5 WebAssembly", "4 Demonstration"];

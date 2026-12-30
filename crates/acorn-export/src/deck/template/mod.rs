@@ -116,6 +116,8 @@ struct Frame<'a> {
 /// One slide of a rule, before its title is numbered.
 #[derive(Clone, Debug)]
 struct Page {
+    /// Whether it only goes on with the items of the page before it.
+    flows: bool,
     /// Headings of its content, whether shown or not.
     headings: Vec<String>,
     layout: Layout,
@@ -399,6 +401,24 @@ impl Block {
                 })
                 .collect()
             }
+        }
+    }
+    /// How many items the block has that can each move to another slide; none when they depend on their neighbours.
+    fn items(&self) -> usize {
+        match self {
+            | Self::List(items) => {
+                let numbered = items.iter().any(|item| item.number.is_some());
+                if items.iter().all(|item| item.depth == 0 && item.number.is_some() == numbered) {
+                    items.len()
+                } else {
+                    0
+                }
+            }
+            | Self::Profiles { rows, .. } => rows.len(),
+            | Self::References(references) => references.len(),
+            | Self::Steps(steps) => steps.len(),
+            | Self::Table { rows, .. } => rows.len(),
+            | _ => 0,
         }
     }
     /// Add an adjacent piece of the same kind, or give it back.
@@ -805,6 +825,14 @@ impl Placed {
         };
         (with(blocks, heading.clone()), with(rest, heading))
     }
+    /// Whether these pages show one list or table with every item whole, so that items can move between them.
+    fn flows(&self, pages: &[Vec<Self>]) -> bool {
+        let shown = pages.iter().flatten().flat_map(|placed| &placed.blocks).map(Block::items).sum::<usize>();
+        match self.blocks.as_slice() {
+            | [only] => self.limit == usize::MAX && shown > 0 && shown == only.items(),
+            | _ => false,
+        }
+    }
     /// Title of a slide that shows these headings; an image names the slide only when nothing else does.
     fn title(placed: &[Self]) -> String {
         let (media, named): (Vec<&Self>, Vec<&Self>) = placed.iter().partition(|placed| placed.area == Area::Media);
@@ -898,15 +926,20 @@ impl SlideRule {
             let single = pages.is_empty() && (opening || alone.size(&open).is_some());
             let title = if single { &title } else { &measured };
             let frame = Frame { title, ..alone };
-            let (made, rest) = match open.as_slice() {
-                | [single] if self.overflow == Overflow::Continue && !layout.is_opening() => (frame.pages(single), Vec::new()),
+            let (made, rest, flows) = match open.as_slice() {
+                | [single] if self.overflow == Overflow::Continue && !layout.is_opening() => {
+                    let made = frame.pages(single);
+                    let flows = layout.is_scaled() && single.flows(&made);
+                    (made, Vec::new(), flows)
+                }
                 | _ => {
                     let (shown, rest) = frame.fill(open);
-                    (vec![shown], rest)
+                    (vec![shown], rest, false)
                 }
             };
             open = rest;
-            pages.extend(made.into_iter().map(|shown| Page {
+            pages.extend(made.into_iter().enumerate().map(|(index, shown)| Page {
+                flows: flows && index > 0,
                 headings: shown.iter().map(|placed| placed.heading.clone()).collect(),
                 layout,
                 title: fixed.clone().unwrap_or_else(|| titled(&shown)),
@@ -925,9 +958,10 @@ impl SlideRule {
         let titles: Vec<String> = (0..pages.len()).map(|index| Page::numbered(&pages, index)).collect();
         let numbered = pages.into_iter().zip(titles).enumerate();
         numbered
-            .map(|(index, (Page { layout, panels, .. }, title))| Slide {
+            .map(|(index, (Page { flows, layout, panels, .. }, title))| Slide {
                 below: index > 0,
                 cites: Vec::new(),
+                flows,
                 footer: footer.filter(|_| layout == Layout::Highlight).cloned(),
                 layout,
                 notes: if index == 0 { rest.clone() } else { Vec::new() },
@@ -949,6 +983,7 @@ impl SlideRule {
         Slide {
             below: false,
             cites: Vec::new(),
+            flows: false,
             footer: None,
             layout: self.layout,
             notes: Vec::new(),

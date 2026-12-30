@@ -124,7 +124,7 @@ A diagram that cannot be drawn leaves a labeled placeholder, and the rest of the
 
 ## Present and share
 
-Open the file in a browser. Slides take the shape of the screen, from a tablet to a wide monitor, and their text grows to fill them. <kbd>Space</kbd> steps through every slide in order. The left and right arrow keys move between topics, and up and down through the detail below one. <kbd>Esc</kbd> shows an overview, <kbd>F</kbd> fills the screen and <kbd>S</kbd> opens speaker notes. To make a PDF, add `?print-pdf` to the address and print.
+Open the file in a browser. Slides take the shape of the screen, from a tablet to a wide monitor, and their text grows to fill them. A list or table that continues on another slide moves items up when the screen has room for more, so a tall window can show on one slide what a wide one divides over two; printed slides keep the original division. <kbd>Space</kbd> steps through every slide in order. The left and right arrow keys move between topics, and up and down through the detail below one. <kbd>Esc</kbd> shows an overview, <kbd>F</kbd> fills the screen and <kbd>S</kbd> opens speaker notes. To make a PDF, add `?print-pdf` to the address and print.
 
 > [!IMPORTANT]
 > Speaker notes hold details that did not fit and the path of each source. Anyone with the file can read them. Turn off **Include speaker notes**, or use `--no-notes`, before sharing outside your team.

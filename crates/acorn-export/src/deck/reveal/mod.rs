@@ -687,7 +687,7 @@ impl<'a> Writer<'a> {
     fn name(&mut self, slides: &[Slide]) {
         if let Some(first) = slides.first().filter(|_| self.plugins.contains(&Plugin::Simplemenu)) {
             self.raw(" data-name=\"");
-            self.text(self.shown_title(first));
+            self.text(first.steps_title());
             self.raw("\"");
         }
     }
@@ -877,6 +877,8 @@ impl<'a> Writer<'a> {
         let earlier = self.deck.slides.iter().take_while(|other| !core::ptr::eq(*other, slide)).last();
         if earlier.is_some_and(|earlier| slide.continues_steps(earlier)) {
             self.raw(" data-more-steps");
+        } else if slide.flows {
+            self.raw(" data-more");
         }
         if self.deck.topics().any(|topic| matches!(topic, [only] if core::ptr::eq(only, slide))) {
             self.name(core::slice::from_ref(slide));

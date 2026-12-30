@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "atlas",
+  "title": "Atlas",
+  "description": "A table and a list that go on over several slides.",
+  "sources": ["projects"],
+  "slides": [
+    { "layout": "title" },
+    { "layout": "table", "heading": "ASPECT by project", "panels": [{ "content": "aspect-projects" }] },
+    { "layout": "list", "heading": "References", "panels": [{ "content": "references" }] }
+  ]
+}

@@ -22,6 +22,7 @@ fn slide(title: &str, blocks: Vec<Block>) -> Slide {
     Slide {
         below: false,
         cites: Vec::new(),
+        flows: false,
         footer: None,
         layout: Layout::List,
         notes: Vec::new(),

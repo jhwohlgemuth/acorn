@@ -460,6 +460,8 @@ pub struct Slide {
     pub below: bool,
     /// Keys of the references that the slide's project names, for the numbers after its title.
     pub cites: Vec<String>,
+    /// Whether the slide only goes on with the items of the one before it, which can then move up where a screen has room.
+    pub flows: bool,
     /// Footer band text.
     pub footer: Option<Footer>,
     /// Arrangement.
