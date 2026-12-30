@@ -2,6 +2,7 @@
 //!
 //! A new source already has a random name when the dialog opens, so closing the dialog keeps a valid name.
 use crate::script;
+use acorn_web::date_folder::free_date_folder;
 use acorn_web::session::Workspace;
 use acorn_web::source_name::{random_name, NAME_LIMIT};
 use dioxus::prelude::*;
@@ -41,6 +42,21 @@ pub(crate) fn rename_source(key: &str) {
         key: key.to_owned(),
         new: false,
     }]);
+}
+/// Folder that content added now goes into: today's date, numbered when a folder opened from this device has that name.
+pub(crate) async fn added_folder() -> String {
+    let remembered = script::local_sources().await;
+    free_date_folder(&today(), |name| remembered.iter().any(|source| source.root == name))
+}
+/// Today's local date as `YYYY-MM-DD`.
+fn today() -> String {
+    let now = js_sys::Date::new_0();
+    format!(
+        "{:04}-{:02}-{:02}",
+        now.get_full_year(),
+        now.get_month().saturating_add(1),
+        now.get_date()
+    )
 }
 /// Element identifier of the button that renames the source `key`.
 pub(crate) fn rename_id(key: &str) -> String {
@@ -85,7 +101,7 @@ fn NameDialog(prompt: NamePrompt) -> Element {
     let title = if new { "Name this source" } else { "Rename source" };
     rsx! {
         dialog { id: "source-name-dialog", class: "source-name-dialog", "aria-labelledby": "source-name-title",
-            onmounted: move |_| script::open_source_name(),
+            onmounted: move |_| script::open_prompt_dialog("source-name-dialog", "source-name"),
             onkeydown: move |event| { if event.key() == Key::Escape { event.prevent_default(); event.stop_propagation(); close.call(()); } },
             form {
                 onsubmit: move |event| {

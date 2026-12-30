@@ -364,6 +364,12 @@ fn test_refreshed_folder_replaces_only_that_folder() {
         skipped: 1,
     };
     assert!(base.with_refreshed_folder("repo", empty).is_err());
+    let other = Selection {
+        files: vec![file("notes/b.md", "other folder")],
+        skipped: 0,
+    };
+    let error = base.with_refreshed_folder("repo", other).unwrap_err();
+    assert!(error.contains("folder name notes is already loaded"), "{error}");
 }
 #[test]
 fn test_staged_batch_adds_every_bucket_in_order() {

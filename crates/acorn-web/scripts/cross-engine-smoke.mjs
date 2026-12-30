@@ -4,9 +4,9 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, resolve, sep } from "node:path";
 import { firefox, webkit } from "playwright";
+import { checkPlanAssets } from "./asset-checks.mjs";
 import { checkDashboardAppearance, checkDashboardTab, checkEveryTile, checkFreeDragging, checkKeyboardEditing, checkMouseDragging, checkTilePicker, checkTilePopups, checkTileSizes } from "./dashboard-checks.mjs";
 import { checkDetailsSize, checkFullScreenImages } from "./details-checks.mjs";
-import { keepRandomName } from "./source-name.mjs";
 
 const engine = process.argv[2];
 const browserType = { firefox, webkit }[engine];
@@ -28,11 +28,13 @@ await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
 const origin = `http://127.0.0.1:${server.address().port}`;
 const temporary = await mkdtemp(resolve(tmpdir(), `acorn-${engine}-effects-`));
 // Playwright WebKit on Windows often cannot read a picked file whose modified time is a whole second, as in a checkout.
-const publications = resolve(temporary, "publications.json");
+const publications = resolve(temporary, "index.json");
 await writeFile(publications, await readFile("crates/acorn-web/assets/examples/publications.json"));
 /** Arrange the sample dashboard. A normal profile is used, because WebKit forgets loaded files in a private one when the page reloads. */
 async function checkDashboard() {
-    const context = await browserType.launchPersistentContext(resolve(temporary, "profile"), { viewport: { width: 1440, height: 1000 } });
+    // Firefox saves a WebP and also opens it in a tab, which Playwright then does not report as a download.
+    const firefoxUserPrefs = engine === "firefox" ? { "browser.download.viewableInternally.enabledTypes": "" } : undefined;
+    const context = await browserType.launchPersistentContext(resolve(temporary, "profile"), { viewport: { width: 1440, height: 1000 }, firefoxUserPrefs });
     try {
         const page = await context.newPage();
         page.setDefaultTimeout(20000);
@@ -52,8 +54,10 @@ async function checkDashboard() {
         const layouts = await checkEveryTile(page);
         const forced = await checkDashboardAppearance(page);
         await checkDashboardTab(page);
+        // Last, because its copy notification would cover the tile corners the dashboard checks press.
+        await checkPlanAssets(page);
         assert.deepEqual(errors, []);
-        return `details panel sizes, full-screen images, dashboard editing by mouse and keyboard, tile sizes and popups, ${layouts} layouts of every tile, five themes, 200% text${forced ? ", forced colors" : ""} and the dashboard tab`;
+        return `details panel sizes, full-screen images, dashboard editing by mouse and keyboard, tile sizes and popups, ${layouts} layouts of every tile, five themes, 200% text${forced ? ", forced colors" : ""}, the dashboard tab, and plan asset cards and downloads`;
     } finally {
         await context.close();
     }
@@ -90,23 +94,23 @@ try {
     };
     const fileSelection = await choose("Files", publications);
     assert.equal(fileSelection.type, "change", `Automated ${engine} file selection was cancelled`);
-    await keepRandomName(page);
     await page.locator(".sidebar-session").getByText("1 activity · 1 file", { exact: true }).waitFor();
     await page.locator('nav a[title="Review"]').click();
     await page.getByRole("heading", { name: "Review", exact: true }).waitFor();
     await page.getByRole("button", { name: "Use example", exact: true }).click();
     await page.getByRole("button", { name: "Validate", exact: true }).click();
-    await page.getByRole("button", { name: "Copy result", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Download result", exact: true }).waitFor();
+    await page.getByText("Raw result JSON", { exact: true }).click();
     const nativeClipboard = await page.evaluate(() => Boolean(navigator.clipboard?.writeText));
     await page.evaluate(() => {
         window.__copied = null;
         Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (value) => { window.__copied = value; } } });
     });
-    await page.getByRole("button", { name: "Copy result", exact: true }).click();
+    await page.getByRole("button", { name: "Copy JSON", exact: true }).click();
     await page.waitForFunction(() => Boolean(window.__copied));
     assert.ok(JSON.parse(await page.evaluate(() => window.__copied)).diagnostics, "Copy emits the structured result");
     await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => { throw Error("denied"); } } }));
-    await page.getByRole("button", { name: "Copy result", exact: true }).click();
+    await page.getByRole("button", { name: "Copy JSON", exact: true }).click();
     await page.locator(".notifications .notification-text").getByText("Clipboard unavailable. Select and copy the code manually.", { exact: true }).waitFor();
     await page.evaluate(() => {
         window.__download = { created: [], revoked: [] };
@@ -235,7 +239,6 @@ try {
         await page.evaluate(() => { document.createElement = window.__createElement; });
         const fallbackSelection = await choose("Files", publications);
         assert.equal(fallbackSelection.type, "change");
-        await keepRandomName(page);
         await page.locator(".sidebar-session").getByText("1 activity · 1 file", { exact: true }).waitFor();
         folderResult += ", unavailable-directory fallback with file recovery";
     } else {
@@ -243,7 +246,6 @@ try {
         await page.getByRole("button", { name: "Folder", exact: true }).click();
         await page.locator(".notifications .notification-text").getByText(/Folder selection is unavailable/).waitFor();
         await choose("Files", publications);
-        await keepRandomName(page);
         await page.locator(".sidebar-session").getByText("1 activity · 1 file", { exact: true }).waitFor();
     }
     const planningPage = await context.newPage();

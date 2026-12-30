@@ -3,7 +3,7 @@ import { readFile, stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
 import { chromium } from "playwright";
-import { keepRandomName, openSampleFolder } from "./source-name.mjs";
+import { openSampleFolder, todayFolder } from "./source-name.mjs";
 
 const root = resolve(process.argv[2] || "target/dx/acorn-web/release/web/public");
 const validActivity = await readFile(new URL("../assets/examples/publications.json", import.meta.url), "utf8");
@@ -256,7 +256,6 @@ try {
     const fileChooser = page.waitForEvent("filechooser");
     await page.getByRole("button", { name: "Files", exact: true }).click();
     await (await fileChooser).setFiles(Array.from({ length: 500 }, (_, index) => ({ name: `activity-${String(index).padStart(3, "0")}.json`, mimeType: "application/json", buffer: Buffer.from(validActivity) })));
-    await keepRandomName(page);
     await page.locator(".sidebar-session").getByText("0 activities · 500 files", { exact: true }).waitFor({ timeout: 60000 });
     await page.locator('nav a[title="Portfolio"]').click();
     const validationStarted = Date.now();
@@ -290,9 +289,8 @@ try {
         { name: "cover.png", mimeType: "image/png", buffer: png },
         { name: "index.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(imageActivity)) },
     ]);
-    await keepRandomName(imagePage);
     await imagePage.locator(".sidebar-session").getByText("0 activities · 2 files", { exact: true }).waitFor();
-    assert.equal(await imagePage.evaluate(() => JSON.parse(localStorage.getItem("acorn.workspace.v1")).workspace.selected), "index.json");
+    assert.equal(await imagePage.evaluate(() => JSON.parse(localStorage.getItem("acorn.workspace.v1")).workspace.selected), `${await todayFolder(imagePage)}/index.json`);
     await imagePage.locator('nav a[title="Portfolio"]').click();
     await imagePage.getByText("Research activities in this session · 1 validated record", { exact: true }).waitFor();
     const imageCard = imagePage.locator(".catalog-project").filter({ hasText: "Moonlit Bamboo Grove" });

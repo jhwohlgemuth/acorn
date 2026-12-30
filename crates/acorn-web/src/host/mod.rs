@@ -3,6 +3,7 @@ use crate::{
     abbreviation::Abbreviated,
     desktop_chat, script,
     snapshot::SnapshotSave,
+    source_naming::added_folder,
     syntax::CodeBlock,
     tabs::{TabItem, TabPanels, Tabs},
     ui::{create_project, Icon, Route, TemplatePrompt},
@@ -14,6 +15,7 @@ use acorn_web::{
     operations::Tool,
     session::{SuppliedFile, Workspace},
 };
+use dioxus::core::spawn_forever;
 use dioxus::prelude::*;
 
 mod credentials;
@@ -96,11 +98,18 @@ pub(crate) fn Exports() -> Element {
                     LoadedFiles { summary: "Select content", selected_tool: Some(Tool::Format),
                         onload: move |file: SuppliedFile| {
                             error.set(String::new());
-                            let next = workspace.read().with_local_file(file);
-                            match next {
-                                Ok(next) => {input.set(next.content()); workspace.set(next);}
-                                Err(why) => error.set(why),
-                            }
+                            spawn_forever(async move {
+                                let folder = added_folder().await;
+                                let next = workspace.peek().with_local_file(file, &folder);
+                                match next {
+                                    | Ok(next) => {
+                                        input.set(next.content());
+                                        workspace.set(next);
+                                    }
+                                    | Err(why) if error.try_peek().is_ok() => error.set(why),
+                                    | Err(_) => {}
+                                }
+                            });
                         },
                         ontemplate: move |template: (String, MimeType)| {error.set(String::new()); selected_template.set(Some(template));},
                     }

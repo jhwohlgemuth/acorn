@@ -275,7 +275,18 @@ try {
         assert.equal(await editor.locator(".tok-bool").evaluate(node => getComputedStyle(node).color), await editor.locator(".tok-number").evaluate(node => getComputedStyle(node).color), `${language}: primitive colors match the shared syntax palette`);
         assert.equal(await page.locator("#content").inputValue(), yamlExample);
     }
-    for (const [language, text] of [["yaml", "project:\n  title: ACORN\n  team:\n    - one\n    - two\n"], ["markdown", "# Science\n\nResearch notes\n\n## Methods\n\nMore notes\n"], ["xml", "<project>\n  <team>\n    <member>ACORN</member>\n  </team>\n</project>"], ["javascript", "function science() {\n  if (ready) {\n    run();\n  }\n}"]]) {
+    const frontMatterExample = "---\nlogbook:\n  entries:\n    - archived: false\n      count: 42\n---\n\n# Science\n\nfalse and 42 are prose\n\n## Methods\n\nMore notes\n";
+    for (const language of ["markdown", "text", "auto"]) {
+        await replace(frontMatterExample, language);
+        await editor.locator(".tok-bool").waitFor();
+        const tokens = name => editor.locator(name).allTextContents().then(values => values.join(" "));
+        assert.equal(await tokens(".tok-bool"), "false", `${language}: only front matter booleans are primitive tokens`);
+        assert.equal(await tokens(".tok-number"), "42", `${language}: only front matter numbers are primitive tokens`);
+        assert.match(await tokens(".tok-propertyName"), /logbook.*entries.*archived.*count/, `${language}: front matter keys are colored`);
+        assert.match(await tokens(".tok-heading"), /Science.*Methods/, `${language}: Markdown after front matter keeps its headings`);
+        assert.equal(await page.locator("#content").inputValue(), frontMatterExample);
+    }
+    for (const [language, text] of [["yaml", "project:\n  title: ACORN\n  team:\n    - one\n    - two\n"], ["markdown", "# Science\n\nResearch notes\n\n## Methods\n\nMore notes\n"], ["markdown", frontMatterExample], ["xml", "<project>\n  <team>\n    <member>ACORN</member>\n  </team>\n</project>"], ["javascript", "function science() {\n  if (ready) {\n    run();\n  }\n}"]]) {
         await replace(text, language);
         await page.locator('.cm-foldGutter [title="Fold line"]').first().waitFor();
         await page.getByRole("button", { name: "Fold all", exact: true }).click();

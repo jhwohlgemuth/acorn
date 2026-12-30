@@ -227,6 +227,26 @@ fn test_complex_examples_execute_all_browser_operations() {
     }
 }
 #[wasm_bindgen_test]
+fn test_crosswalk_any_changes_only_the_file_format() {
+    let request = Request {
+        input: "site:\n  name: Alpha\n  depth: 3\n".into(),
+        output_format: "toml".into(),
+        ..Request::default()
+    }
+    .with_source_standard("any".into());
+    let result = run(
+        Tool::Crosswalk,
+        &Request {
+            format: "auto".into(),
+            ..request
+        },
+    )
+    .expect("YAML to TOML");
+    assert_eq!((&result["source"], &result["target"]), (&"any".into(), &"any".into()));
+    assert_eq!((&result["inputFormat"], &result["format"]), (&"yaml".into(), &"toml".into()));
+    assert_eq!(result["content"], "[site]\ndepth = 3\nname = \"Alpha\"\n");
+}
+#[wasm_bindgen_test]
 fn test_crosswalk_auto_and_same_options_use_output_format() {
     let request = Request {
         input: include_str!("../../assets/examples/publications.json").into(),

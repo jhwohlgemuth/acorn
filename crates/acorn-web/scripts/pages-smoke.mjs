@@ -7,9 +7,10 @@ import { setTimeout } from "node:timers/promises";
 import { chromium, firefox, webkit } from "playwright";
 import { addTiles, checkDashboardAppearance, checkDashboardTab, checkEveryTile, checkFreeDragging, checkKeyboardEditing, checkMouseDragging, checkRestyling, checkTilePicker, checkTilePopups, checkTileSizes, checkTouchDragging, chooseSize, dashboardGeometry, layoutKey, numberTile, openSettings, originalTiles, savedLayout, settledDashboard, showControls, showDashboardLayout, shownOrder, sizeButton, tilePlaces, waitForSavedLayout } from "./dashboard-checks.mjs";
 import { checkEveryAbbreviation } from "./abbreviation-checks.mjs";
+import { checkLongAsset, checkPlanAssets } from "./asset-checks.mjs";
 import { checkBatchDiscovery, checkIdentifierLookup } from "./identifier-checks.mjs";
 import { checkDetailsSize, checkFullScreenImages } from "./details-checks.mjs";
-import { keepRandomName, openSampleFolder } from "./source-name.mjs";
+import { openSampleFolder, todayFolder } from "./source-name.mjs";
 
 const root = resolve(process.argv[2]);
 const prefix = `/${(process.argv[3] ?? "").replace(/^\/+|\/+$/g, "")}`.replace(/\/$/, "");
@@ -722,8 +723,7 @@ try {
     await datedPage.goto(`${origin}${prefix}/`);
     const chooser = datedPage.waitForEvent("filechooser");
     await datedPage.locator('[data-workspace-drop="true"] button').click();
-    await (await chooser).setFiles({ name: "computing.json", mimeType: "application/json", buffer: await readFile(new URL("../assets/examples/computing.json", import.meta.url)) });
-    await keepRandomName(datedPage);
+    await (await chooser).setFiles({ name: "index.json", mimeType: "application/json", buffer: await readFile(new URL("../assets/examples/computing.json", import.meta.url)) });
     await datedPage.locator('nav a[title="Portfolio"]').click();
     await datedPage.locator(".portfolio-dashboard [data-tile-id]").first().waitFor();
     const trendTiles = ["logbook-entries", "activity-starts", "output-years"];
@@ -841,7 +841,11 @@ try {
     assert.equal(licenseResponse.status(), 200, "Editor licenses load under the deployment prefix");
     assert.match(await licenseResponse.text(), /@codemirror\//);
     await page.getByRole("button", { name: "Validate", exact: true }).click();
-    await page.getByRole("button", { name: "Copy result", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Download result", exact: true }).waitFor();
+    const resultActions = page.locator(".results .result-actions");
+    assert.deepEqual((await resultActions.getByRole("button").allTextContents()).map((label) => label.trim()), ["Download result"], "Results are copied from their own code blocks");
+    const downloadGap = await resultActions.evaluate((bar) => bar.getBoundingClientRect().right - bar.querySelector("button").getBoundingClientRect().right);
+    assert.ok(Math.abs(downloadGap) < 1, `Download result sits at the right edge, off by ${downloadGap}px`);
     const resultsSettings = page.locator(".results .result-settings").first();
     assert.equal(await resultsSettings.getAttribute("open"), null, "Results sort and filter controls start collapsed");
     assert.equal(await resultsSettings.locator(".diagnostic-sort").isVisible(), false);
@@ -867,7 +871,7 @@ try {
     }
     await page.getByRole("tab", { name: "FAIR assessment", exact: true }).click();
     await page.getByRole("button", { name: "Assess FAIR", exact: true }).click();
-    await page.getByRole("button", { name: "Copy result", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Download result", exact: true }).waitFor();
     const fairResult = await page.locator(".results").textContent();
     await page.getByRole("tab", { name: "Metadata", exact: true }).click();
     assert.equal(await page.locator(".results").textContent(), metadataResult, "Review tabs retain separate generated results");
@@ -1488,6 +1492,7 @@ try {
     }
     await writeFile(join(wikiFolder, "project/.wiki/_assets/data.json"), "{}");
     await writeFile(join(wikiFolder, "project/.wiki/_assets/record.json"), activity);
+    await writeFile(join(wikiFolder, "project/.wiki/_assets/index.json"), activity);
     const emptyPage = await browser.newPage();
     // Chromium's own folder picker cannot be automated; without it the app uses a file input.
     await emptyPage.addInitScript(() => { delete window.showDirectoryPicker; });
@@ -1498,10 +1503,15 @@ try {
         await emptyPage.getByRole("button", { name: "Open file or folder" }).click();
         const chosen = emptyPage.waitForEvent("filechooser").then((chooser) => chooser.setFiles(files));
         await Promise.all([emptyPage.getByRole("button", { name: kind, exact: true }).click(), chosen]);
-        if (kind === "Files") await keepRandomName(emptyPage);
         await emptyPage.waitForFunction((expected) => document.querySelector(".sidebar-session")?.textContent.includes(expected), count);
-        await emptyPage.locator('nav a[title="Portfolio"]').click();
         await emptyPage.locator(".loaded-tree").filter({ hasText: name }).waitFor({ state: "attached" });
+        if (kind === "Files") {
+            const folder = emptyPage.locator(".loaded-tree .tree-folder");
+            assert.deepEqual(await folder.locator(":scope > summary").allTextContents(), [await todayFolder(emptyPage)], "Loose files go into a folder named for today");
+            assert.notEqual(await folder.getAttribute("open"), null, "The date folder starts open");
+        }
+        await emptyPage.locator('nav a[title="Portfolio"]').click();
+        await emptyPage.getByRole("heading", { name: "Portfolio", exact: true }).waitFor();
     };
     const openFile = (name, mimeType, content) => openInPortfolio("Files", { name, mimeType, buffer: Buffer.from(content) }, name, "1 file");
     const portfolioState = (validate, read, present, open) => emptyPage.waitForFunction((expected) => {
@@ -1509,19 +1519,56 @@ try {
         return JSON.stringify([...disabled, document.querySelector(".portfolio-dashboard-section")?.open]) === JSON.stringify(expected);
     }, [!validate, !read, !read, !present, open]);
     await openFile("notes.md", "text/markdown", "# Notes\n");
-    await portfolioState(false, false, false, false);
-    await emptyPage.getByText("The loaded files have no research activities.").waitFor();
+    // Files without a project leave the same screen as no files at all.
+    const nothingListed = async (advice, link = /Open Home/) => {
+        const card = emptyPage.locator(".info-page[data-page=portfolio] .page-empty");
+        await card.getByRole("heading", { name: "No research activities loaded", exact: true }).waitFor();
+        await card.getByText(advice).waitFor();
+        await card.getByRole("link", { name: link }).waitFor();
+        assert.equal(await emptyPage.locator(".batch-actions, .loaded-tree, .portfolio-section, .status-filter").count(), 0, "Nothing else is shown");
+        assert.match(await emptyPage.locator(".sidebar-session").innerText(), /0 activities/);
+    };
+    await nothingListed("Open local content or try the bundled sample from Home.");
     if (process.env.PORTFOLIO_SHOTS) await emptyPage.screenshot({ path: `${process.env.PORTFOLIO_SHOTS}/portfolio-empty.png` });
-    await emptyPage.locator(".portfolio-dashboard-section > summary").click();
-    await portfolioState(false, false, false, true);
     await openFile("other.json", "application/json", "{}");
-    await portfolioState(false, true, false, false);
-    await openFile("activity.json", "application/json", activity);
+    await nothingListed("None of the loaded files is a valid research activity.", /Open Review/);
+    await openFile("index.json", "application/json", "{}");
+    await nothingListed("An index file is not a valid research activity.", /Open Review/);
+    // A corrected file waits for validation, which the empty page offers itself.
+    await emptyPage.locator('nav a[title="Review"]').click();
+    const correction = emptyPage.locator(".cm-content").first();
+    await correction.filter({ hasText: "{}" }).click();
+    await emptyPage.keyboard.press("ControlOrMeta+a");
+    await emptyPage.keyboard.insertText(activity);
+    await emptyPage.getByRole("button", { name: /^Save/ }).first().click();
+    await emptyPage.locator('nav a[title="Portfolio"]').click();
+    await nothingListed("Some of the loaded files have not been validated yet.");
+    if (process.env.PORTFOLIO_SHOTS) await emptyPage.screenshot({ path: `${process.env.PORTFOLIO_SHOTS}/portfolio-unvalidated.png` });
+    await emptyPage.locator(".page-empty").getByRole("button", { name: "Validate", exact: true }).click();
+    await portfolioState(false, true, true, true);
+    // A project kept as commented JSON is read too, though Format and Discover take plain JSON only.
+    await openFile("index.jsonc", "application/json", `// Project record\n${activity}`);
+    await portfolioState(false, false, true, true);
+    // A file from a link is validated like one from this device.
+    await emptyPage.route("https://example.org/index.json", (route) => route.fulfill({ body: activity, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" } }));
+    await emptyPage.locator('nav a[title="Home"]').click();
+    await emptyPage.getByRole("button", { name: "Open file or folder" }).click();
+    await emptyPage.getByRole("button", { name: "URL", exact: true }).click();
+    await emptyPage.getByLabel("File URL", { exact: true }).fill("https://example.org/index.json");
+    await emptyPage.getByRole("button", { name: "Load URL", exact: true }).click();
+    await emptyPage.getByText("1 files loaded; 0 entries skipped").first().waitFor();
+    await emptyPage.locator('nav a[title="Portfolio"]').click();
+    await portfolioState(false, true, true, true);
+    // A valid activity that is not a project's index file stays out of Portfolio, which says so.
+    await openFile("baseline.json", "application/json", activity);
+    await nothingListed("The loaded activities have other file names.");
+    if (process.env.PORTFOLIO_SHOTS) await emptyPage.screenshot({ path: `${process.env.PORTFOLIO_SHOTS}/portfolio-unlisted.png` });
+    await openFile("index.json", "application/json", activity);
     await portfolioState(false, true, true, true);
     if (process.env.PORTFOLIO_SHOTS) await emptyPage.screenshot({ path: `${process.env.PORTFOLIO_SHOTS}/portfolio-filled.png` });
-    // A wiki alone is still an empty portfolio, whatever JSON it holds.
-    await openInPortfolio("Folder", wikiFolder, "record.json", "6 files");
-    await portfolioState(false, false, false, false);
+    // Portfolio and Planning are separate: a wiki alone is an empty portfolio, even with an index file among its assets.
+    await openInPortfolio("Folder", wikiFolder, "record.json", "0 activities · 7 files");
+    await nothingListed("Open local content or try the bundled sample from Home.");
     if (process.env.PORTFOLIO_SHOTS) await emptyPage.screenshot({ path: `${process.env.PORTFOLIO_SHOTS}/portfolio-wiki.png` });
     // Proposed plans follow the others in a section of their own.
     await emptyPage.locator('nav a[title="Planning"]').click();
@@ -1548,8 +1595,7 @@ try {
     await leavingPage.evaluate(() => { const run = window.acornOperations.run.bind(window.acornOperations); window.checks = new Promise((release) => { window.releaseChecks = release; }); window.acornOperations.run = async (...request) => { window.checking = true; await window.checks; return run(...request); }; });
     const leavingChooser = leavingPage.waitForEvent("filechooser");
     await leavingPage.locator('[data-workspace-drop="true"] button').click();
-    await (await leavingChooser).setFiles({ name: "activity.json", mimeType: "application/json", buffer: Buffer.from(activity) });
-    await keepRandomName(leavingPage);
+    await (await leavingChooser).setFiles({ name: "index.json", mimeType: "application/json", buffer: Buffer.from(activity) });
     await leavingPage.waitForFunction(() => window.checking);
     await leavingPage.locator('nav a[title="Portfolio"]').click();
     await leavingPage.getByRole("heading", { name: "Portfolio", exact: true }).waitFor();
@@ -1572,9 +1618,15 @@ try {
     assert.equal(await validateAll.isDisabled(), true, "Validate has nothing left to do");
     await checkDetailsSize(identifierPage);
     await checkFullScreenImages(identifierPage);
+    await checkPlanAssets(identifierPage);
+    await identifierPage.locator('nav a[title="Portfolio"]').click();
     await checkBatchDiscovery(identifierPage);
     await checkIdentifierLookup(identifierPage);
     await identifierPage.close();
+    const longPage = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    longPage.setDefaultTimeout(15000);
+    await checkLongAsset(longPage, `${origin}${prefix}/`);
+    await longPage.close();
     const namedPage = await browser.newPage();
     namedPage.setDefaultTimeout(20000);
     await checkEveryAbbreviation(namedPage, `${origin}${prefix}/`);

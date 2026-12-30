@@ -3,11 +3,13 @@ use super::selected_file;
 use crate::{
     abbreviation::Abbreviated,
     script,
+    source_naming::added_folder,
     syntax::{CodeBlock, DiffReview},
     ui::{Icon, ToggleField},
 };
 use acorn_core::util::MimeType;
 use acorn_web::session::{SuppliedFile, Workspace};
+use dioxus::core::spawn_forever;
 use dioxus::prelude::*;
 use serde_json::{json, Value};
 
@@ -119,9 +121,10 @@ pub(super) fn Enrichment() -> Element {
                             else{
                                 let format=MimeType::from(source.path.as_str());let name=format!("enriched-copy.{}",format.file_type());
                                 if action=="save" {script::download_result(&content,&name,&format.to_string());}
-                                else{match workspace().with_local_file(SuppliedFile {path:name.clone(),content:content.as_str().into()}){
-                                    Ok(next)=>{session.set(next.content());workspace.set(next);result.set(None);accepted.set(String::new());message.set(format!("Added {name}. The original source remains in the workspace."));},Err(why)=>error.set(why)
-                                }}
+                                else{let file=SuppliedFile {path:source.copy_path("enriched-copy"),content:content.as_str().into()};busy.set(true);spawn_forever(async move{let folder=added_folder().await;let next=workspace.peek().with_local_file(file, &folder);if let Ok(next)=&next{session.set(next.content());workspace.set(next.clone());}
+                            if message.try_peek().is_ok(){match next{
+                                    Ok(next)=>{result.set(None);accepted.set(String::new());message.set(format!("Added {}. The original source remains in the workspace.",next.selected.unwrap_or_default()));},Err(why)=>error.set(why)
+                                }busy.set(false);}});}
                             }
                         }},if action=="save"{"Save enriched copy…"}else{"Add enriched copy"}}
                     }

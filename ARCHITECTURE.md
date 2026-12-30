@@ -269,6 +269,7 @@ Port traits belong to the portable domain or service that consumes them. `acorn-
 - Each feature or crate exposes only capabilities it implements; `std` availability must not silently select unrelated services in the final package graph.
 - Ownership transfers may break import paths at an explicit semver boundary; legacy re-export adapters are not retained.
 - TOML enters and leaves ACORN through one JSON-value bridge: `acorn_core::util::{decode_toml_value, encode_toml_value}`. Decoding caps input at `MAX_TOML_BYTES` (1 MiB), turns date-times into strings, and rejects non-finite floats. Encoding drops null object keys and rejects nulls inside arrays, non-table roots, and integers above `i64::MAX`. Codecs, ACRE, and front matter convert through `serde_json::Value` and then deserialize with the same `eserde` path as JSON, so every format shares one set of diagnostics and `#[validate]` rules. The front matter delimiter selects the format (`+++` TOML, `---` YAML) and is kept when ACORN rewrites a document. `deny.toml` bans the `toml` `unbounded` and `toml_parser` `unsafe` features.
+- Conversion without a metadata standard goes through `acorn_schema::structured_data::StructuredData`, which keeps JSON and YAML field order and lists what a target format cannot hold. `acorn-wasm` uses it when both sides of a crosswalk are `any`, or automatic with no typed conversion; typed crosswalks still report invalid metadata instead of falling back to it.
 
 ### Inference trust boundary
 

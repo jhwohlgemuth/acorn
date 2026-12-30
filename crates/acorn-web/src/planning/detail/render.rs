@@ -15,7 +15,19 @@ use dioxus::prelude::*;
 
 /// Characters of a text asset shown inline before the rest is clipped.
 const SOURCE_PREVIEW_LIMIT: usize = 20_000;
-/// One asset: images and Pikchr diagrams inline, PDFs on request, other text assets as clipped source.
+/// Icon button that saves the asset at `path` as a file; disabled while the workspace lacks it.
+#[component]
+pub(super) fn AssetDownload(path: String, kind: MimeType, stored: Option<SuppliedFile>) -> Element {
+    let name = path.rsplit('/').next().unwrap_or(&path).to_owned();
+    rsx! {
+        button { r#type: "button", class: "editor-icon-action plan-detail-asset-action", "aria-label": "Download {name}", title: "Download", disabled: stored.is_none(),
+            onclick: move |_| if let Some(stored) = &stored { script::download_file(&stored.content, &name, &download_type(&kind)); },
+            Icon { name: "download" }
+        }
+    }
+}
+/// One asset: images and Pikchr diagrams inline, PDFs on request, and other text assets as a code block that shows the start
+/// of a long file and copies all of it.
 pub(super) fn asset_view(
     kind: &MimeType,
     path: &str,
@@ -36,14 +48,13 @@ pub(super) fn asset_view(
                 let url = crate::media::asset_url(&stored.content);
                 rsx! {
                 div { class: "actions",
-                    button { r#type: "button", class: "copy-code", "aria-expanded": open, onclick: move |event| { event.stop_propagation(); let mut next = shown(); if !next.remove(&key) { next.insert(key.clone()); } shown.set(next); }, Icon { name: "file" } if open { "Hide PDF" } else { "Show PDF" } }
-                    a { class: "copy-code", href: "{url}", download: path.rsplit('/').next().unwrap_or("document.pdf"), onclick: move |event: MouseEvent| event.stop_propagation(), Icon { name: "download" } "Download" }
+                    button { r#type: "button", class: "copy-code", "aria-expanded": open, onclick: move |_| { let mut next = shown(); if !next.remove(&key) { next.insert(key.clone()); } shown.set(next); }, Icon { name: "file" } if open { "Hide PDF" } else { "Show PDF" } }
                 }
-                if open { object { class: "plan-detail-pdf", data: "{url}", r#type: "application/pdf", "aria-label": "PDF {path}", p { class: "small muted", "This browser cannot show the PDF inline; use Download." } } }
+                if open { object { class: "plan-detail-pdf", data: "{url}", r#type: "application/pdf", "aria-label": "PDF {path}", p { class: "small muted", "This browser cannot show the PDF inline; use its download button." } } }
             }},
             (MimeType::Pikchr, Some(stored)) => rsx! { PikchrDiagram { source: stored.content.to_string(), label: path.to_owned() } },
-            (_, Some(_)) if kind.is_text_asset() => rsx! {
-                pre { class: "plan-detail-source", tabindex: "0", code { "{preview}" } }
+            (_, Some(stored)) if kind.is_text_asset() => rsx! {
+                CodeBlock { text: preview, language: asset_language(kind), copied: stored.content.to_string(), scrollable: true }
                 if clipped { p { class: "small muted", "Showing the first {SOURCE_PREVIEW_LIMIT} characters." } }
             },
             (_, Some(_)) => match image {
@@ -52,6 +63,10 @@ pub(super) fn asset_view(
             },
         }
     }
+}
+/// Highlighter language of a text asset; a format without a grammar, such as CSV, is shown plain.
+pub(crate) fn asset_language(kind: &MimeType) -> &'static str {
+    kind.highlight_language().unwrap_or("plain")
 }
 /// A diagram in either language presentations draw, with a [`FullScreenButton`] once it is drawn, which opens it alone in
 /// the shared [`Slideshow`] as large as the window allows. `place` names where it is, such as "this document".
@@ -82,6 +97,13 @@ pub(crate) fn Diagram(language: Language, source: String, place: String) -> Elem
                 }
             }
         }
+    }
+}
+/// MIME type an asset is saved with; extensions without a registered type, such as `.patch`, are plain text.
+pub(crate) fn download_type(kind: &MimeType) -> String {
+    match kind {
+        | MimeType::Unknown(_) | MimeType::Vendor(_) => MimeType::Text.to_string(),
+        | _ => kind.to_string(),
     }
 }
 /// Text with the formulas between its dollar signs typeset by `assets/complexity-math.js`; until then they show their source.
@@ -156,7 +178,7 @@ pub(crate) fn MermaidDiagram(source: String, label: String) -> Element {
             p { class: "plan-detail-mermaid-error small", role: "status", "aria-live": "polite" }
             details { class: "plan-detail-mermaid-source",
                 summary { "Diagram source" }
-                pre { class: "plan-detail-source", tabindex: "0", code { "{source}" } }
+                CodeBlock { text: source, language: "mermaid", label: "Copy diagram source", scrollable: true }
             }
         }
     }
@@ -186,7 +208,7 @@ pub(crate) fn PikchrDiagram(source: String, label: String) -> Element {
             p { class: "plan-detail-pikchr-error small", role: "status", "aria-live": "polite" }
             details { class: "plan-detail-pikchr-source",
                 summary { "Diagram source" }
-                pre { class: "plan-detail-source", tabindex: "0", code { "{source}" } }
+                CodeBlock { text: source, language: "pikchr", label: "Copy diagram source", scrollable: true }
             }
         }
     }

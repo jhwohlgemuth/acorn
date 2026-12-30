@@ -126,9 +126,10 @@ use acorn_diff::{JsonDiffOptions, JsonPatch, UnifiedDiffOptions};
 use acorn_schema::browser_storage::SettingsFile;
 use acorn_schema::codec::{decode_value, DocumentCodec};
 use acorn_schema::pid::{raid, Identifier, PersistentIdentifierParse, ISNI, ORCID, PID};
-use acorn_schema::standard::crosswalk::{ConversionWarning, Crosswalk, DublinCoreImportOptions, RaidImportOptions};
+use acorn_schema::standard::crosswalk::{ConversionWarning, Crosswalk, DublinCoreImportOptions, FieldLossType, RaidImportOptions};
 use acorn_schema::standard::rads::ResearchActivity;
 use acorn_schema::standard::{cff::Cff, datacite, dublin_core::DublinCoreDocument, invenio, Standard};
+use acorn_schema::structured_data::{DataLoss, StructuredData, ANY_STANDARD, WRITABLE_FORMATS};
 use acorn_schema::validation::{Validate, ValidationIssue};
 use acorn_schema::vocabulary::VocabularyFuzzyMode;
 use acorn_schema::ContactPoint;
@@ -368,6 +369,13 @@ struct CrosswalkWarning {
     loss_type: String,
     to: &'static str,
 }
+/// Typed conversion chosen from the requested and detected standards and formats.
+struct CrosswalkPlan {
+    input_format: MimeType,
+    output_format: MimeType,
+    source: String,
+    target: String,
+}
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Diagnostic {
@@ -468,6 +476,82 @@ impl From<ConversionWarning> for CrosswalkWarning {
             loss_type: warning.loss_type.to_string(),
             to: warning.to,
         }
+    }
+}
+impl From<DataLoss> for CrosswalkWarning {
+    fn from(loss: DataLoss) -> Self {
+        Self {
+            details: Some(loss.reason.to_string()),
+            field: loss.field,
+            from: ANY_STANDARD,
+            loss_type: FieldLossType::Omitted.to_string(),
+            to: ANY_STANDARD,
+        }
+    }
+}
+impl CrosswalkPlan {
+    fn convert(self, content: &str, contact_json: Option<&str>, local_identifier: Option<&str>) -> Result<CrosswalkResult, String> {
+        crosswalk_content(
+            content,
+            &self.input_format,
+            &self.source,
+            &self.target,
+            &self.output_format,
+            contact_json,
+            local_identifier,
+        )
+        .map(|(content, warnings)| CrosswalkResult {
+            content,
+            format: self.output_format.metadata_format_key().to_string(),
+            input_format: self.input_format.metadata_format_key().to_string(),
+            source: self.source,
+            target: self.target,
+            warnings,
+        })
+    }
+    fn resolve(content: &str, format: &str, source: &str, target: &str, output_format: &str) -> Result<Self, String> {
+        let input_format = match format {
+            | "auto" => infer_crosswalk_format(content),
+            | selected => parse_format(selected),
+        };
+        input_format.and_then(|input_format| {
+            let input_standard = match source {
+                | "auto" => infer_crosswalk_standard(content, &input_format),
+                | selected => parse_standard(selected),
+            };
+            input_standard.and_then(|input_standard| {
+                let source = input_standard.to_string();
+                let requested = match target {
+                    | "same" => source.clone(),
+                    | "auto" => match output_format {
+                        | "json-ld" | "rdf-xml" | "turtle" => Standard::DublinCore.to_string(),
+                        | "markdown" => Standard::ResearchActivityData.to_string(),
+                        | _ => source.clone(),
+                    },
+                    | selected => selected.to_string(),
+                };
+                parse_standard(&requested).map(|standard| standard.to_string()).and_then(|target| {
+                    let selected = match output_format {
+                        | "same" => Ok(input_format.clone()),
+                        | "auto" if supports_crosswalk_output(&target, &input_format) => Ok(input_format.clone()),
+                        | "auto" => Ok(MimeType::Json),
+                        | selected => parse_format(selected),
+                    };
+                    selected.and_then(|output_format| {
+                        if supports_crosswalk_output(&target, &output_format) {
+                            Ok(Self {
+                                input_format,
+                                output_format,
+                                source,
+                                target,
+                            })
+                        } else {
+                            Err(format!("{target} cannot be converted to {} output", output_format.metadata_format_key()))
+                        }
+                    })
+                })
+            })
+        })
     }
 }
 impl Diagnostic {
@@ -673,6 +757,31 @@ pub fn compare_big_o_list(input: JsBigOComparisonInputList) -> Result<JsBigOComp
         .and_then(|outputs| serialize_json_compatible(&outputs))
         .map(JsValue::unchecked_into)
 }
+fn convert_data(data: &StructuredData, input_format: &MimeType, output_format: &str) -> Result<CrosswalkResult, String> {
+    let selected = match (output_format, input_format) {
+        | ("auto" | "same", MimeType::Cff) => Ok(MimeType::Yaml),
+        | ("auto" | "same", MimeType::LdJson) => Ok(MimeType::Json),
+        | ("auto" | "same", format) => Ok(format.clone()),
+        | (selected, _) => parse_format(selected),
+    };
+    selected.and_then(|format| {
+        let name = format.metadata_format_key();
+        if WRITABLE_FORMATS.contains(&format) {
+            data.encode(&format)
+                .map_err(|error| format!("The data cannot be written as {name}: {error}"))
+                .map(|content| CrosswalkResult {
+                    content,
+                    format: name.to_string(),
+                    input_format: input_format.metadata_format_key().to_string(),
+                    source: ANY_STANDARD.to_string(),
+                    target: ANY_STANDARD.to_string(),
+                    warnings: data.losses(&format).into_iter().map(CrosswalkWarning::from).collect(),
+                })
+        } else {
+            Err(format!("Data without a metadata standard cannot be converted to {name} output"))
+        }
+    })
+}
 /// Crosswalk metadata to JSON and return a Rust-native serializable result.
 pub fn crosswalk(
     content: &str,
@@ -685,6 +794,9 @@ pub fn crosswalk(
     crosswalk_as(content, format, source, target, "json", contact_json, local_identifier)
 }
 /// Crosswalk metadata to the selected syntax and return a Rust-native serializable result.
+///
+/// [`ANY_STANDARD`] as source and target converts JSON, JSONC, YAML, TOML and ZON data between formats without applying a
+/// metadata standard. The same happens when both are automatic and no typed conversion fits the content and output format.
 pub fn crosswalk_as(
     content: &str,
     format: &str,
@@ -694,50 +806,23 @@ pub fn crosswalk_as(
     contact_json: Option<&str>,
     local_identifier: Option<&str>,
 ) -> Result<CrosswalkResult, String> {
-    let input_format = match format {
-        | "auto" => infer_crosswalk_format(content),
-        | selected => parse_format(selected),
-    };
-    input_format.and_then(|input_format| {
-        let input_standard = match source {
-            | "auto" => infer_crosswalk_standard(content, &input_format),
-            | selected => parse_standard(selected),
-        };
-        input_standard.and_then(|input_standard| {
-            let source = input_standard.to_string();
-            let target = match target {
-                | "same" => source.clone(),
-                | "auto" => match output_format {
-                    | "json-ld" | "rdf-xml" | "turtle" => Standard::DublinCore.to_string(),
-                    | "markdown" => Standard::ResearchActivityData.to_string(),
-                    | _ => source.clone(),
-                },
-                | selected => selected.to_string(),
-            };
-            parse_standard(&target).and_then(|target_standard| {
-                let target = target_standard.to_string();
-                let output_format = match output_format {
-                    | "same" => Ok(input_format.clone()),
-                    | "auto" if supports_crosswalk_output(&target, &input_format) => Ok(input_format.clone()),
-                    | "auto" => Ok(MimeType::Json),
-                    | selected => parse_format(selected),
-                };
-                output_format.and_then(|output_format| match supports_crosswalk_output(&target, &output_format) {
-                    | false => Err(format!("{target} cannot be converted to {} output", output_format.metadata_format_key())),
-                    | true => crosswalk_content(content, &input_format, &source, &target, &output_format, contact_json, local_identifier).map(
-                        |(content, warnings)| CrosswalkResult {
-                            content,
-                            format: output_format.metadata_format_key().to_string(),
-                            input_format: input_format.metadata_format_key().to_string(),
-                            source,
-                            target,
-                            warnings,
-                        },
-                    ),
-                })
-            })
-        })
-    })
+    let automatic = source == "auto" && matches!(target, "auto" | "same");
+    match (source, target) {
+        | (ANY_STANDARD, ANY_STANDARD | "auto" | "same") | ("auto", ANY_STANDARD) => {
+            read_data(content, format).and_then(|(input_format, data)| convert_data(&data, &input_format, output_format))
+        }
+        | (ANY_STANDARD, _) | (_, ANY_STANDARD) => {
+            Err("Converting without a metadata standard needs 'any' as both the input and the output standard".to_string())
+        }
+        | _ => match CrosswalkPlan::resolve(content, format, source, target, output_format) {
+            | Ok(plan) => plan.convert(content, contact_json, local_identifier),
+            | Err(why) if automatic => match read_data(content, format) {
+                | Ok((input_format, data)) => convert_data(&data, &input_format, output_format),
+                | Err(_) => Err(why),
+            },
+            | Err(why) => Err(why),
+        },
+    }
 }
 fn crosswalk_content(
     content: &str,
@@ -869,7 +954,7 @@ fn infer_crosswalk_standard(content: &str, format: &MimeType) -> Result<Standard
         | MimeType::Markdown => ResearchActivity::decode(content, format).ok().map(|_| Standard::ResearchActivityData),
         | _ => decode_value(content, format).ok().and_then(|value| Standard::detect_value(&value)),
     };
-    detected.ok_or_else(|| "Could not infer the input standard; choose one explicitly".to_string())
+    detected.ok_or_else(|| "Could not infer the input standard; choose one, or ANY to change only the file format".to_string())
 }
 fn supports_crosswalk_output(target: &str, format: &MimeType) -> bool {
     match target {
@@ -880,7 +965,7 @@ fn supports_crosswalk_output(target: &str, format: &MimeType) -> bool {
         ),
         | "research-activity-data" => matches!(
             format,
-            MimeType::Json | MimeType::Jsonc | MimeType::Markdown | MimeType::Yaml | MimeType::Zon
+            MimeType::Json | MimeType::Jsonc | MimeType::Markdown | MimeType::Toml | MimeType::Yaml | MimeType::Zon
         ),
         | _ => false,
     }
@@ -1298,6 +1383,18 @@ fn parse_vocabulary_fuzzy(fuzzy: Option<&str>) -> Result<VocabularyFuzzyMode, St
         | "relaxed" => Ok(VocabularyFuzzyMode::Relaxed),
         | "strict" => Ok(VocabularyFuzzyMode::Strict),
         | value => Err(format!("Unsupported vocabulary fuzzy mode '{value}'")),
+    }
+}
+fn read_data(content: &str, format: &str) -> Result<(MimeType, StructuredData), String> {
+    if format == "auto" {
+        StructuredData::infer(content)
+            .ok_or_else(|| "Could not read the input as JSON, JSONC, YAML, TOML or ZON data; choose its format or a metadata standard".to_string())
+    } else {
+        parse_format(format).and_then(|selected| {
+            StructuredData::decode(content, &selected)
+                .map_err(|error| format!("Cannot read the input as {format} data: {error}"))
+                .map(|data| (selected, data))
+        })
     }
 }
 fn serialize<T: Serialize>(value: &T) -> Result<JsValue, JsValue> {

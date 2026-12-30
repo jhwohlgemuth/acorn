@@ -223,7 +223,8 @@ input[type=file]::file-selector-button{background:var(--hover);color:var(--text)
 .tool-settings .options>.big-o-input-mode{flex:1 1 100%;min-width:0}
 .conversion-options{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;flex:1 1 100%;min-width:0}
 .conversion-side{display:grid;gap:10px;align-content:start;min-width:0;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--card)}
-.conversion-side h3{margin:0;color:var(--heading);font-size:12px;font-weight:650}
+.conversion-side h3{display:flex;align-items:center;gap:6px;margin:0;color:var(--heading);font-size:12px;font-weight:650}
+.conversion-side h3 .nav-icon{flex:none;width:15px;height:15px;color:var(--link)}
 .conversion-side .choice-field{min-width:0}
 .import-seeds{position:relative;display:grid;gap:12px;flex:1 1 100%;min-width:0;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--card)}
 .import-seeds-heading{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--border)}
@@ -305,6 +306,7 @@ select{min-height:38px}
 .page-empty>.nav-icon{box-sizing:content-box;padding:15px;border-radius:50%;background:color-mix(in srgb,var(--focus) 10%,transparent)}
 .page-empty>h2{margin:0;color:var(--heading);font-size:clamp(20px,2.5cqi,24px);font-weight:700;line-height:1.25;text-wrap:balance}
 .page-empty>p:not(.source-feedback){max-width:38ch;margin:10px auto 22px;font-size:14px;line-height:1.6;text-wrap:balance}
+.page-empty>.actions{justify-content:center;margin:0 0 18px}
 .page-empty>a{color:var(--theme-link);font-weight:600}
 .error{color:#e06c75;background:#e06c751a;padding:10px;border-radius:5px;overflow-wrap:anywhere}
 :is([data-theme=light],[data-theme=retro],[data-theme=uswds]) .error{color:#8f231b}
@@ -1205,6 +1207,21 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 .file-leaf:hover:enabled{background:transparent;color:var(--link)}
 .file-leaf[aria-pressed=true]{background:transparent;color:var(--link)}
 .file-leaf:disabled{opacity:.45;color:var(--muted);cursor:not-allowed}
+/* Files kept in ACORN have rename and delete buttons. They stay visible, since touch screens have no hover, and share one highlight with the name. */
+.file-row{--row-edge:var(--status-completed);--row-ink:var(--link);display:flex;align-items:center;width:fit-content;max-width:100%;padding-right:2px;border:1px solid transparent;border-radius:5px}
+.file-row:has(>.file-leaf[aria-pressed=true]){border-color:color-mix(in srgb,var(--row-edge) 45%,var(--border));background:var(--active)}
+@media(hover:hover){.file-row:not(:has(>.file-leaf[aria-pressed=true])):hover{background:color-mix(in srgb,var(--active) 50%,transparent)}}
+.workspace .file-row>button.file-leaf[aria-pressed]:not(:disabled){border-color:transparent;background:transparent}
+.file-row>.file-leaf{min-width:0;padding-right:4px}
+.file-actions{display:flex;flex:none}
+.workspace .file-action{--button-depth:0px;display:inline-flex;align-items:center;justify-content:center;width:24px;min-height:24px;margin:0;padding:0;border:1px solid transparent;border-radius:4px;background:transparent;box-shadow:none;color:var(--muted)}
+.file-row:has(>.file-leaf[aria-pressed=true]) .file-action{color:var(--row-ink)}
+.workspace .file-action:hover:enabled{background:color-mix(in srgb,var(--row-ink) 16%,transparent);color:var(--row-ink)}
+.workspace .file-action[data-action=delete]:hover:enabled{background:#633039;color:#f4b4b9}
+.workspace:is([data-theme=light],[data-theme=retro],[data-theme=uswds]) .file-action[data-action=delete]:hover:enabled{background:#ffded9;color:#8f231b}
+.file-action .nav-icon{width:14px;height:14px}
+/* On touch screens the buttons line up at the row's end. Each keeps its 44px tap area while the two icons move toward each other. */
+@media(pointer:coarse){.file-row{width:auto;max-width:26rem;padding-right:0}.file-row>.file-leaf{flex:1 1 auto;min-height:44px}.workspace .file-action{width:44px;min-height:44px}.workspace .file-action:not([data-action=delete]):hover:enabled,.workspace[data-theme] .file-action[data-action=delete]:hover:enabled{background:transparent}.file-action .nav-icon{width:18px;height:18px}.file-action:first-child .nav-icon{translate:6px}.file-action:last-child .nav-icon{translate:-6px}}
 /* Registered, so it is measured once on the grid and inherited by tiles, which are containers themselves. */
 @property --dashboard-row{syntax:"<length>";inherits:true;initial-value:64px}
 /* Packed by the browser: rows grow instead of clipping, and the default flow keeps reading order the same as visual order. */
@@ -1702,7 +1719,7 @@ details.batch-discovered[open]>summary{margin:0;border-bottom:1px solid var(--bo
 .identifier-citation .code-viewport pre{min-height:48px;padding-left:14px}
 .identifier-citation .line-numbers{display:none}
 .identifier-citation>.small{margin:0}
-[data-tool=inspect] .result-actions{justify-content:flex-end}
+.result-actions{justify-content:flex-end}
 @media(max-width:700px){.identifier-links{grid-template-columns:minmax(0,1fr)}.identifier-links>dt,.identifier-links>dt:not(:nth-last-child(2)){padding:7px 0 0;border-bottom:0}.identifier-links>dd{padding-top:2px}}
 @media(max-width:700px){.status-filter .choice-field,.status-filter .choice-control{width:100%}.status-filter .choice-control:not([data-overflow=true]) .choice-bar{width:100%;grid-template-columns:repeat(var(--choice-count),minmax(0,1fr))}.status-filter .choice-control:not([data-overflow=true]) .choice-bar::before{width:calc((100% - 6px - (var(--choice-count) - 1) * 1px) / var(--choice-count));transform:translateX(calc(var(--choice-index) * (100% + 1px)))}}
 .tag-filter,.section-card{padding:0;overflow:hidden;border-color:color-mix(in srgb,var(--link) 28%,var(--border));background:linear-gradient(135deg,color-mix(in srgb,var(--link) 9%,var(--card)),var(--card) 60%)}
@@ -2375,6 +2392,9 @@ html:has(>body.editor-fullscreen-open),body.editor-fullscreen-open{overflow:hidd
 .dashboard-catalog-result{position:sticky;bottom:0;min-height:1.5em;margin:0;padding:6px 0 10px;background:var(--card)}
 .source-name-dialog h2{margin:0 0 6px;color:var(--heading);font-size:18px}
 .source-name-dialog .field input{width:100%;box-sizing:border-box}
+.file-name-field{display:flex;align-items:center;gap:8px}
+.source-name-dialog .file-name-field>input{flex:1;min-width:0}
+.file-name-type{flex:none;max-width:40%;color:var(--text);overflow-wrap:anywhere}
 .source-name-actions{justify-content:flex-end;margin:16px 0 0}
 .remote-history{justify-content:flex-end}
 .remote-loader .actions.small button.danger{min-height:28px;padding:4px 8px;font-size:11px}
@@ -2565,8 +2585,11 @@ main:has(.home) .page-toolbar{position:fixed;top:12px;right:80px;margin:0;z-inde
 @media(prefers-reduced-motion:reduce){.scroll-top{transition:none}}
 .details-body>.details-description{margin-top:4px}
 .details-body[aria-labelledby="details-tab-checks"] .diagnostics>.diagnostic{margin:0}
-.details-footer{flex:none;padding:16px 22px 16px 30px;border-top:1px solid var(--border);background:var(--card)}
-.details-footer button{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;font-size:12px}
+.details-footer{display:flex;flex:none;flex-wrap:wrap;gap:10px;padding:16px 22px 16px 30px;border-top:1px solid var(--border);background:var(--card)}
+.details-footer button{display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px}
+.details-footer>button,.details-footer>.file-actions{flex:1 1 190px}
+.details-footer .file-actions{gap:10px}
+.details-footer .file-actions button{flex:1}
 .details-resize{position:absolute;left:-4px;top:0;bottom:0;width:8px;cursor:ew-resize;touch-action:none;z-index:1}
 .details-resize:hover,.details-resize:focus-visible{background:var(--focus);opacity:.65;outline:none}
 .details-description{font-size:13px;line-height:1.7;white-space:pre-wrap;color:var(--text)}
@@ -2784,10 +2807,8 @@ details.plan-detail-agent>summary.plan-detail-agent-summary{margin:0;padding:0;l
 .plan-markdown-html{color:var(--muted)}
 .workspace button.plan-markdown-link,button.plan-markdown-link{display:inline;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;--button-depth:0px;color:var(--link,var(--focus));font:inherit;text-align:inherit;text-decoration:underline;text-underline-offset:2px;box-shadow:none;cursor:pointer}
 .workspace button.plan-markdown-link:hover{background:none;text-decoration-thickness:2px}
-.plan-detail-source{max-height:420px;margin:0 0 12px;padding:10px;overflow:auto;border:1px solid var(--border);border-radius:6px;background:var(--canvas);font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
 .plan-detail-assets li{display:flex;flex-direction:column;gap:8px;margin:0;padding:10px;border:1px solid var(--border);border-radius:8px}
-.plan-detail-assets li>:is(.plan-detail-source,.plan-detail-pikchr,.plan-detail-mermaid){margin-bottom:0}
-.plan-detail-assets li:focus{outline:2px solid var(--focus);outline-offset:2px}
+.plan-detail-assets li>:is(.code-block,.plan-detail-pikchr){margin:0}
 .plan-detail-assets .actions{display:flex;flex-wrap:wrap;gap:8px}
 .plan-detail-pdf{width:100%;height:min(70vh,640px);border:1px solid var(--border);border-radius:6px}
 :is(.plan-detail-pikchr,.plan-detail-mermaid){margin:0 0 12px}
@@ -2807,12 +2828,14 @@ details.plan-detail-agent>summary.plan-detail-agent-summary{margin:0;padding:0;l
 :is(.plan-detail-pikchr-error,.plan-detail-mermaid-error){margin:0 0 8px;color:#eb858c;white-space:pre-wrap}
 :is([data-theme=light],[data-theme=retro],[data-theme=uswds]) :is(.plan-detail-pikchr-error,.plan-detail-mermaid-error){color:#9b332d}
 :is(.plan-detail-pikchr-error,.plan-detail-mermaid-error):empty{display:none}
+:is(.plan-detail-pikchr-source,.plan-detail-mermaid-source)>.code-block{margin:0}
 :is(.plan-detail-pikchr-source,.plan-detail-mermaid-source)>summary{margin:6px 0;color:var(--muted);font-size:12px;cursor:pointer}
-.plan-detail-assets li{cursor:zoom-in;transition:border-color .12s}
-.plan-detail-assets li:hover{border-color:var(--link)}
 .plan-detail-asset-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 .plan-detail-asset-head strong{min-width:0;overflow-wrap:anywhere}
-.workspace .plan-detail-assets button.plan-detail-asset-expand{flex:none;cursor:pointer}
+.plan-detail-asset-head strong:focus:not(:focus-visible){outline:none}
+.plan-detail-asset-head strong:focus-visible{outline:2px solid var(--focus);outline-offset:4px;border-radius:2px}
+.plan-detail-asset-actions{display:flex;flex:none;align-self:flex-start;gap:8px}
+.plan-detail-asset-action{display:grid;place-items:center}
 .slideshow{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;padding:56px 16px 20px;outline:none;cursor:default}
 .slideshow-backdrop{position:absolute;inset:0;background:rgb(0 0 0 / .84)}
 .slideshow .slideshow-carousel{position:relative;z-index:1;width:100%;margin:0}
@@ -2826,14 +2849,17 @@ details.plan-detail-agent>summary.plan-detail-agent-summary{margin:0;padding:0;l
 .slideshow-image{width:100%;height:100%;object-fit:contain;border-radius:8px}
 .slideshow-image[style*="--image-ratio"]{width:min(100cqw,100cqh*var(--image-ratio));height:auto;aspect-ratio:var(--image-ratio);background:#fff}
 .slideshow-pdf{width:100%;height:100%;border-radius:8px;background:#fff}
-.slideshow-diagram,.slideshow-source{overflow:auto;border-radius:8px;background:var(--card);color:var(--text)}
-.slideshow-diagram{min-width:min(640px,100%);padding:16px}
-.slideshow-source{width:min(1100px,100%);margin:0;padding:16px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.slideshow-diagram{min-width:min(640px,100%);padding:16px;overflow:auto;border-radius:8px;background:var(--card);color:var(--text)}
+/* At the top, the copy button of a short file stays clear of the carousel arrows halfway down. */
+.slideshow-source{align-self:start;width:min(1100px,100%)}
+.slideshow-source .code-block{margin:0}
+.slideshow-source .code-viewport{font-size:13px}
+.slideshow-source .code-viewport pre{max-height:calc(100dvh - 118px)}
 .slideshow-note{margin:0;color:#fff}
 .slideshow .slideshow-close{position:absolute;top:10px;right:16px;z-index:2;width:40px;height:40px;min-height:0;opacity:1}
 @media(max-width:600px){.slideshow{padding:56px 6px 12px}}
 @media(forced-colors:active){.slideshow-backdrop{background:Canvas}.slideshow-note,.slideshow-carousel figcaption{color:CanvasText}.workspace .slideshow .slideshow-close{border:1px solid ButtonText}}
-@media(forced-colors:active){.plan-markdown img,.plan-detail-image,.plan-detail-source,.plan-detail-pdf,.plan-detail-pikchr-canvas,.plan-detail-mermaid-canvas,.plan-detail-assets li,.plan-detail-commands li,.plan-detail-command-prompt{border-color:CanvasText}.plan-markdown-missing,.plan-markdown-html{color:GrayText}.plan-markdown-link{color:LinkText}}
+@media(forced-colors:active){.plan-markdown img,.plan-detail-image,.plan-detail-pdf,.plan-detail-pikchr-canvas,.plan-detail-mermaid-canvas,.plan-detail-assets li,.plan-detail-commands li,.plan-detail-command-prompt{border-color:CanvasText}.plan-markdown-missing,.plan-markdown-html{color:GrayText}.plan-markdown-link{color:LinkText}}
 .details-related small{display:block;color:var(--muted);margin-top:5px}
 .details-empty{text-align:center;color:var(--muted);font-size:13px;line-height:1.7;padding:30px 12px}
 .details-empty>.nav-icon{width:28px;height:28px;color:var(--focus)}
@@ -3486,6 +3512,11 @@ html[data-theme=retro] :is(.cm-tooltip,.cm-diagnostic-tooltip){font-family:ui-mo
 .workspace[data-theme=grid] button.file-leaf[aria-pressed=true]:not(:disabled){--selected-edge:var(--grid-accent)}
 .workspace[data-theme=uswds] button.file-leaf[aria-pressed=true]:not(:disabled){--selected-edge:#005ea2}
 .workspace[data-theme=retro] button.file-leaf[aria-pressed=true]:not(:disabled){--selected-edge:var(--text)}
+.workspace[data-theme=grid] .file-row{--row-edge:var(--grid-accent)}
+.workspace[data-theme=uswds] .file-row{--row-edge:#005ea2;border-radius:0}
+.workspace[data-theme=retro] .file-row{--row-edge:var(--text);border-radius:0}
+.workspace[data-theme=retro] :is(.file-leaf,.file-action){border:1px solid transparent;border-radius:0;box-shadow:none}
+.workspace[data-theme=retro] .file-row:has(>.file-leaf[aria-pressed=true]){--row-ink:var(--canvas);border-color:var(--text);background:var(--text)}
 @media(pointer:coarse){
 /* The view controls grow to 44px touch targets, so the panel below them moves down too. */
 .graph-parameters{top:66px}

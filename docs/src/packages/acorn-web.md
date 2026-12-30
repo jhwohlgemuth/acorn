@@ -90,7 +90,9 @@ Both operations report generic [URNs](../concepts/urn.md) with the `urn` kind. A
 
 `crosswalkMetadata` returns pretty JSON plus loss warnings for portable typed conversions between RAD, DataCite, RAiD, and Dublin Core. The supported Dublin Core paths are RAD → Dublin Core, DataCite ↔ Dublin Core, Dublin Core → RAD, and Dublin Core syntax-to-syntax conversion. Dublin Core and RAiD imports into RAD require a caller-supplied `ContactPoint` JSON seed because those standards cannot represent all required local contact data; both accept an optional local identifier.
 
-Use `crosswalkMetadataAs(content, inputFormat, source, target, outputFormat, contact?, localIdentifier?)` when the Dublin Core target should be `json`, `json-ld`, `rdf-xml`, `turtle`, or `yaml`. Other browser crosswalk targets currently require JSON output.
+Use `crosswalkMetadataAs(content, inputFormat, source, target, outputFormat, contact?, localIdentifier?)` when the Dublin Core target should be `json`, `json-ld`, `rdf-xml`, `turtle`, or `yaml`. DataCite and RAiD targets accept `json`, `jsonc`, `yaml`, and `zon`; Research Activity Data also accepts `markdown` and `toml`.
+
+Pass `any` as both `source` and `target` to convert data between `json`, `jsonc`, `toml`, `yaml`, and `zon` without applying a metadata standard. Input may also be `json-ld`, read as JSON, or `cff`, read as YAML. With `auto` as both, this also happens when no typed conversion fits the content and output format. The result then reports `any` as its source and target.
 
 `checkReadability` accepts the canonical metrics `ari`, `cli`, `fkgl`, `fres`, `gfi`, `lix`, and `smog`. It returns the ordered checks and the category summary produced from those checks. An optional URI may be supplied as the third argument.
 

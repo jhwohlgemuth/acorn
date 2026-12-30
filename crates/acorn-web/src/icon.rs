@@ -19,6 +19,7 @@ pub(crate) enum IconName {
     Compass,
     Copy,
     Database,
+    Delete,
     Diff,
     Docs,
     Donut,
@@ -26,6 +27,7 @@ pub(crate) enum IconName {
     Download,
     DroneFront,
     DroneTop,
+    Edit,
     Expand,
     External,
     Eye,
@@ -49,6 +51,7 @@ pub(crate) enum IconName {
     Home,
     Image,
     Info,
+    Input,
     Link,
     List,
     Markdown,
@@ -56,6 +59,7 @@ pub(crate) enum IconName {
     Menu,
     Minimize,
     Move,
+    Output,
     Panel,
     PanelOpen,
     Pause,
@@ -118,6 +122,9 @@ impl IconName {
             | Self::Database => {
                 r#"<ellipse class="s" cx="12" cy="5" rx="8" ry="3"/><path class="s" d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>"#
             }
+            | Self::Delete => {
+                r#"<path class="s" d="M4 6h16M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 6l1 14a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-14M10 11v6m4-6v6"/>"#
+            }
             | Self::Diff => r#"<path class="s" d="M18 3v18M6 8V3M3 6l3-3 3 3M3 18l3 3 3-3M6 21v-5M15 7h6M15 17h6" />"#,
             | Self::Docs => r#"<path class="s" d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2ZM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7Z" />"#,
             | Self::Donut => {
@@ -131,6 +138,7 @@ impl IconName {
             | Self::DroneTop => {
                 r#"<circle cx="6" cy="6" r="3.5"/><circle cx="18" cy="6" r="3.5"/><circle cx="6" cy="18" r="3.5"/><circle cx="18" cy="18" r="3.5"/><path d="M9.5 9.5h5v5h-5ZM6 6l3.5 3.5M18 6l-3.5 3.5M6 18l3.5-3.5M18 18l-3.5-3.5"/>"#
             }
+            | Self::Edit => r#"<path class="s" d="M4 20h4L19.500 8.500a2.120 2.120 0 0 0-3-3L5 17ZM14.500 7.500l3 3"/>"#,
             | Self::Expand => r#"<path d="m8 6 4-4 4 4M12 2v7m-4 9 4 4 4-4m-4 4v-7M4 12h16"/>"#,
             | Self::External => r#"<path class="s" d="M14 3h7v7M21 3l-9 9M20 14v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h6"/>"#,
             | Self::Eye => {
@@ -174,6 +182,7 @@ impl IconName {
                 r#"<circle class="s" cx="12" cy="12" r="9" />
       <path class="s" d="M12 11v5M12 8h.01" />"#
             }
+            | Self::Input => r#"<path class="s" d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5M3 12h12m-5-5 5 5-5 5"/>"#,
             | Self::Link => {
                 r#"<path d="m10 13 4-4m-6 6-2 2a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0m4 1 2-2a3.5 3.5 0 0 1 5 5l-4 4a3.5 3.5 0 0 1-5 0"/>"#
             }
@@ -183,6 +192,7 @@ impl IconName {
             | Self::Menu => r#"<path class="s" d="M4 6h16M4 12h16M4 18h16" />"#,
             | Self::Minimize => r#"<path class="s" d="M3 8h5V3m13 5h-5V3M3 16h5v5m13-5h-5v5" />"#,
             | Self::Move => r#"<path class="s" d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>"#,
+            | Self::Output => r#"<path class="s" d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"/>"#,
             | Self::Panel => {
                 r#"<rect class="s" x="3" y="4" width="18" height="16" rx="2" />
       <path class="s" d="M9 4v16M14 8l-3 4 3 4" />"#
@@ -259,9 +269,11 @@ impl IconName {
             | Self::Compass => Some("near_me"),
             | Self::Copy => Some("content_copy"),
             | Self::Database => Some("storage"),
+            | Self::Delete => Some("delete"),
             | Self::Diff => Some("difference"),
             | Self::Dots => Some("more_vert"),
             | Self::Download => Some("file_download"),
+            | Self::Edit => Some("edit"),
             | Self::Expand => Some("unfold_more"),
             | Self::External => Some("launch"),
             | Self::Eye => Some("visibility"),
@@ -280,11 +292,13 @@ impl IconName {
             | Self::Home => Some("home"),
             | Self::Image => Some("image"),
             | Self::Info => Some("info"),
+            | Self::Input => Some("login"),
             | Self::Link => Some("link"),
             | Self::List => Some("list"),
             | Self::Maximize => Some("fullscreen"),
             | Self::Menu => Some("menu"),
             | Self::Minimize => Some("fullscreen_exit"),
+            | Self::Output => Some("logout"),
             | Self::Panel => Some("first_page"),
             | Self::PanelOpen => Some("last_page"),
             | Self::Pause => Some("pause"),

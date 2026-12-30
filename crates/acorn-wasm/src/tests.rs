@@ -202,6 +202,67 @@ fn test_crosswalk_auto_and_same_resolve_typed_formats() {
     assert_eq!(inferred.format, "json");
 }
 #[test]
+fn test_crosswalk_any_converts_every_data_format_pair() {
+    let source = r#"{"name": "Site", "depth": 3, "tags": ["a", "b"]}"#;
+    let expected = serde_json::from_str::<Value>(source).unwrap();
+    let formats = ["json", "jsonc", "toml", "yaml", "zon"];
+    for input in formats {
+        let content = crosswalk_as(source, "json", "any", "any", input, None, None).expect(input).content;
+        for output in formats {
+            let result = crosswalk_as(&content, input, "any", "any", output, None, None).expect(output);
+            assert_eq!((result.input_format.as_str(), result.format.as_str()), (input, output));
+            assert_eq!((result.source.as_str(), result.target.as_str()), ("any", "any"));
+            assert!(result.warnings.is_empty());
+            let mime = parse_format(output).unwrap();
+            assert_eq!(decode_value(&result.content, &mime).unwrap(), expected, "{input} to {output}");
+        }
+    }
+}
+#[test]
+fn test_crosswalk_any_leaves_recognized_metadata_unchanged() {
+    let source = r#"{"title": "Incomplete record", "meta": {"unknown": 1}, "contact": null}"#;
+    let result = crosswalk_as(source, "auto", "any", "any", "yaml", None, None).expect("no schema applies");
+    assert_eq!(result.content, "title: Incomplete record\nmeta:\n  unknown: 1\ncontact: null\n");
+    let toml = crosswalk_as(source, "auto", "any", "any", "toml", None, None).expect("TOML without the null");
+    assert!(!toml.content.contains("contact"));
+    assert_eq!(
+        toml.warnings.iter().map(|warning| warning.field.as_str()).collect::<Vec<_>>(),
+        ["contact"]
+    );
+}
+#[test]
+fn test_crosswalk_any_rejects_standards_and_unsupported_formats() {
+    let convert = |input, source, target, output| crosswalk_as("{\"a\": 1}", input, source, target, output, None, None).unwrap_err();
+    assert!(convert("json", "any", "datacite", "json").contains("both"));
+    assert!(convert("json", "raid", "any", "json").contains("both"));
+    assert!(convert("json", "any", "any", "turtle").contains("cannot be converted to turtle"));
+    assert!(convert("markdown", "any", "any", "json").contains("Cannot read the input as markdown"));
+    assert!(crosswalk_as("just a sentence", "auto", "any", "any", "json", None, None)
+        .unwrap_err()
+        .contains("choose its format"));
+}
+#[test]
+fn test_crosswalk_auto_converts_data_that_fits_no_typed_conversion() {
+    let convert = |content: &str, output| crosswalk_as(content, "auto", "auto", "auto", output, None, None);
+    let unknown = convert("site:\n  depth: 3\n", "json").expect("unrecognized YAML");
+    assert_eq!((unknown.input_format.as_str(), unknown.source.as_str()), ("yaml", "any"));
+    let same = convert("[site]\ndepth = 3\n", "auto").expect("unrecognized TOML");
+    assert_eq!((same.input_format.as_str(), same.format.as_str()), ("toml", "toml"));
+    let citation = convert(CFF_FIXTURE, "toml").expect("a standard without typed conversions");
+    assert_eq!((citation.source.as_str(), citation.format.as_str()), ("any", "toml"));
+    let records = serde_json::from_str::<Vec<Value>>(DATACITE_FIXTURE).unwrap();
+    let record = records.first().unwrap().to_string();
+    let datacite = convert(&record, "toml").expect("a format DataCite conversions do not write");
+    assert_eq!(datacite.source, "any");
+    assert!(convert("{\"a\": 1}", "turtle").unwrap_err().contains("cannot be converted to turtle"));
+    assert!(convert("just a sentence", "json")
+        .unwrap_err()
+        .contains("Could not infer the input format"));
+    assert!(crosswalk_as("{\"a\": 1}", "auto", "auto", "datacite", "json", None, None)
+        .unwrap_err()
+        .contains("Could not infer the input standard"));
+}
+#[test]
 fn test_crosswalk_auto_recognizes_array_json_ld_context() {
     let input = r#"{
         "@context": [{"dc": "http://purl.org/dc/terms/"}],
@@ -220,6 +281,23 @@ fn test_crosswalk_rejects_unknown_pairs_and_requires_raid_contact() {
     assert!(crosswalk("{}", "json", "raid", "research-activity-data", None, None)
         .unwrap_err()
         .contains("contact seed"));
+}
+#[test]
+fn test_crosswalk_reports_invalid_metadata_instead_of_converting_it_as_data() {
+    let markdown = ResearchActivity::decode(VALID_RESEARCH_ACTIVITY, &MimeType::Json)
+        .unwrap()
+        .encode(&MimeType::Markdown)
+        .unwrap();
+    let toml = crosswalk_as(&markdown, "markdown", "auto", "auto", "toml", None, None).expect("RAD TOML output");
+    assert_eq!(toml.source, "research-activity-data");
+    assert!(ResearchActivity::decode(&toml.content, &MimeType::Toml).is_ok());
+    let mut invalid = serde_json::from_str::<Map<String, Value>>(VALID_RESEARCH_ACTIVITY).unwrap();
+    invalid.insert("title".into(), Value::from(3));
+    assert!(
+        crosswalk_as(&Value::from(invalid).to_string(), "json", "auto", "auto", "yaml", None, None)
+            .unwrap_err()
+            .contains("Cannot decode Research Activity Data")
+    );
 }
 #[test]
 fn test_crosswalk_returns_typed_datacite_json() {

@@ -5,10 +5,17 @@ use acorn_web::presentation::diff_text;
 use dioxus::prelude::*;
 
 const EDITOR_ASSETS: Asset = asset!("/assets/generated/editor");
+/// Longest text, in UTF-16 units, that `highlightCode` in `assets/syntax.js` highlights in any language. Longer text would
+/// come back unchanged, so it is never sent.
+const HIGHLIGHT_LIMIT: usize = 131_072;
 #[component]
 pub(crate) fn Code(text: String, language: String, #[props(default)] copyable: bool) -> Element {
     let rendered = use_resource(use_reactive((&text, &language), |(text, language)| async move {
-        script::highlight(&text, &language).await.ok()
+        if text.encode_utf16().count() > HIGHLIGHT_LIMIT {
+            None
+        } else {
+            script::highlight(&text, &language).await.ok()
+        }
     }));
     rsx! {
         span { class: if copyable { "inline-code" } else { "code-text" },
@@ -20,13 +27,22 @@ pub(crate) fn Code(text: String, language: String, #[props(default)] copyable: b
         }
     }
 }
+/// Highlighted code with line numbers and a copy button. When `text` is an excerpt, `copied` is the whole text to copy.
+/// `scrollable` lets the keyboard reach a block whose height the page limits.
 #[component]
-pub(crate) fn CodeBlock(text: String, language: String, #[props(default = "Copy code")] label: &'static str) -> Element {
+pub(crate) fn CodeBlock(
+    text: String,
+    language: String,
+    #[props(default = "Copy code")] label: &'static str,
+    #[props(default)] copied: Option<String>,
+    #[props(default)] scrollable: bool,
+) -> Element {
+    let whole = copied.unwrap_or_else(|| text.clone());
     rsx! {
         div { class: "code-block",
-            div { class: "code-toolbar", CopyButton { text: text.clone(), label, icon_only: true } }
+            div { class: "code-toolbar", CopyButton { text: whole, label, icon_only: true } }
             div { class: "code-viewport",
-                pre { Code { text, language } }
+                pre { tabindex: scrollable.then_some("0"), Code { text, language } }
                 div { class: "line-numbers", "aria-hidden": "true" }
             }
         }
@@ -134,14 +150,9 @@ pub(crate) fn CodeEditor(
     }
 }
 #[component]
-pub(crate) fn CopyButton(
-    text: String,
-    #[props(default = "Copy code")] label: &'static str,
-    #[props(default)] icon_only: bool,
-    #[props(default)] disabled: bool,
-) -> Element {
+pub(crate) fn CopyButton(text: String, #[props(default = "Copy code")] label: &'static str, #[props(default)] icon_only: bool) -> Element {
     rsx! {
-        button { class: if icon_only { "copy-code editor-icon-action" } else { "copy-code" }, r#type: "button", disabled, "aria-label": label, title: "Copy to clipboard", onclick: move |_| {
+        button { class: if icon_only { "copy-code editor-icon-action" } else { "copy-code" }, r#type: "button", "aria-label": label, title: "Copy to clipboard", onclick: move |_| {
             script::copy_text(&text);
         }, Icon { name: "copy" } if !icon_only { "{label}" } }
     }

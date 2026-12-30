@@ -1,10 +1,12 @@
 //! Explicit review and workspace copies of partial project discoveries.
 use crate::{
     script,
+    source_naming::added_folder,
     syntax::CodeBlock,
     ui::{Icon, ToggleField},
 };
 use acorn_web::session::{SuppliedFile, Workspace};
+use dioxus::core::spawn_forever;
 use dioxus::prelude::*;
 use serde_json::Value;
 
@@ -58,10 +60,11 @@ pub(super) fn Drafts(report: Value) -> Element {
                                     button {disabled:accepted()!=identity,onclick:{let identity=identity.clone();let content=content.clone();move |_|{
                                         if accepted()==identity {
                                             if action=="save" {script::download_result(&content,"discovered-project.json","application/json");}
-                                            else {match workspace().with_local_file(SuppliedFile {path:"discovered-project.json".into(),content:content.as_str().into()}) {
-                                                Ok(next)=>{session.set(next.content());workspace.set(next);message.set("Added and selected the partial draft. Complete required fields before validation or enrichment.".into());},
+                                            else {let file=SuppliedFile {path:"discovered-project/index.json".into(),content:content.as_str().into()};spawn_forever(async move{let folder=added_folder().await;let next=workspace.peek().with_local_file(file, &folder);if let Ok(next)=&next{session.set(next.content());workspace.set(next.clone());}
+                            if message.try_peek().is_ok(){match next {
+                                                Ok(_)=>{message.set("Added and selected the partial draft. Complete required fields before validation or enrichment.".into());},
                                                 Err(why)=>error.set(why),
-                                            }}
+                                            }}});}
                                             accepted.set(String::new());
                                         }
                                     }},if action=="add"{"Add draft to workspace"}else{"Save draft…"}}

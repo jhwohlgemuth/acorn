@@ -1,7 +1,7 @@
 //! Drawer components: the plan detail tabs and the button that opens them.
 use super::markdown::{anchors, markdown};
 use super::phase::{phase_facts, phase_links, phases_section, prose, segments, status_icon, PhaseLinks, Segment};
-use super::render::{asset_view, view};
+use super::render::{asset_view, view, AssetDownload};
 use super::slideshow::AssetSlide;
 use super::{commands, file, kind_name};
 use crate::details::{self, Detail, DetailTab};
@@ -299,17 +299,20 @@ pub(crate) fn PlanDetail(id: String, tab: DetailTab) -> Element {
                                     h3 { class: "details-section-title", id: "plan-detail-assets", tabindex: "-1", Icon { name: "folder-open" } "Assets" }
                                     ul { class: "plan-detail-assets",
                                         for (index, asset) in plan.assets.iter().enumerate() {
-                                            li { key: "{asset.path}", id: "plan-asset-{index}", tabindex: "-1", title: "Open {asset.path} full screen", onclick: move |_| slide.set(Some(index)),
+                                            li { key: "{asset.path}",
                                                 div { class: "plan-detail-asset-head",
-                                                    strong { code { "{asset.path}" } }
-                                                    FullScreenButton { id: "plan-asset-expand-{index}", label: asset.path.clone(), class: "editor-icon-action plan-detail-asset-expand", onclick: move |event: MouseEvent| { event.stop_propagation(); slide.set(Some(index)); } }
+                                                    strong { id: "plan-asset-{index}", tabindex: "-1", code { "{asset.path}" } }
+                                                    div { class: "plan-detail-asset-actions",
+                                                        AssetDownload { path: asset.path.clone(), kind: asset.kind.clone(), stored: file(&snapshot, plan, &asset.path).cloned() }
+                                                        FullScreenButton { id: "plan-asset-expand-{index}", label: asset.path.clone(), class: "editor-icon-action plan-detail-asset-action", onclick: move |_| slide.set(Some(index)) }
+                                                    }
                                                 }
                                                 {asset_view(&asset.kind, &asset.path, file(&snapshot, plan, &asset.path), file(&snapshot, plan, &asset.path).and_then(|stored| snapshot.image_src(&stored.path)), shown_pdf)}
                                             }
                                         }
                                     }
                                     if let Some(start) = slide() {
-                                        Slideshow { id: "asset-slideshow", label: plan.title(), item: "asset", count: plan.assets.len(), start, shown: slide, return_focus: "plan-asset-{start}",
+                                        Slideshow { id: "asset-slideshow", label: plan.title(), item: "asset", count: plan.assets.len(), start, shown: slide, return_focus: "plan-asset-expand-{start}",
                                             for (position, asset) in plan.assets.iter().enumerate() { {AssetSlide::new(asset, plan, &snapshot).figure(position)} }
                                         }
                                     }

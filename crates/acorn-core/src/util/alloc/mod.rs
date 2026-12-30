@@ -1174,6 +1174,7 @@ impl MimeType {
     ///
     /// assert_eq!(MimeType::from("notes.md").highlight_language(), Some("markdown"));
     /// assert_eq!(MimeType::from("deploy.SH").highlight_language(), Some("bash"));
+    /// assert_eq!(MimeType::from("flow.pikchr").highlight_language(), Some("pikchr"));
     /// assert_eq!(MimeType::from("cover.png").highlight_language(), None);
     /// ```
     pub fn highlight_language(&self) -> Option<&'static str> {
@@ -1181,6 +1182,7 @@ impl MimeType {
             | Self::Html => Some("markup"),
             | Self::Json | Self::JsonLines | Self::Sbom => Some("json"),
             | Self::Markdown => Some("markdown"),
+            | Self::Pikchr => Some("pikchr"),
             | Self::Vendor(extension) => match extension.as_str() {
                 | "diff" | "patch" => Some("diff"),
                 | "py" => Some("python"),

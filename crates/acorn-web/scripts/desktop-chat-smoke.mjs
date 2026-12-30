@@ -4,7 +4,6 @@ import { mkdir, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
 import { chromium, webkit } from "playwright";
-import { keepRandomName } from "./source-name.mjs";
 
 const root = resolve(process.argv[2]);
 const engine = process.argv[3] ?? "chromium";
@@ -185,7 +184,6 @@ try {
   const picker = page.waitForEvent("filechooser");
   await page.getByRole("button", {name: "Files", exact: true}).click();
   await (await picker).setFiles({name: "example.json", mimeType: "application/json", buffer: Buffer.from("{}")});
-  await keepRandomName(page);
   const defaultViewport = page.viewportSize();
   // The open chat panel covers part of the centered Settings column on narrower windows.
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -434,7 +432,7 @@ try {
   assert.equal(await report.count(), 0, "Changing network mode invalidates the report");
   await choice("Offline checks", "on").click();
   await report.waitFor();
-  const pickerExtensions = ["cff", "json", "jsonld", "json-ld", "md", "markdown", "rdf", "rdfxml", "rdf-xml", "ttl", "turtle", "txt", "yaml", "yml"];
+  const pickerExtensions = ["cff", "json", "jsonc", "jsonld", "json-ld", "md", "markdown", "rdf", "rdfxml", "rdf-xml", "toml", "ttl", "turtle", "txt", "yaml", "yml", "zonf"];
   assert.ok(pickerExtensions.length > 0);
   for (const extension of pickerExtensions) {
     const file = {path: `picker.${extension}`, content: "{}"};
@@ -914,7 +912,7 @@ try {
     content: researchSource.content.replace('"identifier":', '"identifier": '), filename: "enriched-copy.json",
   });
   await addEnriched.click();
-  await enrichmentCard.getByRole("status").filter({ hasText: "Added enriched-copy.json" }).waitFor();
+  await enrichmentCard.getByRole("status").filter({ hasText: /Added \d{4}-\d{2}-\d{2}\/enriched-copy(\/index)?\.json/ }).waitFor();
   await page.setViewportSize({ width: 390, height: 700 });
   // The sidebar slides away across the narrow breakpoint; measure once its transitions finish.
   await page.waitForFunction(() => document.getAnimations().filter((animation) => animation instanceof CSSTransition).every((animation) => animation.playState !== "running"));

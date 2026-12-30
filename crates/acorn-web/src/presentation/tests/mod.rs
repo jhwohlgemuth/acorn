@@ -1,25 +1,29 @@
 use super::*;
+use crate::session::valid_path;
 use serde_json::json;
 
 #[test]
-fn test_converted_path_reuses_source_name_and_marks_conflicts() {
+fn test_converted_path_goes_into_the_date_folder_and_marks_conflicts() {
     let free = |_: &str| false;
+    let date = "2026-12-29";
+    for (source, format, expected) in [
+        (Some("bucket-1/project/index.json"), "yaml", "2026-12-29/bucket-1/project/index.yaml"),
+        (Some("CITATION.cff"), "turtle", "2026-12-29/CITATION.ttl"),
+        (Some("notes/README"), "markdown", "2026-12-29/notes/README.md"),
+        (Some("2026-12-28/a/index.json"), "json-ld", "2026-12-29/a/index.jsonld"),
+        (Some("a/index.json"), "rdf-xml", "2026-12-29/a/index.rdf"),
+        (None, "zon", "2026-12-29/converted.zonf"),
+    ] {
+        assert_eq!(converted_path(source, format, date, free), expected);
+    }
+    for format in ["json", "json-ld", "jsonc", "markdown", "rdf-xml", "toml", "turtle", "yaml", "zon"] {
+        let path = converted_path(None, format, date, free);
+        assert!(valid_path(&path), "the workspace stores {path}");
+    }
+    let taken = |path: &str| path == "2026-12-29/a/index.yaml";
     assert_eq!(
-        converted_path(Some("bucket-1/project/index.json"), "yaml", free),
-        "bucket-1/project/index.yaml"
-    );
-    assert_eq!(converted_path(Some("CITATION.cff"), "turtle", free), "CITATION.ttl");
-    assert_eq!(converted_path(Some("notes/README"), "markdown", free), "notes/README.md");
-    assert_eq!(converted_path(None, "zon", free), "converted.zonf");
-    assert_eq!(converted_path(Some("a/index.json"), "json-ld", free), "a/index.jsonld");
-    assert_eq!(converted_path(Some("a/index.json"), "rdf-xml", free), "a/index.rdf");
-    assert_eq!(
-        converted_path(Some("a/index.yaml"), "yaml", |path| path == "a/index.yaml"),
-        "a/index-result.yaml"
-    );
-    assert_eq!(
-        converted_path(Some("index.json"), "json", |path| path == "index.json"),
-        "index-result.json"
+        converted_path(Some("2026-12-29/a/index.yaml"), "yaml", date, taken),
+        "2026-12-29/a/index-result.yaml"
     );
 }
 #[test]

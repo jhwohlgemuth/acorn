@@ -5,6 +5,7 @@ use crate::details::DetailsDrawer;
 use crate::geospatial_page::{Geospatial, MapPins};
 use crate::host::LocalFormats;
 use crate::icon::IconName;
+use crate::local_file::FileDialogs;
 use crate::page_settings::{PageSection, PageSettings, SavedSettings, SettingsSection};
 use crate::planning::Planning;
 use crate::presentations::Presentations;
@@ -15,6 +16,7 @@ use crate::saved_data::{ProtectData, SavedNoteHidden, SavedSources, StorageStatu
 use crate::script;
 use crate::settings_file::SettingsTransfer;
 use crate::skill::{Install, SkillPanel, Skills};
+use crate::source_naming::added_folder;
 use crate::syntax::{Code, CodeEditor};
 use crate::tabs::{TabItem, TabPanels, Tabs};
 use crate::url_intent::{Intent, UrlEntry};
@@ -23,8 +25,10 @@ use crate::window_sync::{self, ToolSignals};
 use crate::workspace::{skipped_folder_names, LoadedFiles, Loader, Portfolio};
 use acorn_analysis::readability::ReadabilityType;
 use acorn_core::util::MimeType;
+use acorn_schema::structured_data::{ANY_STANDARD, READABLE_FORMATS, WRITABLE_FORMATS};
 use acorn_schema::util::constants::workspace::keys::WORKSPACE_CHANGED;
 use acorn_schema::{pid::PID, standard::Standard};
+use acorn_web::date_folder::dated_path;
 use acorn_web::operations::{self, Mode, Request, Tool};
 use acorn_web::presentation;
 use acorn_web::search::ui::SearchField;
@@ -124,6 +128,22 @@ impl ToolSessions {
             | Tool::Standard => self.standard,
         }
     }
+    /// Follow the file at `from` to its new path `to` in every tool, with its unsaved changes, or let go of it when it was deleted.
+    pub(crate) fn move_file(self, from: &str, to: Option<&str>) {
+        Tool::iter().map(|tool| self.for_tool(tool)).for_each(|mut signals| {
+            let draft = signals.drafts.write().remove(from);
+            if let Some((path, draft)) = to.zip(draft) {
+                signals.drafts.write().insert(path.to_owned(), draft);
+            }
+            let open = signals.editor_source.peek().clone().filter(|file| file.path == from);
+            if let Some(file) = open {
+                signals.editor_source.set(to.map(|path| SuppliedFile {
+                    path: path.to_owned(),
+                    ..file
+                }));
+            }
+        });
+    }
     pub(crate) fn new() -> Self {
         let review = saved_request_for(Tool::Standard);
         let review_request = Signal::new(review.clone());
@@ -171,7 +191,7 @@ impl ToolSessions {
         Tool::iter().for_each(|tool| self.reset_settings(tool));
     }
     /// Put one tool's settings back to their defaults, keeping what was typed or loaded.
-    fn reset_settings(self, tool: Tool) {
+    pub(crate) fn reset_settings(self, tool: Tool) {
         let mut signals = self.for_tool(tool);
         let previous = signals.request.peek().clone();
         let source = signals.editor_source.peek().as_ref().map(|file| file.path.clone());
@@ -249,6 +269,9 @@ pub(crate) fn ChoiceField(
     /// Tighter option padding for short labels such as file formats.
     #[props(default)]
     compact: bool,
+    /// Shorter visible label for a section whose title already gives the rest; `label` stays the unique accessible name.
+    #[props(default = label)]
+    caption: &'static str,
     /// Options shown per page when the bar overflows into chevron mode.
     #[props(default = 3)]
     page: usize,
@@ -266,7 +289,7 @@ pub(crate) fn ChoiceField(
         script::scroll_choice_into_view(label);
     }));
     rsx! {
-        fieldset { class: "field vocabulary-field choice-field", legend { Abbreviated { text: label } }
+        fieldset { class: "field vocabulary-field choice-field", legend { Abbreviated { text: caption } }
             div { class: "choice-control", "data-choice-page": page,
                 button { class: "choice-arrow", r#type: "button", "aria-label": "Previous {label} options", title: "Previous {label} options",
                     onclick: move |_| script::scroll_choice(label, -1),
@@ -396,41 +419,26 @@ pub(crate) async fn create_project(id: &str, format: &MimeType, mut workspace: S
         | None => Err("This template is unavailable. Choose one from the template picker.".into()),
     }
 }
-fn crosswalk_format_choices() -> Vec<(String, String, &'static str)> {
-    once(("auto".into(), "AUTO".into(), "Infer a supported format"))
-        .chain(
-            FORMAT_CHOICES
-                .into_iter()
-                .map(|(format, short, title)| (format.metadata_format_key().into(), short.into(), title)),
-        )
-        .collect()
-}
-fn crosswalk_format_widths() -> Vec<usize> {
-    once(48).chain(FORMAT_WIDTHS).collect()
-}
-fn crosswalk_output_format_choices() -> Vec<(String, String, &'static str)> {
-    once(("auto".into(), "AUTO".into(), "Infer a supported format"))
-        .chain(
-            FORMAT_CHOICES
-                .into_iter()
-                .filter(|(format, _, _)| !matches!(format, MimeType::Cff | MimeType::Text))
-                .map(|(format, short, title)| (format.metadata_format_key().into(), short.into(), title)),
-        )
-        .collect()
-}
-fn crosswalk_output_format_widths() -> Vec<usize> {
-    once(48)
+/// Automatic selection and the formats that `offered` accepts, with their button widths.
+fn crosswalk_format_choices(offered: impl Fn(&MimeType) -> bool) -> (Vec<(String, String, &'static str)>, Vec<usize>) {
+    once((("auto".into(), "AUTO".into(), "Infer a supported format"), 48))
         .chain(
             FORMAT_CHOICES
                 .into_iter()
                 .zip(FORMAT_WIDTHS)
-                .filter(|((format, _, _), _)| !matches!(format, MimeType::Cff | MimeType::Text))
-                .map(|(_, width)| width),
+                .filter(|((format, _, _), _)| offered(format))
+                .map(|((format, short, title), width)| ((format.metadata_format_key().into(), short.into(), title), width)),
         )
-        .collect()
+        .unzip()
 }
 fn crosswalk_standard_choices() -> Vec<(String, String, &'static str)> {
-    once(("auto".into(), "AUTO".into(), "Infer the associated standard"))
+    let any = (
+        ANY_STANDARD.into(),
+        "ANY".into(),
+        "Any data: change only the file format, without a metadata standard",
+    );
+    [("auto".into(), "AUTO".into(), "Infer the associated standard"), any]
+        .into_iter()
         .chain(
             STANDARD_CHOICES
                 .into_iter()
@@ -970,7 +978,7 @@ fn InfoPage(page: String, #[props(default)] source: String) -> Element {
                         }
                     }
                     details { class: "card settings-section", id: "app-data", summary { class: "settings-section-summary", h2 { Icon { name: "folder-open" } "Your data" } }
-                        dl { class: "result-fields", dt { "Loaded now" } dd { "{workspace.read().files.len()} files · {workspace.read().activities().len()} validated activities" } if let Some(source_summary) = source_summary { dt { "Bucket source" } dd { "{source_summary}" } } }
+                        dl { class: "result-fields", dt { "Loaded now" } dd { "{workspace.read().files.len()} files · {workspace.read().portfolio().len()} validated activities" } if let Some(source_summary) = source_summary { dt { "Bucket source" } dd { "{source_summary}" } } }
                         SkippedFoldersField { value: skipped_folders }
                         p { class: "small muted", "Download includes the workspace currently open in this tab. It cannot include saved files that browser storage could not recover." }
                         div { class: "actions",
@@ -1227,7 +1235,7 @@ fn PlanningAbout() -> Element {
     }
 }
 async fn prepare_url_draft(content: String) -> Result<Workspace, String> {
-    let path = "draft/index.json".to_owned();
+    let path = dated_path("index.json", &added_folder().await);
     let file = SuppliedFile {
         path: path.clone(),
         content: content.into(),
@@ -1517,6 +1525,7 @@ fn Shell() -> Element {
                 } } } Outlet::<Route> {} }
                 if !oakley_hidden() { desktop_chat::OakleyChat {} }
                 DetailsDrawer {}
+                FileDialogs {}
                 Presentations {}
             }
         }
@@ -1527,7 +1536,7 @@ fn SidebarSession(onopen: EventHandler<()>) -> Element {
     let workspace = use_context::<Signal<Workspace>>();
     let snapshot = workspace.read();
     let files = snapshot.files.len();
-    let validated = snapshot.activities().len();
+    let validated = snapshot.portfolio().len();
     let selected = snapshot.selected.as_deref().unwrap_or("No file selected");
     let activity_label = if validated == 1 { "activity" } else { "activities" };
     let file_label = if files == 1 { "file" } else { "files" };
@@ -1569,10 +1578,15 @@ pub(crate) fn settings_for_file(path: Option<&str>, tool: Tool, previous: Reques
     let detected = path.filter(|_| reads_format).and_then(|path| MimeType::from(path).format_name());
     let standard = standard_for_format_file(reader, path, &previous.standard);
     let format = detected.unwrap_or_else(|| previous.format.clone());
-    Request {
+    let settings = Request {
         format,
         standard,
         ..previous
+    };
+    if tool == Tool::Crosswalk {
+        settings.with_supported_formats()
+    } else {
+        settings
     }
 }
 pub(crate) fn standard_for_format_file(tool: Tool, path: Option<&str>, previous: &str) -> String {
@@ -2013,6 +2027,15 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
         .unwrap_or_default();
     let save_visible = review || editor_source().is_some();
     let undo_available = tool == Tool::Format && selected_file.is_some() && format_source().is_some();
+    let any_standard = current.standard == ANY_STANDARD;
+    let (input_formats, input_format_widths) = crosswalk_format_choices(|format| !any_standard || READABLE_FORMATS.contains(format));
+    let (output_formats, output_format_widths) = crosswalk_format_choices(|format| {
+        if any_standard {
+            WRITABLE_FORMATS.contains(format)
+        } else {
+            !matches!(format, MimeType::Cff | MimeType::Text)
+        }
+    });
     let overview = (tool == Tool::Crosswalk)
         .then(|| {
             let resolved = result().and_then(Result::ok);
@@ -2184,14 +2207,14 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                         if tool == Tool::Crosswalk {
                             div { class: "conversion-options",
                                 div { class: "conversion-side",
-                                    h3 { "IN" }
-                                    ChoiceField { label: "Input standard", value: current.standard.clone(), choices: crosswalk_standard_choices(), width: 42, widths: Vec::new(), onchange: move |v| choose(Request { standard: v, ..request() }) }
-                                    ChoiceField { label: "Input format", value: current.format.clone(), choices: crosswalk_format_choices(), width: 48, widths: crosswalk_format_widths(), onchange: move |v| choose(Request { format: v, ..request() }) }
+                                    h3 { Icon { name: "input" } "IN" }
+                                    ChoiceField { label: "Input standard", caption: "Standard", value: current.standard.clone(), choices: crosswalk_standard_choices(), width: 42, widths: Vec::new(), onchange: move |v| choose(request().with_source_standard(v)) }
+                                    ChoiceField { label: "Input format", caption: "Format", value: current.format.clone(), choices: input_formats, width: 48, widths: input_format_widths, onchange: move |v| choose(Request { format: v, ..request() }) }
                                 }
                                 div { class: "conversion-side",
-                                    h3 { "OUT" }
-                                    ChoiceField { label: "Output standard", value: current.target.clone(), choices: crosswalk_standard_choices(), width: 42, widths: Vec::new(), onchange: move |v| choose(Request { target: v, ..request() }) }
-                                    ChoiceField { label: "Output format", value: current.output_format.clone(), choices: crosswalk_output_format_choices(), width: 48, widths: crosswalk_output_format_widths(), onchange: move |v| choose(Request { output_format: v, ..request() }) }
+                                    h3 { Icon { name: "output" } "OUT" }
+                                    ChoiceField { label: "Output standard", caption: "Standard", value: current.target.clone(), choices: crosswalk_standard_choices(), width: 42, widths: Vec::new(), onchange: move |v| choose(request().with_target_standard(v)) }
+                                    ChoiceField { label: "Output format", caption: "Format", value: current.output_format.clone(), choices: output_formats, width: 48, widths: output_format_widths, onchange: move |v| choose(Request { output_format: v, ..request() }) }
                                 }
                             }
                         }
@@ -2295,7 +2318,7 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                             value
                         });
                         running.set(false);
-                        let record_format = matches!(submitted.format.as_str(), "json" | "yaml");
+                        let record_format = matches!(submitted.format.as_str(), "json" | "jsonc" | "yaml");
                         if tool == Tool::Activity || (tool == Tool::Standard && submitted.standard == "research-activity-data" && record_format) {
                             let current = workspace();
                             let path = editor_source.peek().as_ref().map(|file| file.path.clone()).or_else(|| current.selected.clone());
@@ -2333,6 +2356,7 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                                     format_source.set(None);
                                 }
                             }
+                            let folder = added_folder().await;
                             let converted = output
                                 .as_ref()
                                 .ok()
@@ -2341,18 +2365,18 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                                     let content = presentation::text(value, "content").to_owned();
                                     let source = editor_source.peek().as_ref().map(|file| file.path.clone());
                                     let current = workspace.peek();
-                                    let path = presentation::converted_path(source.as_deref(), presentation::text(value, "format"), |path| current.files.iter().any(|file| file.path == path && *file.content != *content));
+                                    let path = presentation::converted_path(source.as_deref(), presentation::text(value, "format"), &folder, |path| current.files.iter().any(|file| file.path == path && *file.content != *content));
                                     SuppliedFile { path, content: content.into() }
                                 });
                             result.set(Some(output)); window_sync::publish_snapshot(tool, signals); script::show_tool_result(tool.slug(), celebrate);
                             if let Some(file) = converted.filter(|file| !workspace.peek().files.contains(file)) {
                                 let existed = workspace.peek().files.iter().any(|stored| stored.path == file.path);
-                                let added = workspace.peek().with_file(file.clone());
+                                let added = workspace.peek().namespaced().with_file(file.clone());
                                 match added {
                                     | Ok(next) => {
                                         workspace.set(next);
                                         script::notify_dashboard(&format!("{} {} in workspace.", if existed { "Updated" } else { "Added" }, file.path), "success");
-                                        if MimeType::from(file.path.as_str()) == MimeType::Json {
+                                        if file.is_checked_on_load() {
                                             let validated = validate_files(vec![file.clone()]).await;
                                             if workspace.peek().files.contains(&file) {
                                                 workspace.write().validations.extend(validated.into_iter().map(|(path, result)| (path, result.unwrap_or_else(|message| serde_json::json!({"valid": false, "error": message})))));
@@ -2505,7 +2529,7 @@ pub(crate) fn UrlFileInput(
         }
     }
 }
-/// Validate Research Activity files, JSON or YAML, one at a time through [`execute`].
+/// Validate Research Activity files, JSON, JSONC or YAML, one at a time through [`execute`].
 pub(crate) async fn validate_files(files: Vec<SuppliedFile>) -> Vec<(String, Result<Value, String>)> {
     let mut results = Vec::with_capacity(files.len());
     for file in files {
@@ -2517,7 +2541,7 @@ pub(crate) async fn validate_files(files: Vec<SuppliedFile>) -> Vec<(String, Res
                 };
                 execute(Tool::Activity, request).await
             }
-            | None => Err("This file is not valid YAML.".to_owned()),
+            | None => Err("This file is not valid JSONC or YAML.".to_owned()),
         };
         results.push((file.path, result));
     }

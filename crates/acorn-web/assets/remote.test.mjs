@@ -19,7 +19,7 @@ const assetContent = (path, bytes) => {
     if (Buffer.from(bytes.subarray(0, 5)).toString("latin1") !== "%PDF-") throw new Error("PDF bytes do not start with a PDF header.");
     return `data:application/pdf;base64,${Buffer.from(bytes).toString("base64")}`;
 };
-const validPath = (path) => !path.split("/").some((part) => [".", "..", ""].includes(part)) && (/\.(cff|json|jsonld|rdf|ttl|md|ya?ml|txt|svg|png|jpe?g|webp)$/i.test(path) || planningAsset(path));
+const validPath = (path) => !path.split("/").some((part) => [".", "..", ""].includes(part)) && (/\.(cff|jsonc?|jsonld|rdf|ttl|toml|ya?ml|zonf|md|txt|svg|png|jpe?g|webp)$/i.test(path) || planningAsset(path));
 const context = { window: { isSecureContext: true, sessionStorage, acornWorkspace: { validPath, assetMime, assetContent, imageMime, imageContent } }, URL, TextDecoder, TextEncoder, Uint8Array, AbortController, setTimeout, clearTimeout, atob, Event, fetch, Response };
 runInNewContext(await readFile(new URL("remote.js", import.meta.url), "utf8"), context);
 const sha = "a".repeat(40);

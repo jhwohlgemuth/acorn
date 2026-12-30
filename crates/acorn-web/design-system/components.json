@@ -1364,9 +1364,11 @@
       "selectors": [
         ".details-drawer",
         ".details-tools",
+        ".details-footer",
         ".aspect-profile",
         ".plan-markdown-table",
-        ".plan-related-item"
+        ".plan-related-item",
+        ".plan-detail-assets"
       ],
       "semantics": {
         "role": "dialog",
@@ -1405,6 +1407,16 @@
           "id": "related",
           "name": "Related items",
           "communication": "A list for each relationship, headed by its name and count. Each item is a one-line button with its title, then its path or phases, ID and status; the title and path are cut off before the status."
+        },
+        {
+          "id": "assets",
+          "name": "Assets",
+          "communication": "A card for each file, headed by its path, with Download and Full screen icon buttons in the top right corner; the accessible names add the file. Only the Full screen button opens a file full screen. Text, code and the source under a diagram are code blocks with a copy button, and a PDF is shown on request."
+        },
+        {
+          "id": "file-actions",
+          "name": "File actions",
+          "communication": "A footer with Open in Review, and Rename and Delete for a file that is kept in ACORN; Delete uses the danger colors. The buttons share one row and wrap to two on a narrow screen."
         },
         {
           "id": "empty",
@@ -1496,7 +1508,9 @@
       "summary": "Folder and file list for a loaded workspace.",
       "selectors": [
         ".loaded-tree",
-        ".file-leaf"
+        ".file-leaf",
+        ".file-row",
+        ".file-action"
       ],
       "semantics": {
         "role": "list of buttons",
@@ -1520,6 +1534,11 @@
           "id": "selected",
           "name": "Selected",
           "communication": "aria-current plus --active background."
+        },
+        {
+          "id": "actions",
+          "name": "Rename and delete",
+          "communication": "Two icon buttons after the name of each file that is kept in ACORN; the accessible names add the file. The name and its buttons share one highlight when the file is selected or pointed at, and Delete uses the danger colors under the pointer. They are always visible, since touch screens have no hover, and each opens a dialog. In the rename dialog only the name is a field; the extension follows it as plain text, and the help text says that the type stays."
         },
         {
           "id": "empty",
@@ -1548,7 +1567,8 @@
       },
       "responsive": {
         "constraints": [
-          "Long names wrap; indentation shrinks on narrow screens."
+          "Long names wrap; indentation shrinks on narrow screens.",
+          "Rename and delete buttons are 24px beside the file name, and 44px at the end of the row on touch screens."
         ],
         "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
         "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
@@ -1637,7 +1657,7 @@
         {
           "id": "empty",
           "name": "Empty",
-          "communication": "Explanatory text."
+          "communication": "Explanatory text. When no project is loaded, the page shows only a centered card: an icon, a heading, one sentence and a link to Home."
         },
         {
           "id": "dashboard-tiles",
@@ -1867,7 +1887,8 @@
       },
       "responsive": {
         "constraints": [
-          "Controls wrap above the results below 720px."
+          "Controls wrap above the results below 720px.",
+          "The download button is at the end of the row below the results; each code block in them has its own copy button."
         ],
         "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
         "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",

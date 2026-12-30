@@ -11,7 +11,7 @@ use crate::sample;
 use crate::script;
 use crate::source_naming::{rename_id, rename_source};
 use crate::ui::{storage_size, validate_files, Icon};
-use acorn_core::util::MimeType;
+use acorn_web::date_folder::is_date_folder;
 use acorn_web::session::{Selection, Workspace};
 use acorn_web::source_name::source_key;
 use alloc::collections::BTreeSet;
@@ -24,7 +24,9 @@ use serde_json::json;
 pub(crate) enum LocalKind {
     /// A folder or wiki the browser remembers; `live` ones are read again without choosing them.
     Remembered { live: bool, wiki: bool },
-    /// Files opened, dropped or loaded from a URL on their own.
+    /// Files opened, converted or created on one day, in the folder named for that date.
+    Dated,
+    /// Files without a folder, saved before added files went into dated ones.
     Loose,
     /// A folder the browser has no original for: a project created from a template, or one whose device folder it no longer remembers.
     Project,
@@ -69,6 +71,7 @@ impl LocalKind {
     /// Short description of where the files came from.
     fn description(self) -> &'static str {
         match self {
+            | Self::Dated => "Added on this date",
             | Self::Loose => "Files",
             | Self::Project => "Only in ACORN",
             | Self::Remembered { wiki: true, .. } => "Wiki only",
@@ -79,18 +82,27 @@ impl LocalKind {
     /// Where the original is and what only ACORN's saved data holds.
     pub(crate) fn place(self) -> &'static str {
         match self {
+            | Self::Dated => "Opened, converted or created in ACORN on this date. Edits and new files are saved only here.",
             | Self::Loose => "Opened from this device or a link. A copy, with your edits, is saved here.",
             | Self::Project => "Created or edited in ACORN. The only copy is saved here.",
             | Self::Remembered { .. } => "Folder on this device, which ACORN does not change. A copy, with your edits, is saved here.",
             | Self::Sample => "Bundled with ACORN. A copy, with your edits, is saved here.",
         }
     }
+    /// Whether its files live in ACORN, so each can be renamed and deleted here; the others are read again from their original.
+    pub(crate) fn is_created(self) -> bool {
+        matches!(self, Self::Dated | Self::Loose | Self::Project)
+    }
+    /// Whether removing the source can delete files that are saved nowhere else.
+    fn only_copy(self) -> bool {
+        matches!(self, Self::Dated | Self::Project)
+    }
     /// How the source is read again, when it can be.
     fn refresh_note(self) -> Option<&'static str> {
         match self {
             | Self::Remembered { live: true, .. } => Some("Refreshes in place"),
             | Self::Remembered { live: false, .. } => Some("Choose the folder again to refresh"),
-            | Self::Loose | Self::Project | Self::Sample => None,
+            | Self::Dated | Self::Loose | Self::Project | Self::Sample => None,
         }
     }
 }
@@ -118,6 +130,7 @@ pub(crate) fn loaded(workspace: &Workspace, remembered: &[LocalSource]) -> Vec<L
             let kind = match key {
                 | "" => LocalKind::Loose,
                 | sample::FOLDER => LocalKind::Sample,
+                | folder if is_date_folder(folder) => LocalKind::Dated,
                 | _ => LocalKind::Project,
             };
             (key, kind)
@@ -180,7 +193,7 @@ pub(crate) fn LocalSources() -> Element {
                 let pending = next
                     .files
                     .iter()
-                    .filter(|file| matches!(MimeType::from(file.path.as_str()), MimeType::Json) && !next.validations.contains_key(&file.path))
+                    .filter(|file| file.is_checked_on_load() && !next.validations.contains_key(&file.path))
                     .cloned()
                     .collect::<Vec<_>>();
                 let count = next.files.iter().filter(|file| file.path.starts_with(&format!("{name}/"))).count();
@@ -211,6 +224,7 @@ pub(crate) fn LocalSources() -> Element {
         workspace.set(next);
         script::forget_local_source(&root);
         let kept = match kind {
+            | LocalKind::Dated => "Files on your device are unchanged; edits and new files were saved only here.",
             | LocalKind::Project => "Its only copy was in this workspace.",
             | LocalKind::Loose | LocalKind::Remembered { .. } | LocalKind::Sample => "Files on your device are unchanged.",
         };
@@ -259,11 +273,11 @@ pub(crate) fn LocalSources() -> Element {
                                         if live { "Refresh" } else { "Refresh…" }
                                     }
                                 }
-                                button { id: remove_id(&source.key), r#type: "button", class: "danger", disabled: !busy().is_empty(), "aria-haspopup": (source.kind == LocalKind::Project).then_some("dialog"), title: if source.kind == LocalKind::Project { "Delete these files; ACORN holds the only copy" } else { "Unload this source's files; nothing on your device changes" },
+                                button { id: remove_id(&source.key), r#type: "button", class: "danger", disabled: !busy().is_empty(), "aria-haspopup": source.kind.only_copy().then_some("dialog"), title: if source.kind.only_copy() { "Delete these files; ACORN may hold the only copy" } else { "Unload this source's files; nothing on your device changes" },
                                     onclick: {
                                         let source = source.clone();
                                         move |_| match source.kind {
-                                            | LocalKind::Project => asked.set(Some(source.clone())),
+                                            | kind if kind.only_copy() => asked.set(Some(source.clone())),
                                             | kind => remove(source.key.clone(), kind),
                                         }
                                     },
@@ -296,13 +310,13 @@ fn RemoveDialog(source: LoadedSource, onkeep: EventHandler<()>, onremove: EventH
     });
     rsx! {
         dialog { id: "remove-source-dialog", class: "source-name-dialog", "aria-labelledby": "remove-source-title", "aria-describedby": "remove-source-help",
-            onmounted: move |_| script::open_remove_source(),
+            onmounted: move |_| script::open_prompt_dialog("remove-source-dialog", "keep-source"),
             onkeydown: move |event| { if event.key() == Key::Escape { event.prevent_default(); event.stop_propagation(); keep.call(()); } },
             h2 { id: "remove-source-title", "Delete {source.name}?" }
             p { id: "remove-source-help", class: "small muted", Abbreviated { text: "{files} saved only in ACORN, so this cannot be undone. To keep a copy, choose Keep and download the open workspace under Settings → Your data." } }
             div { class: "actions source-name-actions",
                 button { id: "keep-source", r#type: "button", onclick: move |_| keep.call(()), "Keep" }
-                button { r#type: "button", class: "danger", onclick: move |_| { script::close_remove_source("home-source-trigger"); onremove.call(()); }, "Delete project" }
+                button { r#type: "button", class: "danger", onclick: move |_| { script::close_remove_source("home-source-trigger"); onremove.call(()); }, if source.kind == LocalKind::Dated { "Delete files" } else { "Delete project" } }
             }
         }
     }

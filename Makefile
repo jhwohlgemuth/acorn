@@ -925,6 +925,7 @@ web-test-pages: ## Smoke-test the built Pages site with Chromium (npm ci and pla
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/buckets-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/graph-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/graph-sources-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
+	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/local-files-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" ACORN_BROWSER_ENGINE=chromium node crates/acorn-web/scripts/repository-feedback-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@$(MAKE) test-webmcp-workspace
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/presentation-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"

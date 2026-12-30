@@ -6,13 +6,13 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
 import { chromium } from "playwright";
-import { keepRandomName } from "./source-name.mjs";
+import { todayFolder } from "./source-name.mjs";
 
 const root = resolve(process.argv[2] || "target/dx/acorn-web/release/web/public");
 const prefix = (process.argv[3] || "").replace(/\/$/, "");
 const types = { ".css": "text/css", ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".wasm": "application/wasm" };
 const seed = JSON.parse(await readFile(new URL("../assets/examples/publications.json", import.meta.url), "utf8"));
-const path = "activity.json";
+const path = "index.json";
 /** A record that shares its path, project identifier and ORNL's ROR with every other source. */
 const record = (title) => {
     const activity = structuredClone(seed);
@@ -95,7 +95,7 @@ try {
     const chooser = page.waitForEvent("filechooser");
     await page.getByRole("button", { name: "Files", exact: true }).click();
     await (await chooser).setFiles([{ name: path, mimeType: "application/json", buffer: Buffer.from(record("Local activity")) }]);
-    const localName = await keepRandomName(page);
+    const localName = await todayFolder(page);
     await session("1 activity · 1 file");
     await open("Home");
     await page.locator(".remote-entry > summary").click();
@@ -110,9 +110,9 @@ try {
     assert.deepEqual(await showGraph(3), { activity: 3, identifier: 1, organization: 1, project: 3 });
     const details = {};
     for (const title of ["GitHub activity", "GitLab activity", "Local activity"]) details[title] = await provenance(title);
-    assert.match(details["GitHub activity"], /github[\s\S]*acorn-test\/bucket[\s\S]*activity\.json/i);
-    assert.match(details["GitLab activity"], /gitlab[\s\S]*acorn-test\/bucket[\s\S]*activity\.json/i);
-    assert.match(details["Local activity"], /local[\s\S]*activity\.json/i);
+    assert.match(details["GitHub activity"], /github[\s\S]*acorn-test\/bucket[\s\S]*index\.json/i);
+    assert.match(details["GitLab activity"], /gitlab[\s\S]*acorn-test\/bucket[\s\S]*index\.json/i);
+    assert.match(details["Local activity"], /local[\s\S]*index\.json/i);
     assert.equal(new Set(Object.values(details)).size, 3, `each activity names its own source: ${JSON.stringify(details)}`);
     assert.ok(details["GitHub activity"].includes(github.revision) && details["GitLab activity"].includes(gitlab.revision), "remote activities name their pinned revision");
 

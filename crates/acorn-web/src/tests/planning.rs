@@ -1,7 +1,7 @@
 use crate::planning::bookmarks::{ActivityBookmark, ActivityBookmarks, Bookmark, Bookmarks, BOOKMARK_LIMIT};
 use crate::planning::detail::markdown::{anchors, markdown, resolve, Href, Node};
 use crate::planning::detail::phase::{phase_facts, phase_links, phases_section, prose, segments, status_icon, Segment};
-use crate::planning::detail::render::fence_language;
+use crate::planning::detail::render::{asset_language, download_type, fence_language};
 use crate::planning::detail::{commands, file as plan_file};
 use crate::planning::network::{analysis, blocked, cycles, describe, kind_label, network, short_label, Filters, Network};
 use crate::planning::overview::{arrange, groups, provenance, queue, source_mode, Arrangement, Diagnostics, PlanSort, Recency, Row, Section};
@@ -774,6 +774,21 @@ fn test_phase_tracker_sorts_and_reverses_with_stable_ties() {
     assert!(phase_ids(&phases::arrange(&all, PhaseSort::Source, false)).starts_with(&["A11Y-01".to_string(), "CAT-01".to_string()]));
 }
 #[test]
+fn test_plan_detail_assets_name_their_language_and_download_type() {
+    let named = |path: &str| {
+        let kind = MimeType::from(path);
+        (asset_language(&kind), download_type(&kind))
+    };
+    assert_eq!(named("_assets/readings.csv"), ("plain", "text/csv".into()));
+    assert_eq!(named("_assets/events.jsonl"), ("json", "application/x-ndjson".into()));
+    assert_eq!(named("_assets/fix.patch"), ("diff", "text/plain".into()));
+    assert_eq!(named("_assets/flow.pikchr"), ("pikchr", "text/x-pikchr".into()));
+    assert_eq!(named("_assets/load.py"), ("python", "text/plain".into()));
+    assert_eq!(named("_assets/notes.HTML"), ("markup", "text/html".into()));
+    let saved = ["brief.pdf", "flow.pikchr", "photo.jpg", "sketch.svg", "tile.webp"].map(|path| download_type(&MimeType::from(path)));
+    assert_eq!(saved, ["application/pdf", "text/x-pikchr", "image/jpeg", "image/svg+xml", "image/webp"]);
+}
+#[test]
 fn test_plan_detail_commands_name_the_next_phase_and_its_source() {
     let workspace = folder_plan();
     let planning = workspace.planning();
@@ -1267,6 +1282,16 @@ fn test_planning_activity_bookmarks_are_kept_apart_from_plans() {
     assert_eq!(saved.to_json(), r#"[{"activity":"alpha/index.json"}]"#);
     assert_eq!(ActivityBookmarks::parse(&saved.to_json()), saved);
     assert_eq!(ActivityBookmarks::parse(r#"[{"plan":"a.md"}]"#), ActivityBookmarks::default());
+    let renamed = ActivityBookmark::new("alpha/site.json");
+    let both = saved.toggled(renamed.clone());
+    assert_eq!(saved.replaced(&activity, Some(&renamed)).to_json(), r#"[{"activity":"alpha/site.json"}]"#);
+    assert_eq!(
+        both.replaced(&activity, Some(&renamed)).iter().count(),
+        1,
+        "a leftover bookmark at the new path is not doubled"
+    );
+    assert_eq!(saved.replaced(&renamed, Some(&activity)), saved);
+    assert_eq!(saved.replaced(&activity, None), ActivityBookmarks::default());
     assert_eq!(saved.toggled(activity), ActivityBookmarks::default());
 }
 #[test]

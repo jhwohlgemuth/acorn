@@ -113,7 +113,10 @@ fn test_picker_extensions_match_supported_workspace_formats() {
     let extensions = OPEN_TEXT_FORMATS.iter().flat_map(MimeType::file_extensions).collect::<Vec<_>>();
     assert_eq!(
         extensions,
-        ["cff", "json", "jsonld", "json-ld", "md", "markdown", "rdf", "rdfxml", "rdf-xml", "ttl", "turtle", "txt", "yaml", "yml"]
+        [
+            "cff", "json", "jsonc", "jsonld", "json-ld", "md", "markdown", "rdf", "rdfxml", "rdf-xml", "toml", "ttl", "turtle", "txt", "yaml", "yml",
+            "zonf"
+        ]
     );
     for extension in extensions {
         assert!(OPEN_TEXT_FORMATS.contains(&MimeType::from(format!("selected.{extension}"))));

@@ -155,6 +155,22 @@ try {
     await reset(convert).click();
     await page.waitForFunction(() => document.querySelector(".import-seeds input").value === "");
     assert.equal(await input(), typed, "Reset keeps the input");
+    // An identifier opened from the results of another tool is detected, whatever kind was chosen for the last one.
+    const inspector = await reach({ show: () => visit("Inspect identifier"), at: tool });
+    if (!await isOpen(inspector)) await inspector.locator(":scope > summary").click();
+    const kind = (name) => inspector.getByRole("group", { name: "Identifier", exact: true }).getByRole("button", { name, exact: true });
+    await kind("DOI").click();
+    await until((all) => all["tool.inspect"]?.values?.kind === "doi", "Inspect saves the kind that was chosen");
+    await visit("Discover identifiers");
+    await page.locator("#content-editor").fill("https://ror.org/01qz5mb56");
+    await page.getByRole("button", { name: "Discover identifiers", exact: true }).click();
+    await page.locator(".identifier-row").getByRole("button", { name: "Inspect identifier", exact: true }).click();
+    await page.getByRole("heading", { name: "Inspect identifier", exact: true }).waitFor();
+    assert.equal(await kind("AUTO").getAttribute("aria-pressed"), "true", "The Inspect button detects the kind of identifier");
+    await page.getByRole("button", { name: "Inspect identifier", exact: true }).click();
+    assert.equal((await page.locator(".results .status").first().innerText()).trim(), "valid · ror");
+    assert.equal((await saved())["tool.inspect"].values.kind, "doi", "The saved choice stays for the next visit");
+    await reload();
     // Unreadable or outdated storage falls back to the defaults, and clearing saved settings reaches tools already open.
     await page.evaluate(() => localStorage.setItem("acorn.v1.settings.pages", JSON.stringify({ "graph.diagram": { values: { focusRadius: "far", sort: "kind", retired: 1 } } })));
     await reload();

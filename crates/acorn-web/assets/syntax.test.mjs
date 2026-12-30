@@ -52,6 +52,25 @@ test("Markdown blocks split after blank lines and keep front matter and fenced c
     assert.deepEqual(Array.from(context.markdownBlocks("````\n```\n\n````\n\ntail")), ["````\n```\n\n````\n\n", "tail"]);
     assert.deepEqual(Array.from(context.markdownBlocks("")), []);
 });
+test("front matter is highlighted as YAML at any length and apart from the Markdown after it", () => {
+    const entry = "  - archived: false\n    count: 42\n    summary: Published the *illustrative* protocol.\n";
+    for (const newline of ["\n", "\r\n"]) {
+        for (const count of [1, 100]) {
+            const text = `---\nlogbook:\n  entries:\n${entry.repeat(count)}---\n\n# Title\n\n---\n\nkey: false\n`.replaceAll("\n", newline);
+            for (const language of ["auto", "markdown", "text"]) {
+                const html = highlight(text, language);
+                assert.equal(html.match(/token key atrule/g).length, 2 + 3 * count);
+                assert.equal(html.match(/token boolean/g).length, count);
+                assert.equal(html.match(/token number/g).length, count);
+                assert.doesNotMatch(html, /token italic/);
+                assert.match(html, /token title/);
+                assert.equal(html.replace(/<[^>]*>/g, ""), text);
+            }
+        }
+    }
+    assert.equal(context.frontMatter("---\n---\nText"), "---\n---");
+    for (const text of ["", "---", "---\na: 1\n", "--- a\nb\n---\n", "\n---\na: 1\n---\n", "---\na: 1\n----\n"]) assert.equal(context.frontMatter(text), "");
+});
 test("Markdown with long lines is highlighted except blocks over the block limit", async () => {
     const long = '<img src=x onerror="alert(1)">&*a* '.repeat(80);
     const text = `# Title\n\n${long}\n\n${"Prose with `code` and **bold**. ".repeat(40)}\n\n\`\`\`js\nconst a = 1;\n\nconst b = 2;\n\`\`\`\n`;

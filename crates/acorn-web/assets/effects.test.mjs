@@ -233,6 +233,32 @@ test("format-specific downloads preserve bytes and revoke object URLs", async ()
     timers[1]();
     assert.deepEqual(revoked, ["blob:test", "blob:test"]);
 });
+test("workspace files are saved as their own bytes, name and type", async () => {
+    const blobs = [];
+    const notices = [];
+    const names = [];
+    const link = { click() { names.push(this.download); } };
+    const context = await effectContext({ Blob, atob, URL: { createObjectURL(blob) { blobs.push(blob); return "blob:test"; }, revokeObjectURL() {} }, setTimeout: () => {}, document: { getElementById: () => null, querySelector: () => null, createElement: () => link } });
+    context.window.acornChrome = { notifications: { notify: (message, kind) => notices.push([message, kind]) } };
+    const save = context.window.acornDownloadFile;
+    const saved = async () => new Uint8Array(await blobs.at(-1).arrayBuffer());
+    const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0]);
+    save(context.window.acornAssets.register("image/png", png), "site plan.png", "image/png");
+    assert.deepEqual([names.at(-1), blobs.at(-1).type], ["site plan.png", "image/png"]);
+    assert.deepEqual(await saved(), png, "a reference is saved as the bytes it stands for");
+    const pdf = new TextEncoder().encode("%PDF-1.7");
+    save(`data:application/pdf;base64,${Buffer.from(pdf).toString("base64")}`, "brief.pdf", "application/pdf");
+    assert.equal(blobs.at(-1).type, "application/pdf");
+    assert.deepEqual(await saved(), pdf, "a data URL is decoded");
+    const literal = "data:image/png;base64,AAAA";
+    save(literal, "rows.csv", "text/csv");
+    assert.equal(blobs.at(-1).type, "text/csv;charset=utf-8");
+    assert.equal(await blobs.at(-1).text(), literal, "text that looks like a data URL stays text");
+    assert.deepEqual(notices, []);
+    save(`workspace-asset:image/png;9;${"0".repeat(32)}`, "gone.png", "image/png");
+    assert.equal(blobs.length, 3, "a reference without its bytes is never saved");
+    assert.deepEqual(notices, [["Could not download gone.png.", "warning"]]);
+});
 test("Settings section open states persist per section and clear", async () => {
     const context = await effectContext();
     const saved = new Map();
@@ -400,6 +426,16 @@ test("native saves use the dialog command without creating browser downloads", a
     context.window.acornDownload("failed");
     await setTimeout(0);
     assert.match(notices[1], /Save unavailable/);
+});
+test("the desktop dialog saves text files, and the browser saves images and PDFs", async () => {
+    const calls = [];
+    const names = [];
+    const link = { click() { names.push(this.download); } };
+    const context = await effectContext({ Blob, URL: { createObjectURL: () => "blob:test", revokeObjectURL() {} }, setTimeout: () => {}, document: { getElementById: () => null, querySelector: () => null, createElement: () => link }, window: { __TAURI__: { core: { invoke: async (name, input) => { calls.push([name, input.content, input.filename]); return true; } } } } });
+    context.window.acornDownloadFile("a,b\n", "field rows.csv", "text/csv");
+    context.window.acornDownloadFile(context.window.acornAssets.register("image/webp", new Uint8Array([1, 2])), "tile.webp", "image/webp");
+    assert.deepEqual(calls, [["save_text", "a,b\n", "field_rows.csv"]]);
+    assert.deepEqual(names, ["tile.webp"]);
 });
 test("a desktop editor popout saves through the window that opened it", async () => {
     const calls = [];
@@ -700,8 +736,9 @@ test("WebMCP survives cached navigation and disposes on final unload", async (t)
 });
 test("workspace accepts Format metadata source extensions", async () => {
     const context = await effectContext();
-    for (const path of ["CITATION.cff", "record.jsonld", "record.rdf", "record.ttl"]) assert.equal(context.window.acornWorkspace.validPath(path), true, path);
+    for (const path of ["CITATION.cff", "record.jsonc", "record.jsonld", "record.rdf", "record.toml", "record.ttl", "record.zonf"]) assert.equal(context.window.acornWorkspace.validPath(path), true, path);
     assert.equal(context.window.acornWorkspace.validPath("record.exe"), false);
+    assert.equal(context.window.acornWorkspace.validPath("record.ron"), false);
     for (const path of ["repo/.wiki/samples.jsonl", "repo/.wiki/_assets/load.py", ".wiki/run.sh", ".wiki/page.html", ".wiki/fix.diff", ".wiki/table.csv"]) assert.equal(context.window.acornWorkspace.validPath(path), true, path);
     for (const path of ["repo/scripts/load.py", "page.html", ".wiki/bundle.zip"]) assert.equal(context.window.acornWorkspace.validPath(path), false, path);
 });

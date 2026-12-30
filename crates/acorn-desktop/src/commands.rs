@@ -34,12 +34,15 @@ pub(crate) mod transfer;
 const OPEN_TEXT_FORMATS: &[MimeType] = &[
     MimeType::Cff,
     MimeType::Json,
+    MimeType::Jsonc,
     MimeType::LdJson,
     MimeType::Markdown,
     MimeType::RdfXml,
+    MimeType::Toml,
     MimeType::Turtle,
     MimeType::Text,
     MimeType::Yaml,
+    MimeType::Zon,
 ];
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -38,6 +38,15 @@ Research activity records use fewer `meta` fields. The old names are no longer r
 - RAiD exports turn keywords into ANZSRC subjects and include the embargo date. They warn about keywords that RAiD does not list.
 - Errors in RADS lists name the position of each bad entry.
 - DataCite and RAiD exports and the research graph recognize identifiers written as plain text, and a ROR written without a `scheme`.
+- The browser workspace's Convert page changes the file format of any JSON, JSONC, YAML, TOML or ZON data when **ANY** is chosen as the standard, or when Auto finds no conversion for a standard. It also writes research activity data as TOML.
+- The browser workspace loads and saves `.jsonc`, `.toml` and `.zonf` files.
+- Content added to the browser workspace without a folder of its own, such as an opened file or a Convert result, goes into a folder named for the current date (`YYYY-MM-DD`).
+- The browser workspace's Portfolio lists only projects with an index file, such as `index.json` or `index.yaml`. Other valid activities, such as records among a plan's assets, stay in the file tree. When no loaded file is a project, Portfolio shows its empty screen.
+- Files kept in the browser workspace can be renamed and deleted one at a time, from the file tree or the details drawer, on touch screens too. Renaming changes only the name; the file type stays the same.
+- Every asset of a plan in the browser workspace has a download button beside its full-screen button, which is now the only control that opens it full screen. Text and code assets, and the source of Pikchr and Mermaid diagrams, are highlighted code blocks with a copy button.
+- YAML front matter in Markdown is highlighted as YAML in the browser workspace, both in code blocks at any length and in the editor.
+- **Copy result** is gone from the browser workspace's results, since each code block has its own copy button. **Download result** is at the right.
+- An identifier opened from its **Inspect** button in the browser workspace is detected automatically. It used to be checked as the type last chosen on the Inspect page, so a valid ROR could be reported as an invalid DOI.
 - RAiD imports leave out identifiers, subject links and embargo dates that they cannot read, and warn about each one.
 - `acorn gather` adds typed dates, people, organizations and awards from DOE CODE and RAiD records to research activity candidates. Stored values are kept, and values that differ are recorded in provenance. New drafts name funders in `meta.funders` instead of the older `meta.sponsors`.
 - `acorn intake run --index` can promote dates, rights and funding from labelled items in logbook entries. The preview explains each value that contradicts the record, and those entries stay unarchived.

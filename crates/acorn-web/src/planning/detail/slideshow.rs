@@ -1,8 +1,9 @@
 //! Plan assets as slides of the shared full-screen [`Slideshow`](crate::slideshow::Slideshow), opened from the plan
 //! detail Assets list.
 use super::file;
-use super::render::PikchrDiagram;
+use super::render::{asset_language, PikchrDiagram};
 use crate::planning::file_format;
+use crate::syntax::CodeBlock;
 use acorn_core::util::MimeType;
 use acorn_schema::planning::{Asset, Plan};
 use acorn_web::session::Workspace;
@@ -59,7 +60,7 @@ impl AssetSlide {
                 rsx! { div { class: "slideshow-diagram", PikchrDiagram { source: content.clone(), label: path } } }
             }
             | (kind, Some(content), None) if kind.is_text_asset() => {
-                rsx! { pre { class: "slideshow-source", tabindex: "0", code { "{content}" } } }
+                rsx! { div { class: "slideshow-source", CodeBlock { text: content.clone(), language: asset_language(kind), scrollable: true } } }
             }
             | (_, Some(_), None) => rsx! { p { class: "slideshow-note", "No preview for this asset type." } },
         }

@@ -145,10 +145,10 @@ impl Slide {
     }
 }
 impl SuppliedFile {
-    /// `meta.media` of a JSON or YAML record, null when it has none; nothing for any other content.
+    /// `meta.media` of a JSON, JSONC or YAML record, null when it has none; nothing for any other content.
     fn media(&self) -> Option<Value> {
         let record = match MimeType::from(self.path.as_str()) {
-            | MimeType::Json => {
+            | MimeType::Json | MimeType::Jsonc => {
                 let root = CstRootNode::parse(&self.content, &ParseOptions::default()).ok();
                 let object = root.and_then(|root| root.object_value());
                 object.and_then(|object| object.to_serde_value())
@@ -159,10 +159,10 @@ impl SuppliedFile {
         let media = |record: Value| record.pointer("/meta/media").cloned().unwrap_or(Value::Null);
         record.filter(Value::is_object).map(media)
     }
-    /// Content of this JSON or YAML record with `meta.media` replaced and the rest of its text kept.
+    /// Content of this JSON, JSONC or YAML record with `meta.media` replaced and the rest of its text kept.
     fn with_media(&self, media: &[Value]) -> Option<String> {
         match MimeType::from(self.path.as_str()) {
-            | MimeType::Json => {
+            | MimeType::Json | MimeType::Jsonc => {
                 let root = CstRootNode::parse(&self.content, &ParseOptions::default()).ok();
                 if let Some(object) = root.as_ref().and_then(CstRootNode::object_value) {
                     let meta = object.object_value_or_set("meta");
@@ -247,11 +247,11 @@ impl Workspace {
                     .transpose()
             })
     }
-    /// Catalog IDs of a validated JSON or YAML record's aircraft (its `ACORN model` keywords), such as `drone/dji-matrice-350-rtk`, each once.
+    /// Catalog IDs of a validated JSON, JSONC or YAML record's aircraft (its `ACORN model` keywords), such as `drone/dji-matrice-350-rtk`, each once.
     ///
     /// Only records with at least one, the drone projects, offer a project image picker.
     pub fn drone_models(&self, record_path: &str) -> Vec<String> {
-        let editable = matches!(MimeType::from(record_path), MimeType::Json | MimeType::Yaml);
+        let editable = matches!(MimeType::from(record_path), MimeType::Json | MimeType::Jsonc | MimeType::Yaml);
         self.validations
             .get(record_path)
             .filter(|result| result.get("valid") == Some(&Value::Bool(true)) && editable)

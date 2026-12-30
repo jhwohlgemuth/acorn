@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, resolve, sep } from "node:path";
 import { chromium } from "playwright";
-import { keepRandomName, openSampleFolder } from "./source-name.mjs";
+import { openSampleFolder, todayFolder } from "./source-name.mjs";
 
 const actionLabels = {
     "Big-O comparison": "Compare",
@@ -35,6 +35,16 @@ const replaceEditorContent = async (page, text, options) => {
 const openClosedDisclosure = async (details, name) => {
     assert.equal(await details.evaluate((node) => node.open), false, `${name} starts collapsed`);
     await details.locator(":scope > summary").click();
+};
+// Settings sections remember whether they were left open, also in new pages of the same browser.
+const openToolSettings = async (page) => {
+    const settings = page.locator(".tool-settings");
+    if (!await settings.evaluate((node) => node.open)) await settings.locator(":scope > summary").click();
+};
+// Files opened on their own go into a folder for the current date, which starts closed.
+const openDateFolder = async (page) => {
+    const folder = page.locator(".loaded-tree .file-tree details").filter({ has: page.locator(":scope > summary", { hasText: await todayFolder(page) }) }).first();
+    if (!await folder.evaluate((node) => node.open)) await folder.locator(":scope > summary").click();
 };
 // Results start with errors and warnings only. Show suggestions and information too, and leave Settings closed again.
 const showEverySeverity = async (panel) => {
@@ -266,7 +276,7 @@ try {
     await drawer.getByRole("button", { name: "Download source" }).click();
     assert.equal(normalizeNewlines(await readFile(await (await previewDownload).path(), "utf8")), normalizeNewlines(previewText));
     await drawer.getByRole("tab", { name: "Checks", exact: true }).click();
-    await drawer.getByRole("button", { name: "Copy result", exact: true }).waitFor();
+    await drawer.getByRole("button", { name: "Download result", exact: true }).waitFor();
     await showEverySeverity(drawer);
     await drawer.locator(".diagnostic-location").first().click();
     await drawer.locator("#drawer-source-editor").waitFor();
@@ -524,7 +534,7 @@ try {
         if (!["Readability", "Compare", "Discover identifiers"].includes(name)) await page.locator('#content-editor [class^="tok-"]').first().waitFor();
         assert.equal(await page.locator("#content-editor").getAttribute("aria-label"), name === "Compare" ? "Before" : name === "Big-O comparison" ? "Left expression" : "Content");
         await page.getByRole("button", { name: actionLabels[name], exact: true }).click();
-        await page.getByRole("button", { name: "Copy result", exact: true }).waitFor();
+        await page.getByRole("button", { name: "Download result", exact: true }).waitFor();
         await page.waitForFunction(() => document.getElementById("result-heading") === document.activeElement);
         if (name === "Research Activity") {
             const beforeInspection = await page.locator("#content").inputValue();
@@ -594,8 +604,11 @@ try {
             assert.equal(await first.getAttribute("aria-pressed"), "false");
             assert.equal(await all.getAttribute("aria-pressed"), "mixed");
             assert.deepEqual(await page.locator(".identifier-row .badge").allTextContents(), kinds.filter(kind => kind !== types[0]));
-            await page.getByRole("button", { name: "Copy result", exact: true }).click();
+            const rawResult = page.getByText("Raw result JSON", { exact: true });
+            await rawResult.click();
+            await page.getByRole("button", { name: "Copy JSON", exact: true }).click();
             assert.equal(JSON.parse(await page.evaluate(() => navigator.clipboard.readText())).identifiers.length, kinds.length);
+            await rawResult.click();
             await all.click();
             assert.deepEqual(await page.locator(".identifier-row .badge").allTextContents(), kinds);
             await all.click();
@@ -634,7 +647,12 @@ try {
             await page.locator("#theme-toggle").click();
             checks.push("All PID labels have distinct accents and readable text contrast in both themes");
         }
-        if (name === "Compare") assert.equal(await page.getByRole("button", { name: "JSON Patch", exact: true }).getAttribute("aria-pressed"), "true");
+        if (name === "Compare") {
+            const settings = page.locator(".tool-settings");
+            await openClosedDisclosure(settings, "Compare settings");
+            assert.equal(await settings.getByRole("button", { name: "JSON Patch", exact: true }).getAttribute("aria-pressed"), "true");
+            await settings.locator(":scope > summary").click();
+        }
         if (["Research Activity", "Metadata standard", "Convert", "FAIR assessment"].includes(name)) {
             await page.locator(".results .result-settings > summary").first().click();
             const controls = page.getByRole("group", { name: "Sort diagnostics", exact: true });
@@ -680,7 +698,11 @@ try {
                 assert.ok(await category.evaluate(node => node.open));
                 assert.ok(await category.locator(".diagnostic").first().isVisible());
             }
-
+            // The app remembers these settings, so put them back for the next tool that shares them.
+            const settings = page.locator(".results .result-settings").first();
+            const reset = settings.getByRole("button", { name: "Reset result settings", exact: true });
+            if (await reset.isEnabled()) await reset.click();
+            await settings.locator(":scope > summary").click();
         }
         assert.equal(await page.locator(".credit-line,.acronym-note").count(), 0);
         await page.getByText("Raw result JSON", { exact: true }).click();
@@ -731,7 +753,7 @@ try {
     assert.equal(await page.locator(".results .empty").count(), 1);
     await page.getByRole("button", { name: "Format", exact: true }).click();
     await page.getByText("Formatted", { exact: true }).waitFor();
-    await page.getByRole("button", { name: "Copy result", exact: true }).click();
+    await page.locator(".format-section").first().getByRole("button", { name: "Copy code", exact: true }).click();
     assert.equal(normalizeNewlines(await page.evaluate(() => navigator.clipboard.readText())), normalizeNewlines(formattedContent));
     const formatDownload = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download result", exact: true }).click();
@@ -901,7 +923,7 @@ try {
     assert.equal(await page.locator("#content").inputValue(), '{"title":1}');
     await shot("validation-invalid");
     await nav("Readability");
-    if (await page.locator(".tool-settings").getAttribute("open") === null) await page.locator(".tool-settings > summary").click();
+    await openToolSettings(page);
     const scoreColors = new Map();
     for (const metric of ["fres", "ari"]) {
         for (const [expected, content] of [["pass", "The cat sat. The dog ran. We had fun."], ["review", "Interdisciplinary institutionalization of epistemological methodologies necessitates comprehensive contextualization, operationalization, and methodological reconceptualization of extraordinarily heterogeneous organizational infrastructures."]]) {
@@ -937,6 +959,7 @@ try {
     assert.equal(await page.locator("#content").inputValue(), readableText);
     checks.push("Every readability metric presents the portable score and preserves source text");
     await nav("Compare");
+    await openClosedDisclosure(page.locator(".tool-settings"), "Compare settings");
     await page.getByRole("group", { name: "Diff format" }).getByRole("button", { name: "Unified", exact: true }).click();
     await replaceEditorContent(page, "before\n"); await page.locator("#after-editor").fill("<script>literal</script>\n");
     await page.getByRole("button", { name: "Compare", exact: true }).click();
@@ -1333,9 +1356,8 @@ try {
     await page.getByRole("button", { name: "URL", exact: true }).click();
     await page.getByLabel("File URL", { exact: true }).fill("https://github.com/acorn-test/files/blob/main/activity.json");
     await page.getByRole("button", { name: "Load URL", exact: true }).click();
-    await page.getByRole("status").filter({ hasText: "File loaded. Choose Portfolio" }).waitFor();
+    await page.getByRole("status").filter({ hasText: "1 files loaded; 0 entries skipped" }).waitFor();
     await page.locator(".home-source-tray").waitFor({ state: "hidden" });
-    await keepRandomName(page);
     await page.waitForFunction(() => document.activeElement === document.getElementById("home-source-trigger"));
     assert.match(await page.locator(".loaded-tree > summary").textContent(), /1 loaded files/);
     checks.push("Home loads GitHub file URLs into the workspace; the original nine tools load direct file URLs");
@@ -1343,10 +1365,11 @@ try {
     const pickerEvent = page.waitForEvent("filechooser");
     await page.getByRole("button", { name: "Files", exact: true }).click();
     const picker = await pickerEvent;
-    await picker.setFiles(resolve("crates/acorn-web/assets/examples/publications.json"));
-    await keepRandomName(page);
+    // Portfolio lists only index files.
+    await picker.setFiles([{ name: "index.json", mimeType: "application/json", buffer: Buffer.from(validActivity) }]);
     await page.locator(".load-status").getByText(/1 files loaded/).waitFor();
-    await page.locator(".loaded-tree summary").click();
+    await page.locator(".loaded-tree > summary").click();
+    await openDateFolder(page);
     await page.locator(".loaded-tree .file-leaf").first().click();
     await drawer.getByRole("tab", { name: "Checks", exact: true }).click();
     assert.ok(await drawer.locator(".diagnostic").count() > 0, "Local picker validation is visible in file details");
@@ -1494,6 +1517,7 @@ try {
     assert.match(await assets.locator("img.plan-detail-image").getAttribute("src"), /^data:image\/svg\+xml/);
     await assets.locator('.plan-detail-pikchr[data-pikchr-state="ready"]').getByRole("img", { name: /diagram\.pikchr$/ }).first().waitFor();
     assert.match(await assets.locator("pre").textContent(), /box "Inputs"; arrow; box "Outputs"/);
+    assert.equal(await assets.getByRole("button", { name: /^Download / }).count(), 3, "Every asset can be downloaded");
     const showPdf = assets.getByRole("button", { name: "Show PDF", exact: true });
     await showPdf.click();
     await assets.locator("object.plan-detail-pdf[type='application/pdf']").waitFor();
@@ -1501,7 +1525,7 @@ try {
     await assets.getByRole("button", { name: "Hide PDF", exact: true }).click();
     assert.equal(await assets.locator("object.plan-detail-pdf").count(), 0);
     const pdfDownload = page.waitForEvent("download");
-    await assets.getByRole("link", { name: "Download", exact: true }).click();
+    await assets.getByRole("button", { name: "Download brief.pdf", exact: true }).click();
     assert.equal((await pdfDownload).suggestedFilename(), "brief.pdf");
     await shot("plan-detail-dark");
     await page.emulateMedia({ forcedColors: "active" });
@@ -1535,7 +1559,6 @@ try {
         transfer.items.add(new File(["Dropped local text"], "dropped.txt", { type: "text/plain" }));
         node.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }));
     });
-    await keepRandomName(page);
     await page.locator(".load-status").getByText(/1 files loaded; 0 entries skipped/).waitFor();
     checks.push("Nested folder picker, skipped extension, leaf selection, rejected UTF-8/size, cancellation and file drop");
     await nav("Home");
@@ -1588,7 +1611,7 @@ try {
     const observedGraphql = [];
     // GitLab discovery and batched downloads both POST to /api/graphql; the query text selects the response shape.
     const gitlabGraphql = ({ query, variables }) => query.includes("tree(")
-        ? { data: { project: { id: "gid://gitlab/Project/42", repository: { rootRef: "main", commit: { sha }, tree: { blobs: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [{ path: "activity.json", mode: "100644", type: "blob" }] } } } } } }
+        ? { data: { project: { id: "gid://gitlab/Project/42", repository: { rootRef: "main", commit: { sha }, tree: { blobs: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [{ path: "index.json", mode: "100644", type: "blob" }] } } } } } }
         : { data: { project: { repository: { text: { nodes: variables.text.map((path) => ({ path, rawSize: String(Buffer.byteLength(remoteContent)), rawTextBlob: remoteContent })) }, images: { nodes: [] } } } } };
     await page.route((url) => mockedRemote(url.href), async (route) => {
         const url = route.request().url(); observedRemote.push(url);
@@ -1604,9 +1627,9 @@ try {
         if (url.includes("/commits/pending")) { pendingRemote = route; return; }
         const body = url.endsWith("/bucket") || url.endsWith("%2Fbucket") ? { default_branch: "main" }
             : url.includes("/commits/") ? { sha, id: sha }
-            : url.includes("/git/trees/") ? { tree: [{ type: "blob", path: "activity.json", sha: createHash("sha1").update(`blob ${Buffer.byteLength(remoteContent)}\0`).update(remoteContent).digest("hex"), size: remoteContent.length }] }
+            : url.includes("/git/trees/") ? { tree: [{ type: "blob", path: "index.json", sha: createHash("sha1").update(`blob ${Buffer.byteLength(remoteContent)}\0`).update(remoteContent).digest("hex"), size: remoteContent.length }] }
             : url.includes("/git/blobs/") ? { encoding: "base64", content: Buffer.from(remoteContent).toString("base64") }
-            : url.includes("/repository/tree?") ? [{ type: "blob", path: "activity.json" }]
+            : url.includes("/repository/tree?") ? [{ type: "blob", path: "index.json" }]
             : remoteContent;
         await route.fulfill({ status: 200, contentType: "application/json", headers: cors, body: typeof body === "string" ? body : JSON.stringify(body) });
     });
@@ -1636,7 +1659,7 @@ try {
     await shot("remote-loader");
     assert.ok(observedRemote.some((url) => url.includes("/git/trees/" + sha)));
     assert.ok(observedGraphql.some(({ payload }) => payload.query.includes("tree(") && payload.variables.project === "acorn-test/bucket" && payload.variables.ref === "release/v1"), "GitLab discovery resolves the requested reference");
-    assert.ok(observedGraphql.some(({ payload }) => payload.query.includes("blobs(ref:") && payload.variables.ref === sha && payload.variables.text.includes("activity.json")), "GitLab downloads are pinned to the discovered commit");
+    assert.ok(observedGraphql.some(({ payload }) => payload.query.includes("blobs(ref:") && payload.variables.ref === sha && payload.variables.text.includes("index.json")), "GitLab downloads are pinned to the discovered commit");
     assert.ok(observedGraphql.every(({ body }) => !body.includes("browser-test-secret")), "GitLab request bodies never contain the token");
     assert.ok(observedHeaders.filter(({ url, method }) => url.includes("api.github.com") && method === "GET").every(({ headers }) => headers.authorization === "Bearer browser-test-secret"));
     assert.ok(observedHeaders.filter(({ url, method }) => url.includes("gitlab.com") && method !== "OPTIONS").every(({ headers }) => headers.authorization === "Bearer browser-test-secret"));
@@ -1750,7 +1773,7 @@ try {
     const metadataBoundaries = await context.newPage();
     await metadataBoundaries.goto(origin + prefix + "/review");
     await replaceEditorContent(metadataBoundaries, validActivity);
-    await metadataBoundaries.locator(".tool-settings > summary").click();
+    await openToolSettings(metadataBoundaries);
     const matching = metadataBoundaries.getByRole("group", { name: "Vocabulary matching" });
     for (const mode of ["Relaxed", "Strict", "Off"]) {
         await matching.getByRole("button", { name: mode, exact: true }).click();
@@ -1760,12 +1783,19 @@ try {
         assert.equal(await matching.getByRole("button", { name: mode, exact: true }).getAttribute("aria-pressed"), "true");
     }
     await metadataBoundaries.goto(origin + prefix + "/crosswalk");
-    await metadataBoundaries.locator(".tool-settings > summary").click();
+    // A selected file gives its name to the converted one, so start without a selection.
+    await metadataBoundaries.getByRole("button", { name: "Clear", exact: true }).click();
+    await openToolSettings(metadataBoundaries);
     const inputStandard = metadataBoundaries.getByRole("group", { name: "Input standard", exact: true });
     const inputFormat = metadataBoundaries.getByRole("group", { name: "Input format", exact: true });
     const outputStandard = metadataBoundaries.getByRole("group", { name: "Output standard", exact: true });
     const outputFormat = metadataBoundaries.getByRole("group", { name: "Output format", exact: true });
+    // Settings reveals its options as it opens, so wait for the last one before counting them.
+    await inputFormat.getByRole("button", { name: "TXT", exact: true }).waitFor();
     assert.equal(await metadataBoundaries.locator(".tool-settings .conversion-options .choice-field").count(), 4);
+    assert.deepEqual(await metadataBoundaries.locator(".conversion-side h3").allTextContents(), ["IN", "OUT"]);
+    assert.equal(await metadataBoundaries.locator(".conversion-side h3 .nav-icon").count(), 2);
+    assert.deepEqual(await metadataBoundaries.locator(".conversion-side legend").allTextContents(), ["Standard", "Format", "Standard", "Format"]);
     assert.equal(await outputStandard.getByRole("button", { name: "SAME", exact: true }).count(), 0);
     assert.equal(await outputFormat.getByRole("button", { name: "SAME", exact: true }).count(), 0);
     for (const format of ["CFF", "TXT"]) {
@@ -1805,8 +1835,23 @@ try {
     await metadataBoundaries.getByRole("button", { name: "Convert", exact: true }).click();
     await metadataBoundaries.locator(".results .diagnostic-status").waitFor();
     assert.match(await metadataBoundaries.locator(".conversion-overview").textContent(), /JSON.*JSON/);
+    await outputStandard.getByRole("button", { name: "ANY", exact: true }).click();
+    assert.equal(await inputStandard.getByRole("button", { name: "ANY", exact: true }).getAttribute("aria-pressed"), "true", "Converting without a standard applies to both sides");
+    assert.deepEqual(await inputFormat.getByRole("button").allTextContents(), ["AUTO", "JSON", "JSONC", "JSON-LD", "YAML", "TOML", "ZON", "CFF"]);
+    assert.deepEqual(await outputFormat.getByRole("button").allTextContents(), ["AUTO", "JSON", "JSONC", "YAML", "TOML", "ZON"]);
+    await outputFormat.getByRole("button", { name: "YAML", exact: true }).click();
+    await replaceEditorContent(metadataBoundaries, '{"name": "Site", "depth": 3}');
+    await metadataBoundaries.getByRole("button", { name: "Convert", exact: true }).click();
+    await metadataBoundaries.locator(".results").getByText("No metadata standard was applied or checked.", { exact: true }).waitFor();
+    assert.match(await metadataBoundaries.locator(".results pre").first().textContent(), /name: Site\s+depth: 3/);
+    assert.match(await metadataBoundaries.locator(".conversion-overview").textContent(), /JSON.*YAML/);
+    await outputFormat.getByRole("button", { name: "TOML", exact: true }).click();
+    await metadataBoundaries.getByRole("button", { name: "Convert", exact: true }).click();
+    await metadataBoundaries.getByText(`Added ${await todayFolder(metadataBoundaries)}/converted.toml in workspace.`, { exact: true }).waitFor();
+    await inputStandard.getByRole("button", { name: "RADS", exact: true }).click();
+    assert.equal(await outputStandard.getByRole("button", { name: "AUTO", exact: true }).getAttribute("aria-pressed"), "true", "Choosing a standard again leaves the other side automatic");
     await metadataBoundaries.close();
-    checks.push("Metadata vocabulary controls, typed conversion formats, and crosswalk failures work in the built browser");
+    checks.push("Metadata vocabulary controls, typed and standard-free conversion formats, and crosswalk failures work in the built browser");
     const complexityBoundary = await context.newPage();
     await complexityBoundary.goto(origin + prefix + "/big-o");
     for (const [left, right, dominance, explanation] of [
@@ -1852,7 +1897,7 @@ try {
     }
     assert.equal(await complexityBoundary.locator(".tool-settings .big-o-input-mode").count(), 1, "input mode belongs to Settings");
     assert.equal(await complexityBoundary.getByRole("group", { name: "Input mode" }).isVisible(), false, "input mode is hidden with Settings closed");
-    await complexityBoundary.locator(".tool-settings > summary").click();
+    await openToolSettings(complexityBoundary);
     await complexityBoundary.locator("#assumptions-editor").fill('{"n":"invalid"}');
     await complexityBoundary.getByRole("button", { name: "Compare", exact: true }).click();
     await complexityBoundary.locator(".operation-error").waitFor();
@@ -1886,7 +1931,7 @@ try {
     const fairMatrix = await context.newPage();
     await fairMatrix.goto(origin + prefix + "/review");
     await fairMatrix.getByRole("tablist", { name: "Review type" }).getByRole("tab", { name: "FAIR assessment", exact: true }).click();
-    await fairMatrix.locator(".tool-settings > summary").click();
+    await openToolSettings(fairMatrix);
     for (const [standard, content] of [
         ["RADS", validActivity],
         ["DCITE", '{"title":"Example dataset","doi":"10.1000/182","license":"https://spdx.org/licenses/MIT.html"}'],
@@ -1902,6 +1947,10 @@ try {
     await fairMatrix.getByRole("button", { name: "Assess FAIR", exact: true }).click();
     await fairMatrix.locator(".operation-error").waitFor();
     assert.equal(await fairMatrix.locator("#content").inputValue(), "{invalid");
+    // Review remembers the standard for its next visit, so put it back.
+    const resetReview = fairMatrix.locator(".tool-settings").getByRole("button", { name: "Reset input settings", exact: true });
+    await resetReview.click();
+    await fairMatrix.waitForFunction(() => !JSON.parse(localStorage.getItem("acorn.v1.settings.pages") ?? "{}")["tool.review"]?.values);
     await fairMatrix.close();
     checks.push("RAD and DataCite FAIR assessments expose all 41 findings and preserve invalid input");
     const identifierMatrix = await context.newPage();
@@ -1914,7 +1963,7 @@ try {
     assert.equal((await identifierMatrix.locator(".results .status.invalid").innerText()).trim(), "ambiguous");
     assert.deepEqual(await identifierMatrix.locator(".results ul .pid-badge").allTextContents(), ["isni", "orcid"]);
     assert.equal(await identifierMatrix.locator("#content").inputValue(), "0000-0002-2057-9115");
-    await identifierMatrix.locator(".tool-settings > summary").click();
+    await openToolSettings(identifierMatrix);
     await identifierMatrix.getByRole("group", { name: "Identifier", exact: true }).getByRole("button", { name: "URN", exact: true }).click();
     await identifierInput.fill("URN:ACORN:graph:node:activity:616263");
     await inspectIdentifier.click();
@@ -2022,14 +2071,14 @@ try {
         { name: "record.rdf", mimeType: "application/rdf+xml", buffer: Buffer.from(formatDublinCoreRdfXml) },
         { name: "record.ttl", mimeType: "text/turtle", buffer: Buffer.from(formatDublinCoreTurtle) },
     ]);
-    await keepRandomName(formatSelection);
     await formatSelection.locator(".load-status").getByText(/5 files loaded/).waitFor();
     await formatSelection.locator('nav a[title="Format metadata"]').click();
     const selectionSettings = formatSelection.locator(".tool-settings");
-    await selectionSettings.locator(":scope > summary").click();
+    await openToolSettings(formatSelection);
     const selectionStandards = selectionSettings.getByRole("group", { name: "Standard", exact: true });
     const selectionFormats = selectionSettings.getByRole("group", { name: "Format", exact: true });
     await formatSelection.locator(".loaded-tree > summary").click();
+    await openDateFolder(formatSelection);
     for (const [file, standard, syntax, heading] of [
         ["CITATION.cff", "CFF", "CFF", "Formatted CFF"],
         ["record.jsonld", "DCMI", "JSON-LD", "Formatted JSON-LD"],
@@ -2065,7 +2114,6 @@ try {
     const reviewPickerEvent = reviewSave.waitForEvent("filechooser");
     await reviewSave.getByRole("button", { name: "Files", exact: true }).click();
     await (await reviewPickerEvent).setFiles([{ name: "review.json", mimeType: "application/json", buffer: Buffer.from(validActivity) }]);
-    await keepRandomName(reviewSave);
     await reviewSave.locator(".load-status").getByText(/1 files loaded/).waitFor();
     await reviewSave.locator('nav a[title="Review"]').click();
     await reviewSave.locator("#content-editor").waitFor();
@@ -2082,7 +2130,7 @@ try {
     assert.ok((await fullscreenSave.boundingBox()).x > (await reviewSave.locator(".code-editor.is-fullscreen .editor-run-action").boundingBox()).x, "fullscreen Save follows Run");
     await reviewSave.locator("#content-editor").press("ControlOrMeta+s");
     await reviewSave.waitForFunction(() => document.querySelector(".editor-save-action")?.disabled === true);
-    await reviewSave.waitForFunction(async expected => (await window.acornWorkspaceStorage.restore())?.files?.some(file => file.path === "review.json" && file.content === expected), firstSaved);
+    await reviewSave.waitForFunction(async expected => (await window.acornWorkspaceStorage.restore())?.files?.some(file => file.path.endsWith("/review.json") && file.content === expected), firstSaved);
     const reviewPopupEvent = context.waitForEvent("page");
     await reviewSave.locator(".code-editor:has(#content)").getByRole("button", { name: "Open code editor in new tab" }).click();
     const reviewPopup = await reviewPopupEvent;
@@ -2095,7 +2143,7 @@ try {
     assert.ok((await popupSave.boundingBox()).x > (await reviewPopup.locator(".editor-run-action").boundingBox()).x, "popout Save follows Run");
     await reviewPopup.locator("#content-editor").press("ControlOrMeta+s");
     await reviewPopup.waitForFunction(() => document.querySelector(".editor-save-action")?.disabled === true);
-    await reviewPopup.waitForFunction(async expected => (await window.acornWorkspaceStorage.restore())?.files?.some(file => file.path === "review.json" && file.content === expected), secondSaved);
+    await reviewPopup.waitForFunction(async expected => (await window.acornWorkspaceStorage.restore())?.files?.some(file => file.path.endsWith("/review.json") && file.content === expected), secondSaved);
     await reviewPopup.close();
     await reviewSave.close();
     checks.push("Review Save overwrites loaded workspace content with Ctrl+S in fullscreen and a popped-out editor, and stays disabled for empty or unchanged content");

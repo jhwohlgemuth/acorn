@@ -4,10 +4,11 @@ use crate::identifier_lookup::{IdentifierLinks, IdentifierLookup, Lookup};
 use crate::page_settings::{PageSection, SectionSettings, SettingsSection};
 use crate::script;
 use crate::syntax::{Code, CodeBlock, CopyButton};
-use crate::ui::{Icon, ResultTree, Route};
+use crate::ui::{Icon, ResultTree, Route, ToolSessions};
 use acorn_analysis::{CheckCategory, CheckSeverity};
 use acorn_core::big_o::{Exponent, Expression, LatexExpression, Term};
 use acorn_schema::pid::{Identifier, PID};
+use acorn_schema::structured_data::ANY_STANDARD;
 use acorn_web::search::ui::SearchField;
 use acorn_web::{
     operations::Tool,
@@ -597,13 +598,16 @@ fn has_source_location(diagnostic: &Value) -> bool {
         .is_some_and(|(line, character)| line > 0 && character > 0)
 }
 /// Button that opens the Inspect page with an identifier in its input.
+///
+/// The page detects what kind of identifier it is, since the kind chosen there last was for another one. The saved choice stays.
 #[component]
 fn InspectButton(identifier: String) -> Element {
     let mut session = use_context::<Signal<String>>();
+    let sessions = use_context::<ToolSessions>();
     let nav = use_navigator();
     rsx! {
         button { class: "identifier-inspect", r#type: "button", "aria-label": "Inspect identifier", title: "Inspect identifier",
-            onclick: move |_| { session.set(identifier.clone()); nav.push(Route::Page { page: "inspect".into() }); }, Icon { name: "search" }
+            onclick: move |_| { sessions.reset_settings(Tool::Inspect); session.set(identifier.clone()); nav.push(Route::Page { page: "inspect".into() }); }, Icon { name: "search" }
         }
     }
 }
@@ -777,6 +781,7 @@ pub(crate) fn ResultView(
                     Icon { name: conversion_icon }
                     "Converted · {warnings.len()} loss warnings"
                 }
+                if text(&value, "source") == ANY_STANDARD { p { class: "muted small", "No metadata standard was applied or checked." } }
                 if !warnings.is_empty() {
                 details { class: "diagnostic-group", "data-category": "crosswalk", open: true,
                 summary { class: "diagnostic-group-summary", h3 { class: "diagnostic-group-title", Icon { name: crosswalk_icon } "{crosswalk_label}" span { class: "badge", "{warnings.len()}" } } }
@@ -807,7 +812,6 @@ pub(crate) fn ResultView(
                 let artifact = artifact.read();
                 script::download_result(&artifact.content, &artifact.filename, artifact.mime);
             }, Icon { name: "download" } "Download result" }
-            CopyButton { text: artifact.read().content.clone(), label: "Copy result", disabled: unchanged }
         }
         p { id: "output-status", role: "status", class: "muted small" }
         details { summary { onclick: move |_| raw.toggle(), "Raw result JSON" }

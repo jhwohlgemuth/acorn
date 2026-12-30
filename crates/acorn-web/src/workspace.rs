@@ -1,21 +1,24 @@
 use crate::dashboard::Dashboard;
 use crate::details::{self, Detail};
 use crate::label::{Label, TagLabel};
+use crate::local_file::{use_created_sources, FileButtons, FilePlace};
 use crate::page_settings::{PageSection, SectionSettings, SettingsSection};
 use crate::planning::bookmarks::{ActivityBookmark, ActivityBookmarks, BookmarkToggle};
 use crate::presentations::PresentationButton;
 use crate::results::DiscoveredFiles;
 use crate::saved_data::{SavedNote, StorageStatus};
 use crate::script;
-use crate::source_naming::{name_new_sources, rename_id, rename_source, SourceNaming};
+use crate::source_naming::{added_folder, name_new_sources, rename_id, rename_source, SourceNaming};
 use crate::ui::{execute, validate_files, ChoiceField, EmptyPage, FileInput, Icon, Route, SegmentedChoice, TemplatePicker, UrlFileInput};
 use crate::view_memory;
 use acorn_core::util::MimeType;
 use acorn_schema::planning::{wiki_root, Source, SourceMode};
 use acorn_schema::util::constants::app::PLANNING_ROOT;
 use acorn_web::acre_buckets::ConfiguredBucket;
+use acorn_web::date_folder::is_date_folder;
 use acorn_web::deck::DeckSelection;
 use acorn_web::search::ui::SearchField;
+use acorn_web::source_name::source_key;
 use acorn_web::util::constants::session::{FILE_COUNT, FILE_LIMIT, LIMITS_LABEL, TOTAL_LIMIT};
 use acorn_web::util::constants::SKIPPED_FOLDER_LIMIT;
 use acorn_web::{
@@ -260,13 +263,13 @@ impl StagedBucket {
             })
         })
     }
-    /// Validate the staged JSON files that have no validation yet, and return the workspace ready to commit.
+    /// Validate the staged files that loading checks and that have no validation yet, and return the workspace ready to commit.
     pub(crate) async fn validated(self) -> Workspace {
         let mut next = self.workspace;
         let pending = next
             .files
             .iter()
-            .filter(|file| !next.validations.contains_key(&file.path) && matches!(MimeType::from(file.path.as_str()), MimeType::Json))
+            .filter(|file| !next.validations.contains_key(&file.path) && file.is_checked_on_load())
             .cloned()
             .collect();
         let validations = validate_files(pending).await;
@@ -546,6 +549,7 @@ fn FileTree(
     onselect: Option<EventHandler<SuppliedFile>>,
     #[props(default)] modes: BTreeMap<String, SourceMode>,
     #[props(default)] edited: BTreeSet<String>,
+    #[props(default)] created: BTreeSet<String>,
 ) -> Element {
     let mut workspace = use_context::<Signal<Workspace>>();
     let mut input = use_context::<Signal<String>>();
@@ -562,7 +566,8 @@ fn FileTree(
         let label = if prefix.is_empty() && !is_file { workspace.read().source_name(&name) } else { name.clone() };
         let folder = if label == name { String::new() } else { format!("Workspace folder {name}") };
         let folder_title = [folder, folder_title(wiki, mode)].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" · ");
-        rsx! { li {
+        let changeable = is_file && created.contains(source_key(&path)) && workspace.read().source_for(&path).is_none();
+        rsx! { li { class: if changeable { "file-row" } else { "" },
             if is_file { button { class: "file-leaf", disabled: !loadable, title: if loadable { "" } else if viewable { "This file cannot be loaded into this page" } else { "PDF planning assets open from plan details" }, "aria-pressed": workspace.read().selected.as_deref() == Some(path.as_str()), onclick: move |_| {
                 if loadable {
                     let snapshot = workspace();
@@ -575,15 +580,17 @@ fn FileTree(
                 }
             }, if let Some(thumbnail) = thumbnail { img { class: "file-thumb", src: thumbnail, alt: "" } } else { Icon { name: "file" } } "{name}"
                 if edited.contains(&path) { span { class: "file-changed", title: "Edited here; differs from the repository", "changed locally" } }
-            } }
-            else { details { class: if wiki { "tree-folder wiki-folder" } else { "tree-folder" }, "data-source-mode": mode.map(|mode| mode.to_string()).unwrap_or_default(),
+            }
+                if changeable { FileButtons { path: path.clone(), place: FilePlace::Tree } }
+            }
+            else { details { class: if wiki { "tree-folder wiki-folder" } else { "tree-folder" }, "data-source-mode": mode.map(|mode| mode.to_string()).unwrap_or_default(), open: prefix.is_empty() && is_date_folder(&name),
                 summary { title: "{folder_title}",
                     if wiki { Icon { name: "planning" } } else { Icon { name: "folder-open" } }
                     span { class: "tree-folder-name", "{label}" }
                     if wiki { span { class: "wiki-badge", "Planning wiki" } }
                     if let Some(mode) = mode { span { class: "source-mode-badge", "{ModeLabel(mode)}" } }
                 }
-                FileTree { paths: paths.clone(), prefix: format!("{path}/"), descending, tool, onselect, modes: modes.clone(), edited: edited.clone() }
+                FileTree { paths: paths.clone(), prefix: format!("{path}/"), descending, tool, onselect, modes: modes.clone(), edited: edited.clone(), created: created.clone() }
             } }
         }}}
     } } }
@@ -657,6 +664,7 @@ pub(crate) fn LoadedFiles(
     let mut descending = use_signal(|| false);
     let files = use_context::<Memo<FileSet>>();
     let sources = use_memo(move || files.read().planning_sources());
+    let created = use_created_sources();
     let storage_status = use_context::<Signal<StorageStatus>>();
     // Repository files saved with content other than their upstream body, read again after every save.
     let edited = use_resource(move || async move {
@@ -723,7 +731,7 @@ pub(crate) fn LoadedFiles(
             p { class: "loaded-files-count small muted", role: "status", "{paths.len()} of {snapshot.files.len()} files shown" }
             if let Some(planning) = planning { p { class: "planning-sources small", Icon { name: "planning" } "{planning}" } }
             if paths.is_empty() { p { class: "loaded-files-empty small muted", "No matching files." } }
-            else { FileTree { paths, prefix: String::new(), descending: descending(), tool, onselect, modes, edited: edited.read().clone().unwrap_or_default() } }
+            else { FileTree { paths, prefix: String::new(), descending: descending(), tool, onselect, modes, edited: edited.read().clone().unwrap_or_default(), created } }
         }
     } }
 }
@@ -732,7 +740,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
     let mut workspace = use_context::<Signal<Workspace>>();
     let mut input = use_context::<Signal<String>>();
     let mut message = use_signal(String::new);
-    let mut message_tone = use_signal(|| LoadTone::Loading);
+    let message_tone = use_signal(|| LoadTone::Loading);
     let mut choose = use_signal(|| false);
     let mut templates_open = use_signal(|| false);
     let mut url_open = use_signal(|| false);
@@ -809,35 +817,8 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                 );
                 report_load(message, message_tone, text, LoadTone::Error);
             } else {
-                message_tone.set(LoadTone::Loading);
-                message.set("Loading and validating research activities…".into());
-                let next = name_new_sources(workspace().replace(batch));
-                let files = next.files.clone();
-                input.set(next.content());
-                workspace.set(next);
-                // Leaving Home drops this page's own tasks, and the files it loaded still need their results.
-                spawn_forever(async move {
-                    let selected = files
-                        .iter()
-                        .filter(|file| matches!(MimeType::from(file.path.as_str()), MimeType::Json))
-                        .cloned()
-                        .collect();
-                    let validations = validate_files(selected)
-                        .await
-                        .into_iter()
-                        .map(|(path, result)| (path, result.unwrap_or_else(|message| json!({"valid":false,"error":message}))))
-                        .collect();
-                    if workspace.peek().files == files {
-                        workspace.write().validations = validations;
-                        let skipped = workspace.peek().skipped;
-                        let tone = if skipped > 0 { LoadTone::Warning } else { LoadTone::Success };
-                        let text = format!(
-                            "{} files loaded; {skipped} entries skipped. Explore activities in Portfolio.",
-                            files.len()
-                        );
-                        report_load(message, message_tone, text, tone);
-                    }
-                });
+                // Leaving Home drops this page's own tasks, and the files still have to load and get their results.
+                spawn_forever(load_selection(batch, workspace, input, message, message_tone));
             }
         }
     });
@@ -889,8 +870,9 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                 button { r#type: "button", class: "source-close", "aria-label": "Close content loader", onclick: move |_| close_url(), "×" }
             }
             UrlFileInput { limit: FILE_LIMIT, workspace_file: true, onload: move |file: SuppliedFile| {
-                let next = name_new_sources(workspace().replace(Selection { files: vec![file], skipped: 0 }));
-                input.set(next.content()); workspace.set(next); report_load(message, message_tone, "File loaded. Choose Portfolio to validate and explore activities.".into(), LoadTone::Success); close_url();
+                // Closing the loader drops its own tasks, and the file still has to load.
+                spawn_forever(load_selection(Selection { files: vec![file], skipped: 0 }, workspace, input, message, message_tone));
+                close_url();
             } }
         } }
         p { class: "load-limits small muted", "CFF, JSON, JSON-LD, RDF/XML, Turtle, YAML, Markdown, text, SVG, PNG, JPEG or WebP" br {} "{LIMITS_LABEL}" }
@@ -1213,8 +1195,9 @@ pub(crate) fn Portfolio(
     use_effect(move || activity_bookmarks.set(ActivityBookmarks::load()));
     let saved_bookmarks = activity_bookmarks.read().clone();
     let snapshot = content();
-    let activities = snapshot.activities();
-    let unvalidated = snapshot.unvalidated_activities();
+    let activities = snapshot.portfolio();
+    let mut unvalidated = snapshot.unvalidated_activities();
+    unvalidated.retain(|(file, _)| file.is_project());
     let listed = activities
         .iter()
         .map(|(file, value)| (*file, *value, false))
@@ -1299,15 +1282,46 @@ pub(crate) fn Portfolio(
     let project_noun = if project_count == 1 { "project" } else { "projects" };
     let record_noun = if activities.len() == 1 { "record" } else { "records" };
     let invalid = snapshot.validations.values().filter(|value| value["valid"] != true).count();
-    // Files in a planning wiki are not research activities, so a wiki alone leaves the portfolio empty even when it holds JSON.
+    // Files in a planning wiki are not research activities, so no batch action reads them.
     let outside_wiki = |file: &SuppliedFile| wiki_root(&file.path).is_none();
-    let empty_portfolio = listed.is_empty() || !snapshot.files.iter().any(outside_wiki);
+    // The empty page says why loaded files are not listed, so nobody looks for them in vain.
+    let unread = snapshot
+        .files
+        .iter()
+        .filter(|file| file.is_project() && snapshot.validations.contains_key(&file.path))
+        .count();
+    let unlisted = snapshot.activities().into_iter().filter(|(file, _)| outside_wiki(file)).count();
     // Each batch action needs files of its own: Validate also reads known YAML activities, the others only JSON.
     let nothing_to_read = !batch_files(&snapshot.files).iter().any(outside_wiki);
     let checkable = snapshot.activity_files().into_iter().filter(outside_wiki).collect::<Vec<_>>();
-    let nothing_to_validate = checkable.is_empty();
     let needs_validation = checkable.iter().any(|file| !snapshot.is_validated(&file.path));
-    let validated_note = (!nothing_to_validate && !needs_validation).then_some("Every file has been validated");
+    let empty_advice = match (needs_validation, unread, unlisted, checkable.len()) {
+        | (true, _, _, _) => "Some of the loaded files have not been validated yet. Validate them to list their projects here.",
+        | (_, 0, 0, 0) => "Open local content or try the bundled sample from Home.",
+        | (_, 0, 0, _) => "None of the loaded files is a valid research activity. Open one in Review to see what to fix.",
+        | (_, 0, _, _) => "Portfolio lists projects with an index file, such as index.json. The loaded activities have other file names.",
+        | _ => "An index file is not a valid research activity. Open it in Review to see what to fix.",
+    };
+    let reviewable = !needs_validation && !checkable.is_empty() && (unread > 0 || unlisted == 0);
+    let validate = use_callback(move |()| {
+        spawn(async move {
+            batch.set(Some("validate"));
+            batch_message.set(String::new());
+            discovered.set(Vec::new());
+            let files = workspace.peek().files.clone();
+            let checked = workspace.peek().activity_files();
+            let validations = validate_files(checked).await;
+            batch.set(None);
+            // A newer selection replaces the session while validation runs; its files are not these results' source.
+            if workspace.peek().files == files {
+                workspace.write().validations = validations
+                    .into_iter()
+                    .map(|(path, result)| (path, result.unwrap_or_else(|message| json!({"valid":false,"error":message}))))
+                    .collect();
+            }
+        });
+    });
+    let validated_note = (!needs_validation).then_some("Every file has been validated");
     // One activity as a list row or card, with its bookmark button beside the button that opens it.
     let activity_item = |file: &SuppliedFile, value: &Value, dirty: bool| {
         let path = file.path.clone();
@@ -1367,10 +1381,14 @@ pub(crate) fn Portfolio(
     };
     rsx! {
         p { class: "lede", if dashboard_only { "Dashboard for {activities.len()} validated {record_noun} in this session" } else { "Research activities in this session · {activities.len()} validated {record_noun}" } }
-        if snapshot.files.is_empty() && !dashboard_only {
+        if listed.is_empty() && !dashboard_only {
             EmptyPage { icon: "portfolio", title: "No research activities loaded",
-                p { "Open local content or try the bundled sample from Home." }
-                Link { to: Route::Home {}, "Open Home →" }
+                p { role: "status", "{empty_advice}" }
+                if needs_validation {
+                    div { class: "actions", button { r#type: "button", class: "primary", disabled: batch().is_some(), "aria-busy": batch() == Some("validate"), onclick: move |_| validate.call(()), Icon { name: "check" } if batch() == Some("validate") { "Validating…" } else { "Validate" } } }
+                }
+                if reviewable { Link { to: Route::Page { page: "review".into() }, "Open Review →" } }
+                else { Link { to: Route::Home {}, "Open Home →" } }
             }
         } else {
             if !dashboard_only {
@@ -1378,17 +1396,7 @@ pub(crate) fn Portfolio(
             section { class: "card batch-actions", "aria-labelledby": "batch-actions-heading",
                 h2 { id: "batch-actions-heading", "Batch Actions" }
                 div { class: "actions",
-                    button { r#type: "button", class: if needs_validation { "primary" } else { "" }, disabled: batch().is_some() || !needs_validation, title: validated_note, "aria-busy": batch() == Some("validate"), onclick: move |_| async move {
-                        batch.set(Some("validate")); batch_message.set(String::new()); discovered.set(Vec::new());
-                        let files = workspace.peek().files.clone();
-                        let checked = workspace.peek().activity_files();
-                        let validations = validate_files(checked).await;
-                        batch.set(None);
-                        // A newer selection replaces the session while validation runs; its files are not these results' source.
-                        if workspace.peek().files == files {
-                            workspace.write().validations = validations.into_iter().map(|(path, result)| (path, result.unwrap_or_else(|message| json!({"valid":false,"error":message})))).collect();
-                        }
-                    }, Icon { name: "check" } if batch() == Some("validate") { "Validating…" } else { "Validate" } }
+                    button { r#type: "button", class: if needs_validation { "primary" } else { "" }, disabled: batch().is_some() || !needs_validation, title: validated_note, "aria-busy": batch() == Some("validate"), onclick: move |_| validate.call(()), Icon { name: "check" } if batch() == Some("validate") { "Validating…" } else { "Validate" } }
                     button { r#type: "button", disabled: batch().is_some() || nothing_to_read, "aria-busy": batch() == Some("format"), onclick: move |_| async move {
                         batch.set(Some("format")); batch_message.set(String::new()); discovered.set(Vec::new());
                         let files = workspace.peek().files.clone();
@@ -1433,7 +1441,7 @@ pub(crate) fn Portfolio(
                         batch_message.set(format!("Found {count} persistent identifiers in {} of {} JSON files · {failed} could not be read", found.len(), sources.len()));
                         discovered.set(found);
                     }, Icon { name: "search" } if batch() == Some("discover") { "Discovering…" } else { "Discover" } }
-                    PresentationButton { id: "create-portfolio-presentation", label: "this portfolio", disabled: batch().is_some() || activities.is_empty() || empty_portfolio, selection: DeckSelection::Projects(activities.iter().map(|(file, _)| file.path.clone()).collect()) }
+                    PresentationButton { id: "create-portfolio-presentation", label: "this portfolio", disabled: batch().is_some() || activities.is_empty(), selection: DeckSelection::Projects(activities.iter().map(|(file, _)| file.path.clone()).collect()) }
                 }
                 p { class: "small muted", "Batch actions read every loaded JSON file and run when requested. Format saves changes to the workspace and validates the formatted files. Other files remain available in the loaded tree. {invalid} invalid or unreadable activities." }
                 if !batch_message().is_empty() { p { class: "status", role: "status", "{batch_message}" } }
@@ -1442,11 +1450,6 @@ pub(crate) fn Portfolio(
                 }
             }
             if dirty_count > 0 { p { class: "status activity-dirty-status", role: "status", "{dirty_count} edited {dirty_noun} not validated. Validate in Review or here to refresh Portfolio results." } }
-            if listed.is_empty() && nothing_to_validate {
-                p { class: "status", "The loaded files have no research activities. Open a project or start one from a template on Home." }
-            } else if listed.is_empty() {
-                p { class: "status invalid", "No validated activities yet. Validate the loaded JSON files, or inspect a file in Review." }
-            }
             SearchField { label: "Search activities", placeholder: "Search titles, people, organizations, identifiers or files…", query: search, options: search_options, error: pattern.as_ref().err().cloned() }
             div { class: "options status-filter",
                 ChoiceField { label: "Status", value: status(), choices: status_choices.iter().map(|choice| (choice.clone(), if choice.is_empty() { "All".to_owned() } else { choice.clone() }, "")).collect(), width: 96, widths: Vec::new(), onchange: move |value: String| status.set(value) }
@@ -1490,7 +1493,7 @@ pub(crate) fn Portfolio(
                 } }
             }
             }
-            Dashboard { paths: dashboard_paths, address: source, open: dashboard_only || !empty_portfolio,
+            Dashboard { paths: dashboard_paths, address: source,
             if filtered.is_empty() && !listed.is_empty() { div { class: "card empty", h2 { "No matching activities" } p { "Try another search or reset the filters." } button { onclick: move |_| { search.set(String::new()); status.set(String::new()); tags.set(BTreeSet::new()); }, "Reset filters" } } }
             }
 
@@ -1572,6 +1575,42 @@ fn rejected_summary(rejected: Option<&Value>) -> String {
         | (true, _) => "no file details were reported.".into(),
         | (false, 0) => format!("{shown}."),
         | (false, count) => format!("{shown}; and {count} more."),
+    }
+}
+/// Replace the session with `selection`, then validate its activities and report how the load ended.
+///
+/// Runs outside the page that starts it, so that leaving Home keeps the load.
+async fn load_selection(
+    selection: Selection,
+    mut workspace: Signal<Workspace>,
+    mut input: Signal<String>,
+    mut message: Signal<String>,
+    mut tone: Signal<LoadTone>,
+) {
+    if message.try_peek().is_ok() {
+        tone.set(LoadTone::Loading);
+        message.set("Loading and validating research activities…".into());
+    }
+    let folder = added_folder().await;
+    let next = name_new_sources(workspace.peek().replace(selection.dated(&folder)));
+    let files = next.files.clone();
+    input.set(next.content());
+    workspace.set(next);
+    let selected = files.iter().filter(|file| file.is_checked_on_load()).cloned().collect();
+    let validations = validate_files(selected)
+        .await
+        .into_iter()
+        .map(|(path, result)| (path, result.unwrap_or_else(|message| json!({"valid":false,"error":message}))))
+        .collect();
+    if workspace.peek().files == files {
+        workspace.write().validations = validations;
+        let skipped = workspace.peek().skipped;
+        let outcome = if skipped > 0 { LoadTone::Warning } else { LoadTone::Success };
+        let text = format!(
+            "{} files loaded; {skipped} entries skipped. Explore activities in Portfolio.",
+            files.len()
+        );
+        report_load(message, tone, text, outcome);
     }
 }
 fn report_load(mut message: Signal<String>, mut tone: Signal<LoadTone>, text: String, outcome: LoadTone) {

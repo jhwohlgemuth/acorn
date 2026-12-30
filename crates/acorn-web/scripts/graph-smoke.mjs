@@ -3,7 +3,6 @@ import { readFile, stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
 import { chromium } from "playwright";
-import { keepRandomName } from "./source-name.mjs";
 
 const root = resolve(process.argv[2] || "target/dx/acorn-web/release/web/public");
 const prefix = (process.argv[3] || "").replace(/\/$/, "");
@@ -684,13 +683,12 @@ try {
         return { name: `graph-scale-${index}.json`, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(activity)) };
     });
     await (await fileEvent).setFiles(files);
-    await keepRandomName(page);
     await page.locator(".load-status").getByText("160 files loaded", { exact: false }).waitFor({ timeout: 60000 }).catch(async error => {
         console.error("Loader state:", await page.locator(".home").innerText());
         console.error("Session state:", await page.locator(".sidebar-session").innerText());
         throw error;
     });
-    assert.match(await page.locator(".sidebar-session").innerText(), /160 activities · 160 files/);
+    assert.match(await page.locator(".sidebar-session").innerText(), /0 activities · 160 files/, "Only index files count as projects; Graph reads every valid activity");
     const largeGraphStarted = Date.now();
     await page.locator('nav a[title="Graph"]').click();
     await page.getByText("Overview:", { exact: false }).waitFor();

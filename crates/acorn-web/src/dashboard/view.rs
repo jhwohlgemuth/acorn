@@ -292,7 +292,7 @@ impl Arrangement {
 /// `address` is the source named by the address of a tab that shows only the dashboard.
 /// That tab keeps its choice in its address, so it survives a reload and other tabs cannot change it.
 #[component]
-pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool, children: Element) -> Element {
+pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, children: Element) -> Element {
     let content = use_context::<WorkspaceContent>().0;
     let bookmarks = use_context::<Signal<ActivityBookmarks>>();
     let nav = use_navigator();
@@ -354,12 +354,16 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
     // Kept while people rearrange tiles, which previews a layout at every step without changing what is counted.
     let counted_memo = use_memo(use_reactive!(|(paths, source)| {
         let snapshot = content.read();
-        let activities = snapshot.activities();
+        let activities = snapshot.portfolio();
         match source {
             | DataSource::Bookmarks => {
                 let unvalidated = snapshot.unvalidated_activities();
                 let loaded = activities.iter().map(|(file, _)| file.path.as_str()).collect();
-                let unvalidated = unvalidated.iter().map(|(file, _)| file.path.as_str()).collect();
+                let unvalidated = unvalidated
+                    .iter()
+                    .filter(|(file, _)| file.is_project())
+                    .map(|(file, _)| file.path.as_str())
+                    .collect();
                 Counted::bookmarks(&bookmarks.read(), &loaded, &unvalidated)
             }
             | DataSource::Portfolio => Counted::portfolio(&paths, activities.len()),
@@ -392,7 +396,7 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
         }
     };
     rsx! {
-        details { class: "card section-card portfolio-section portfolio-dashboard-section", "aria-label": "Dashboard", open,
+        details { class: "card section-card portfolio-section portfolio-dashboard-section", "aria-label": "Dashboard", open: true,
             summary { class: "section-card-summary", title: "Show or hide the dashboard",
                 span { class: "section-card-mark", "aria-hidden": "true", Icon { name: "chart" } }
                 h2 { class: "section-card-title", "Dashboard" }

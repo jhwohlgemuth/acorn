@@ -66,7 +66,32 @@ try {
             assert.equal(await page.locator(".syntax").textContent(), yaml, "YAML highlighting preserves source text");
         }
     }
-    console.log("Read-only line numbers align with wrapping, scrolling and resizing; YAML colors follow five appearances and three syntax palettes; output preserves source text.");
+    const diagrams = {
+        mermaid: ['%% Plan\nsequenceDiagram\n    participant A as "Field team"\n    A->>B: Send readings\nflowchart LR\n    E("<b>Edit</b>"):::user -->|then| C\n    classDef user fill:#E8F1FB,stroke-width:2px\n', { comment: "%% Plan", keyword: "sequenceDiagram", string: '"Field team"', operator: "->>", "class-name": "user", property: "fill", number: "#E8F1FB" }],
+        pikchr: ['// Plan\n$ink = 0x183C43\nP: box "Fly & log" bold wid 2.2in fill $ink\narrow "https://pikchr.org" from P.e right 0.3in # "Later"\n', { comment: "// Plan", variable: "$ink", number: "0x183C43", property: "P", builtin: "box", string: '"Fly & log"', keyword: "bold", constant: "e" }],
+    };
+    const comments = await page.evaluate(({ source }) => {
+        Object.assign(Prism.languages, diagramGrammars);
+        const code = document.querySelector(".syntax");
+        code.innerHTML = highlightCode(Prism, source, "pikchr");
+        return [...code.querySelectorAll(".token.comment")].map((token) => token.textContent);
+    }, { source: diagrams.pikchr[0] });
+    assert.deepEqual(comments, ["// Plan", '# "Later"'], "A link in a label is not a comment, and quotes in a comment are");
+    for (const [language, [source, expected]] of Object.entries(diagrams)) {
+        for (const theme of ["dark", "light", "grid", "uswds", "retro"]) {
+            await page.evaluate(({ language, source, theme }) => {
+                Object.assign(Prism.languages, diagramGrammars);
+                document.querySelector(".workspace").dataset.theme = theme;
+                document.querySelector(".workspace").dataset.syntaxTheme = "auto";
+                document.querySelector(".syntax").innerHTML = highlightCode(Prism, source, language);
+            }, { language, source, theme });
+            for (const [token, text] of Object.entries(expected)) assert.equal(await page.locator(`.token.${token}`).first().textContent(), text, `${language} ${token}`);
+            const color = (selector) => page.locator(selector).first().evaluate((node) => getComputedStyle(node).color);
+            assert.notEqual(await color(".token.keyword"), await color(".syntax"), `${theme}: ${language} keywords use the syntax palette`);
+            assert.equal(await page.locator(".syntax").textContent(), source, `${language} highlighting preserves source text`);
+        }
+    }
+    console.log("Read-only line numbers align with wrapping, scrolling and resizing; YAML and diagram colors follow five appearances and three syntax palettes; output preserves source text.");
 } finally {
     await browser.close();
 }

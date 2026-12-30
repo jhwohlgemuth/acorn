@@ -1,12 +1,19 @@
 function escapeCode(text) {
     return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
+// The YAML front matter that opens a Markdown document, with both of its `---` lines; empty without one.
+function frontMatter(text) {
+    return /^---[ \t]*\r?\n(?:[^]*?\n)?---[ \t]*(?=\r?\n|$)/.exec(text)?.[0] || "";
+}
 function highlightCode(Prism, text, language) {
     const aliases = { "json-ld": "json", jsonc: "javascript", cff: "yaml", "rdf-xml": "markup", xml: "markup", zon: "zig", text: "markdown" };
     const selected = aliases[language] || language;
     // Structured grammars tokenize long string lines linearly, so formatted metadata with long prose fields stays highlighted.
     const structured = ["diff", "javascript", "json", "turtle", "yaml", "zig"].includes(selected);
     const detected = selected === "auto" ? (/^\s*[[{]/.test(text) ? "json" : /^\s*</.test(text) ? "markup" : "markdown") : selected;
+    // Front matter is YAML, which stays fast at lengths where a Markdown block would be left plain.
+    const front = detected === "markdown" ? frontMatter(text) : "";
+    if (front) return `<span class="token front-matter-block">${highlightCode(Prism, front, "yaml")}</span>${highlightCode(Prism, text.slice(front.length), "markdown")}`;
     // Bound synchronous grammar work. Markdown's inline patterns can match across lines and grow
     // super-linearly with block size, so Markdown is tokenized one bounded block at a time.
     const bounded = text.length > (structured ? 131_072 : detected === "markdown" ? 32_768 : 16_384);
@@ -150,12 +157,43 @@ function addedViewports(records, selector, attached) {
     }
     return [...found];
 }
+// Prism ships no Pikchr grammar and the vendored bundle leaves out its Mermaid one, so diagram source uses these. Labels
+// and objects a diagram names itself are properties, the shapes it can draw are built in, and arrows are operators.
+const diagramGrammars = {
+    mermaid: {
+        comment: { pattern: /%%.*/, greedy: true },
+        string: { pattern: /"[^"\r\n]*"|\|[^|\r\n]*\|/, greedy: true },
+        keyword: {
+            pattern: /(^[ \t]*)(?:acc(?:Descr|Title)|activate|actor|alt|and|autonumber|axis|box|break|class(?:Def|Diagram)?|click|create|critical|dateFormat|deactivate|destroy|direction|else|end|erDiagram|flowchart|gantt|gitGraph|graph|journey|linkStyle|loop|mindmap|namespace|note|opt|option|par|participant|pie|quadrantChart|rect|requirementDiagram|section|sequenceDiagram|state(?:Diagram(?:-v2)?)?|style|subgraph|timeline|title|xychart-beta)\b/m,
+            lookbehind: true,
+        },
+        "class-name": { pattern: /(:::)[\w-]+/, lookbehind: true },
+        property: { pattern: /([\s,])[a-z][\w-]*(?=:[^:\s])/, lookbehind: true },
+        number: /#[\da-f]{3,8}\b|\b\d+(?:\.\d+)?(?:px|%)?/i,
+        operator: /:::|<?(?:-\.+-?|[-=]{2,}|\.{2,}|~{3})(?:>{1,2}|[xo)](?=[\s|]))?|<?->{1,2}/,
+        punctuation: /[()[\]{};,:&]/,
+    },
+    pikchr: {
+        comment: { pattern: /\/\*[\s\S]*?\*\/|(?:\/\/|#).*/, greedy: true },
+        string: { pattern: /"(?:\\[\s\S]|[^"\\])*"/, greedy: true },
+        property: /\b[A-Z]\w*\b/,
+        variable: /[$@]\w+|\b[a-z]\w*(?=\s*[-+*/]?=(?!=))/,
+        function: /\b(?:abs|cos|dist|int|max|min|sin|sqrt)(?=\()/,
+        constant: { pattern: /(\.)(?:bot(?:tom)?|center|c|e|end|n|ne|nw|s|se|start|sw|t|top|w)\b/, lookbehind: true },
+        builtin: /\b(?:arc|arrow|box|circle|cylinder|diamond|dot|ellipse|file|line|move|oval|spline|text)\b/,
+        keyword: /\b(?:above|aligned|and|as|assert|at|behind|below|between|big|bold|ccw|center|chop|close|color|cw|dashed|define|diameter|dotted|down|even|fill|first|fit|from|go|heading|height|ht|invis(?:ible)?|italic|last|left|ljust|mono(?:space)?|of|previous|print|rad|radius|right|rjust|same|small|solid|the|then|thick|thickness|thin|this|to|until|up|vertex|way|wid|width|with)\b/,
+        number: /\b0x[\da-f]+\b|(?:\b\d+(?:\.\d+)?|\B\.\d+)(?:cm|in|mm|nd|pc|pt|px|rd|st|th|%)?/i,
+        operator: /<?->|<-|[-+*/=<>]/,
+        punctuation: /[()[\]{};,:.]/,
+    },
+};
 if (typeof document !== "undefined") observeLineNumbers();
 if (typeof document !== "undefined" && document.currentScript?.dataset.prism) {
     import(document.currentScript.dataset.prism).then(() => {
         Prism.languages.expression = { function: /\b(?:O|log|ln|exp|sqrt)\b/, number: /\b\d+(?:\.\d+)?\b/, operator: /[+*/^=−-]/, punctuation: /[(),]/, variable: /\b[a-zA-Z]\b/ };
         Prism.languages.identifier = { keyword: /\b(?:https?|doi|orcid|ror|ark|urn)(?=:)/i, number: /\d+/, punctuation: /[:/.#-]/ };
         Prism.languages.prompt = { variable: [/\$[\w-]+/, { pattern: /(^|\s)[/@][\w-]+/, lookbehind: true }], string: /`[^`]+`/ };
+        Object.assign(Prism.languages, diagramGrammars);
         window.acornSyntax = { highlight: (text, language) => highlightCode(Prism, text, language) };
     }).catch(() => {
         window.acornSyntax = { highlight: escapeCode };

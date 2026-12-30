@@ -1,11 +1,13 @@
 //! Source-bound non-Needle fix review and explicit creation of a separate local copy.
 use crate::{
     script,
+    source_naming::added_folder,
     syntax::{CodeBlock, DiffReview},
     ui::{ChoiceField, Icon, ToggleField},
 };
 use acorn_core::util::MimeType;
 use acorn_web::session::{SuppliedFile, Workspace};
+use dioxus::core::spawn_forever;
 use dioxus::prelude::*;
 use serde_json::{json, Value};
 
@@ -118,12 +120,13 @@ pub(super) fn Fixes() -> Element {
                     DiffReview {before:source.content.to_string(),after:proposed,before_label:source.path.clone(),after_label:copy_name.clone(),language:MimeType::from(source.path.as_str()).file_type(),label:"Copy proposed diff"}
                     details {summary {Icon { name: "filecheck" } "Rationale and provenance"}CodeBlock {text:serde_json::to_string_pretty(proposal.get("fix").unwrap_or(&Value::Null)).unwrap_or_default(),language:"json",label:"Copy fix provenance"}}
                     ToggleField {label:"Accept this exact change as a separate copy",checked:accept()==acceptance,disabled:busy(),onchange:{let acceptance=acceptance.clone();move|v:bool|accept.set(if v{acceptance.clone()}else{String::new()})}}
-                    button {disabled:busy()||accept()!=acceptance,onclick:{let source=source.clone();let proposed=proposed.to_string();let acceptance=acceptance.clone();let copy_name=copy_name.clone();move |_|{
+                    button {disabled:busy()||accept()!=acceptance,onclick:{let source=source.clone();let proposed=proposed.to_string();let acceptance=acceptance.clone();move |_|{
                         let unchanged=workspace.read().files.iter().any(|file|file==&source)&&workspace.read().selected.as_ref()==Some(&source.path);
                         if accept()!=acceptance {error.set("Accept the current reviewed change first.".into());}
-                        else if unchanged {match workspace().with_local_file(SuppliedFile{path:copy_name.clone(),content:proposed.as_str().into()}){
-                            Ok(next)=>{session.set(next.content());workspace.set(next);review.set(None);accept.set(String::new());message.set(format!("Added and selected {copy_name}. The original source remains in the workspace."));},Err(why)=>error.set(why)
-                        }}else{error.set("Source changed; request and review suggestions again.".into());}
+                        else if unchanged {let file=SuppliedFile{path:source.copy_path("reviewed-copy"),content:proposed.as_str().into()};busy.set(true);spawn_forever(async move{let folder=added_folder().await;let next=workspace.peek().with_local_file(file, &folder);if let Ok(next)=&next{session.set(next.content());workspace.set(next.clone());}
+                            if message.try_peek().is_ok(){match next{
+                            Ok(next)=>{review.set(None);accept.set(String::new());message.set(format!("Added and selected {}. The original source remains in the workspace.",next.selected.unwrap_or_default()));},Err(why)=>error.set(why)
+                        }busy.set(false);}});}else{error.set("Source changed; request and review suggestions again.".into());}
                     }},"Add reviewed copy"}
                     button {disabled:busy()||accept()!=acceptance,onclick:{let proposed=proposed.to_string();let source=source.clone();let acceptance=acceptance.clone();let copy_name=copy_name.clone();let copy_mime=copy_mime.clone();move |_|{if accept()!=acceptance {error.set("Accept the current reviewed change first.".into());}else if workspace.read().files.iter().any(|file|file==&source)&&workspace.read().selected.as_ref()==Some(&source.path){script::download_result(&proposed,&copy_name,&copy_mime)}else{error.set("Source changed; request and review suggestions again.".into());}}},"Save reviewed copy…"}
                 }

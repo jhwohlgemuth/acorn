@@ -3,7 +3,7 @@ import { javascript } from "@codemirror/lang-javascript";
 import { json } from "@codemirror/lang-json";
 import { markdown } from "@codemirror/lang-markdown";
 import { xml } from "@codemirror/lang-xml";
-import { yaml } from "@codemirror/lang-yaml";
+import { yaml, yamlFrontmatter } from "@codemirror/lang-yaml";
 import { bracketMatching, foldable, foldAll, foldEffect, foldGutter, foldKeymap, forceParsing, indentOnInput, StreamLanguage, syntaxHighlighting, unfoldAll } from "@codemirror/language";
 import { toml } from "@codemirror/legacy-modes/mode/toml";
 import { turtle } from "@codemirror/legacy-modes/mode/turtle";
@@ -27,7 +27,7 @@ const languages = {
         if (stream.match(/^\d+/)) return "number";
         stream.next(); return null;
     } }),
-    javascript: javascript(), json: json(), markdown: markdown(),
+    javascript: javascript(), json: json(), markdown: [yamlFrontmatter({ content: markdown() }), yamlScalarHighlighting],
     toml: StreamLanguage.define(toml), turtle: StreamLanguage.define(turtle), xml: xml(), yaml: [yaml(), yamlScalarHighlighting],
 };
 function languageName(language, text) {

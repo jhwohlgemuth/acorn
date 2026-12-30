@@ -5,6 +5,7 @@ use acorn_core::big_o::MAX_INPUT_BYTES as BIG_O_EXPRESSION_LIMIT;
 use acorn_core::graph_analysis::GraphAnalysisRequest;
 use acorn_core::util::MimeType;
 use acorn_schema::standard::Standard;
+use acorn_schema::structured_data::{ANY_STANDARD, READABLE_FORMATS, WRITABLE_FORMATS};
 #[cfg(target_arch = "wasm32")]
 use acorn_wasm::{
     analyze_readability, assess_fair_with_skip, compare_big_o_input, compare_big_o_inputs, crosswalk_as, diff, discover_identifiers,
@@ -241,6 +242,38 @@ impl Request {
             local_identifier: String::new(),
             assumptions: self.assumptions.clone(),
         }
+    }
+    /// The request converting from `standard`.
+    ///
+    /// Converting without a metadata standard applies to both sides, so choosing or leaving [`ANY_STANDARD`] changes the target too.
+    pub fn with_source_standard(self, standard: String) -> Self {
+        let target = paired_standard(&standard, &self.target);
+        Self { standard, target, ..self }.with_supported_formats()
+    }
+    /// The request with conversion formats that data without a metadata standard cannot use set back to automatic.
+    pub fn with_supported_formats(self) -> Self {
+        let supported = |format: String, formats: &[MimeType]| {
+            let keep = formats.iter().any(|supported| supported.metadata_format_key() == format);
+            if keep {
+                format
+            } else {
+                "auto".into()
+            }
+        };
+        if self.standard == ANY_STANDARD {
+            Self {
+                format: supported(self.format, &READABLE_FORMATS),
+                output_format: supported(self.output_format, &WRITABLE_FORMATS),
+                ..self
+            }
+        } else {
+            self
+        }
+    }
+    /// The request converting to `target`, keeping both sides in step as [`Self::with_source_standard`] does.
+    pub fn with_target_standard(self, target: String) -> Self {
+        let standard = paired_standard(&target, &self.standard);
+        Self { standard, target, ..self }.with_supported_formats()
     }
     /// Enforce byte limits and require content except for unified diffs.
     pub fn validate(&self, tool: Tool) -> Result<(), String> {
@@ -509,6 +542,15 @@ pub fn handle(message: &str) -> String {
         },
     };
     serde_json::to_string(&reply).unwrap_or_default()
+}
+/// Standard for the other side of a conversion after one side changes to `selected`.
+fn paired_standard(selected: &str, other: &str) -> String {
+    match (selected == ANY_STANDARD, other == ANY_STANDARD) {
+        | (true, _) => ANY_STANDARD,
+        | (false, true) => "auto",
+        | (false, false) => other,
+    }
+    .to_owned()
 }
 /// Execute against the same portable bindings exported for WebMCP.
 #[cfg(target_arch = "wasm32")]

@@ -1,4 +1,5 @@
 use crate::abbreviation::Abbreviated;
+use crate::local_file::{use_created_sources, FileButtons, FilePlace};
 use crate::location::annotate;
 use crate::media::ImageCarousel;
 use crate::planning::{self, detail::render::Passages};
@@ -20,6 +21,7 @@ use acorn_web::{
     operations::Tool,
     presentation::text,
     session::{self, SuppliedFile, Workspace},
+    source_name::source_key,
 };
 use alloc::collections::BTreeSet;
 use alloc::rc::Rc;
@@ -129,6 +131,10 @@ impl Detail {
             .language("json")
             .marker(marker.clone())
             .build()
+    }
+    /// Workspace path of the file this entry shows, when it shows one.
+    pub(crate) fn path(&self) -> Option<&str> {
+        self.path.as_deref()
     }
     /// Plan or Epic identifier when this entry shows one.
     pub(crate) fn plan_id(&self) -> Option<&str> {
@@ -392,7 +398,9 @@ pub(crate) fn DetailsDrawer() -> Element {
     // Rendering reads these instead of the workspace, so a new selection alone does not redraw the drawer.
     let content = use_context::<crate::WorkspaceContent>().0;
     let research = use_context::<crate::SharedResearchIndex>();
+    let bookmarks = use_context::<Signal<planning::bookmarks::ActivityBookmarks>>();
     let mut input = use_context::<Signal<String>>();
+    let created = use_created_sources();
     let nav = use_navigator();
     let route = use_route::<Route>();
     // The route as of the last render, read when the drawer closes outside a render.
@@ -447,6 +455,13 @@ pub(crate) fn DetailsDrawer() -> Element {
     let image = image_src.is_some();
     let standalone = detail.as_ref().is_some_and(|detail| detail.project.is_some() || detail.plan.is_some()) || image;
     let planned = detail.as_ref().is_some_and(|detail| detail.plan.is_some());
+    let reviewable = !standalone && detail.as_ref().is_some_and(|detail| detail.marker.is_none());
+    let created_path = detail
+        .as_ref()
+        .filter(|detail| detail.plan.is_none() && detail.finding.is_none())
+        .and_then(Detail::path)
+        .filter(|path| created.contains(source_key(path)) && snapshot.source_for(path).is_none())
+        .map(str::to_owned);
     let tabbed = !standalone || planned;
     let tabs = if planned { DetailTab::PLAN } else { DetailTab::FILE };
     let visible = detail.is_some();
@@ -472,12 +487,17 @@ pub(crate) fn DetailsDrawer() -> Element {
             script::close_details_default();
         }
     }));
-    // Activities Portfolio lists: files that passed validation, edited since or not.
+    // Activities Portfolio lists, which are index files that passed validation, edited since or not. Any other bookmarked file
+    // keeps its button too, so that a bookmark can be removed after its file was renamed or left Portfolio.
     let activity_path = detail
         .as_ref()
         .filter(|detail| detail.finding.is_none() && detail.project.is_none() && detail.marker.is_none())
         .and_then(|detail| detail.path.clone())
-        .filter(|path| snapshot.validations.get(path).is_some_and(|result| result["valid"] == true));
+        .filter(|path| {
+            let project = snapshot.files.iter().any(|file| &file.path == path && file.is_project());
+            let valid = snapshot.validations.get(path).is_some_and(|result| result["valid"] == true);
+            (project && valid) || bookmarks.read().contains(&planning::bookmarks::ActivityBookmark::new(path))
+        });
     // Indexing every activity is costly on slow devices, so it runs only for an open activity's related list.
     let related = detail
         .as_ref()
@@ -594,14 +614,17 @@ pub(crate) fn DetailsDrawer() -> Element {
                     } }
                     ScrollTopButton {}
                 }
-                if detail.marker.is_none() && !standalone {
-                    footer { class: "details-footer", button { class: "primary", onclick: move |_| {
+                if reviewable || created_path.is_some() {
+                    footer { class: "details-footer",
+                        if reviewable { button { class: "primary", onclick: move |_| {
                         input.set(detail.source.clone());
                         if let Some(path) = &detail.path { let mut workspace = workspace; let mut next = workspace(); next.selected = Some(path.clone()); workspace.set(next); }
                         script::close_details(false); drawer.set(None);
                         nav.push(Route::Page { page: "review".into() });
                         script::focus_content_next_frame();
                     }, Icon { name: "code" } "Open in Review" } }
+                        if let Some(path) = created_path { FileButtons { path, place: FilePlace::Drawer } }
+                    }
                 }
             }
         }

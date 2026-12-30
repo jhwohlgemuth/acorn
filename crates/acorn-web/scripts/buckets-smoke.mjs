@@ -71,10 +71,10 @@ try {
                 : url.endsWith("/bucket") || url.endsWith("%2Fbucket") ? { default_branch: "main" }
                 : url.includes("/commits/") ? { sha: revision, id: revision }
                 : url.includes("/git/trees/") && fixture ? { tree: Object.entries(fixture).map(([path, text]) => ({ type: "blob", path, sha: gitBlob(text), size: Buffer.byteLength(text) })) }
-                : url.includes("/git/trees/") ? { tree: [{ type: "blob", path: "activity.json", sha: contentSha, size: Buffer.byteLength(content) }, ...serveAcre ? [{ type: "blob", path: ".acorn.yaml", sha: acreSha, size: Buffer.byteLength(acre) }] : [], ...serveNotes ? [{ type: "blob", path: "notes.md", sha: notesSha, size: Buffer.byteLength(notes) }] : []] }
+                : url.includes("/git/trees/") ? { tree: [{ type: "blob", path: "index.json", sha: contentSha, size: Buffer.byteLength(content) }, ...serveAcre ? [{ type: "blob", path: ".acorn.yaml", sha: acreSha, size: Buffer.byteLength(acre) }] : [], ...serveNotes ? [{ type: "blob", path: "notes.md", sha: notesSha, size: Buffer.byteLength(notes) }] : []] }
                 : url.includes(`/git/blobs/${acreSha}`) ? { encoding: "base64", content: Buffer.from(acre).toString("base64") }
                 : url.includes("/git/blobs/") ? { encoding: "base64", content: Buffer.from(content).toString("base64") }
-                : url.includes("/repository/tree?") ? [{ type: "blob", path: "activity.json" }]
+                : url.includes("/repository/tree?") ? [{ type: "blob", path: "index.json" }]
                 : content;
             if (route.request().method() === "OPTIONS") await route.fulfill({ status: 204, headers });
             else if (failGitLab && url.startsWith("https://gitlab.com/")) await route.fulfill({ status: 500, contentType: "application/json", headers, body: "{}" });
@@ -300,7 +300,7 @@ try {
     const bucket = rows.first();
     assert.equal(await keep(bucket, "Fetch each visit").getAttribute("aria-pressed"), "true", "the bucket shows the mode it was loaded with");
     await until((state) => state.modes[0] === "remote" && Object.keys(state.files).length === 0 && state.blobs === 0, "a remote bucket stores no body");
-    assert.match(await selection(), /\/activity\.json$/);
+    assert.match(await selection(), /\/index\.json$/);
     await page.locator('nav a[title="Review"]').click();
     await page.locator(".code-editor.cm-ready").first().waitFor();
     await page.locator("#content-editor").press("ControlOrMeta+End");
@@ -308,7 +308,7 @@ try {
     await page.locator("#tool-save:not([disabled])").click();
     const edited = await page.locator("#content").inputValue();
     assert.notEqual(edited, content);
-    await until((state) => state.files["activity.json"] === edited && state.blobs === 0, "the edit is stored in the overlay");
+    await until((state) => state.files["index.json"] === edited && state.blobs === 0, "the edit is stored in the overlay");
     await page.locator('nav a[title="Home"]').click();
     let fetched = raws.length;
     await page.reload();
@@ -316,7 +316,7 @@ try {
     assert.deepEqual(raws.slice(fetched).map((url) => url.split("/").at(-1)), ["notes.md"], "a reload fetches only unchanged bodies");
     await bucket.getByText(/\d+ KiB kept locally/).waitFor();
     await keep(bucket, "Keep a local copy").click();
-    await until((state) => state.modes[0] === "saved" && state.files["notes.md"] === "pointer" && state.files["activity.json"] === edited && state.blobs === 1, "promotion stores every body and keeps the edit");
+    await until((state) => state.modes[0] === "saved" && state.files["notes.md"] === "pointer" && state.files["index.json"] === edited && state.blobs === 1, "promotion stores every body and keeps the edit");
     offline = true;
     fetched = raws.length;
     await page.reload();
@@ -324,7 +324,7 @@ try {
     assert.equal(raws.length - fetched, 0, "a kept bucket reloads without the network");
     assert.equal(await page.locator(".fetch-notification").count(), 0);
     await keep(bucket, "Fetch each visit").click();
-    await until((state) => state.modes[0] === "remote" && JSON.stringify(state.files) === JSON.stringify({ "activity.json": edited }) && state.blobs === 0, "demotion collects bodies and keeps the edit");
+    await until((state) => state.modes[0] === "remote" && JSON.stringify(state.files) === JSON.stringify({ "index.json": edited }) && state.blobs === 0, "demotion collects bodies and keeps the edit");
     await page.reload();
     await page.locator(".fetch-notification").getByText(/^1 files in bucket are unavailable$/).waitFor();
     await page.locator(".sidebar-session").getByText(/ · 1 file$/).waitFor();
@@ -343,7 +343,7 @@ try {
     const upstreamNotes = `${notes}\nRevised upstream.\n`;
     assert.notEqual(upstreamActivity, content);
     revision = "e".repeat(40);
-    fixture = { "activity.json": content, "notes.md": notes, "readme.md": readme };
+    fixture = { "index.json": content, "notes.md": notes, "readme.md": readme };
     if (await page.locator(".remote-entry").getAttribute("open") === null) await page.locator(".remote-entry > summary").click();
     await keep(page.locator(".remote-storage"), "Keep a local copy").click();
     await repository.fill("acorn-test/bucket");
@@ -356,23 +356,23 @@ try {
     await page.keyboard.insertText("\n");
     await page.locator("#tool-save:not([disabled])").click();
     const mine = await page.locator("#content").inputValue();
-    await until((state) => state.files["activity.json"] === mine, "the edit is saved before refreshing");
+    await until((state) => state.files["index.json"] === mine, "the edit is saved before refreshing");
     await page.locator('nav a[title="Home"]').click();
     revision = "f".repeat(40);
-    fixture = { "activity.json": upstreamActivity, "notes.md": upstreamNotes, "readme.md": readme };
+    fixture = { "index.json": upstreamActivity, "notes.md": upstreamNotes, "readme.md": readme };
     fetched = raws.length;
     await rows.first().getByRole("button", { name: "Refresh…", exact: true }).click();
     await load.click();
     const conflictPanel = page.getByRole("region", { name: "Refresh conflicts" });
-    await conflictPanel.getByText(/bucket-\d+\/activity\.json/).waitFor();
-    assert.deepEqual(raws.slice(fetched).map((url) => url.split("/").at(-1)).sort(), ["activity.json", "notes.md"], "a refresh fetches only changed bodies");
+    await conflictPanel.getByText(/bucket-\d+\/index\.json/).waitFor();
+    assert.deepEqual(raws.slice(fetched).map((url) => url.split("/").at(-1)).sort(), ["index.json", "notes.md"], "a refresh fetches only changed bodies");
     assert.equal(await conflictPanel.locator(".refresh-conflict").count(), 1, "only the edited file whose upstream changed is a conflict");
-    await until((state) => state.pointers["notes.md"] === gitBlob(upstreamNotes) && state.files["activity.json"] === mine && state.pointers["readme.md"] === gitBlob(readme), "the unedited note takes upstream and the edit stays");
+    await until((state) => state.pointers["notes.md"] === gitBlob(upstreamNotes) && state.files["index.json"] === mine && state.pointers["readme.md"] === gitBlob(readme), "the unedited note takes upstream and the edit stays");
     await page.locator(".file-changed").first().waitFor({ state: "attached" });
-    assert.deepEqual(await page.locator(".file-changed").evaluateAll((marks) => marks.map((mark) => mark.closest("button").textContent.replace("changed locally", "").trim())), ["activity.json"], "the tree marks only the edited file");
+    assert.deepEqual(await page.locator(".file-changed").evaluateAll((marks) => marks.map((mark) => mark.closest("button").textContent.replace("changed locally", "").trim())), ["index.json"], "the tree marks only the edited file");
     await conflictPanel.getByRole("button", { name: "Take upstream", exact: true }).click();
     await conflictPanel.waitFor({ state: "detached" });
-    await until((state) => state.pointers["activity.json"] === gitBlob(upstreamActivity), "taking upstream stores the new body as a pointer");
+    await until((state) => state.pointers["index.json"] === gitBlob(upstreamActivity), "taking upstream stores the new body as a pointer");
     await page.waitForFunction(() => document.querySelectorAll(".file-changed").length === 0);
     // A `cached` bucket keeps fetched bodies as they arrive: its fetch stalls on one file, the visit ends, and an offline
     // reload shows the files that arrived and lists the stalled one as unavailable.
@@ -382,7 +382,7 @@ try {
     }
     await persisted(0);
     revision = "1".repeat(40);
-    fixture = { "activity.json": content, "notes.md": notes, "readme.md": readme };
+    fixture = { "index.json": content, "notes.md": notes, "readme.md": readme };
     if (await page.locator(".remote-entry").getAttribute("open") === null) await page.locator(".remote-entry > summary").click();
     await keep(page.locator(".remote-storage"), "Fetch each visit").click();
     await repository.fill("acorn-test/bucket");
@@ -399,7 +399,7 @@ try {
     stalled.add("readme.md");
     await page.reload();
     await page.locator(".fetch-notification").getByText("Fetching bucket", { exact: true }).waitFor();
-    await until((state) => state.pointers["activity.json"] === contentSha && state.pointers["notes.md"] === notesSha, "fetched bodies are kept while the fetch is still running");
+    await until((state) => state.pointers["index.json"] === contentSha && state.pointers["notes.md"] === notesSha, "fetched bodies are kept while the fetch is still running");
     offline = true;
     release();
     stalled.clear();

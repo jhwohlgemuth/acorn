@@ -13,7 +13,8 @@ First release.
 - A Settings section in the Disclosure recipe that ends with a Reset button, disabled while every choice is the default.
 - Oakley's look: a choice in the Oakley avatar recipe that follows the theme or keeps the smooth or retro drawing in every theme.
 - Identifiers in the Results recipe: rows grouped by file inside one bordered section, with Copy and Inspect buttons, and a lookup that shows where an identifier leads and how to cite it. An inspected identifier heads a bordered group with its status, type and links, and its citation is a plain-text code block with a copy button.
-- The Details drawer recipe: the whole screen on phones held either way; elsewhere 45% of the window up to 760px until someone resizes it, and full-screen images that are each scaled up or down to the largest size that fits the window.
+- The Details drawer recipe: the whole screen on phones held either way; elsewhere 45% of the window up to 760px until someone resizes it, and full-screen images that are each scaled up or down to the largest size that fits the window. An Assets list has a card for each file with Download and Full screen buttons in its corner, and shows text, code and diagram source as code blocks with a copy button.
+- Rename and delete buttons for single files in the File tree and Details drawer recipes. They are always visible and sit close to the file name; on touch screens they are 44px and line up at the end of the row. The name and its buttons share one highlight.
 - ACORN and ASPECT in interface text are `abbr` elements whose title is the full name, with a dotted underline in running text and none in controls, headings and the banner.
 - Guidance for coding agents in `AGENTS.md` and `agent-manifest.json`.
 - HTML and Dioxus examples with navigation, a form, a table, a searchable Portfolio, and a details drawer with tabs.

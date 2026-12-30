@@ -1,7 +1,8 @@
 //! Bounded supplied files and projections of explicitly validated activities.
+use crate::date_folder::dated_path;
 use crate::source_name::{source_key, valid_name};
 use crate::util::constants::session::{ASSET_PREFIX, FILE_COUNT, FILE_LIMIT, LIMITS_LABEL, TOTAL_LIMIT};
-use acorn_core::util::{MimeType, StringConversion};
+use acorn_core::util::{MimeType, ParseOptionsExt, StringConversion};
 use acorn_schema::bucket::{Bucket, BucketSourceIdentity, BucketSourceKind};
 use acorn_schema::namespaces::DEFAULT_ROR_SCHEMA_URI;
 use acorn_schema::pid::{Identifier, PID};
@@ -11,6 +12,7 @@ use acorn_schema::util::constants::app::MAX_PLANNING_DOCUMENT_BYTES;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::sync::Arc;
 use data_encoding::BASE64;
+use jsonc_parser::{parse_to_serde_value, ParseOptions};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -406,12 +408,38 @@ impl SuppliedFile {
         }
     }
     /// Content as the JSON that Research Activity validation reads:
-    /// YAML converted, anything else as stored, and nothing for YAML that does not parse.
+    /// JSONC and YAML converted, anything else as stored, and nothing for JSONC or YAML that does not parse.
     pub fn activity_json(&self) -> Option<Arc<str>> {
         match MimeType::from(self.path.as_str()) {
-            | MimeType::Yaml => document(&self.path, &self.content).map(|value| value.to_string().into()),
+            | MimeType::Jsonc | MimeType::Yaml => document(&self.path, &self.content).map(|value| value.to_string().into()),
             | _ => Some(Arc::clone(&self.content)),
         }
+    }
+    /// Path for a changed copy of this file called `name`: a project folder when this is an index file, so that Portfolio can list the copy too.
+    pub fn copy_path(&self, name: &str) -> String {
+        let extension = MimeType::from(self.path.as_str()).file_type();
+        if self.is_index() {
+            format!("{name}/index.{extension}")
+        } else {
+            format!("{name}.{extension}")
+        }
+    }
+    /// Whether loading this file validates it as a research activity: every JSON file, and a project's `index.jsonc`.
+    pub fn is_checked_on_load(&self) -> bool {
+        match MimeType::from(self.path.as_str()) {
+            | MimeType::Json => true,
+            | MimeType::Jsonc => self.is_project(),
+            | _ => false,
+        }
+    }
+    /// Whether this is a project's index file, such as `index.json` or `index.yaml`.
+    pub fn is_index(&self) -> bool {
+        let name = self.path.rsplit('/').next().unwrap_or_default();
+        name.rsplit_once('.').is_some_and(|(stem, _)| stem == "index")
+    }
+    /// Whether Portfolio may list this file: a project's index file that is not part of a planning wiki.
+    pub fn is_project(&self) -> bool {
+        self.is_index() && wiki_root(&self.path).is_none()
     }
     /// Byte size of an asset reference declaring one of `kinds` within [`FILE_LIMIT`].
     fn asset_size(&self, kinds: &[MimeType]) -> Option<usize> {
@@ -454,7 +482,7 @@ impl SuppliedFile {
     }
 }
 impl Workspace {
-    /// Validated records only; invalid or unvalidated files never enter the portfolio.
+    /// Validated records only; [`Workspace::portfolio`] narrows them to the projects that Portfolio lists.
     pub fn activities(&self) -> Vec<(&SuppliedFile, &Value)> {
         self.files
             .iter()
@@ -467,13 +495,13 @@ impl Workspace {
             })
             .collect()
     }
-    /// Files that validating the workspace checks: every JSON file, and each YAML file already known as an activity record.
+    /// Files that validating the workspace checks: those checked when they load, and each JSONC or YAML file already known as an activity record.
     pub fn activity_files(&self) -> Vec<SuppliedFile> {
         self.files
             .iter()
             .filter(|file| match MimeType::from(file.path.as_str()) {
+                | MimeType::Jsonc | MimeType::Yaml => file.is_checked_on_load() || self.validations.contains_key(&file.path),
                 | MimeType::Json => true,
-                | MimeType::Yaml => self.validations.contains_key(&file.path),
                 | _ => false,
             })
             .cloned()
@@ -604,7 +632,7 @@ impl Workspace {
         selected_exists && sources_valid && names_valid
     }
     /// This workspace with an older single-repository snapshot moved into a bucket of its own.
-    pub(crate) fn namespaced(&self) -> Self {
+    pub fn namespaced(&self) -> Self {
         match &self.source {
             | None => self.clone(),
             | Some(source) => {
@@ -1121,41 +1149,44 @@ impl Workspace {
             )),
         }
     }
-    /// Add a local source under a fresh namespace without replacing loaded repository files.
-    pub fn with_local_file(&self, file: SuppliedFile) -> Result<Self, String> {
+    /// Add and select a new file in the folder for `date`, numbering its name when that path is taken, without replacing loaded files.
+    ///
+    /// An index file keeps its name, since that makes it a project, and has its project folder numbered instead.
+    pub fn with_local_file(&self, file: SuppliedFile, date: &str) -> Result<Self, String> {
         let base = self.namespaced();
-        (1..=FILE_COUNT + 1)
-            .map(|number| format!("local-{number}/"))
-            .find(|prefix| !base.files.iter().any(|existing| existing.path.starts_with(prefix)))
-            .ok_or_else(|| "No local source namespace is available".to_string())
-            .and_then(|prefix| {
-                let path = format!("{prefix}{}", file.path);
-                let files = base
-                    .files
-                    .iter()
-                    .cloned()
-                    .chain(core::iter::once(SuppliedFile {
-                        path: path.clone(),
-                        content: file.content,
-                    }))
-                    .collect::<Vec<_>>();
-                let checked = Self::default().replace(Selection {
-                    files: files.clone(),
-                    skipped: 0,
+        let plain = dated_path(&file.path, date);
+        let (directory, name) = plain.rsplit_once('/').unwrap_or((date, plain.as_str()));
+        let (stem, extension) = name.rsplit_once('.').unwrap_or((name, ""));
+        let project = if directory == date {
+            format!("{date}/project")
+        } else {
+            directory.to_owned()
+        };
+        let numbered = (2..=FILE_COUNT.saturating_add(2)).map(|number| match extension {
+            | _ if file.is_index() => format!("{project}-{number}/{name}"),
+            | "" => format!("{directory}/{stem}-{number}"),
+            | extension => format!("{directory}/{stem}-{number}.{extension}"),
+        });
+        core::iter::once(plain.clone())
+            .chain(numbered)
+            .find(|path| !base.files.iter().any(|existing| existing.path == *path))
+            .ok_or_else(|| "No free name is available for this file".to_string())
+            .and_then(|path| {
+                let added = base.with_file(SuppliedFile {
+                    path: path.clone(),
+                    content: file.content,
                 });
-                if checked.files.len() != files.len() {
-                    Err("The local file exceeds workspace path, format or size limits. Existing sources are unchanged.".into())
-                } else {
-                    Ok(Self {
-                        selected: Some(path),
-                        validations: base.validations,
-                        buckets: base.buckets,
-                        names: base.names,
-                        skipped: base.skipped,
-                        ..checked
-                    })
-                }
+                added.map(|next| Self {
+                    selected: Some(path),
+                    ..next
+                })
             })
+    }
+    /// Validated records that describe a project in its index file, which is what Portfolio lists.
+    ///
+    /// Other records, such as snapshots kept among a plan's assets, are not projects of their own.
+    pub fn portfolio(&self) -> Vec<(&SuppliedFile, &Value)> {
+        self.activities().into_iter().filter(|(file, _)| file.is_project()).collect()
     }
     /// Refresh a loaded bucket from `selection`, the files a reload fetched because they are new or their blob id changed.
     ///
@@ -1394,11 +1425,18 @@ impl Workspace {
     ///
     /// The new files may sit under a different folder name when the user chose another folder.
     /// Validation results under the old folder are dropped.
-    /// Nothing changes when the selection is empty or the combined workspace would exceed its limits.
+    /// Nothing changes when the selection is empty, when the other folder's name already belongs to a loaded source, or when the
+    /// combined workspace would exceed its limits.
     pub fn with_refreshed_folder(&self, folder: &str, selection: Selection) -> Result<Self, String> {
         let base = self.namespaced();
         let scope = format!("{folder}/");
         let fresh = Self::default().replace(selection);
+        // Files already under the other folder's name would be deleted by its next refresh.
+        let occupied = fresh
+            .files
+            .iter()
+            .map(|file| source_key(&file.path))
+            .find(|key| *key != folder && base.has_source(key));
         let files = base
             .files
             .iter()
@@ -1414,6 +1452,10 @@ impl Workspace {
             Err(format!(
                 "No readable files; {} entries skipped. The loaded folder is unchanged.",
                 fresh.skipped
+            ))
+        } else if let Some(name) = occupied {
+            Err(format!(
+                "A source with the folder name {name} is already loaded. Remove it first, or choose another folder. The loaded folder is unchanged."
             ))
         } else if checked.files.len() != files.len() {
             Err(format!(
@@ -1541,10 +1583,13 @@ impl WorkspacePath<'_> {
             self.mime,
             MimeType::Cff
                 | MimeType::Json
+                | MimeType::Jsonc
                 | MimeType::LdJson
                 | MimeType::RdfXml
+                | MimeType::Toml
                 | MimeType::Turtle
                 | MimeType::Yaml
+                | MimeType::Zon
                 | MimeType::Markdown
                 | MimeType::Text
                 | MimeType::Svg
@@ -1619,9 +1664,10 @@ pub fn distribution<T: Into<String>>(values: impl IntoIterator<Item = T>) -> BTr
         counts
     })
 }
-/// Parse a document as YAML when its path names YAML and as JSON otherwise; parse failures have no value.
+/// Parse a document as JSONC or YAML when its path names one of them and as JSON otherwise; parse failures have no value.
 pub fn document(path: &str, content: &str) -> Option<Value> {
     match MimeType::from(path) {
+        | MimeType::Jsonc => parse_to_serde_value::<Value>(content, &ParseOptions::strict_jsonc()).ok(),
         | MimeType::Yaml => serde_norway::from_str::<Value>(content).ok(),
         | _ => serde_json::from_str::<Value>(content).ok(),
     }

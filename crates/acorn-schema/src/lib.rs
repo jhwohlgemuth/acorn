@@ -39,6 +39,7 @@ pub mod pid;
 pub mod planning;
 pub mod software;
 pub mod standard;
+pub mod structured_data;
 mod types;
 #[macro_use]
 pub mod util;

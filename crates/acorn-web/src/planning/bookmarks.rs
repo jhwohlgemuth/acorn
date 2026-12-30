@@ -143,6 +143,12 @@ impl<T: Bookmarkable> BookmarkList<T> {
         });
         Self(unique.into_iter().take(BOOKMARK_LIMIT).collect())
     }
+    /// These bookmarks with `from` pointing to `to` in the same place, or removed when `to` is `None`.
+    pub(crate) fn replaced(&self, from: &T, to: Option<&T>) -> Self {
+        let kept = self.0.iter().filter(|saved| !self.contains(from) || Some(*saved) != to);
+        let moved = kept.filter_map(|saved| if saved == from { to } else { Some(saved) });
+        Self(moved.cloned().collect())
+    }
     /// Write these bookmarks to browser storage; storage failures are ignored.
     pub(crate) fn save(&self) {
         view_memory::remember_raw(T::STORAGE, &self.to_json());

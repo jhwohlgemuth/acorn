@@ -1210,15 +1210,20 @@ mod session_tests {
                     file("b/index.yaml", "title: Never validated"),
                     file("c/index.json", "{}"),
                     file("c/notes.md", "# Notes"),
+                    file("d/index.jsonc", "{}"),
+                    file("d/settings.jsonc", "{}"),
                 ],
                 skipped: 0,
             })
         };
         let paths = workspace.activity_files().into_iter().map(|file| file.path).collect::<Vec<_>>();
-        assert_eq!(paths, ["a/index.yaml", "c/index.json"]);
+        assert_eq!(paths, ["a/index.yaml", "c/index.json", "d/index.jsonc"]);
     }
     #[test]
-    fn test_activity_json_converts_yaml_and_keeps_other_text() {
+    fn test_activity_json_converts_jsonc_and_yaml_and_keeps_other_text() {
+        let commented = file("a/index.jsonc", "{\n  // Name\n  \"title\": \"Project\",\n}").activity_json();
+        assert_eq!(commented.as_deref(), Some(r#"{"title":"Project"}"#));
+        assert_eq!(file("a/index.jsonc", "{").activity_json(), None, "broken JSONC has no JSON");
         let converted = file("a/index.yaml", "title: Project").activity_json();
         assert_eq!(converted.as_deref(), Some(r#"{"title":"Project"}"#));
         assert_eq!(file("a/index.yaml", "title: [").activity_json(), None, "broken YAML has no JSON");
@@ -1268,6 +1273,11 @@ mod session_tests {
             ..Workspace::default()
         };
         assert_eq!(oversized.bytes(), usize::MAX, "declared sizes saturate instead of wrapping");
+    }
+    #[test]
+    fn test_copy_path_keeps_a_project_in_portfolio() {
+        assert_eq!(file("a/index.yml", "").copy_path("reviewed-copy"), "reviewed-copy/index.yaml");
+        assert_eq!(file("a/rad.json", "").copy_path("reviewed-copy"), "reviewed-copy.json");
     }
     #[test]
     fn test_current_drafts_are_those_of_unchanged_files() {
@@ -1332,14 +1342,23 @@ mod session_tests {
     }
     #[test]
     fn test_format_workspace_extensions_survive_restore() {
-        let files = ["CITATION.cff", "record.jsonld", "record.rdf", "record.ttl"]
-            .into_iter()
-            .map(|path| file(path, "metadata"))
-            .collect();
+        let files = [
+            "CITATION.cff",
+            "record.jsonc",
+            "record.jsonld",
+            "record.rdf",
+            "record.toml",
+            "record.ttl",
+            "record.zonf",
+        ]
+        .into_iter()
+        .map(|path| file(path, "metadata"))
+        .collect();
         let workspace = Workspace::default().replace(Selection { files, skipped: 0 });
-        assert_eq!(workspace.files.len(), 4);
+        assert_eq!(workspace.files.len(), 7);
         assert_eq!(workspace.skipped, 0);
         assert_eq!(workspace.clone().restored(), Some(workspace));
+        assert!(!valid_path("record.ron"));
     }
     #[test]
     fn test_identifier_labels_deduplicate_values_across_fields_and_activities() {
@@ -1480,6 +1499,30 @@ mod session_tests {
         });
         assert!(replaced.activities().is_empty());
         assert_eq!(replaced.selected.as_deref(), Some("new.json"));
+    }
+    #[test]
+    fn test_portfolio_lists_only_index_files() {
+        let listed = ["project/index.json", "yaml/index.yaml"];
+        let other = [
+            "converted.json",
+            "project/.wiki/features/intake/_assets/baseline.json",
+            "project/.wiki/features/intake/_assets/demo/index.json",
+            "project/index.backup.json",
+            "project/reindex.json",
+        ];
+        let paths = || listed.into_iter().chain(other);
+        let workspace = Workspace {
+            validations: paths()
+                .map(|path| (path.to_owned(), json!({"valid": true, "value": {"title": path}})))
+                .collect(),
+            ..Workspace::default().replace(Selection {
+                files: paths().map(|path| file(path, "{}")).collect(),
+                skipped: 0,
+            })
+        };
+        let portfolio = workspace.portfolio().into_iter().map(|(file, _)| file.path.as_str()).collect::<Vec<_>>();
+        assert_eq!(portfolio, listed);
+        assert_eq!(workspace.activities().len(), 7, "the other records stay usable elsewhere");
     }
     #[test]
     fn test_stale_validation_lists_edited_activity_until_revalidated() {
@@ -1859,6 +1902,30 @@ mod ui_tests {
     use core::str::FromStr;
 
     #[test]
+    fn test_conversion_without_a_standard_keeps_both_sides_and_their_formats_in_step() {
+        let request = Request {
+            format: "markdown".into(),
+            output_format: "yaml".into(),
+            target: "raid".into(),
+            ..default_request_for(Tool::Crosswalk)
+        };
+        let sides = |request: &Request| [&request.standard, &request.format, &request.target, &request.output_format].map(String::clone);
+        let any = request.clone().with_source_standard("any".into());
+        assert_eq!(sides(&any), ["any", "auto", "any", "yaml"]);
+        assert_eq!(sides(&request.clone().with_target_standard("any".into())), sides(&any));
+        assert_eq!(
+            sides(&any.clone().with_target_standard("datacite".into())),
+            ["auto", "auto", "datacite", "yaml"]
+        );
+        assert_eq!(sides(&any.clone().with_source_standard("raid".into())), ["raid", "auto", "auto", "yaml"]);
+        assert_eq!(
+            sides(&request.with_source_standard("datacite".into())),
+            ["datacite", "markdown", "raid", "yaml"]
+        );
+        let loaded = |path| settings_for_file(Some(path), Tool::Crosswalk, any.clone()).format;
+        assert_eq!([loaded("data.toml"), loaded("notes.md")], ["toml", "auto"]);
+    }
+    #[test]
     fn test_format_file_selection_chooses_standard_for_specific_syntaxes() {
         for (path, expected) in [
             ("CITATION.cff", "citation-file-format"),
@@ -2195,6 +2262,11 @@ fn test_icon_name_parses_existing_names() {
     assert!(!IconName::FileCheck.legacy_artwork().is_empty());
     assert_eq!(IconName::FileCheck.uswds_symbol(), Some("verified"));
     assert_eq!(IconName::Planning.uswds_symbol(), Some("topic"));
+    for (name, symbol) in [("delete", "delete"), ("edit", "edit"), ("input", "login"), ("output", "logout")] {
+        let icon = name.parse::<IconName>().unwrap();
+        assert!(!icon.legacy_artwork().is_empty());
+        assert_eq!(icon.uswds_symbol(), Some(symbol));
+    }
 }
 #[test]
 fn test_index_ignores_invalid_and_replaced_records() {

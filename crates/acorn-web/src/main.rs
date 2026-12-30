@@ -27,6 +27,7 @@ mod host;
 mod icon;
 mod identifier_lookup;
 mod label;
+mod local_file;
 mod local_source;
 mod location;
 mod page_settings;

@@ -178,6 +178,12 @@ pub(crate) fn close_presentation(trigger: &str) {
     ));
 }
 /// Close the dialog that asks before a source is deleted, and return focus to the element `trigger`.
+/// Close the file dialog, then two frames later, when the page is redrawn, focus `trigger` or else the file list.
+pub(crate) fn close_file_dialog(trigger: &str) {
+    EventName::from(["close", "file", "dialog"]).fire(js!(
+        "document.getElementById('file-dialog')?.close(); const id = {trigger}; requestAnimationFrame(() => requestAnimationFrame(() => (document.getElementById(id) ?? document.querySelector('.loaded-tree > summary'))?.focus()))"
+    ));
+}
 pub(crate) fn close_remove_source(trigger: &str) {
     EventName::from(["close", "remove", "source"]).fire(js!(
         "document.getElementById('remove-source-dialog')?.close(); document.getElementById({trigger})?.focus()"
@@ -384,6 +390,13 @@ pub(crate) fn disconnect_map() {
 }
 pub(crate) fn disconnect_workspace_picker() {
     EventName::from(["disconnect", "workspace", "picker"]).fire(js!("window.acornWorkspace?.disconnect()"));
+}
+/// Save a workspace file under its own name; an image or PDF is saved as its bytes, whichever form `content` holds them in.
+pub(crate) fn download_file(content: &str, filename: &str, mime: &str) {
+    let args = (content, filename, mime);
+    EventName::from(["download", "file"]).fire(js!(
+        "const [content, filename, mime] = {args}; window.acornDownloadFile(content, filename, mime)"
+    ));
 }
 pub(crate) fn download_project(files: &[SuppliedFile]) {
     EventName::from(["download", "project"]).fire(js_file!("download-project.js", files));
@@ -751,10 +764,9 @@ pub(crate) async fn open_presentation_tab(url: &str) -> Result<bool, String> {
     .await
 }
 /// Show the dialog that asks before a source is deleted, on its safe choice.
-pub(crate) fn open_remove_source() {
-    EventName::from(["open", "remove", "source"]).fire(js!(
-        "const dialog = document.getElementById('remove-source-dialog'); if (dialog && !dialog.open) dialog.showModal(); document.getElementById('keep-source')?.focus()"
-    ));
+/// Show the dialog `id` and focus its element `focus`; however the browser closes it, the app hears Escape.
+pub(crate) fn open_prompt_dialog(id: &str, focus: &str) {
+    EventName::from(["open", "prompt", "dialog"]).fire(js_file!("open-prompt-dialog.js", (id, focus)));
 }
 /// Expand the Settings section `id` once the page renders, then focus and scroll to its heading, again for two frames so the router's scroll to the top does not undo it.
 pub(crate) fn open_settings_section(id: &'static str) {
@@ -763,11 +775,6 @@ pub(crate) fn open_settings_section(id: &'static str) {
     ));
 }
 /// Show the source-name dialog and select its text field.
-pub(crate) fn open_source_name() {
-    EventName::from(["open", "source", "name"]).fire(js!(
-        "const dialog = document.getElementById('source-name-dialog'); if (dialog && !dialog.open) dialog.showModal(); document.getElementById('source-name')?.select()"
-    ));
-}
 pub(crate) fn operation_channel() -> document::Eval {
     bound_channel("operation_channel", js!("const message = await dioxus.recv(); return await (window.acornOperations?.run(message) ?? { unavailable: 'The operation client is unavailable.' });"))
 }

@@ -1,25 +1,42 @@
 // Explicit user-mediated output effects; no content leaves the browser.
-window.acornDownload = (text, filename = "acorn-result.json", mime = "application/json;charset=utf-8") => {
-    if (window.__TAURI__?.core) {
-        // An editor popout has no native commands of its own, so the main window that opened it saves the file.
-        const native = (window.acornInitialEditorId && window.opener?.__TAURI__?.core) || window.__TAURI__.core;
-        native.invoke("save_text", { content: text, filename: filename.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) || "acorn-result.txt" }).then((saved) => {
-            if (saved) window.acornChrome?.notifications.notify("Saved selected file.", "info");
-        }).catch(() => window.acornChrome?.notifications.notify("Save unavailable. Copy the result instead.", "warning"));
-    } else {
+const safeFilename = (filename) => filename.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) || "acorn-result.txt";
+// Save text through the desktop app's dialog.
+function saveNative(text, filename) {
+    // An editor popout has no native commands of its own, so the main window that opened it saves the file.
+    const native = (window.acornInitialEditorId && window.opener?.__TAURI__?.core) || window.__TAURI__.core;
+    native.invoke("save_text", { content: text, filename: safeFilename(filename) }).then((saved) => {
+        if (saved) window.acornChrome?.notifications.notify("Saved selected file.", "info");
+    }).catch(() => window.acornChrome?.notifications.notify("Save unavailable. Copy the result instead.", "warning"));
+}
+// Save the Blob that `create` makes as a browser download, reporting `failure` when that is refused.
+function saveBlob(create, filename, failure) {
     let url;
     try {
-        url = URL.createObjectURL(new Blob([text], { type: ["application/json;charset=utf-8", "application/json-patch+json;charset=utf-8", "text/html;charset=utf-8", "text/plain;charset=utf-8", "text/turtle;charset=utf-8"].includes(mime) ? mime : "text/plain;charset=utf-8" }));
+        url = URL.createObjectURL(create());
         const link = document.createElement("a");
         link.href = url;
-        link.download = filename.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) || "acorn-result.txt";
+        link.download = filename;
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
         if (url) URL.revokeObjectURL(url);
-        window.acornChrome?.notifications.notify("Download unavailable. Copy the result instead.", "warning");
+        window.acornChrome?.notifications.notify(failure, "warning");
     }
-    }
+}
+window.acornDownload = (text, filename = "acorn-result.json", mime = "application/json;charset=utf-8") => {
+    if (window.__TAURI__?.core) saveNative(text, filename);
+    else saveBlob(() => new Blob([text], { type: ["application/json;charset=utf-8", "application/json-patch+json;charset=utf-8", "text/html;charset=utf-8", "text/plain;charset=utf-8", "text/turtle;charset=utf-8"].includes(mime) ? mime : "text/plain;charset=utf-8" }), safeFilename(filename), "Download unavailable. Copy the result instead.");
+};
+// Save a workspace file under its own name. An image or PDF is held as an asset reference or a `data:` URL and saved as its
+// bytes; one whose bytes are gone is reported, never saved as its reference. The desktop dialog only saves text.
+window.acornDownloadFile = (content, filename, mime) => {
+    const binary = /^(?:image\/(?:png|jpeg|webp)|application\/pdf)$/.test(mime);
+    if (window.__TAURI__?.core && !binary) saveNative(content, filename);
+    else saveBlob(() => {
+        const blob = binary ? workspaceAssets.blob(workspaceAssets.fromDataUrl(content)) : new Blob([content], { type: `${mime};charset=utf-8` });
+        if (!blob) throw new Error("The file's bytes are not loaded.");
+        return blob;
+    }, filename, `Could not download ${filename}.`);
 };
 window.acornCopy = async (text) => {
     const status = document.getElementById("output-status");
@@ -562,7 +579,7 @@ function createWorkspaceInput() {
     };
     const chooseFiles = (mode) => new Promise((resolve) => {
         const input = document.createElement("input");
-        input.type = "file"; input.multiple = true; input.accept = ".json,.jsonc,.yaml,.yml,.toml,.ron,.md,.txt,.svg,.png,.jpg,.jpeg,.webp,.pdf,.pikchr,.jsonl,.ndjson,.csv,.py,.sh,.diff,.patch,.html,.htm";
+        input.type = "file"; input.multiple = true; input.accept = ".json,.jsonc,.yaml,.yml,.toml,.zonf,.ron,.md,.txt,.svg,.png,.jpg,.jpeg,.webp,.pdf,.pikchr,.jsonl,.ndjson,.csv,.py,.sh,.diff,.patch,.html,.htm";
         if (mode === "folder" || mode === "wiki") {
             if (!("webkitdirectory" in input)) { window.acornChrome?.notifications.notify("Folder selection is unavailable in this browser. Choose files instead.", "warning"); resolve(null); return; }
             input.webkitdirectory = true;
@@ -752,7 +769,7 @@ async function readWorkspaceEntries(entries) {
     return readWorkspaceFiles(candidates, skipped);
 }
 // One top-level file that could be an ACRE configuration also crosses as `configuration`, so Home can offer its buckets
-// instead of loading it; the workspace path rules would otherwise drop JSONC, TOML and RON before Rust sees them.
+// instead of loading it; the workspace path rules would otherwise drop RON before Rust sees it.
 async function workspaceConfiguration(candidates, skipped) {
     const [single] = candidates;
     const eligible = candidates.length === 1 && !skipped && !single.path.includes("/") && /\.(jsonc?|ya?ml|toml|ron)$/i.test(single.path) && single.file.size <= workspaceLimits.configuration;
@@ -813,7 +830,7 @@ function validWorkspacePath(path) {
     // oxlint-disable-next-line no-control-regex -- Reject control characters in workspace paths.
     return !/[\\:\x00-\x1f\x7f]/.test(path) && parts.length <= workspaceLimits.depth
         && parts.every((part) => part && part !== "." && part !== "..")
-        && (/\.(cff|json|jsonld|rdf|ttl|ya?ml|md|txt|svg|png|jpe?g|webp)$/i.test(path) || workspacePlanningAsset(path));
+        && (/\.(cff|jsonc?|jsonld|rdf|ttl|toml|ya?ml|zonf|md|txt|svg|png|jpe?g|webp)$/i.test(path) || workspacePlanningAsset(path));
 }
 // PDF, Pikchr and text-like files (JSON Lines, CSV, Python, shell, diffs and HTML, kept as text) are planning assets,
 // accepted only inside a `.wiki` directory.

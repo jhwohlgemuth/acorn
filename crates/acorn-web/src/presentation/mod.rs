@@ -1,4 +1,5 @@
 //! Pure display and export projections of portable operation results.
+use crate::date_folder::dated_path;
 use crate::operations::Tool;
 use acorn_analysis::{CheckCategory, CheckSeverity, FairDetails};
 use acorn_core::util::MimeType;
@@ -55,17 +56,16 @@ pub fn category_style(category: &CheckCategory) -> (&'static str, &'static str) 
         | CheckCategory::Crosswalk => ("Crosswalk", "shuffle"),
     }
 }
-/// Workspace path for converted output: beside its source as `<stem>.<extension>`, or `converted.<extension>` at the root, with `-result` appended to the stem when `taken` reports the plain path as occupied.
-pub fn converted_path(source: Option<&str>, format: &str, taken: impl Fn(&str) -> bool) -> String {
-    let (directory, stem) = source
-        .map(|path| path.rsplit_once('/').map_or(("", path), |(directory, name)| (directory, name)))
-        .map(|(directory, name)| (directory, name.rsplit_once('.').map_or(name, |(stem, _)| stem)))
-        .unwrap_or(("", "converted"));
-    let prefix = if directory.is_empty() { String::new() } else { format!("{directory}/") };
+/// Workspace path for converted output in the folder for `date`: its source's path with the new extension, or `converted.<extension>`
+/// without a source, with `-result` appended to the stem when `taken` reports the plain path as occupied.
+pub fn converted_path(source: Option<&str>, format: &str, date: &str, taken: impl Fn(&str) -> bool) -> String {
+    let path = dated_path(source.unwrap_or("converted"), date);
+    let (directory, name) = path.rsplit_once('/').unwrap_or((date, path.as_str()));
+    let stem = name.rsplit_once('.').map_or(name, |(before, _)| before);
     let extension = MimeType::from(format).file_type();
-    let plain = format!("{prefix}{stem}.{extension}");
+    let plain = format!("{directory}/{stem}.{extension}");
     if taken(&plain) {
-        format!("{prefix}{stem}-result.{extension}")
+        format!("{directory}/{stem}-result.{extension}")
     } else {
         plain
     }

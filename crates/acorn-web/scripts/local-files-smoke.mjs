@@ -1,0 +1,283 @@
+// Rename and delete files kept in the workspace: with taps on a phone-sized touch screen, upright and sideways, then with
+// a keyboard. Checks target sizes, name errors, focus, unsaved changes, images and what is left after a reload, that a
+// renamed file's bookmark can be removed, and that refreshing a device folder named for today keeps new files.
+//   node crates/acorn-web/scripts/local-files-smoke.mjs <public-dir> [base-path] [chromium|webkit]
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { extname, join, resolve, sep } from "node:path";
+import { chromium, webkit } from "playwright";
+import { todayFolder } from "./source-name.mjs";
+
+const root = resolve(process.argv[2] || "target/dx/acorn-web/release/web/public");
+const prefix = (process.argv[3] || "").replace(/\/$/, "");
+const types = { ".css": "text/css", ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".wasm": "application/wasm" };
+const server = createServer(async (request, response) => {
+    const { pathname } = new URL(request.url, "http://localhost");
+    const file = resolve(root, `.${pathname.startsWith(`${prefix}/`) ? pathname.slice(prefix.length) : pathname}`);
+    const bytes = file.startsWith(root + sep) ? await readFile(file).catch(() => null) : null;
+    response.writeHead(200, { "Content-Type": bytes ? types[extname(file)] || "application/octet-stream" : "text/html" });
+    response.end(bytes || await readFile(resolve(root, "index.html")));
+});
+await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
+const address = `http://127.0.0.1:${server.address().port}${prefix}/`;
+const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+const shots = process.env.LOCAL_FILES_SHOTS;
+const engine = process.argv[4] || "chromium";
+// Playwright's WebKit cannot store images in IndexedDB, which stops all saving, so the image steps run in Chromium only.
+const images = engine !== "webkit";
+const browser = await ({ chromium, webkit })[engine].launch();
+const errors = [];
+const tree = (page) => page.locator(".loaded-tree").first();
+const row = (page, name) => tree(page).locator(".file-row").filter({ has: page.getByRole("button", { name, exact: true }) });
+const action = (page, verb, name) => tree(page).getByRole("button", { name: `${verb} ${name}`, exact: true });
+const dialog = (page) => page.locator("#file-dialog");
+/** Every control in `selector` is at least a finger wide and inside the screen. */
+const assertTappable = async (page, selector) => {
+    const boxes = await page.locator(selector).evaluateAll((nodes) => nodes.map((node) => {
+        const { bottom, height, left, right, top, width } = node.getBoundingClientRect();
+        const { opacity, visibility } = getComputedStyle(node);
+        return { bottom, height, label: node.getAttribute("aria-label") || node.textContent, left, opacity, right, top, visibility, width };
+    }));
+    assert.ok(boxes.length > 0, `${selector} is on the page`);
+    const { height, width } = page.viewportSize();
+    for (const box of boxes) {
+        assert.ok(box.width >= 44 && box.height >= 44, `${box.label} is large enough to tap: ${box.width}×${box.height}`);
+        assert.ok(box.left >= 0 && box.right <= width, `${box.label} fits the screen: ${box.left}–${box.right}`);
+        assert.ok(box.opacity === "1" && box.visibility === "visible", `${box.label} is shown without hovering`);
+        if (selector.startsWith("#file-dialog") || selector.startsWith(".details-footer")) assert.ok(box.top >= 0 && box.bottom <= height, `${box.label} is on screen: ${box.top}–${box.bottom}`);
+    }
+};
+const openPage = async (context) => {
+    const page = await context.newPage();
+    page.setDefaultTimeout(20000);
+    // The browser reports this when a size observer needs one more frame; nothing is lost.
+    const benign = "ResizeObserver loop completed with undelivered notifications.";
+    page.on("pageerror", (error) => { if (error.message !== benign) errors.push(error.message); });
+    await page.goto(address);
+    await page.waitForFunction(() => window.acornWorkspace && window.acornDetails);
+    return page;
+};
+const addFiles = async (page, press, files) => {
+    await press(page.getByRole("button", { name: "Open file or folder" }));
+    const chosen = page.waitForEvent("filechooser").then((chooser) => chooser.setFiles(files.map(([name, mimeType, content]) => ({ name, mimeType, buffer: Buffer.from(content) }))));
+    await Promise.all([press(page.getByRole("button", { name: "Files", exact: true })), chosen]);
+    await page.locator(".sidebar-session").filter({ hasText: `${files.length} files` }).waitFor({ state: "attached" });
+};
+const openTree = async (page, press) => {
+    if (!await tree(page).evaluate((node) => node.open)) await press(tree(page).locator(":scope > summary"));
+    await tree(page).locator(".file-row").first().waitFor();
+};
+try {
+    const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+    const page = await openPage(phone);
+    const tap = (locator) => locator.tap();
+    await addFiles(page, tap, [["index.json", "application/json", '{"title": "Site"}'], ["notes.md", "text/markdown", "# Notes\n"], ["plan.md", "text/markdown", "# Plan\n"], ...(images ? [["photo.png", "image/png", pixel]] : [])]);
+    const today = await todayFolder(page);
+    await openTree(page, tap);
+    assert.equal(await tree(page).locator(".file-row").count(), images ? 4 : 3);
+    await assertTappable(page, ".loaded-tree .file-action");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "The page does not scroll sideways");
+    if (shots) { await action(page, "Rename", "notes.md").scrollIntoViewIfNeeded(); await page.screenshot({ path: `${shots}/files-phone.png` }); }
+
+    await action(page, "Rename", "notes.md").tap();
+    await assertTappable(page, "#file-dialog button");
+    const name = dialog(page).getByLabel("File name");
+    assert.equal(await name.inputValue(), "notes", "Only the name can be edited");
+    assert.equal(await dialog(page).locator(".file-name-type").innerText(), ".md", "The type is shown as plain text");
+    assert.match(await name.evaluate((field) => document.getElementById(field.getAttribute("aria-describedby").split(" ")[0]).textContent), /keeps its type \(\.md\)/);
+    for (const [wrong, message] of [["plan", /plan\.md already exists/], ["a/b", /without slashes/], [".md", /Enter a file name/]]) {
+        await name.fill(wrong);
+        await dialog(page).getByRole("button", { name: "Rename", exact: true }).tap();
+        await dialog(page).getByRole("alert").filter({ hasText: message }).waitFor();
+    }
+    if (shots) await page.screenshot({ path: `${shots}/rename-phone.png` });
+    // Another type is only part of the name, and the file's own is not repeated.
+    await name.fill("notes.png");
+    await dialog(page).getByRole("button", { name: "Rename", exact: true }).tap();
+    await action(page, "Rename", "notes.png.md").tap();
+    await name.fill("field notes.md");
+    await dialog(page).getByRole("button", { name: "Rename", exact: true }).tap();
+    await row(page, "field notes.md").waitFor();
+    assert.equal(await row(page, "notes.md").count(), 0);
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Rename field notes.md");
+
+    // The back gesture asks the browser to close the dialog without a key press.
+    await action(page, "Delete", "field notes.md").tap();
+    await dialog(page).getByRole("heading", { name: "Delete field notes.md?" }).waitFor();
+    await assertTappable(page, "#file-dialog button");
+    if (shots) await page.screenshot({ path: `${shots}/delete-phone.png` });
+    await dialog(page).evaluate((node) => { if (node.dispatchEvent(new Event("cancel", { cancelable: true }))) node.close(); });
+    await dialog(page).waitFor({ state: "detached" });
+    await action(page, "Delete", "field notes.md").tap();
+    await dialog(page).getByRole("button", { name: "Keep", exact: true }).tap();
+    await dialog(page).waitFor({ state: "detached" });
+    assert.equal(await row(page, "field notes.md").count(), 1, "Keep leaves the file");
+
+    // From the drawer, held upright and sideways: an image has no Review button but can be renamed.
+    const footer = page.locator("#details-drawer .details-footer");
+    if (images) {
+        await tree(page).getByRole("button", { name: "photo.png", exact: true }).tap();
+        await footer.getByRole("button", { name: "Rename photo.png" }).waitFor();
+        await assertTappable(page, ".details-footer button");
+        assert.equal(await footer.getByRole("button", { name: "Open in Review" }).count(), 0);
+        await footer.getByRole("button", { name: "Rename photo.png" }).tap();
+        await dialog(page).getByLabel("File name").fill("site");
+        await dialog(page).getByRole("button", { name: "Rename", exact: true }).tap();
+        await footer.getByRole("button", { name: "Rename site.png" }).waitFor();
+        await page.waitForFunction(() => document.querySelector("#details-drawer .details-standalone-image")?.naturalWidth > 0);
+        await page.locator(".details-close").tap();
+    }
+    await page.setViewportSize({ width: 844, height: 390 });
+    await tree(page).getByRole("button", { name: "index.json", exact: true }).tap();
+    await footer.getByRole("button", { name: "Open in Review" }).waitFor();
+    await assertTappable(page, ".details-footer button");
+    if (shots) await page.screenshot({ path: `${shots}/drawer-sideways.png` });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await assertTappable(page, ".details-footer button");
+    if (shots) await page.screenshot({ path: `${shots}/drawer-phone.png` });
+    await footer.getByRole("button", { name: "Delete index.json" }).tap();
+    await dialog(page).getByRole("button", { name: "Delete file", exact: true }).tap();
+    await page.locator("#details-drawer[open]").waitFor({ state: "detached" });
+    await row(page, "index.json").waitFor({ state: "detached" });
+    // Longer than the app waits before it saves.
+    await page.waitForTimeout(1500);
+    await page.reload();
+    await page.waitForFunction(() => window.acornWorkspace && window.acornDetails);
+    await openTree(page, tap);
+    assert.deepEqual(await tree(page).locator(".file-row > .file-leaf").allTextContents(), ["field notes.md", "plan.md", ...(images ? ["site.png"] : [])], "The changes are saved");
+    if (images) await page.waitForFunction(() => document.querySelector(".loaded-tree .file-thumb")?.naturalWidth > 0);
+    assert.deepEqual(await tree(page).locator(".tree-folder > summary").allTextContents(), [today]);
+    for (const file of ["field notes.md", "plan.md", ...(images ? ["site.png"] : [])]) {
+        await action(page, "Delete", file).tap();
+        await dialog(page).getByRole("button", { name: "Delete file", exact: true }).tap();
+        await dialog(page).waitFor({ state: "detached" });
+    }
+    await page.locator(".loaded-tree").waitFor({ state: "detached" });
+    await phone.close();
+
+    // With a keyboard, in Review: unsaved changes follow a renamed file, and Save writes to its new name.
+    const desktop = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
+    const review = await openPage(desktop);
+    const click = (locator) => locator.click();
+    await addFiles(review, click, [["one.md", "text/markdown", "# One\n"], ["two.md", "text/markdown", "# Two\n"]]);
+    await review.locator('nav a[title="Review"]').click();
+    await openTree(review, click);
+    await tree(review).getByRole("button", { name: "one.md", exact: true }).click();
+    const editor = review.locator("#content-editor .cm-content, .cm-content").first();
+    await editor.filter({ hasText: "# One" }).waitFor();
+    await editor.click();
+    await review.keyboard.press("ControlOrMeta+End");
+    await review.keyboard.type("Unsaved line");
+    await action(review, "Rename", "one.md").press("Enter");
+    await review.waitForFunction(() => document.activeElement?.id === "file-dialog-focus");
+    await review.keyboard.press("ControlOrMeta+a");
+    await review.keyboard.type("renamed");
+    await review.keyboard.press("Enter");
+    await row(review, "renamed.md").waitFor();
+    assert.match(await editor.textContent(), /Unsaved line/, "Renaming keeps unsaved changes");
+    assert.equal(await tree(review).getByRole("button", { name: "renamed.md", exact: true }).getAttribute("aria-pressed"), "true", "The renamed file stays selected");
+    await review.getByRole("button", { name: /^Save/ }).first().click();
+    await tree(review).getByRole("button", { name: "two.md", exact: true }).click();
+    await editor.filter({ hasText: "# Two" }).waitFor();
+    await tree(review).getByRole("button", { name: "renamed.md", exact: true }).click();
+    await editor.filter({ hasText: "Unsaved line" }).waitFor();
+    await action(review, "Delete", "renamed.md").press("Enter");
+    await review.waitForFunction(() => document.activeElement?.textContent === "Keep");
+    await review.keyboard.press("Escape");
+    await dialog(review).waitFor({ state: "detached" });
+    await review.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Delete renamed.md");
+    await review.keyboard.press("Enter");
+    await dialog(review).getByRole("button", { name: "Delete file", exact: true }).press("Enter");
+    await row(review, "renamed.md").waitFor({ state: "detached" });
+    await review.waitForFunction(() => !document.querySelector(".cm-content")?.textContent.includes("Unsaved line"));
+    await review.waitForFunction(() => document.activeElement?.matches(".loaded-tree > summary"));
+    assert.equal(await row(review, "two.md").count(), 1);
+    // The sample is read again from its original, so its files cannot be renamed or deleted one by one.
+    await review.locator('nav a[title="Home"]').click();
+    await review.getByRole("button", { name: /sample/i }).first().click();
+    await review.locator(".sidebar-session").filter({ hasNotText: /(^|\D)1 file/ }).waitFor({ state: "attached" });
+    await review.locator('nav a[title="Portfolio"]').click();
+    await openTree(review, click);
+    await tree(review).locator(".tree-folder").filter({ hasText: "Sample data" }).first().waitFor({ state: "attached" });
+    assert.equal(await tree(review).locator(".file-action").count(), 2, "Only the added file has buttons");
+    if (shots) await review.screenshot({ path: `${shots}/files-desktop.png` });
+    await desktop.close();
+
+    // Leaving Home at once does not drop files that are still loading.
+    const hurried = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
+    const leaving = await openPage(hurried);
+    await leaving.getByRole("button", { name: "Open file or folder" }).click();
+    // The change event starts the load; the page is left as soon as the app has the files.
+    await leaving.evaluate(() => {
+        const lookup = window.acornWorkspace.localSources;
+        window.acornWorkspace.localSources = async () => { document.querySelector('nav a[title="Settings"]').click(); await new Promise((done) => setTimeout(done, 300)); return lookup(); };
+    });
+    const pending = leaving.waitForEvent("filechooser").then((chooser) => chooser.setFiles({ name: "late.md", mimeType: "text/markdown", buffer: Buffer.from("# Late\n") }));
+    await Promise.all([leaving.getByRole("button", { name: "Files", exact: true }).click(), pending]);
+    await leaving.locator(".sidebar-session").filter({ hasText: "1 file" }).waitFor({ state: "attached" });
+    assert.match(leaving.url(), /settings/, "The page was left before the files loaded");
+    await hurried.close();
+
+    // A bookmark follows a renamed index file out of Portfolio, and the drawer can still remove it.
+    const kept = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
+    const saved = await openPage(kept);
+    const activity = await readFile(new URL("../../../tests/fixtures/data/valid_project/index.json", import.meta.url), "utf8");
+    await addFiles(saved, click, [["index.json", "application/json", activity], ["notes.md", "text/markdown", "# Notes\n"]]);
+    await saved.locator('nav a[title="Portfolio"]').click();
+    await saved.locator(".catalog-activity-section .planning-bookmark-toggle").first().click();
+    await openTree(saved, click);
+    await action(saved, "Rename", "index.json").click();
+    await saved.locator("#file-dialog-focus").fill("site");
+    await saved.keyboard.press("Enter");
+    await saved.locator(".page-empty").getByText("The loaded activities have other file names.").waitFor();
+    await saved.locator('nav a[title="Home"]').click();
+    await openTree(saved, click);
+    await tree(saved).getByRole("button", { name: "site.json", exact: true }).click();
+    const bookmark = saved.locator(".details-drawer .planning-bookmark-toggle");
+    assert.equal(await bookmark.getAttribute("aria-pressed"), "true");
+    await bookmark.click();
+    await bookmark.waitFor({ state: "detached" });
+    await kept.close();
+
+    // New files stay out of a device folder that has today's date for a name, so refreshing it keeps them.
+    const dated = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
+    // Chromium's own folder picker cannot be automated; without it the app uses a file input.
+    await dated.addInitScript(() => { delete window.showDirectoryPicker; });
+    const device = await openPage(dated);
+    const day = await todayFolder(device);
+    const parent = await mkdtemp(join(tmpdir(), "acorn-dated-"));
+    try {
+        await mkdir(join(parent, day));
+        await writeFile(join(parent, day, "notes.md"), "# Notes\n");
+        const choose = (button) => Promise.all([device.waitForEvent("filechooser").then((chooser) => chooser.setFiles(join(parent, day))), button.click()]);
+        await device.getByRole("button", { name: "Open file or folder" }).click();
+        await choose(device.getByRole("button", { name: "Folder", exact: true }));
+        await device.locator(".sidebar-session").filter({ hasText: /(^|\D)1 file/ }).waitFor({ state: "attached" });
+        await device.locator('nav a[title="Convert"]').click();
+        await device.locator("#content-editor").click();
+        await device.keyboard.press("ControlOrMeta+a");
+        await device.keyboard.insertText('{"name": "Site"}');
+        await device.locator(".tool-settings > summary").click();
+        for (const [group, choice] of [["Input standard", "ANY"], ["Output format", "YAML"]]) await device.getByRole("group", { name: group, exact: true }).getByRole("button", { name: choice, exact: true }).click();
+        await device.locator("#tool-run").click();
+        await device.getByText(`Added ${day}-2/notes.yaml in workspace.`).first().waitFor();
+        await device.locator('nav a[title="Home"]').click();
+        await writeFile(join(parent, day, "more.md"), "# More\n");
+        await choose(device.locator(".local-sources").getByRole("button", { name: "Refresh…", exact: true }));
+        await device.getByText(`Refreshed ${day}: 2 files.`).first().waitFor();
+        await device.locator(".sidebar-session").filter({ hasText: "3 files" }).waitFor({ state: "attached" });
+        await openTree(device, click);
+        assert.equal(await row(device, "notes.yaml").count(), 1, "Refreshing the device folder keeps the converted file");
+        if (shots) await device.screenshot({ path: `${shots}/dated-device-folder.png`, fullPage: true });
+    } finally {
+        await rm(parent, { recursive: true, force: true });
+    }
+    assert.deepEqual(errors, []);
+    console.log(`Local files: rename and delete passed (${engine}).`);
+} finally {
+    await browser.close();
+    server.close();
+    server.closeAllConnections();
+}

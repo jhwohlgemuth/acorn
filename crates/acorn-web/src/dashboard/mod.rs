@@ -178,7 +178,7 @@ impl Counted {
     fn advice(&self) -> &'static str {
         match (self.source, self.available) {
             | (DataSource::Bookmarks, 0) => "No bookmarks yet. Choose the bookmark button on an activity to count it here.",
-            | (DataSource::Bookmarks, _) => "None of your bookmarks can be counted. Load their files, or validate them in Review.",
+            | (DataSource::Bookmarks, _) => "None of your bookmarks can be counted. Load and validate their index files. Bookmarks on other files can be removed in the file's details.",
             | (DataSource::Portfolio, 0) => "No validated activities yet. Load files and validate them to fill the dashboard.",
             | (DataSource::Portfolio, _) => "No validated activities match the search and filters.",
         }

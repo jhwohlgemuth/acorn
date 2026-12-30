@@ -16,7 +16,7 @@ const files = Array.from({ length: 32 }, (_, index) => {
     activity.meta.identifier = `feedback-${index}`;
     activity.meta.pid = `10.5072/feedback-${index}`;
     for (const entry of activity.logbook.entries) entry.projectId = activity.meta.identifier;
-    return { path: `project-${index}/activity.json`, content: JSON.stringify(activity) };
+    return { path: `project-${index}/index.json`, content: JSON.stringify(activity) };
 });
 const types = { ".css": "text/css", ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".wasm": "application/wasm" };
 const server = createServer(async (request, response) => {
