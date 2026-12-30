@@ -1,8 +1,8 @@
 # Retro settings coverage contract
 
-This contract belongs to the [modular theme plan](index.md). The owner requires every control in every settings section, on every page, to use Retro. The table below is a source inventory reviewed 2026-12-23 at `cca3b1bf`. It shows where to look; it is not evidence that a control was inspected. MTH-01 turns it into exact rows.
+This contract belongs to the [modular theme plan](index.md). The owner requires every control in every settings section, on every page, to use Retro. The table below is a source inventory reviewed 2026-12-23 at `cca3b1bf`; MTH-01 rechecks it against current source. It shows where to look; it is not evidence that a control was inspected. MTH-01 turns it into exact rows.
 
-The same rows define the settings part of the [screenshot baseline](visual-regression.md) for Dark, Light, USWDS and each Grid accent. Owner approval of a Retro change never approves a change to another theme.
+Owner approval of a Retro change never approves a change to another theme.
 
 ## Finding every control
 

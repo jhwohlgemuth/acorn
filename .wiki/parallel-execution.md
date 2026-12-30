@@ -65,7 +65,9 @@ The December 14 inventory had 45 ready phases and no active implementation locks
 | BWP-05 | [Browser workspace runtime performance](refactors/browser-performance.md) | CI/build |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |
 | MUD-01 | [Use Maud for generated reports and document markup](refactors/maud-rendering/index.md) | Workspace graph |
-| MTH-01 | [Modular web and desktop themes with complete Retro settings coverage](refactors/modular-app-themes/index.md) | Theme visual baseline |
+| MTH-16 | [Modular web and desktop themes with complete Retro settings coverage](refactors/modular-app-themes/index.md) | Theme visual baseline |
+| MTH-01 | [Modular web and desktop themes with complete Retro settings coverage](refactors/modular-app-themes/index.md) | Theme settings inventory |
+| MTH-01L | [Modular web and desktop themes with complete Retro settings coverage](refactors/modular-app-themes/index.md) | Theme native capture |
 | SEP-01 | [Add full-page group separators to a combined activity report](features/grouped-report-separators.md) | API/config roots |
 | MOD-03 | [Model acquisition and metadata hardening](features/model-acquisition-hardening.md) | model acquisition API |
 | SPD-24 | [SharePoint JSONL download for ACORN intake](features/sharepoint-jsonl-download/index.md) | Host credential cache lifecycle |
@@ -105,7 +107,7 @@ The Browser Workspace implementation interfaces and release tooling are availabl
 
 Power Platform service tests share one acceptance lock and require named disposable systems and authority. HCI still follows accepted SPD-26 and approved federation. Vergil native/deployment/callback acceptance remains separate from generic bot implementation. ACDM macOS daemon release work owns its daemon bundle/CI files, separate from deferred desktop Developer ID signing.
 
-Needle remains indefinitely deferred; PAR-16 and dependent ADP release are not ready. Windows desktop work resumed on 2026-12-21 in DWN; other Windows-native rows keep their own plan gates. Historical runner failures and licenses/host checks are evidence to revalidate, not standing authority or present-day availability guarantees. MTH-01 and later capture phases change no product code. MTH's product phases need complete browser and native baselines plus owner authorization, and a concurrent UI change needs a new versioned reference.
+Needle remains indefinitely deferred; PAR-16 and dependent ADP release are not ready. Windows desktop work resumed on 2026-12-21 in DWN; other Windows-native rows keep their own plan gates. Historical runner failures and licenses/host checks are evidence to revalidate, not standing authority or present-day availability guarantees. MTH-16, MTH-01 and MTH-01L change no product code. Until MTH-17 lands, a change to `app.css`, `map.css` or `index.html` on `main` must also be ported to the theme branch.
 
 ## Handoff
 

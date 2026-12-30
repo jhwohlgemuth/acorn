@@ -1,5 +1,7 @@
 # MTH execution checkpoint — 2026-12-01
 
+> **Superseded 2026-12-29. Do not resume from this note.** It is kept for its evidence locations and hashes. Its authority to push and merge, its next action and its MTH-13 to MTH-15 numbering no longer apply. Follow the [plan](index.md).
+
 - Authority: continue unattended, push checkpoints, make MR !29 merge ready and merge after required checks pass. No further permission is needed.
 - Retro: [MR !28](https://code.ornl.gov/research-enablement/acorn/-/merge_requests/28) merged as `4c90c2f8`, including the owner's `c3a217f1` update. Baseline tree is `95cf521f`.
 - Modular delivery: [MR !29](https://code.ornl.gov/research-enablement/acorn/-/merge_requests/29), branch `codex/modular-themes`, checkout `/Users/o9w/.codex/worktrees/retro-theme/acorn`, based on `4c90c2f8`. All five physical themes, startup/runtime/map/catalog/Storybook consumers and build/watch discovery are implemented. Template reconciliation preserved the merged app/map CSS byte for byte. `main` was last verified unchanged at `4c90c2f8`.
