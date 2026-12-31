@@ -424,7 +424,7 @@ export async function checkKeyboardEditing(page) {
     await page.getByText("Activities is back where it was.", { exact: true }).waitFor();
     await focused("Drag Activities to reorder");
     assert.equal(await motions(), calm, "Tiles move at once with reduced motion");
-    await page.emulateMedia({ reducedMotion: null });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     await press("Space", "ArrowLeft", "Tab");
     await ordered(dropped);
     await focused("Size of Activities, 4 columns by 2 rows");

@@ -6,13 +6,14 @@ use acorn_core::{
 };
 use core::fmt;
 /// Software probed by ACORN host diagnostics.
-pub const SOFTWARE: [Software; 15] = [
+pub const SOFTWARE: [Software; 16] = [
     Software::Acorn,
     Software::Chromium,
     Software::Claude,
     Software::ClaudeAgentAcp,
     Software::Codex,
     Software::CodexAcp,
+    Software::Copilot,
     Software::Git,
     Software::Node,
     Software::Npm,
@@ -38,6 +39,8 @@ pub enum Software {
     Codex,
     /// Codex ACP adapter.
     CodexAcp,
+    /// GitHub Copilot CLI.
+    Copilot,
     /// Git.
     Git,
     /// Node.js.
@@ -78,6 +81,7 @@ impl fmt::Display for Software {
             | Self::ClaudeAgentAcp => "Claude Agent ACP",
             | Self::Codex => "Codex",
             | Self::CodexAcp => "Codex ACP",
+            | Self::Copilot => "GitHub Copilot",
             | Self::Git => "Git",
             | Self::Node => "Node.js",
             | Self::Npm => "npm",
@@ -100,6 +104,7 @@ impl From<&str> for Software {
             | "Claude Agent ACP" => Self::ClaudeAgentAcp,
             | "Codex" => Self::Codex,
             | "Codex ACP" => Self::CodexAcp,
+            | "GitHub Copilot" => Self::Copilot,
             | "Git" => Self::Git,
             | "Node.js" => Self::Node,
             | "npm" => Self::Npm,
@@ -123,6 +128,7 @@ impl Software {
             | Self::ClaudeAgentAcp => "claude-agent-acp",
             | Self::Codex => "codex",
             | Self::CodexAcp => "codex-acp",
+            | Self::Copilot => "copilot",
             | Self::Git => "git",
             | Self::Node => "node",
             | Self::Npm => "npm",

@@ -2,13 +2,16 @@ use super::{
     endpoint_mode, endpoint_options, native_routing_registry, remote_allowed, resolve_prompt, routing_registry, run_routed, structured_input,
     Backend, ConfiguredInference, FixOptions, InferenceArgs, InferenceBackendKind, Milliseconds,
 };
-use crate::cli::arguments::{AcpAgentKind, InferenceEndpointMode};
+use crate::cli::arguments::{AcpAgentKind, FieldInferenceKind, FieldModelArgs, InferenceEndpointMode};
 use crate::cli::{Arguments, Commands};
+use crate::test::agent::{with_fake, FAKE};
+use acorn::agent::{HydratedPrompt, InferenceBackend, InferencePermissionPolicy, InferenceRequest};
 use acorn::io::api::{openai::EndpointMode, Configuration};
 use acorn::io::config::ApplicationConfiguration;
 use acorn::io::mcp::config::{McpServerConfiguration, McpToolConfiguration, McpTransportConfiguration};
 use acorn::io::mcp::{ExecutorBindingConfiguration, ExecutorConfiguration};
-use acorn_core::time::UnitOfTime;
+use acorn_core::{time::UnitOfTime, Untrusted};
+use acorn_schema::agent::{FrontMatter, PromptFileAsset};
 use acorn_schema::hardware::Memory;
 use acorn_schema::software::Software;
 use alloc::collections::BTreeMap;
@@ -24,6 +27,16 @@ mod routing_scope;
 
 fn arguments(backend: InferenceBackendKind) -> InferenceArgs {
     InferenceArgs::init().backend(backend).working_directory(PathBuf::from(".")).build()
+}
+fn field_model(agent: Option<AcpAgentKind>) -> FieldModelArgs {
+    FieldModelArgs {
+        agent,
+        agent_executable: None,
+        base_url: None,
+        endpoint_mode: None,
+        model: None,
+        timeout: jiff::SignedDuration::from_secs(20),
+    }
 }
 
 #[test]
@@ -74,6 +87,57 @@ fn test_configured_fix_options_conversion_preserves_backend_defaults() {
     let owned = FixOptions::from(configured);
     assert_eq!(borrowed, owned);
     assert_eq!(owned.timeout, Milliseconds::new(30_000));
+}
+#[test]
+fn test_field_agents_are_named_and_refuse_endpoint_options() {
+    let (adapter, ..) = field_model(Some(AcpAgentKind::Copilot))
+        .adapter(FieldInferenceKind::Acp, false)
+        .expect("Copilot adapter");
+    let identity = adapter.identity();
+    assert_eq!((identity.provider.as_str(), identity.model.as_str()), ("copilot", "default model"));
+    let endpoint = FieldModelArgs {
+        base_url: Some("http://localhost".to_string()),
+        ..field_model(None)
+    };
+    assert!(endpoint.adapter(FieldInferenceKind::Acp, false).is_err());
+    let agent = FieldModelArgs {
+        model: Some("fixture".to_string()),
+        ..field_model(Some(AcpAgentKind::Codex))
+    };
+    assert!(agent.adapter(FieldInferenceKind::Ollama, false).is_err());
+}
+#[test]
+fn test_field_agents_answer_without_a_model_or_tools() {
+    let ask = |agent: AcpAgentKind, body: &str| {
+        let arguments = InferenceArgs::init().agent(agent).agent_executable(FAKE.1.clone()).build();
+        let configured = ConfiguredInference::content_only(&arguments, false).expect("configure agent");
+        let request = InferenceRequest {
+            agent: None,
+            // The stand-in refuses a model that it does not list.
+            model: Some("default model".to_string()),
+            permission_policy: InferencePermissionPolicy::DenyMutation,
+            prompt: HydratedPrompt {
+                asset: PromptFileAsset::Summarize,
+                body: body.to_string(),
+                metadata: FrontMatter::init().name("test".to_string()).build(),
+            },
+            response_schema: None,
+            timeout: 20_000.into(),
+        };
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("runtime");
+        runtime.block_on(InferenceBackend::infer(&configured, &request)).map(|result| result.text)
+    };
+    with_fake(&[], || {
+        [AcpAgentKind::Codex, AcpAgentKind::Copilot, AcpAgentKind::OpenCode]
+            .into_iter()
+            .for_each(|agent| {
+                assert_eq!(ask(agent, "question").expect("reply"), Untrusted::new("fake response"));
+                assert!(ask(agent, "uses-a-tool").is_err());
+            });
+    });
+    with_fake(&[("ACORN_FAKE_POLICY", Some("accept"))], || {
+        assert_eq!(ask(AcpAgentKind::Claude, "question").expect("reply"), Untrusted::new("fake response"));
+    });
 }
 #[test]
 fn test_ollama_selector_uses_local_chat_defaults_and_explicit_overrides() {

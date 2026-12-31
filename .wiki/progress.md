@@ -1,14 +1,25 @@
+## Implementation — Automatic RAD enrichment (AEN)
+- Plan: retired 2026-12-30 (AEN-01 to AEN-09 complete). All of the work is uncommitted on `f74cd4f7`; nothing may be committed or pushed without a request.
+- Records: the [capability contract](../crates/acorn-lib/src/io/enrichment/capability-contract.md), the [enrichment guide](../docs/src/concepts/enrichment.md), the [format](../docs/src/cli-reference/commands/format.md#enrichment) and [gather](../docs/src/cli-reference/commands/gather.md#enrich-rad-inputs) pages, [ARCHITECTURE.md](../ARCHITECTURE.md) and the [Desktop record](../crates/acorn-desktop/acceptance/capability-matrix.md).
+- Where things are: `io/enrichment/planner` runs the steps, `io/enrichment/agent` asks the model, `commands/review` in `acorn-cli` shows the result, `command/local/enrichment.rs` in `acorn-host` serves Desktop, and `src/enrichment` in `acorn-web` applies accepted proposals.
+- Decisions: the model gets the empty field names and one document, never the record or report. ACORN sets the confidence from the document, never the model. Once OSTI has changed `meta.contributors`, ORCID looks up no contributor of that record. Intake checks licenses against the downloaded SPDX list or, without it, accepts only common IDs and IDs with a version.
+- Also changed on the way: `acorn-cli/build.rs` gives the Windows main thread an 8 MiB stack, because a debug build overflowed 1 MiB during a lookup. Model requests honor `--timeout` above 30 seconds; the shared HTTP limit used to stop them (`io/http`, `io/api/openai`).
+- Acceptance (2026-12-30): `format` and `gather` ran on a synthetic draft with live ROR and `llama3.1:8b` in a local Ollama. The first answer took 34 seconds. Proposals stayed out of the output, and the draft did not change.
+- Verified state (2026-12-30): all 4,897 workspace tests, all 1,528 `acorn-lib` feature tests, clippy, fmt, `make check-wasm`, `make desktop-check`, `make check-completions`, the Desktop companion tests and the documentation build pass. `make design-check`, every script of `make web-test-pages` and the Desktop fixture in Chromium and WebKit passed before AEN-06, which changed no browser file.
+- Known test gap: `test_archive_generated_file_trees_round_trip` generates random file names, and `nul` is the null device on Windows, so it fails now and then. The generator needs to leave out reserved names; nothing was changed.
+- Known failure: `cargo doc` with warnings denied stops at redundant links in `io/api/orcid.rs` and `io/workflow/mod.rs`, which this work did not change.
+- Not verified: live OSTI, OpenAlex, CiteAs and ORCID matches, remote models, and the panel in a native Desktop window.
+- Next action: none.
 ## Implementation — Structured research-activity enrichment (ENR)
-- Plan: retired 2026-12-29 (ENR-01 to ENR-07 complete), uncommitted on `85dbbdfe` after pulling origin/main.
+- Plan: retired 2026-12-29 (ENR-01 to ENR-07 complete), committed as `a75d06c4` and on origin/main.
 - Records: the [merge rules](../docs/src/cli-reference/commands/gather.md#merge-rules-for-typed-fields), the [entry rules](../docs/src/cli-reference/commands/intake.md#entries-that-can-be-promoted) and [ARCHITECTURE.md](../ARCHITECTURE.md).
 - Decision (owner): logbook entries state dates, rights and funding as labelled items; the logbook schema has no new field.
 - Where things are: `rads/common.rs` holds `MetadataField`, the one list of `meta` field names and their older aliases. `rads/graduation/` reads labelled items, and `io/database/candidate/evidence/` holds the merge rules. New drafts write `meta.funders`, not `meta.sponsors`.
 - Praxis change in the same tree (owner request): `no-shadow-rebind` also reports a `let` named like a closure parameter in its own value. Its baseline went from 1,127 to 1,458, the count in the code at `85dbbdfe`.
 - Verified state, after the pull and the Hunk review: the full suite (4,806), `acorn-lib` with `agentic,diagnostics,scrape` (1,479), the core and schema doc tests, workspace clippy, `make rubric-check` (no findings), `make rubric-baseline`, `make check-wasm`, `make design-check`, `make web-pages` and every script of `make web-test-pages` except `pages-smoke.mjs` pass.
-- `pages-smoke.mjs` fails in a remote desktop session with Windows effects off: `dashboard-checks.mjs` resets the motion preference to the system's. It passes when the page allows motion.
+- `pages-smoke.mjs` failed where the system asks for reduced motion, because `dashboard-checks.mjs` reset the motion preference to the system's. Fixed 2026-12-30.
 - Not verified: the conflict text in a native Desktop window, live DOE CODE and RAiD responses, and the deliberate-break check for the `acorn-lib` and `acorn-cli` tests.
-- Known gaps: intake reads typed values from a `CITATION.cff` but writes them nowhere; `format --enrich` still maps only the identifier and subtitle from OSTI.
-- Next action: commit.
+- Next action: none. AEN closed the two gaps that ENR left.
 ## Implementation — Dashboard tile layout and chart tiles (DTL)
 - Plan: retired 2026-12-26 (DTL-01 to DTL-20 complete). Landed on `main` at `10df05ad`.
 - Records: the [browser README](../crates/acorn-web/README.md#dashboard-acceptance) and the [Desktop record](../crates/acorn-desktop/acceptance/capability-matrix.md).

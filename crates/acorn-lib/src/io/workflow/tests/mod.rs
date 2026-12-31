@@ -2,21 +2,37 @@ use super::transaction::{Artifacts, StagedFile, StagedFiles};
 use super::*;
 #[cfg(feature = "analysis")]
 use crate::analyzer::{Check, CheckCategory};
+use crate::io::enrichment::agent::{Assistance, AssistedPlan, EvidenceDocument, ProposalPass};
+use crate::io::enrichment::planner::{Capability, CapabilityRunner, EnrichmentPlan, HostCapabilities, PlanOptions};
+use crate::io::gather::extraction::Field;
+use crate::io::gather::inference::{
+    InferenceCapability, InferenceLimits, InferenceParameters, InferenceRequest, InferenceTransport, ProviderAdapter, ProviderIdentity,
+    SourceProvenance, INFERENCE_CONTRACT_VERSION,
+};
 use acorn_acre::WorkflowAction;
 use acorn_core::options::CommonRuntime;
 use acorn_schema::enrichment::Provider;
 use acorn_schema::standard::cff::Cff;
 use acorn_schema::standard::rads::{ResearchActivity, ResearchActivityMetadata, ResearchOutput};
-use acorn_schema::vocabulary::{VocabularyKind, VocabularyOptions, VocabularyOutcome, VocabularyResolver};
+use acorn_schema::vocabulary::{VocabularyFuzzyMode, VocabularyKind, VocabularyOptions, VocabularyOutcome, VocabularyResolver};
 use acorn_schema::OneOrMany;
+use alloc::sync::Arc;
 use async_trait::async_trait;
+use color_eyre::eyre::Report;
 use core::sync::atomic::{AtomicUsize, Ordering};
 use core::time::Duration;
 use std::fs;
 use tempfile::tempdir;
 
+const EVIDENCE: &str = "The team maps river levels to warn towns about floods.";
+const MISSION: &str = "maps river levels to warn towns about floods";
 struct CffEnrichment;
 struct DecisionEnrichment;
+/// Model that proposes one mission and counts its requests.
+#[derive(Default)]
+struct MissionModel(Arc<AtomicUsize>);
+/// Providers of which one fails, one adds a subtitle and a keyword, and the rest find nothing.
+struct MixedProviders;
 struct OutputEnrichment;
 #[derive(Default)]
 struct TrackingEnrichment {
@@ -35,6 +51,7 @@ impl Enrich<(Location, Cff)> for CffEnrichment {
             conflicts: Vec::new(),
             decisions: Vec::new(),
             failures: Vec::new(),
+            report: None,
         })
     }
 }
@@ -66,7 +83,44 @@ impl Enrich<(Location, ResearchActivity)> for DecisionEnrichment {
             conflicts: vec!["ambiguous title".to_string()],
             decisions: vec![decision],
             failures: Vec::new(),
+            report: None,
         })
+    }
+}
+#[async_trait]
+impl CapabilityRunner for MixedProviders {
+    async fn run(
+        &self,
+        capability: Capability,
+        _: &EnrichmentPlan,
+        _: &Location,
+        data: ResearchActivity,
+    ) -> ApiResult<EnrichmentResult<ResearchActivity>> {
+        let found = |data| Ok(EnrichmentResult::builder().data(data).build());
+        match capability {
+            | Capability::Provider(Provider::Osti) => Err(eyre!("no answer")),
+            | Capability::Provider(Provider::OpenAlex) => {
+                let subtitle = Some("Water at scale".to_string());
+                let mut meta = data.meta;
+                meta.keywords.push("learning".to_string().into());
+                found(ResearchActivity { meta, subtitle, ..data })
+            }
+            | _ => found(data),
+        }
+    }
+}
+#[async_trait]
+impl InferenceTransport for MissionModel {
+    async fn send(&self, request: String) -> Result<String, Report> {
+        self.0.fetch_add(1, Ordering::SeqCst);
+        let received = InferenceRequest::parse(&request).expect("valid request");
+        let envelope = json!({
+            "proposals": [{"path": "sections.mission", "values": [MISSION], "evidence": EVIDENCE}],
+            "provider": received.provider,
+            "requestFingerprint": received.fingerprint(),
+            "version": INFERENCE_CONTRACT_VERSION,
+        });
+        Ok(envelope.to_string())
     }
 }
 #[async_trait]
@@ -90,6 +144,7 @@ impl Enrich<(Location, ResearchActivity)> for OutputEnrichment {
             conflicts: Vec::new(),
             decisions: Vec::new(),
             failures: Vec::new(),
+            report: None,
         })
     }
 }
@@ -114,6 +169,7 @@ impl Enrich<(Location, ResearchActivity)> for TrackingEnrichment {
             conflicts: Vec::new(),
             decisions: Vec::new(),
             failures: Vec::new(),
+            report: None,
         })
     }
 }
@@ -121,6 +177,97 @@ impl TrackingEnrichment {
     fn maximum(&self) -> usize {
         self.maximum.load(Ordering::SeqCst)
     }
+}
+/// Plan with [`MixedProviders`], and with an agent when a request counter is given.
+fn assisted(capabilities: &[Capability], requests: Option<Arc<AtomicUsize>>) -> AssistedPlan<MissionModel> {
+    let identity = ProviderIdentity {
+        model: "fixture".to_string(),
+        provider: "memory".to_string(),
+        revision: None,
+    };
+    let capability = InferenceCapability {
+        fields: Field::ALL.into_iter().collect(),
+        max_content_bytes: 4096,
+    };
+    let parameters = InferenceParameters {
+        max_output_tokens: 512,
+        seed: None,
+        temperature_milli: 0,
+    };
+    let limits = InferenceLimits {
+        max_response_bytes: 4096,
+        timeout_millis: 60_000,
+    };
+    let document = EvidenceDocument {
+        content: EVIDENCE.to_string(),
+        source: SourceProvenance {
+            content_sha256: "a".repeat(64),
+            final_uri: "notes.txt".to_string(),
+            retrieved_at: "2026-12-29T00:00:00Z".parse().expect("timestamp"),
+            uri: "notes.txt".to_string(),
+        },
+    };
+    let plan = EnrichmentPlan::new(PlanOptions {
+        capabilities: capabilities.to_vec(),
+        fuzzy: VocabularyFuzzyMode::Strict,
+        ..PlanOptions::default()
+    });
+    AssistedPlan {
+        agent: requests.map(|requests| {
+            let adapter = ProviderAdapter::new(identity, capability, MissionModel(requests));
+            (ProposalPass::new(adapter, parameters, limits), document)
+        }),
+        plan: plan.expect("enrichment plan"),
+        runner: Box::new(MixedProviders),
+    }
+}
+/// Options that format and enrich, as the format command sets them.
+fn enriching(dry_run: bool) -> Options {
+    options(
+        CommonRuntime {
+            dry_run,
+            ..CommonRuntime::default()
+        },
+        WorkflowExtension {
+            check: false,
+            enrich: true,
+            format: true,
+            fuzzy: VocabularyFuzzyMode::Strict,
+            ..WorkflowExtension::default()
+        },
+    )
+}
+/// Write an activity that has an identifier but no sections.
+fn incomplete_source() -> (tempfile::TempDir, Location) {
+    let (temporary, source) = source_file();
+    let activity = ResearchActivity {
+        meta: ResearchActivityMetadata {
+            pid: vec!["10.1234/river-survey".to_string().into()],
+            ..ResearchActivityMetadata::default()
+        },
+        sections: None,
+        ..ResearchActivity::default()
+    };
+    activity.write_json(source.local_path().expect("local path")).expect("write activity");
+    (temporary, source)
+}
+fn mission(plan: &Plan<ResearchActivity>) -> Option<&str> {
+    let data = plan.changes.first().and_then(Change::data);
+    data.and_then(|data| data.sections.as_ref()).map(|sections| sections.mission.as_str())
+}
+async fn planned(source: &Location, enrichment: &AssistedPlan<MissionModel>) -> Plan<ResearchActivity> {
+    Workflow::<ResearchActivity>::plan(core::slice::from_ref(source), enriching(false), Some(enrichment))
+        .await
+        .expect("enrichment plan")
+}
+/// Text that would replace the source.
+fn planned_text(plan: &Plan<ResearchActivity>) -> &str {
+    let content = plan.changes.first().and_then(|change| match change {
+        | Change::Document { content, .. } => Some(content),
+        #[cfg(feature = "analysis")]
+        | Change::Check(_) => None,
+    });
+    content.expect("planned document")
 }
 fn options(common: CommonRuntime, extension: WorkflowExtension) -> Options {
     Options::init().common(common).extension(extension).build()
@@ -135,6 +282,74 @@ fn source_file() -> (tempfile::TempDir, Location) {
     (temporary, source)
 }
 
+#[tokio::test]
+async fn test_accepted_proposals_change_only_the_reviewed_draft() {
+    let (_temporary, source) = incomplete_source();
+    let path = source.local_path().expect("local source");
+    let before = fs::read_to_string(&path).expect("original source");
+    let enrichment = assisted(&[Capability::Vocabulary], Some(Arc::default()));
+    let plan = planned(&source, &enrichment).await;
+    let change = plan.changes.first().expect("planned document");
+    assert_eq!(change.proposals().len(), 1);
+    assert_eq!(mission(&plan), None);
+    assert!(!planned_text(&plan).contains(MISSION));
+    let mut declined = plan.clone();
+    declined.review_proposal(0, ProposalReview::Decline).expect("decline proposal");
+    assert!(declined.changes.first().expect("declined document").proposals().is_empty());
+    assert_eq!(mission(&declined), None);
+    assert!(declined.review_proposal(0, ProposalReview::Accept).is_err());
+    let mut accepted = plan.clone();
+    accepted.review_proposal(0, ProposalReview::Accept).expect("accept proposal");
+    assert_eq!(mission(&accepted), Some(MISSION));
+    assert!(accepted.changes.first().expect("accepted document").is_changed());
+    assert_eq!(fs::read_to_string(&path).expect("source before apply"), before);
+    accepted.clone().apply_enriched(enriching(true)).expect("dry run");
+    assert_eq!(fs::read_to_string(&path).expect("source after dry run"), before);
+    accepted.apply_enriched(enriching(false)).expect("apply");
+    let saved = ResearchActivity::read(path).expect("saved activity");
+    assert_eq!(saved.sections.expect("saved sections").mission, MISSION);
+}
+#[tokio::test]
+async fn test_apply_decision_allows_a_choice_in_an_unfinished_record() {
+    let (_temporary, source) = source_file();
+    let sections = json!({"approach": [], "challenge": "", "impact": [], "mission": "", "research": {"areas": [], "focus": ""}});
+    let activity = ResearchActivity {
+        sections: serde_json::from_value(sections).expect("empty sections"),
+        ..ResearchActivity::default()
+    };
+    assert!(activity.validate().is_err());
+    activity.write_json(source.local_path().expect("local path")).expect("write activity");
+    let mut plan = Workflow::<ResearchActivity>::plan(core::slice::from_ref(&source), enriching(false), Some(&DecisionEnrichment))
+        .await
+        .expect("plan with choice");
+    let pending = plan
+        .changes
+        .first()
+        .and_then(|change| change.decisions().iter().find(|decision| decision.field == "title"));
+    let key = pending
+        .and_then(|decision| decision.candidates.first())
+        .expect("title candidate")
+        .key
+        .clone();
+    plan.apply_decision(0, EnrichmentSelection::Choose(key)).expect("choose title");
+    let mut blank = Workflow::<ResearchActivity>::plan(core::slice::from_ref(&source), enriching(false), Some(&DecisionEnrichment))
+        .await
+        .expect("plan with choice");
+    let mut key = None;
+    if let Some(Change::Document { decisions, .. }) = blank.changes.first_mut() {
+        decisions
+            .iter_mut()
+            .flat_map(|decision| decision.candidates.iter_mut())
+            .for_each(|candidate| {
+                candidate.key.value = "x".to_string();
+                key.get_or_insert(candidate.key.clone());
+            });
+    }
+    let failure = blank
+        .apply_decision(0, EnrichmentSelection::Choose(key.expect("changed candidate")))
+        .unwrap_err();
+    assert!(failure.to_string().contains("failed validation — title"), "{failure}");
+}
 #[tokio::test]
 async fn test_apply_decision_applies_choice_and_rejects_stale_source() {
     let (_temporary, source) = source_file();
@@ -320,6 +535,33 @@ async fn test_dry_run_applies_no_changes() {
     assert_eq!(report.written, 0);
     assert_eq!(read_file(path.clone()).expect("source should remain readable"), before);
     assert!(!path.with_extension("jsonld").exists());
+}
+#[tokio::test]
+async fn test_enrichment_keeps_going_and_repeats_without_an_agent() {
+    let (_temporary, source) = incomplete_source();
+    let providers = [Capability::Provider(Provider::Osti), Capability::Provider(Provider::OpenAlex)];
+    let first = planned(&source, &assisted(&providers, None)).await;
+    let second = planned(&source, &assisted(&providers, None)).await;
+    let requests = Arc::new(AtomicUsize::new(0));
+    let agent = planned(&source, &assisted(&providers, Some(Arc::clone(&requests)))).await;
+    let change = |plan: &Plan<ResearchActivity>| plan.changes.first().cloned().expect("planned document");
+    let deterministic = |plan| serde_json::to_value(&change(plan).report().expect("report").report).expect("serialized report");
+    assert_eq!(
+        change(&first).data().and_then(|data| data.subtitle.clone()).as_deref(),
+        Some("Water at scale")
+    );
+    assert_eq!(change(&first).failures(), ["osti: no answer"]);
+    assert_eq!(change(&first).report().expect("report").assistance, Assistance::NotRequested);
+    assert!(change(&first).proposals().is_empty());
+    for other in [&second, &agent] {
+        assert_eq!(planned_text(&first), planned_text(other));
+        assert_eq!(deterministic(&first), deterministic(other));
+    }
+    assert_eq!(requests.load(Ordering::SeqCst), 1);
+    let failure = first
+        .apply_enriched(enriching(true))
+        .expect_err("a failed provider is an error at the end");
+    assert!(failure.to_string().contains("1 provider failure"));
 }
 #[tokio::test]
 async fn test_enrichment_requires_capability_and_online_mode() {
@@ -564,6 +806,27 @@ fn test_repository_rejects_unknown_workflows_unsafe_paths_and_unconfigured_enric
     assert!(registry.process("repository-quality", enrichment).is_err());
 }
 #[tokio::test]
+async fn test_review_refuses_a_changed_source_or_a_filled_field() {
+    let (_temporary, source) = incomplete_source();
+    let enrichment = assisted(&[Capability::Vocabulary], Some(Arc::default()));
+    let plan = planned(&source, &enrichment).await;
+    let mut filled = plan.clone();
+    filled.review_proposal(0, ProposalReview::Accept).expect("accept proposal");
+    let waiting = plan.changes.first().expect("planned document").proposals().to_vec();
+    if let Some(Change::Document { proposals, .. }) = filled.changes.first_mut() {
+        *proposals = waiting;
+    }
+    let failure = filled.review_proposal(0, ProposalReview::Accept).unwrap_err();
+    assert!(failure.to_string().contains("sections.mission already has a value"), "{failure}");
+    fs::write(source.local_path().expect("local path"), "{}").expect("change source");
+    for review in [ProposalReview::Accept, ProposalReview::Decline] {
+        let mut stale = plan.clone();
+        let failure = stale.review_proposal(0, review).unwrap_err();
+        assert!(failure.to_string().contains("Source changed"), "{failure}");
+        assert_eq!(stale.changes.first().expect("stale document").proposals().len(), 1);
+    }
+}
+#[tokio::test]
 async fn test_run_writes_enrichment_and_linked_artifact() {
     let (_temporary, source) = source_file();
     let options = options(
@@ -653,6 +916,43 @@ fn test_transaction_rolls_back_a_committed_replacement() {
     assert_eq!(fs::read_to_string(first).expect("rolled back file"), "old");
     assert!(!first_backup.exists());
     assert!(!second.exists());
+}
+#[tokio::test]
+async fn test_vocabulary_choices_appear_once_and_include_added_terms() {
+    let (_temporary, source) = source_file();
+    let meta = json!({"identifier": "river-survey", "keywords": ["ai", "artificial-intelligence", "learning"]});
+    let activity = ResearchActivity {
+        meta: serde_json::from_value(meta).expect("activity metadata"),
+        ..ResearchActivity::default()
+    };
+    activity.write_json(source.local_path().expect("local path")).expect("write activity");
+    let enrichment = AssistedPlan {
+        runner: Box::new(HostCapabilities),
+        ..assisted(&[Capability::Vocabulary], None)
+    };
+    let enriched = planned(&source, &enrichment).await;
+    let mut format_only = enriching(false);
+    format_only.extension.enrich = false;
+    let formatted = Workflow::<ResearchActivity>::plan(core::slice::from_ref(&source), format_only, None)
+        .await
+        .expect("format plan");
+    for plan in [enriched, formatted] {
+        let change = plan.changes.first().expect("planned document");
+        let fields = change
+            .decisions()
+            .iter()
+            .map(|decision| (decision.field.as_str(), decision.original.as_str()));
+        let keywords = fields.filter(|(field, _)| field.starts_with("meta.keywords")).collect::<Vec<_>>();
+        assert_eq!(change.data().map(|data| data.meta.keywords.len()), Some(2));
+        assert_eq!(keywords, [("meta.keywords[1]", "learning")]);
+    }
+    let (_folder, unlisted) = incomplete_source();
+    let provider = [Capability::Provider(Provider::OpenAlex)];
+    let extended = planned(&unlisted, &assisted(&provider, None)).await;
+    let decisions = extended.changes.first().expect("extended document").decisions();
+    assert!(decisions
+        .iter()
+        .any(|decision| decision.field == "meta.keywords[0]" && decision.original == "learning"));
 }
 #[test]
 fn test_vocabulary_decisions_keep_complete_source_backed_suggestions() {

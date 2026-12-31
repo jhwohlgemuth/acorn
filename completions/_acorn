@@ -94,7 +94,8 @@ ollama\:"Call an Ollama server through its OpenAI-compatible HTTP API"
 openai\:"Call an OpenAI-compatible HTTP endpoint"))' \
 '--agent=[ACP agent identifier; defaults to \`opencode\`]:AGENT:((opencode\:"Run OpenCode'\''s native ACP server"
 claude\:"Run the Claude Agent ACP adapter with tools disabled"
-codex\:"Run the Codex ACP adapter"))' \
+codex\:"Run the Codex ACP adapter"
+copilot\:"Run GitHub Copilot CLI'\''s native ACP server"))' \
 '--agent-executable=[Explicit ACP agent executable]:PATH:_files' \
 '--working-directory=[ACP session working directory]:PATH:_files -/' \
 '--model=[Model selector; required for OpenAI-compatible inference]:MODEL:_default' \
@@ -165,7 +166,8 @@ ollama\:"Call an Ollama server through its OpenAI-compatible HTTP API"
 openai\:"Call an OpenAI-compatible HTTP endpoint"))' \
 '--agent=[ACP agent identifier; defaults to \`opencode\`]:AGENT:((opencode\:"Run OpenCode'\''s native ACP server"
 claude\:"Run the Claude Agent ACP adapter with tools disabled"
-codex\:"Run the Codex ACP adapter"))' \
+codex\:"Run the Codex ACP adapter"
+copilot\:"Run GitHub Copilot CLI'\''s native ACP server"))' \
 '--agent-executable=[Explicit ACP agent executable]:PATH:_files' \
 '--working-directory=[ACP session working directory]:PATH:_files -/' \
 '--model=[Model selector; required for OpenAI-compatible inference]:MODEL:_default' \
@@ -1742,10 +1744,12 @@ ollama\:"Call an Ollama server through its OpenAI-compatible HTTP API"
 openai\:"Call an OpenAI-compatible HTTP endpoint"))' \
 '-a+[ACP agent identifier; defaults to \`opencode\`]:AGENT:((opencode\:"Run OpenCode'\''s native ACP server"
 claude\:"Run the Claude Agent ACP adapter with tools disabled"
-codex\:"Run the Codex ACP adapter"))' \
+codex\:"Run the Codex ACP adapter"
+copilot\:"Run GitHub Copilot CLI'\''s native ACP server"))' \
 '--agent=[ACP agent identifier; defaults to \`opencode\`]:AGENT:((opencode\:"Run OpenCode'\''s native ACP server"
 claude\:"Run the Claude Agent ACP adapter with tools disabled"
-codex\:"Run the Codex ACP adapter"))' \
+codex\:"Run the Codex ACP adapter"
+copilot\:"Run GitHub Copilot CLI'\''s native ACP server"))' \
 '-E+[Explicit ACP agent executable]:PATH:_files' \
 '--agent-executable=[Explicit ACP agent executable]:PATH:_files' \
 '-W+[ACP session working directory]:PATH:_files -/' \
@@ -1817,7 +1821,8 @@ ollama\:"Call an Ollama server through its OpenAI-compatible HTTP API"
 openai\:"Call an OpenAI-compatible HTTP endpoint"))' \
 '--agent=[ACP agent identifier; defaults to \`opencode\`]:AGENT:((opencode\:"Run OpenCode'\''s native ACP server"
 claude\:"Run the Claude Agent ACP adapter with tools disabled"
-codex\:"Run the Codex ACP adapter"))' \
+codex\:"Run the Codex ACP adapter"
+copilot\:"Run GitHub Copilot CLI'\''s native ACP server"))' \
 '--agent-executable=[Explicit ACP agent executable]:PATH:_files' \
 '--working-directory=[ACP session working directory]:PATH:_files -/' \
 '--model=[Model selector; required for OpenAI-compatible inference]:MODEL:_default' \
@@ -1881,10 +1886,12 @@ ollama\:"Call an Ollama server through its OpenAI-compatible HTTP API"
 openai\:"Call an OpenAI-compatible HTTP endpoint"))' \
 '-a+[ACP agent identifier; defaults to \`opencode\`]:AGENT:((opencode\:"Run OpenCode'\''s native ACP server"
 claude\:"Run the Claude Agent ACP adapter with tools disabled"
-codex\:"Run the Codex ACP adapter"))' \
+codex\:"Run the Codex ACP adapter"
+copilot\:"Run GitHub Copilot CLI'\''s native ACP server"))' \
 '--agent=[ACP agent identifier; defaults to \`opencode\`]:AGENT:((opencode\:"Run OpenCode'\''s native ACP server"
 claude\:"Run the Claude Agent ACP adapter with tools disabled"
-codex\:"Run the Codex ACP adapter"))' \
+codex\:"Run the Codex ACP adapter"
+copilot\:"Run GitHub Copilot CLI'\''s native ACP server"))' \
 '-E+[Explicit ACP agent executable]:PATH:_files' \
 '--agent-executable=[Explicit ACP agent executable]:PATH:_files' \
 '-W+[ACP session working directory]:PATH:_files -/' \
@@ -1956,7 +1963,8 @@ ollama\:"Call an Ollama server through its OpenAI-compatible HTTP API"
 openai\:"Call an OpenAI-compatible HTTP endpoint"))' \
 '--agent=[ACP agent identifier; defaults to \`opencode\`]:AGENT:((opencode\:"Run OpenCode'\''s native ACP server"
 claude\:"Run the Claude Agent ACP adapter with tools disabled"
-codex\:"Run the Codex ACP adapter"))' \
+codex\:"Run the Codex ACP adapter"
+copilot\:"Run GitHub Copilot CLI'\''s native ACP server"))' \
 '--agent-executable=[Explicit ACP agent executable]:PATH:_files' \
 '--working-directory=[ACP session working directory]:PATH:_files -/' \
 '--model=[Model selector; required for OpenAI-compatible inference]:MODEL:_default' \
@@ -2017,10 +2025,25 @@ _arguments "${_arguments_options[@]}" : \
 '-c+[Format files that were changed in a given Git commit]:COMMIT:_default' \
 '--commit=[Format files that were changed in a given Git commit]:COMMIT:_default' \
 '--config=[Path to application configuration containing Rhai quality gates]:PATH:_files' \
+'*--provider=[Enrichment provider(s); may be repeated or comma-delimited]:PROVIDER:_default' \
+'--report=[Write what enrichment found to a JSON file. An existing file is replaced]:PATH:_files' \
+'--evidence=[Document that a model may use as its only source for empty fields\: text, Markdown, HTML, PDF or an office file. HTML is sent with its tags]:PATH:_files' \
+'--inference=[Ask a model to propose text for fields that are still empty after enrichment. Works on one file at a time]:PROVIDER:((acp\:"Run a coding agent that is installed on this computer, with its tools turned off"
+ollama\:"Call an Ollama server through its OpenAI-compatible HTTP API"
+openai\:"Call an OpenAI-compatible HTTP endpoint"))' \
+'--agent=[Coding agent used with \`--inference acp\` \[default\: opencode\]]:AGENT:((opencode\:"Run OpenCode'\''s native ACP server"
+claude\:"Run the Claude Agent ACP adapter with tools disabled"
+codex\:"Run the Codex ACP adapter"
+copilot\:"Run GitHub Copilot CLI'\''s native ACP server"))' \
+'--agent-executable=[Path or command name of the agent'\''s ACP program]:PATH:_files' \
+'--model=[Model used with \`--inference\`. An agent uses its own default model unless you name one]:MODEL:_default' \
+'--base-url=[OpenAI-compatible base URL; overrides \`OPENAI_SERVER_HOST\`]:URL:_default' \
+'--endpoint-mode=[OpenAI-compatible endpoint shape]:MODE:((chat-completions\:"Use \`POST /v1/chat/completions\`"
+responses\:"Use \`POST /v1/responses\`"))' \
+'--timeout=[Maximum time for each model request, up to 10 minutes]:DURATION:_default' \
 '--fuzzy=[Controlled-vocabulary fuzzy matching profile]:MODE:((strict\:"Require high-confidence fuzzy matches"
 off\:"Disable fuzzy scoring; exact, alias, identifier, and normalized matches remain enabled"
 relaxed\:"Accept lower-confidence fuzzy matches while retaining ambiguity safeguards"))' \
-'*--provider=[Enrichment provider(s); may be repeated or comma-delimited]:PROVIDER:_default' \
 '--filter=[Regex pattern applied to absolute paths of files to include in formatting process]:REGEX:_default' \
 '-i+[Regex pattern applied to absolute paths of files that determines whether they should be included in formatting process]:REGEX:_default' \
 '--ignore=[Regex pattern applied to absolute paths of files that determines whether they should be included in formatting process]:REGEX:_default' \
@@ -2032,7 +2055,7 @@ poll\:"Poll local and network sources"))' \
 '-d[Run format without making changes to target file(s). Will print a diff of changes]' \
 '--dry-run[Run format without making changes to target file(s). Will print a diff of changes]' \
 '--what-if[Run format without making changes to target file(s). Will print a diff of changes]' \
-'--enrich[Enrich metadata after formatting it]' \
+'--enrich[Fill missing metadata from public services after formatting, and show what was found]' \
 '--interactive[Review uncertain formatting decisions in an inline terminal session]' \
 '--no-color[Disable color in dry-run output]' \
 '-m[Format files that were changed in a given merge request (Gitlab) or pull request (GitHub)]' \
@@ -2055,10 +2078,25 @@ _arguments "${_arguments_options[@]}" : \
 '-c+[Format files that were changed in a given Git commit]:COMMIT:_default' \
 '--commit=[Format files that were changed in a given Git commit]:COMMIT:_default' \
 '--config=[Path to application configuration containing Rhai quality gates]:PATH:_files' \
+'*--provider=[Enrichment provider(s); may be repeated or comma-delimited]:PROVIDER:_default' \
+'--report=[Write what enrichment found to a JSON file. An existing file is replaced]:PATH:_files' \
+'--evidence=[Document that a model may use as its only source for empty fields\: text, Markdown, HTML, PDF or an office file. HTML is sent with its tags]:PATH:_files' \
+'--inference=[Ask a model to propose text for fields that are still empty after enrichment. Works on one file at a time]:PROVIDER:((acp\:"Run a coding agent that is installed on this computer, with its tools turned off"
+ollama\:"Call an Ollama server through its OpenAI-compatible HTTP API"
+openai\:"Call an OpenAI-compatible HTTP endpoint"))' \
+'--agent=[Coding agent used with \`--inference acp\` \[default\: opencode\]]:AGENT:((opencode\:"Run OpenCode'\''s native ACP server"
+claude\:"Run the Claude Agent ACP adapter with tools disabled"
+codex\:"Run the Codex ACP adapter"
+copilot\:"Run GitHub Copilot CLI'\''s native ACP server"))' \
+'--agent-executable=[Path or command name of the agent'\''s ACP program]:PATH:_files' \
+'--model=[Model used with \`--inference\`. An agent uses its own default model unless you name one]:MODEL:_default' \
+'--base-url=[OpenAI-compatible base URL; overrides \`OPENAI_SERVER_HOST\`]:URL:_default' \
+'--endpoint-mode=[OpenAI-compatible endpoint shape]:MODE:((chat-completions\:"Use \`POST /v1/chat/completions\`"
+responses\:"Use \`POST /v1/responses\`"))' \
+'--timeout=[Maximum time for each model request, up to 10 minutes]:DURATION:_default' \
 '--fuzzy=[Controlled-vocabulary fuzzy matching profile]:MODE:((strict\:"Require high-confidence fuzzy matches"
 off\:"Disable fuzzy scoring; exact, alias, identifier, and normalized matches remain enabled"
 relaxed\:"Accept lower-confidence fuzzy matches while retaining ambiguity safeguards"))' \
-'*--provider=[Enrichment provider(s); may be repeated or comma-delimited]:PROVIDER:_default' \
 '--filter=[Regex pattern applied to absolute paths of files to include in formatting process]:REGEX:_default' \
 '-i+[Regex pattern applied to absolute paths of files that determines whether they should be included in formatting process]:REGEX:_default' \
 '--ignore=[Regex pattern applied to absolute paths of files that determines whether they should be included in formatting process]:REGEX:_default' \
@@ -2070,7 +2108,7 @@ poll\:"Poll local and network sources"))' \
 '-d[Run format without making changes to target file(s). Will print a diff of changes]' \
 '--dry-run[Run format without making changes to target file(s). Will print a diff of changes]' \
 '--what-if[Run format without making changes to target file(s). Will print a diff of changes]' \
-'--enrich[Enrich metadata after formatting it]' \
+'--enrich[Fill missing metadata from public services after formatting, and show what was found]' \
 '--interactive[Review uncertain formatting decisions in an inline terminal session]' \
 '--no-color[Disable color in dry-run output]' \
 '-m[Format files that were changed in a given merge request (Gitlab) or pull request (GitHub)]' \
@@ -2132,6 +2170,8 @@ tjnaf\:"\[Thomas Jefferson National Accelerator Facility\](https\://www.jlab.org
 json\:"JavaScript Object Notation"
 markdown\:"GitHub-Flavored Markdown"
 yaml\:"YAML"))' \
+'--report=[Write what enrichment found to a JSON file. An existing file is replaced]:PATH:_files' \
+'--evidence=[Document that a model may use as its only source for empty fields\: text, Markdown, HTML, PDF or an office file. HTML is sent with its tags]:PATH:_files' \
 '--citation-format=[Citation format used for resolved DOI lines]:FORMAT:_default' \
 '-s+[Metadata standard to validate against]:STANDARD:_default' \
 '--standard=[Metadata standard to validate against]:STANDARD:_default' \
@@ -2139,9 +2179,15 @@ yaml\:"YAML"))' \
 '*--selector=[Map one field to a CSS selector; may be repeated for different fields]:FIELD=CSS:_default' \
 '*--attribute=[Read an HTML attribute instead of the text of a selected field]:FIELD=NAME:_default' \
 '*--require=[Fail when a selected field has no value; may be repeated]:FIELD:_default' \
-'--inference=[Ask a model to propose values for required fields that selectors left empty]:PROVIDER:((ollama\:"Call an Ollama server through its OpenAI-compatible HTTP API"
+'--inference=[Ask a model to propose values for fields that are still empty]:PROVIDER:((acp\:"Run a coding agent that is installed on this computer, with its tools turned off"
+ollama\:"Call an Ollama server through its OpenAI-compatible HTTP API"
 openai\:"Call an OpenAI-compatible HTTP endpoint"))' \
-'--model=[Model used with \`--inference\`]:MODEL:_default' \
+'--agent=[Coding agent used with \`--inference acp\` \[default\: opencode\]]:AGENT:((opencode\:"Run OpenCode'\''s native ACP server"
+claude\:"Run the Claude Agent ACP adapter with tools disabled"
+codex\:"Run the Codex ACP adapter"
+copilot\:"Run GitHub Copilot CLI'\''s native ACP server"))' \
+'--agent-executable=[Path or command name of the agent'\''s ACP program]:PATH:_files' \
+'--model=[Model used with \`--inference\`. An agent uses its own default model unless you name one]:MODEL:_default' \
 '--base-url=[OpenAI-compatible base URL; overrides \`OPENAI_SERVER_HOST\`]:URL:_default' \
 '--endpoint-mode=[OpenAI-compatible endpoint shape]:MODE:((chat-completions\:"Use \`POST /v1/chat/completions\`"
 responses\:"Use \`POST /v1/responses\`"))' \
@@ -2154,7 +2200,7 @@ poll\:"Poll local and network sources"))' \
 '--merge-request[Process files that were changed in a given merge request (GitLab) or pull request (GitHub)]' \
 '--all[Retrieve every matching upstream project page]' \
 '(--format)--raw[Print identifiers as plain text, or enriched RAD candidates as JSON lines with \`--enrich\`]' \
-'--enrich[Enrich gathered research activity data with all applicable providers]' \
+'--enrich[Fill missing metadata of gathered research activities from public services, and show what was found]' \
 '(--format -o --output --raw)-t[Use compact check output and suppress the discovery table]' \
 '(--format -o --output --raw)--terse[Use compact check output and suppress the discovery table]' \
 '--resolve[Resolve supported identifiers through their metadata providers]' \
@@ -2216,6 +2262,8 @@ tjnaf\:"\[Thomas Jefferson National Accelerator Facility\](https\://www.jlab.org
 json\:"JavaScript Object Notation"
 markdown\:"GitHub-Flavored Markdown"
 yaml\:"YAML"))' \
+'--report=[Write what enrichment found to a JSON file. An existing file is replaced]:PATH:_files' \
+'--evidence=[Document that a model may use as its only source for empty fields\: text, Markdown, HTML, PDF or an office file. HTML is sent with its tags]:PATH:_files' \
 '--citation-format=[Citation format used for resolved DOI lines]:FORMAT:_default' \
 '-s+[Metadata standard to validate against]:STANDARD:_default' \
 '--standard=[Metadata standard to validate against]:STANDARD:_default' \
@@ -2223,9 +2271,15 @@ yaml\:"YAML"))' \
 '*--selector=[Map one field to a CSS selector; may be repeated for different fields]:FIELD=CSS:_default' \
 '*--attribute=[Read an HTML attribute instead of the text of a selected field]:FIELD=NAME:_default' \
 '*--require=[Fail when a selected field has no value; may be repeated]:FIELD:_default' \
-'--inference=[Ask a model to propose values for required fields that selectors left empty]:PROVIDER:((ollama\:"Call an Ollama server through its OpenAI-compatible HTTP API"
+'--inference=[Ask a model to propose values for fields that are still empty]:PROVIDER:((acp\:"Run a coding agent that is installed on this computer, with its tools turned off"
+ollama\:"Call an Ollama server through its OpenAI-compatible HTTP API"
 openai\:"Call an OpenAI-compatible HTTP endpoint"))' \
-'--model=[Model used with \`--inference\`]:MODEL:_default' \
+'--agent=[Coding agent used with \`--inference acp\` \[default\: opencode\]]:AGENT:((opencode\:"Run OpenCode'\''s native ACP server"
+claude\:"Run the Claude Agent ACP adapter with tools disabled"
+codex\:"Run the Codex ACP adapter"
+copilot\:"Run GitHub Copilot CLI'\''s native ACP server"))' \
+'--agent-executable=[Path or command name of the agent'\''s ACP program]:PATH:_files' \
+'--model=[Model used with \`--inference\`. An agent uses its own default model unless you name one]:MODEL:_default' \
 '--base-url=[OpenAI-compatible base URL; overrides \`OPENAI_SERVER_HOST\`]:URL:_default' \
 '--endpoint-mode=[OpenAI-compatible endpoint shape]:MODE:((chat-completions\:"Use \`POST /v1/chat/completions\`"
 responses\:"Use \`POST /v1/responses\`"))' \
@@ -2238,7 +2292,7 @@ poll\:"Poll local and network sources"))' \
 '--merge-request[Process files that were changed in a given merge request (GitLab) or pull request (GitHub)]' \
 '--all[Retrieve every matching upstream project page]' \
 '(--format)--raw[Print identifiers as plain text, or enriched RAD candidates as JSON lines with \`--enrich\`]' \
-'--enrich[Enrich gathered research activity data with all applicable providers]' \
+'--enrich[Fill missing metadata of gathered research activities from public services, and show what was found]' \
 '(--format -o --output --raw)-t[Use compact check output and suppress the discovery table]' \
 '(--format -o --output --raw)--terse[Use compact check output and suppress the discovery table]' \
 '--resolve[Resolve supported identifiers through their metadata providers]' \
@@ -3162,10 +3216,10 @@ poll\:"Poll local and network sources"))' \
             (assistant)
 _arguments "${_arguments_options[@]}" : \
 '--access-file=[File holding the access bearer that Oakley'\''s settings ask for]:PATH:_files' \
-'--agent=[Answer through an agent installed on this computer, with its tools turned off\: claude, codex or opencode]:AGENT:_default' \
+'--agent=[Answer through an agent installed on this computer, with its tools turned off\: claude, codex, copilot or opencode]:AGENT:_default' \
 '--base-url=[Base URL of an OpenAI-compatible provider\: HTTPS, or HTTP on this computer \[default\: http\://127.0.0.1\:11434/v1, Ollama\]]:URL:_urls' \
 '--bind=[Address to listen on \[default\: 127.0.0.1\:8787\]]:ADDRESS:_default' \
-'--executable=[Path or command name of the agent'\''s ACP program \[default\: claude-agent-acp, codex-acp or opencode\]]:PATH:_command_names -e' \
+'--executable=[Path or command name of the agent'\''s ACP program \[default\: claude-agent-acp, codex-acp, copilot or opencode\]]:PATH:_command_names -e' \
 '--model=[Model name sent to the provider or agent; required with --base-url \[default\: llama3.1\:8b, or the agent'\''s own choice\]]:MODEL:_default' \
 '*--origin=[Exact browser origin allowed to call the service; repeat for more \[default\: https\://www.jasonwohlgemuth.com, the published web app\]]:ORIGIN:_default' \
 '--privacy-notice=[Replace the notice that Oakley shows before asking for consent. The default says where messages go, which is usually enough]:TEXT:_default' \

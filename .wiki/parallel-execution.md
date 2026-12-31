@@ -50,7 +50,7 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 
 ## Ready phase inventory
 
-SDK has first priority; its last phase, SDK-09, waits for the owner's release tag and holds no code lock. DCK is second; DCK-18 holds the OCI artifact contract and can run beside it. RDO is third. The [offline experiment](features/rads-ontology-reasoning.md#offline-discovery-evaluation) adds no runtime or CI dependency. Its reference suite runs in GitLab CI. ORN-02 has landed the shared types that RDO-03 and RDO-06 consume. Coordinate secondary shared files and check each plan's prerequisites, exact files and focused validation. Eligibility grants no assignment or permission for external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
+SDK has first priority; its last phase, SDK-09, waits for the owner's release tag and holds no code lock. DCK is second; DCK-18 holds the OCI artifact contract and can run beside it. RDO is third. The CLI contract and enrichment capability locks are free. The [offline experiment](features/rads-ontology-reasoning.md#offline-discovery-evaluation) adds no runtime or CI dependency. Its reference suite runs in GitLab CI. ORN-02 has landed the shared types that RDO-03 and RDO-06 consume. Coordinate secondary shared files and check each plan's prerequisites, exact files and focused validation. Eligibility grants no assignment or permission for external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
 
 The December 14 inventory had 45 ready phases and no active implementation locks. MUD-01 must serialize dependency/lockfile writes with PR 5 (AUD).
 
@@ -90,7 +90,6 @@ The December 14 inventory had 45 ready phases and no active implementation locks
 | CMD-01 | [Centralize Rust subprocess construction through cmd! and args!](refactors/command-macro-convergence.md) | Command runtime API. |
 | VMS-01 | [Visual media similarity and duplicate evidence](features/visual-media-similarity.md) | media similarity evaluation corpus |
 | TER-01 | [ACORN Terminal page in Desktop](features/desktop-terminal.md) | Desktop command allowlist |
-| CPL-01 | [Support GitHub Copilot CLI as an agent](features/copilot-cli-agent.md) | Copilot CLI protocol qualification |
 | ORN-03 | [Ontology-aligned knowledge concepts and nanopublications](features/knowledge-graph-concepts.md) | linked-data adapter |
 | RDO-03 | [RADS v1 reference checks](features/rads-ontology-reasoning.md) | RADS vocabulary |
 | RDO-06 | [RADS v1 reference checks](features/rads-ontology-reasoning.md) | ontology reasoning |
@@ -119,14 +118,14 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Accept desktop local checks, edits, exports and report publication](features/acorn-browser-workspace/local-workflows/index.md) | DLW-01 (planned) | reviewed local write contract |
 | [Accept consented repository intake and integration provisioning](features/acorn-browser-workspace/repository-intake/index.md) | DRI-01 (planned) | desktop source and network authority |
 | [Accept desktop agents, models and local services](features/acorn-browser-workspace/agents-services/index.md) | DAS-01 (planned) | desktop agent transport and consent |
+| [Support GitHub Copilot CLI as an agent](features/copilot-cli-agent.md) | CPL-05 (planned) | Desktop agent selection |
 | [Accept the Research Activity Index and multiple buckets](features/acorn-browser-workspace/research-index/index.md) | RIX-01 (planned) | loaded Research Activity Index state and Portfolio route |
 | [Accept browser, Skill and hosted workspace behavior](features/acorn-browser-workspace/browser-acceptance/index.md) | BWA-01 (planned) | shared Skill route and application chrome |
 | [Accept and publish macOS and Linux desktop releases](features/acorn-browser-workspace/desktop-release/index.md) | DRP-01 (planned) | shared Install route and release presentation |
 | [Accept and publish the Windows desktop app](features/acorn-browser-workspace/windows-desktop/index.md) | DWN-01 (planned) | Windows daemon control adapter |
 | [Automated image caption enrichment](features/automated-caption-enrichment.md) | CAP-01 (blocked) | research-activity media schema contract |
-| [Compose automatic RAD enrichment with optional agents](features/automatic-rad-enrichment.md) | AEN-01 (ready) | enrichment capability contract |
 | [Discovery and Enrichment](features/discovery-enrichment/index.md) | Coordination only | Child phases own locks |
-| [Ontology, Reasoning, and Nanopublications](features/ontology-reasoning/index.md) | Coordination only | `acorn_schema::knowledge` (ORN-02) supplies the shared types and RDO-06 owns the evaluator. RDO-13 owns [proposal typestate](features/rads-ontology-reasoning.md#assertion-lifecycle) under the enrichment lock. RDO-14 consumes it under the CLI lock. RDO-05 and the proposed DPID-04 both edit `rads/ontology/mod.rs`, so serialize them. Serialize ORN-04/05 module registration, ORN-06 graph edits with RDO-18–20 and RDO-23–26, ORN-07 CLI edits with RDO-12–16 and AEN workflow changes with RDO-13 to RDO-15. DPID-13/14 share the discovery files with RDO-15. |
+| [Ontology, Reasoning, and Nanopublications](features/ontology-reasoning/index.md) | Coordination only | `acorn_schema::knowledge` (ORN-02) supplies the shared types and RDO-06 owns the evaluator. RDO-13 owns [proposal typestate](features/rads-ontology-reasoning.md#assertion-lifecycle) under the enrichment lock. RDO-14 consumes it under the CLI lock. RDO-05 and the proposed DPID-04 both edit `rads/ontology/mod.rs`, so serialize them. Serialize ORN-04/05 module registration, ORN-06 graph edits with RDO-18–20 and RDO-23–26, and ORN-07 CLI edits with RDO-12–16. DPID-13/14 share the discovery files with RDO-15. |
 | [Install and operate the acornd background service](features/acornd-service.md) | ACD-23 (planned) | Documentation generation |
 | [Windows acornd service, bundle, and acceptance](features/acornd-windows.md) | ACDW-22 (blocked) | External Windows service host |
 | [Azure Cosmos DB bucket downloads](features/azure-cosmos-buckets.md) | COS-01 (blocked) | Cosmos adoption decision |

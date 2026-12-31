@@ -962,7 +962,7 @@ _acorn() {
                     return 0
                     ;;
                 --agent)
-                    COMPREPLY=($(compgen -W "opencode claude codex" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "opencode claude codex copilot" -- "${cur}"))
                     return 0
                     ;;
                 --agent-executable)
@@ -3410,7 +3410,7 @@ _acorn() {
             return 0
             ;;
         acorn__subcmd__format)
-            opts="-b -c -d -i -m -s -v -q -w -h --branch --commit --config --what-if --dry-run --enrich --interactive --fuzzy --no-color --provider --filter --ignore --merge-request --standard --verbose --quiet --watch --watch-mode --help [PATH]"
+            opts="-b -c -d -i -m -s -v -q -w -h --branch --commit --config --what-if --dry-run --enrich --provider --report --evidence --inference --agent --agent-executable --model --base-url --endpoint-mode --timeout --interactive --fuzzy --no-color --filter --ignore --merge-request --standard --verbose --quiet --watch --watch-mode --help [PATH]"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -3447,12 +3447,81 @@ _acorn() {
                     fi
                     return 0
                     ;;
-                --fuzzy)
-                    COMPREPLY=($(compgen -W "strict off relaxed" -- "${cur}"))
-                    return 0
-                    ;;
                 --provider)
                     COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --report)
+                    local oldifs
+                    if [ -n "${IFS+x}" ]; then
+                        oldifs="$IFS"
+                    fi
+                    IFS=$'\n'
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    if [ -n "${oldifs+x}" ]; then
+                        IFS="$oldifs"
+                    fi
+                    if [[ "${BASH_VERSINFO[0]}" -ge 4 ]]; then
+                        compopt -o filenames
+                    fi
+                    return 0
+                    ;;
+                --evidence)
+                    local oldifs
+                    if [ -n "${IFS+x}" ]; then
+                        oldifs="$IFS"
+                    fi
+                    IFS=$'\n'
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    if [ -n "${oldifs+x}" ]; then
+                        IFS="$oldifs"
+                    fi
+                    if [[ "${BASH_VERSINFO[0]}" -ge 4 ]]; then
+                        compopt -o filenames
+                    fi
+                    return 0
+                    ;;
+                --inference)
+                    COMPREPLY=($(compgen -W "acp ollama openai" -- "${cur}"))
+                    return 0
+                    ;;
+                --agent)
+                    COMPREPLY=($(compgen -W "opencode claude codex copilot" -- "${cur}"))
+                    return 0
+                    ;;
+                --agent-executable)
+                    local oldifs
+                    if [ -n "${IFS+x}" ]; then
+                        oldifs="$IFS"
+                    fi
+                    IFS=$'\n'
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    if [ -n "${oldifs+x}" ]; then
+                        IFS="$oldifs"
+                    fi
+                    if [[ "${BASH_VERSINFO[0]}" -ge 4 ]]; then
+                        compopt -o filenames
+                    fi
+                    return 0
+                    ;;
+                --model)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --base-url)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --endpoint-mode)
+                    COMPREPLY=($(compgen -W "chat-completions responses" -- "${cur}"))
+                    return 0
+                    ;;
+                --timeout)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --fuzzy)
+                    COMPREPLY=($(compgen -W "strict off relaxed" -- "${cur}"))
                     return 0
                     ;;
                 --filter)
@@ -3487,7 +3556,7 @@ _acorn() {
             return 0
             ;;
         acorn__subcmd__gather)
-            opts="-p -i -m -o -t -s -v -q -w -h --drafts --fuzzy --poll-interval --filter --ignore --max-depth --merge-request --output --osti --organization --organization-role --lab --limit --offset --all --format --raw --enrich --terse --resolve --citation-format --standard --text --scrape --selector --attribute --require --inference --model --base-url --endpoint-mode --timeout --verbose --quiet --watch --watch-mode --help [INPUT]..."
+            opts="-p -i -m -o -t -s -v -q -w -h --drafts --fuzzy --poll-interval --filter --ignore --max-depth --merge-request --output --osti --organization --organization-role --lab --limit --offset --all --format --raw --enrich --report --evidence --terse --resolve --citation-format --standard --text --scrape --selector --attribute --require --inference --agent --agent-executable --model --base-url --endpoint-mode --timeout --verbose --quiet --watch --watch-mode --help [INPUT]..."
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -3579,6 +3648,36 @@ _acorn() {
                     COMPREPLY=($(compgen -W "console json markdown yaml" -- "${cur}"))
                     return 0
                     ;;
+                --report)
+                    local oldifs
+                    if [ -n "${IFS+x}" ]; then
+                        oldifs="$IFS"
+                    fi
+                    IFS=$'\n'
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    if [ -n "${oldifs+x}" ]; then
+                        IFS="$oldifs"
+                    fi
+                    if [[ "${BASH_VERSINFO[0]}" -ge 4 ]]; then
+                        compopt -o filenames
+                    fi
+                    return 0
+                    ;;
+                --evidence)
+                    local oldifs
+                    if [ -n "${IFS+x}" ]; then
+                        oldifs="$IFS"
+                    fi
+                    IFS=$'\n'
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    if [ -n "${oldifs+x}" ]; then
+                        IFS="$oldifs"
+                    fi
+                    if [[ "${BASH_VERSINFO[0]}" -ge 4 ]]; then
+                        compopt -o filenames
+                    fi
+                    return 0
+                    ;;
                 --citation-format)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
@@ -3608,7 +3707,26 @@ _acorn() {
                     return 0
                     ;;
                 --inference)
-                    COMPREPLY=($(compgen -W "ollama openai" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "acp ollama openai" -- "${cur}"))
+                    return 0
+                    ;;
+                --agent)
+                    COMPREPLY=($(compgen -W "opencode claude codex copilot" -- "${cur}"))
+                    return 0
+                    ;;
+                --agent-executable)
+                    local oldifs
+                    if [ -n "${IFS+x}" ]; then
+                        oldifs="$IFS"
+                    fi
+                    IFS=$'\n'
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    if [ -n "${oldifs+x}" ]; then
+                        IFS="$oldifs"
+                    fi
+                    if [[ "${BASH_VERSINFO[0]}" -ge 4 ]]; then
+                        compopt -o filenames
+                    fi
                     return 0
                     ;;
                 --model)
@@ -5022,11 +5140,11 @@ _acorn() {
                     return 0
                     ;;
                 --agent)
-                    COMPREPLY=($(compgen -W "opencode claude codex" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "opencode claude codex copilot" -- "${cur}"))
                     return 0
                     ;;
                 -a)
-                    COMPREPLY=($(compgen -W "opencode claude codex" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "opencode claude codex copilot" -- "${cur}"))
                     return 0
                     ;;
                 --agent-executable)
@@ -5242,7 +5360,7 @@ _acorn() {
                     return 0
                     ;;
                 --agent)
-                    COMPREPLY=($(compgen -W "opencode claude codex" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "opencode claude codex copilot" -- "${cur}"))
                     return 0
                     ;;
                 --agent-executable)

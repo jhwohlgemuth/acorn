@@ -33,6 +33,8 @@ pub enum AskAgent {
     Claude,
     /// OpenAI Codex ACP adapter.
     Codex,
+    /// GitHub Copilot CLI.
+    Copilot,
     /// OpenCode ACP adapter.
     Opencode,
 }
@@ -41,6 +43,7 @@ impl AskAgent {
         match self {
             | Self::Claude => "claude",
             | Self::Codex => "codex",
+            | Self::Copilot => "copilot",
             | Self::Opencode => "opencode",
         }
     }
@@ -138,6 +141,10 @@ fn environment(values: impl Iterator<Item = (OsString, OsString)>, agent: Option
             let credential = match agent {
                 | Some(AskAgent::Claude) => named(&key, &["ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"]),
                 | Some(AskAgent::Codex) => named(&key, &["OPENAI_API_KEY", "CODEX_HOME"]),
+                | Some(AskAgent::Copilot) => {
+                    let github = named(&key, &["GH_HOST", "GH_TOKEN", "GITHUB_TOKEN"]);
+                    github || named(&key, &["COPILOT_GH_HOST", "COPILOT_GITHUB_TOKEN", "COPILOT_HOME"])
+                }
                 | Some(AskAgent::Opencode) => named(&key, &["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY"]),
                 | None => false,
             };
@@ -252,6 +259,7 @@ mod tests {
                 "DYLD_INSERT_LIBRARIES",
                 "OPENAI_API_KEY",
                 "ANTHROPIC_API_KEY",
+                "COPILOT_GITHUB_TOKEN",
             ]
             .into_iter()
             .map(|key| (OsString::from(key), OsString::from("fixture")))
@@ -260,6 +268,7 @@ mod tests {
         assert_eq!(keys(None), ["PATH", "HOME"]);
         assert_eq!(keys(Some(AskAgent::Codex)), ["PATH", "HOME", "OPENAI_API_KEY"]);
         assert_eq!(keys(Some(AskAgent::Claude)), ["PATH", "HOME", "ANTHROPIC_API_KEY"]);
+        assert_eq!(keys(Some(AskAgent::Copilot)), ["PATH", "HOME", "COPILOT_GITHUB_TOKEN"]);
     }
     #[test]
     fn test_environment_names_follow_platform_case() {

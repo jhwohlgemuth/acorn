@@ -191,6 +191,7 @@ where
                     conflicts: Vec::new(),
                     decisions: Vec::new(),
                     failures: Vec::new(),
+                    report: None,
                 },
                 |result, identifier| async move {
                     let normalized = DOI::format(&identifier);
@@ -209,6 +210,7 @@ where
             conflicts: result.conflicts,
             decisions: result.decisions,
             failures: result.failures,
+            report: None,
         })
     }
 }

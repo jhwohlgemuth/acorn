@@ -1,7 +1,7 @@
 # acorn-assistant
 
 The service behind browser Oakley. It answers questions about research activity data through a configured model provider, an
-installed Claude, Codex or OpenCode agent, or a deterministic fixture that needs no network.
+installed Claude, Codex, GitHub Copilot or OpenCode agent, or a deterministic fixture that needs no network.
 
 The wire contract is [`contract.md`](https://code.ornl.gov/research-enablement/acorn/-/blob/main/crates/acorn-web/assistant/contract.md).
 The service cannot read files, run commands or call ACORN operations. A proposal card is text for review and is checked against the exact

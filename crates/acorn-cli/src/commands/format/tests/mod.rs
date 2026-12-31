@@ -10,27 +10,72 @@
 //! automatically via the `TestCleanup` Drop implementation.
 //!
 //! Note: Tests run in online mode as format command doesn't support offline yet.
-use crate::cli::CommandOptions;
+use crate::cli::arguments::EnrichArgs;
+use crate::cli::{Arguments, CommandOptions, Commands};
 use crate::commands::format::{format_diff, format_file, run};
+use crate::commands::review::tests::{model, EVIDENCE, MISSION};
 use crate::test::util::{capture_logs, fixture_path, temp_test_dir, TestCleanup};
 use acorn::io::slice_path;
 use acorn::util::constants::app::DISPLAY_PATH_CHARACTER_COUNT;
 use acorn_core::util::MimeType;
 use acorn_schema::codec::DocumentCodec;
-use acorn_schema::enrichment::Provider;
 use acorn_schema::standard::cff::Cff;
 use acorn_schema::standard::dublin_core::DublinCoreDocument;
 use acorn_schema::standard::rads::{ActivityOrganization, ResearchActivity};
 use acorn_schema::standard::zon;
 use acorn_schema::standard::Standard;
 use acorn_schema::vocabulary::VocabularyFuzzyMode;
+use assert_cmd::Command;
+use clap::Parser;
 use clap_verbosity_flag::Verbosity;
 use color_eyre::eyre::Result;
+use serde_json::{json, Value};
 use std::fs;
 use std::fs::copy;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const OFFLINE: bool = false;
+
+/// Enrichment options as the command line reads them.
+fn enrichment(options: &[&str]) -> EnrichArgs {
+    let command = ["acorn", "format"].into_iter().chain(options.iter().copied());
+    let parsed = match Arguments::try_parse_from(command).unwrap().command {
+        | Some(Commands::Format(arguments)) => Some(arguments.enrichment),
+        | _ => None,
+    };
+    parsed.unwrap()
+}
+fn format_options(path: &Path, dry_run: bool) -> CommandOptions {
+    CommandOptions::init()
+        .maybe_path(Some(path.to_path_buf()))
+        .dry_run(dry_run)
+        .fuzzy(VocabularyFuzzyMode::Strict)
+        .interactive(false)
+        .no_color(true)
+        .offline(OFFLINE)
+        .threads(1)
+        .verbose(Verbosity::new(0, 0))
+        .build()
+}
+/// Write a formatted activity without sections, and a document that states its mission.
+async fn draft(folder: &Path) -> (PathBuf, PathBuf) {
+    let (path, evidence) = (folder.join("index.json"), folder.join("notes.txt"));
+    let data = ResearchActivity {
+        sections: None,
+        title: "Private River Draft".to_string(),
+        ..ResearchActivity::default()
+    };
+    fs::write(&path, serde_json::to_string_pretty(&data).unwrap()).unwrap();
+    fs::write(&evidence, EVIDENCE).unwrap();
+    run(&None, &enrichment(&[]), Standard::ResearchActivityData, &format_options(&path, false))
+        .await
+        .unwrap();
+    (path, evidence)
+}
+fn read_report(path: &Path) -> Value {
+    serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap()
+}
+
 #[cfg(feature = "exec")]
 #[tokio::test]
 async fn test_configured_format_gate_prevents_write() -> Result<()> {
@@ -50,8 +95,7 @@ async fn test_configured_format_gate_prevents_write() -> Result<()> {
     fs::write(&config, r#"{"scripts":[{"path":"quality","hooks":["format"]}]}"#)?;
     let result = run(
         &Some(config),
-        false,
-        &[],
+        &enrichment(&[]),
         Standard::ResearchActivityData,
         &CommandOptions::init()
             .maybe_path(Some(dest_file.clone()))
@@ -80,8 +124,7 @@ async fn test_configured_format_missing_path_prevents_write() {
     let original = fs::read_to_string(&dest_file).expect("read original fixture");
     let result = run(
         &Some(temp_dir.join("missing.json")),
-        false,
-        &[],
+        &enrichment(&[]),
         Standard::ResearchActivityData,
         &CommandOptions::init()
             .maybe_path(Some(dest_file.clone()))
@@ -114,8 +157,7 @@ async fn test_configured_format_requires_exec_feature() {
     fs::write(&config, "{}").expect("write application configuration");
     let result = run(
         &Some(config),
-        false,
-        &[],
+        &enrichment(&[]),
         Standard::ResearchActivityData,
         &CommandOptions::init()
             .maybe_path(Some(dest_file.clone()))
@@ -150,8 +192,7 @@ async fn test_format_acre_directory_only_formats_canonical_names() -> Result<()>
     fs::write(&custom_ron, "// retained\n{}")?;
     let result = run(
         &None,
-        false,
-        &[],
+        &enrichment(&[]),
         Standard::ApplicationConfigurationResearchEnablement,
         &CommandOptions::init()
             .maybe_path(Some(temp_dir))
@@ -186,8 +227,7 @@ async fn test_format_acre_jsonc_preserves_comments_trailing_commas_and_legacy_ve
     )?;
     let result = run(
         &None,
-        false,
-        &[],
+        &enrichment(&[]),
         Standard::ApplicationConfigurationResearchEnablement,
         &CommandOptions::init()
             .maybe_path(Some(path.clone()))
@@ -220,8 +260,7 @@ async fn test_format_acre_rejects_workflow_options_without_loading_config() -> R
     let missing = temp_dir.join("missing.json");
     let result = run(
         &Some(missing),
-        false,
-        &[],
+        &enrichment(&[]),
         Standard::ApplicationConfigurationResearchEnablement,
         &CommandOptions::init()
             .maybe_path(Some(path))
@@ -258,20 +297,41 @@ async fn test_format_acre_ron_dry_run_write_and_invalid_preservation() -> Result
             .verbose(Verbosity::new(0, 0))
             .build()
     };
-    run(&None, false, &[], Standard::ApplicationConfigurationResearchEnablement, &options(true)).await?;
+    run(
+        &None,
+        &enrichment(&[]),
+        Standard::ApplicationConfigurationResearchEnablement,
+        &options(true),
+    )
+    .await?;
     assert_eq!(fs::read_to_string(&path)?, source);
-    run(&None, false, &[], Standard::ApplicationConfigurationResearchEnablement, &options(false)).await?;
+    run(
+        &None,
+        &enrichment(&[]),
+        Standard::ApplicationConfigurationResearchEnablement,
+        &options(false),
+    )
+    .await?;
     let formatted = fs::read_to_string(&path)?;
     assert!(!formatted.contains("removed on write"));
     assert!(!formatted.contains("schemaVersion"));
-    run(&None, false, &[], Standard::ApplicationConfigurationResearchEnablement, &options(false)).await?;
+    run(
+        &None,
+        &enrichment(&[]),
+        Standard::ApplicationConfigurationResearchEnablement,
+        &options(false),
+    )
+    .await?;
     assert_eq!(fs::read_to_string(&path)?, formatted);
     fs::write(&path, "{\"models\":[}")?;
-    assert!(
-        run(&None, false, &[], Standard::ApplicationConfigurationResearchEnablement, &options(false))
-            .await
-            .is_err()
-    );
+    assert!(run(
+        &None,
+        &enrichment(&[]),
+        Standard::ApplicationConfigurationResearchEnablement,
+        &options(false)
+    )
+    .await
+    .is_err());
     assert_eq!(fs::read_to_string(&path)?, "{\"models\":[}");
     Ok(())
 }
@@ -292,13 +352,15 @@ async fn test_format_acre_toml_directory_validates_and_keeps_content() -> Result
         .threads(1)
         .verbose(Verbosity::new(0, 0))
         .build();
-    let result = run(&None, false, &[], Standard::ApplicationConfigurationResearchEnablement, &options).await;
+    let result = run(&None, &enrichment(&[]), Standard::ApplicationConfigurationResearchEnablement, &options).await;
     assert!(result.is_ok(), "ACRE TOML formatting should succeed: {result:?}");
     assert_eq!(fs::read_to_string(&path)?, source);
     fs::write(&path, "models = [\n")?;
-    assert!(run(&None, false, &[], Standard::ApplicationConfigurationResearchEnablement, &options)
-        .await
-        .is_err());
+    assert!(
+        run(&None, &enrichment(&[]), Standard::ApplicationConfigurationResearchEnablement, &options)
+            .await
+            .is_err()
+    );
     assert_eq!(fs::read_to_string(&path)?, "models = [\n");
     Ok(())
 }
@@ -310,8 +372,7 @@ async fn test_format_acre_yaml_preserves_comments_and_legacy_version_omission() 
     fs::write(&path, "# keep this comment\r\nscripts:\r\n- path: quality\r\n  hooks: [format]\r\n")?;
     let result = run(
         &None,
-        false,
-        &[],
+        &enrichment(&[]),
         Standard::ApplicationConfigurationResearchEnablement,
         &CommandOptions::init()
             .maybe_path(Some(path.clone()))
@@ -333,6 +394,87 @@ async fn test_format_acre_yaml_preserves_comments_and_legacy_version_omission() 
     assert!(!formatted.contains("\r\n"));
     assert!(formatted.ends_with('\n'));
     Ok(())
+}
+#[tokio::test]
+async fn test_format_asks_a_model_only_on_request_and_never_saves_its_text() {
+    let temp_dir = temp_test_dir("format_agent");
+    let _cleanup = TestCleanup::new(temp_dir.clone());
+    let (path, evidence) = draft(&temp_dir).await;
+    let original = fs::read_to_string(&path).unwrap();
+    let proposal = json!({"path": "sections.mission", "values": [MISSION], "evidence": EVIDENCE});
+    let (base, requests) = model(json!({"proposals": [proposal], "refusal": null})).await;
+    let found = temp_dir.join("found.txt");
+    let (evidence, report) = (evidence.display().to_string(), found.display().to_string());
+    let plain = ["--enrich", "--provider", "ror", "--report", report.as_str()];
+    let standard = Standard::ResearchActivityData;
+    run(&None, &enrichment(&plain), standard, &format_options(&path, false)).await.unwrap();
+    let without = read_report(&found);
+    assert_eq!(without.pointer("/0/assistance"), Some(&json!("not-requested")));
+    assert!(requests.lock().unwrap().is_empty());
+    let agent = [
+        "--inference",
+        "ollama",
+        "--model",
+        "fixture-model",
+        "--endpoint-mode",
+        "chat-completions",
+        "--base-url",
+        base.as_str(),
+        "--evidence",
+        evidence.as_str(),
+    ];
+    let options = plain.into_iter().chain(agent).collect::<Vec<_>>();
+    for dry_run in [true, false] {
+        run(&None, &enrichment(&options), standard, &format_options(&path, dry_run))
+            .await
+            .unwrap();
+        let with = read_report(&found);
+        assert_eq!(with.pointer("/0/report"), without.pointer("/0/report"));
+        assert_eq!(with.pointer("/0/changed"), Some(&json!(false)));
+        assert_eq!(with.pointer("/0/assistance/answered/proposals/0/values/0"), Some(&json!(MISSION)));
+        assert_eq!(fs::read_to_string(&path).unwrap(), original);
+    }
+    let sent = requests.lock().unwrap();
+    assert_eq!(sent.len(), 2);
+    let request = sent.first().unwrap().to_string();
+    assert!(request.contains(EVIDENCE) && request.contains("notes.txt"));
+    assert!(!request.contains("Private River Draft") && !request.contains("format_agent"));
+}
+#[tokio::test]
+async fn test_format_continues_when_the_model_declines() {
+    let temp_dir = temp_test_dir("format_agent_declines");
+    let _cleanup = TestCleanup::new(temp_dir.clone());
+    let (path, evidence) = draft(&temp_dir).await;
+    let (base, requests) = model(json!({"proposals": [], "refusal": "No"})).await;
+    let found = temp_dir.join("found.txt");
+    let (evidence, report) = (evidence.display().to_string(), found.display().to_string());
+    let options = [
+        "--enrich",
+        "--provider",
+        "ror",
+        "--report",
+        report.as_str(),
+        "--inference",
+        "ollama",
+        "--model",
+        "fixture-model",
+        "--endpoint-mode",
+        "chat-completions",
+        "--base-url",
+        base.as_str(),
+        "--evidence",
+        evidence.as_str(),
+    ];
+    let result = run(
+        &None,
+        &enrichment(&options),
+        Standard::ResearchActivityData,
+        &format_options(&path, false),
+    )
+    .await;
+    assert!(result.is_ok(), "{result:?}");
+    assert_eq!(requests.lock().unwrap().len(), 1);
+    assert!(read_report(&found).pointer("/0/assistance/unavailable/request").is_some());
 }
 #[test]
 fn test_format_diff_escapes_controls_and_replaces_oversize_output() {
@@ -362,8 +504,7 @@ async fn test_format_dispatches_cff_and_rejects_unsupported_provider() {
     fs::write(&path, serde_norway::to_string(&cff).expect("serialize CFF")).expect("write CFF");
     let formatted = run(
         &None,
-        false,
-        &[],
+        &enrichment(&[]),
         Standard::CitationFileFormat,
         &CommandOptions::init()
             .maybe_path(Some(path.clone()))
@@ -380,8 +521,7 @@ async fn test_format_dispatches_cff_and_rejects_unsupported_provider() {
     assert!(formatted.is_ok(), "CFF formatting should use the selected standard");
     let unsupported = run(
         &None,
-        true,
-        &[Provider::Ror],
+        &enrichment(&["--enrich", "--provider", "ror"]),
         Standard::CitationFileFormat,
         &CommandOptions::init()
             .maybe_path(Some(path))
@@ -408,8 +548,7 @@ async fn test_format_dry_run() -> Result<()> {
     let path = Some(dest_file.clone());
     let result = run(
         &None,
-        false,
-        &[],
+        &enrichment(&[]),
         Standard::ResearchActivityData,
         &CommandOptions::init()
             .maybe_path(path.clone())
@@ -438,8 +577,7 @@ async fn test_format_dublin_core_turtle() -> Result<()> {
     )?;
     run(
         &None,
-        false,
-        &[],
+        &enrichment(&[]),
         Standard::DublinCore,
         &CommandOptions::init()
             .maybe_path(Some(source.clone()))
@@ -468,8 +606,7 @@ async fn test_format_enrich_dry_run_does_not_write() -> Result<()> {
     fs::write(&dest_file, &original)?;
     let result = run(
         &None,
-        true,
-        &[Provider::Ror],
+        &enrichment(&["--enrich", "--provider", "ror"]),
         Standard::ResearchActivityData,
         &CommandOptions::init()
             .maybe_path(Some(dest_file.clone()))
@@ -497,8 +634,7 @@ async fn test_format_enrich_offline_fails_without_writing() -> Result<()> {
     let original = fs::read_to_string(&dest_file)?;
     let result = run(
         &None,
-        true,
-        &[Provider::Ror],
+        &enrichment(&["--enrich", "--provider", "ror"]),
         Standard::ResearchActivityData,
         &CommandOptions::init()
             .maybe_path(Some(dest_file.clone()))
@@ -561,8 +697,7 @@ async fn test_format_multiple_files() -> Result<()> {
     let path = Some(temp_dir);
     let result = run(
         &None,
-        false,
-        &[],
+        &enrichment(&[]),
         Standard::ResearchActivityData,
         &CommandOptions::init()
             .maybe_path(path.clone())
@@ -594,8 +729,7 @@ async fn test_format_no_changes_needed() -> Result<()> {
     let path = Some(dest_file.clone());
     let result = run(
         &None,
-        false,
-        &[],
+        &enrichment(&[]),
         Standard::ResearchActivityData,
         &CommandOptions::init()
             .maybe_path(path.clone())
@@ -613,6 +747,101 @@ async fn test_format_no_changes_needed() -> Result<()> {
     assert!(result.is_ok(), "Format with no changes should succeed");
     Ok(())
 }
+#[test]
+fn test_format_program_reports_a_failed_lookup() {
+    let temp_dir = temp_test_dir("format_program");
+    let _cleanup = TestCleanup::new(temp_dir.clone());
+    let path = temp_dir.join("index.json");
+    let source = fixture_path("data/format/unresolved_changes/index.json");
+    copy(&source, &path).unwrap();
+    // The program itself runs, because a lookup needs more stack than Windows gives a main thread.
+    let output = Command::cargo_bin("acorn")
+        .unwrap()
+        .env("ROR_SERVER_HOST", "127.0.0.1:9")
+        .args([
+            "--no-local-database",
+            "format",
+            "--enrich",
+            "--provider",
+            "ror",
+            "--dry-run",
+            "--no-color",
+        ])
+        .arg(&path)
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&output.stdout);
+    let shown = path.canonicalize().unwrap().display().to_string();
+    let heading = format!("Enrichment of {}", shown.trim_start_matches(r"\\?\"));
+    assert!(text.starts_with(&heading), "{output:?}");
+    assert!(text.contains("Failed lookups:\n  - ror: "), "{text}");
+    assert!(text.contains("Next steps:"), "{text}");
+    assert!(String::from_utf8_lossy(&output.stderr).contains("1 provider failure"), "{output:?}");
+    assert_eq!(fs::read_to_string(&path).unwrap(), fs::read_to_string(&source).unwrap());
+}
+#[tokio::test]
+async fn test_format_refuses_enrichment_options_that_cannot_be_honored() {
+    let temp_dir = temp_test_dir("format_enrich_refusals");
+    let _cleanup = TestCleanup::new(temp_dir.clone());
+    let (path, evidence) = draft(&temp_dir).await;
+    let original = fs::read_to_string(&path).unwrap();
+    let second = temp_dir.join("second.json");
+    copy(&path, &second).unwrap();
+    let citation = temp_dir.join("CITATION.cff");
+    fs::write(
+        &citation,
+        "cff-version: 1.2.0\nmessage: Cite this\ntitle: Example\nauthors:\n  - name: Team\n",
+    )
+    .unwrap();
+    let (evidence, input) = (evidence.display().to_string(), path.display().to_string());
+    let missing = temp_dir.join("missing.txt").display().to_string();
+    let found = temp_dir.join("found.txt").display().to_string();
+    let enrich = ["--enrich", "--provider", "ror"];
+    let model = ["--inference", "ollama", "--model", "fixture-model", "--evidence"];
+    let rad = Standard::ResearchActivityData;
+    let with = |extra: &[&str]| enrichment(&enrich.iter().chain(extra).copied().collect::<Vec<_>>());
+    let ask = |document: &str| with(&model.into_iter().chain([document]).collect::<Vec<_>>());
+    for (options, standard, target, message) in [
+        (ask(&evidence), rad, temp_dir.as_path(), "one file at a time"),
+        (ask(&missing), rad, path.as_path(), "Cannot read the source document"),
+        (with(&["--report", input.as_str()]), rad, path.as_path(), "would replace a file"),
+        (
+            enrichment(&["--enrich", "--report", found.as_str()]),
+            Standard::CitationFileFormat,
+            citation.as_path(),
+            "not supported",
+        ),
+    ] {
+        let failure = run(&None, &options, standard, &format_options(target, false))
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(failure.contains(message), "{failure}");
+    }
+    assert_eq!(fs::read_to_string(&path).unwrap(), original);
+    assert!(!Path::new(&found).exists());
+}
+#[tokio::test]
+async fn test_format_replaces_only_its_own_earlier_report() {
+    let temp_dir = temp_test_dir("format_earlier_report");
+    let _cleanup = TestCleanup::new(temp_dir.clone());
+    let (path, _) = draft(&temp_dir).await;
+    let found = temp_dir.join("found.json");
+    let report = found.display().to_string();
+    let options = enrichment(&["--enrich", "--provider", "ror", "--report", report.as_str()]);
+    let standard = Standard::ResearchActivityData;
+    for _ in 0..2 {
+        run(&None, &options, standard, &format_options(&temp_dir, false)).await.unwrap();
+        let entries = read_report(&found);
+        assert_eq!(entries.as_array().map(Vec::len), Some(1));
+        let source = entries.pointer("/0/source").and_then(Value::as_str).unwrap();
+        assert!(source.ends_with("index.json"), "{source}");
+    }
+    copy(&path, &found).unwrap();
+    let refused = run(&None, &options, standard, &format_options(&temp_dir, false)).await;
+    assert!(refused.unwrap_err().to_string().contains("would replace a file"));
+    assert_eq!(fs::read_to_string(&found).unwrap(), fs::read_to_string(&path).unwrap());
+}
 #[tokio::test]
 async fn test_format_with_changes() -> Result<()> {
     let temp_dir = temp_test_dir("format_with_changes");
@@ -624,8 +853,7 @@ async fn test_format_with_changes() -> Result<()> {
     let path = Some(dest_file.clone());
     let result = run(
         &None,
-        false,
-        &[],
+        &enrichment(&[]),
         Standard::ResearchActivityData,
         &CommandOptions::init()
             .maybe_path(path.clone())
@@ -655,8 +883,7 @@ async fn test_format_zonf_with_changes() -> Result<()> {
     fs::write(&destination, zon::encode(&activity)?)?;
     let result = run(
         &None,
-        false,
-        &[],
+        &enrichment(&[]),
         Standard::ResearchActivityData,
         &CommandOptions::init()
             .maybe_path(Some(destination.clone()))

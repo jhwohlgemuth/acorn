@@ -20,6 +20,8 @@ use core::{fmt, time::Duration};
 use secrecy::ExposeSecret;
 use serde_json::Value;
 const MAX_RESPONSE_BYTES: usize = 1024 * 1024;
+/// Extra time for the transport, so that the caller's own limit always ends a late request first.
+const TRANSPORT_GRACE: Duration = Duration::from_secs(5);
 trait Decode {
     fn decode(self, mode: EndpointMode, schema: Option<&Value>, selected_model: &str) -> Result<InferenceResult, InferenceError>;
 }
@@ -179,8 +181,11 @@ impl Client {
                 {
                     | Err(why) => Err(why),
                     | Ok(options) => {
-                        let timeout = request.timeout.into();
-                        match tokio::time::timeout(timeout, self.mode.invoke(&options, validated.loopback, MAX_RESPONSE_BYTES)).await {
+                        let timeout: Duration = request.timeout.into();
+                        let call = self
+                            .mode
+                            .invoke(&options, validated.loopback, MAX_RESPONSE_BYTES, timeout.saturating_add(TRANSPORT_GRACE));
+                        match tokio::time::timeout(timeout, call).await {
                             | Err(_) => Err(InferenceError::Timeout(timeout)),
                             | Ok(Err(why)) => Err(InferenceError::Transport(why.to_string())),
                             | Ok(Ok(response)) => response

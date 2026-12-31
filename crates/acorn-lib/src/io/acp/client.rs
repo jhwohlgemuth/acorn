@@ -161,13 +161,14 @@ impl Client {
                 let prompt = request.prompt.body.clone();
                 let model = request.model.clone();
                 let policy = self.config.permission_policy;
+                let labels_answers = self.config.labels_answers;
                 let working_directory = self.config.working_directory.clone();
                 let operation = agent_client_protocol::Client
                     .builder()
                     .name(APPLICATION)
                     .on_receive_notification(
                         async move |notification: SessionNotification, _connection| {
-                            collect_notification(notification, &notification_stream, notification_observer.as_deref());
+                            collect_notification(notification, &notification_stream, notification_observer.as_deref(), labels_answers);
                             Ok(())
                         },
                         agent_client_protocol::on_receive_notification!(),
@@ -294,6 +295,10 @@ impl Client {
                     | Ok(Ok(completion)) if completion.used_tool && self.config.content_only => {
                         let agent_id = self.config.agent_id.clone();
                         Err(Error::ToolUsed { agent_id })
+                    }
+                    | Ok(Ok(completion)) if self.config.labels_answers && completion.is_unanswered() => {
+                        let agent_id = self.config.agent_id.clone();
+                        Err(Error::NoAnswer { agent_id })
                     }
                     | Ok(Ok(completion)) => Ok(InferenceResult::from_acp(&self.config, request, completion)),
                 }
@@ -442,7 +447,7 @@ impl InferenceResult {
         let structured = request
             .response_schema
             .as_ref()
-            .and_then(|_| serde_json::from_str::<serde_json::Value>(&completion.text).ok())
+            .and_then(|_| structured_answer(&completion.text))
             .map(Untrusted::new);
         Self {
             finish_reason: completion.stop_reason.into(),
@@ -458,19 +463,36 @@ impl InferenceResult {
         }
     }
 }
+impl PromptCompletion {
+    /// Whether the turn ended normally without any text of an answer.
+    fn is_unanswered(&self) -> bool {
+        matches!(self.stop_reason, StopReason::EndTurn) && self.text.trim().is_empty()
+    }
+}
 impl SessionConfigOptionCategoryExt for SessionConfigOptionCategory {
     fn is_model(&self) -> bool {
         self == &Self::Model
     }
 }
-fn collect_notification(notification: SessionNotification, state: &Arc<Mutex<StreamState>>, observer: Option<&dyn SessionObserver>) {
+/// Add one notification to the reply.
+///
+/// When the agent `labels_answers`, text without a label is a notice and is left out.
+fn collect_notification(
+    notification: SessionNotification,
+    state: &Arc<Mutex<StreamState>>,
+    observer: Option<&dyn SessionObserver>,
+    labels_answers: bool,
+) {
     match notification.update {
         | SessionUpdate::AgentMessageChunk(chunk) => {
             if let ContentBlock::Text(content) = chunk.content {
-                if let Some(observer) = observer {
-                    observer.observe(&AcpSessionEvent::TextDelta { text: content.text.clone() });
+                let is_answer = !labels_answers || chunk.message_id.is_some();
+                if is_answer {
+                    if let Some(observer) = observer {
+                        observer.observe(&AcpSessionEvent::TextDelta { text: content.text.clone() });
+                    }
+                    lock(state).text.push_str(&content.text);
                 }
-                lock(state).text.push_str(&content.text);
             }
         }
         | SessionUpdate::ToolCall(call) if call.status == ToolCallStatus::Completed => lock(state).used_tool = true,
@@ -536,6 +558,34 @@ fn model_selection(
         agent_id: agent_id.to_string(),
         model: model.to_string(),
     })
+}
+/// Return the first JSON object in the text and what follows it.
+///
+/// A brace in prose, such as `{all}`, starts no object. There is none either when the object is cut off, malformed or part of a larger value.
+fn next_object(text: &str) -> Option<(serde_json::Value, &str)> {
+    let mut starts = text.match_indices('{').map(|(start, _)| text.split_at(start));
+    let found = starts.find(|(_, rest)| rest.trim_start_matches('{').trim_start().starts_with(['"', '}']));
+    found.filter(|(before, _)| !before.trim_end().ends_with('[')).and_then(|(_, rest)| {
+        let mut values = serde_json::Deserializer::from_str(rest).into_iter();
+        let object = values.next().and_then(Result::ok);
+        let after = rest.get(values.byte_offset()..).unwrap_or_default().trim_start();
+        object.filter(|_| !after.starts_with([',', ':', ']', '}'])).map(|object| (object, after))
+    })
+}
+/// Read the JSON that ends a reply. Agents may write their own notices before it, or put it in a Markdown fence.
+pub(super) fn structured_answer(text: &str) -> Option<serde_json::Value> {
+    let reply = text.trim();
+    let ending = || {
+        let mut remaining = reply.strip_suffix("```").unwrap_or(reply);
+        loop {
+            match next_object(remaining) {
+                | Some((object, "")) => break Some(object),
+                | Some((_, after)) => remaining = after,
+                | None => break None,
+            }
+        }
+    };
+    serde_json::from_str(reply).ok().or_else(ending)
 }
 fn session_request(config: &AgentProcessConfig, working_directory: &std::path::Path) -> NewSessionRequest {
     let request = NewSessionRequest::new(working_directory);

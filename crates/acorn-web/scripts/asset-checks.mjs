@@ -18,14 +18,14 @@ const assets = [
     ["sketch.svg", "image/svg+xml;charset=utf-8"],
     ["tile.webp", "image/webp"],
 ];
-/** Record what the page copies, and the type of each file it creates to save. */
+/** Record what the page copies, and the type of each file it creates, by address: the page also creates files for its diagrams. */
 async function watchOutput(page) {
     await page.evaluate(() => {
         window.copiedText = [];
-        window.savedTypes = [];
+        window.savedTypes = {};
         Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text) => { window.copiedText.push(text); } } });
         const create = URL.createObjectURL.bind(URL);
-        URL.createObjectURL = (blob) => { window.savedTypes.push(blob.type); return create(blob); };
+        URL.createObjectURL = (blob) => { const url = create(blob); window.savedTypes[url] = blob.type; return url; };
     });
 }
 async function copiedBy(page, button) {
@@ -77,7 +77,7 @@ export async function checkPlanAssets(page) {
         const [download] = await Promise.all([page.waitForEvent("download"), save.click()]);
         assert.equal(download.suggestedFilename(), name);
         assert.deepEqual(await readFile(await download.path()), await readFile(new URL(name, samples)), `${name} is saved byte for byte`);
-        assert.equal(await page.evaluate(() => window.savedTypes.at(-1)), type, `${name} is saved with its type`);
+        assert.equal(await page.evaluate((url) => window.savedTypes[url], download.url()), type, `${name} is saved with its type`);
         // Only the button opens the asset: the card and its preview neither react to a click nor look as if they would.
         const inert = await card.evaluate((node) => [node, ...node.querySelectorAll("strong, img, pre, .code-block")].every((part) => !["pointer", "zoom-in"].includes(getComputedStyle(part).cursor)) && !node.title && !node.hasAttribute("tabindex") && !node.hasAttribute("role"));
         assert.ok(inert, `${name}: nothing but the buttons looks clickable`);

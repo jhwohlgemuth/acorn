@@ -1,4 +1,5 @@
-use super::{AcpSessionEvent, AgentProcessConfig, AgentProfile, Claude, Client, Codex, Error, OpenCode, SessionObserver, SessionPolicy};
+use super::client::structured_answer;
+use super::{AcpSessionEvent, AgentProcessConfig, AgentProfile, Claude, Client, Codex, Copilot, Error, OpenCode, SessionObserver, SessionPolicy};
 use crate::agent::{HydratedPrompt, InferencePermissionPolicy, InferenceRequest};
 #[cfg(feature = "exec")]
 use crate::agent::{PromptContext, PromptScriptHydrator};
@@ -126,6 +127,57 @@ fn test_acp_inference_forwards_script_prompt_to_both_agent_ids() {
     }
 }
 #[test]
+fn test_acp_inference_reads_json_after_agent_notices() {
+    let fake = FakeAgent::compile();
+    let schema = Some(json!({"type": "object"}));
+    let result = runtime().block_on(Client::new(fake.config("fake")).infer_checked(&request("announced").with_response_schema(schema)));
+    assert_eq!(result.expect("answer").structured, Some(Untrusted::new(json!({"answer": {"value": 42}}))));
+}
+#[test]
+fn test_acp_inference_reads_only_whole_json_answers() {
+    let answer = json!({"answer": {"value": 42}});
+    for reply in [
+        r#"{"answer":{"value":42}}"#,
+        r#"Info: Disabled tools {all}.{"answer":{"value":42}}"#,
+        r#"Info: {"tools":[]} {"answer":{"value":42}}"#,
+        "Here it is:\n```json\n{\"answer\":{\"value\":42}}\n```",
+    ] {
+        assert_eq!(structured_answer(reply), Some(answer.clone()), "{reply}");
+    }
+    for reply in [
+        r#"{"answer":{"value":42}"#,
+        r#"{"answer" {"value":42}"#,
+        r#"{"answer":{"value":42},}"#,
+        r#"[{"value":42}"#,
+        r#"[{"value":41},{"value":42}"#,
+        r#"{"answer":{"value":42}} and more"#,
+        "Info: Disabled tools {all}.",
+        "",
+    ] {
+        assert_eq!(structured_answer(reply), None, "{reply}");
+    }
+}
+#[test]
+fn test_acp_inference_leaves_out_notices_around_a_labeled_answer() {
+    let fake = FakeAgent::compile();
+    let answer = |labels_answers: bool, prompt: &str| {
+        let client = Client::new(fake.config("fake").with_labels_answers(labels_answers));
+        runtime().block_on(client.infer_checked(&request(prompt))).expect("answer").text
+    };
+    assert_eq!(answer(true, "labeled"), Untrusted::new("labeled answer"));
+    let whole = "Info: Disabled tools.labeled Warning: Sign in again.answer";
+    assert_eq!(answer(false, "labeled"), Untrusted::new(whole), "other agents may mix both kinds");
+}
+#[test]
+fn test_acp_inference_refuses_notices_without_an_answer() {
+    let fake = FakeAgent::compile();
+    let observer = Arc::new(Observer::default());
+    let client = Client::new(fake.config("fake").with_labels_answers(true)).with_observer(observer.clone() as Arc<dyn SessionObserver>);
+    let result = runtime().block_on(client.infer_checked(&request("only-notices")));
+    assert!(matches!(&result, Err(Error::NoAnswer { .. })), "{result:?}");
+    assert!(observer.events.lock().expect("lock observer").is_empty());
+}
+#[test]
 fn test_acp_inference_rejects_offline_and_wrong_agent_without_starting() {
     let config = AgentProcessConfig::new("fake", "missing-agent", std::env::current_dir().expect("current directory"));
     let offline = runtime().block_on(Client::new(config.clone()).with_offline(true).infer_checked(&request("prompt")));
@@ -250,6 +302,12 @@ fn test_agent_process_config_profiles_use_thin_command_defaults() {
     assert_eq!(codex.permission_policy(), InferencePermissionPolicy::DenyMutation);
     assert_eq!(codex.version_arguments(), ["--version"]);
     assert_eq!(codex.working_directory(), &working_directory);
+    let copilot = Copilot::process_config(None, working_directory.clone());
+    assert_eq!(copilot.agent_id(), Software::Copilot.command());
+    assert_eq!(copilot.executable(), &PathBuf::from("copilot"));
+    assert_eq!(copilot.acp_arguments(), ["--acp"]);
+    let allows = copilot.environment().get(OsStr::new("COPILOT_ALLOW_ALL")).map(|value| value.as_os_str());
+    assert_eq!(allows, Some(OsStr::new("false")));
     let opencode = AgentProcessConfig::opencode(None, working_directory.clone());
     assert_eq!(opencode, OpenCode::process_config(None, working_directory.clone()));
     assert_eq!(opencode.agent_id(), Software::OpenCode.command());
@@ -323,6 +381,9 @@ fn test_content_only_config_turns_tools_off() {
         Some(&json!([{"action": "*", "resource": "*", "effect": "deny"}]))
     );
     assert_eq!(opencode.acp_arguments(), ["acp"]);
+    let copilot = Copilot::content_only_config(None, path()).expect("Copilot configuration");
+    let restricted = ["--acp", "--available-tools=", "--disable-builtin-mcps", "--no-custom-instructions"];
+    assert_eq!(copilot.acp_arguments(), restricted);
     let codex = Codex::content_only_config(None, path()).expect("Codex configuration");
     let variable = |name: &str| codex.environment().get(OsStr::new(name)).and_then(|value| value.to_str());
     let config: serde_json::Value = serde_json::from_str(variable("CODEX_CONFIG").expect("Codex settings")).expect("Codex settings");
@@ -357,6 +418,24 @@ fn test_content_only_requires_a_version_that_honors_it() {
     assert_eq!(why, "ACP agent 'opencode' must be version 2.2.6 or later, but reports 'fake-acp 2.2.5'");
     assert!(check("2.2.6").is_ok());
     assert!(matches!(check("unknown"), Err(Error::Outdated { .. })));
+}
+#[test]
+fn test_copilot_requires_a_version_that_labels_its_answers() {
+    let fake = FakeAgent::compile();
+    let directory = tempfile::tempdir().expect("private directory");
+    let executable = Some(fake.executable.clone());
+    let restricted = Copilot::content_only_config(executable.clone(), directory.path().to_path_buf()).expect("configuration");
+    let usual = Copilot::process_config(executable, directory.path().to_path_buf());
+    for config in [restricted, usual] {
+        let check = |version: &str| Client::new(config.clone().with_environment([("ACORN_FAKE_VERSION", version)])).check_installation();
+        let why = check("1.0.119").expect_err("outdated agent").to_string();
+        assert_eq!(
+            why,
+            "ACP agent 'copilot' must be version 1.0.120 or later, but reports 'fake-acp 1.0.119'"
+        );
+        assert!(check("1.0.120").is_ok());
+        assert!(check("1.0.120-1").is_ok(), "a rebuilt release counts as that release");
+    }
 }
 #[test]
 fn test_installation_preflight_distinguishes_failure_modes_and_agents() {

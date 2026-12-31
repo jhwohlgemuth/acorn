@@ -531,6 +531,10 @@ impl Validate for Agent {
     }
 }
 impl Cff {
+    /// License IDs that the file states, without surrounding spaces.
+    pub fn licenses(&self) -> impl Iterator<Item = &str> {
+        self.license.iter().flat_map(|listed| listed.iter()).map(|license| license.trim())
+    }
     /// Parse CFF records embedded in fenced Markdown blocks.
     pub fn embedded(content: &str) -> Vec<Self> {
         content

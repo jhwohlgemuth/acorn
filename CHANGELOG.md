@@ -50,6 +50,15 @@ Research activity records use fewer `meta` fields. The old names are no longer r
 - An identifier opened from its **Inspect** button in the browser workspace is detected automatically. It used to be checked as the type last chosen on the Inspect page, so a valid ROR could be reported as an invalid DOI.
 - RAiD imports leave out identifiers, subject links and embargo dates that they cannot read, and warn about each one.
 - `acorn gather` adds typed dates, people, organizations and awards from DOE CODE and RAiD records to research activity candidates. Stored values are kept, and values that differ are recorded in provenance. New drafts name funders in `meta.funders` instead of the older `meta.sponsors`.
+- `acorn format --enrich` adds the release date, people and awards of the matching DOE CODE record. Your values are kept, and values that differ are reported. A DOE CODE record with a different DOI is no longer used.
+- `acorn format --enrich` shows what it added, what conflicts, which lookups failed and which text fields are still empty. `--report` writes the same result to a JSON file.
+- `acorn format --enrich --inference` asks a model of your choice for text for empty fields, using one `--evidence` document. `--inference acp` asks Claude, Codex, GitHub Copilot or OpenCode on your computer, without tools. Proposals are only shown, unless you accept them with `--interactive`.
+- `acorn gather --enrich` also matches controlled vocabularies, shows the same result as `format`, and accepts `--report`, `--inference` and `--evidence`. It never saves a proposal.
+- **Enrich metadata** in ACORN Desktop lists what was added, conflicts, failed lookups and empty fields. One failed lookup no longer discards the rest. You can also ask a model for text for empty fields, using a document from the workspace, and accept each proposal yourself.
+- GitHub Copilot CLI works wherever Claude, Codex and OpenCode do: `acorn infer`, `acorn ask` and `acorn check --suggest-fixes` with `--agent copilot`, `acorn serve assistant --agent copilot`, the assistant that acornd runs, agent bindings for MCP tools, and Oakley, suggested fixes and saved credentials in ACORN Desktop. `acorn doctor` checks whether it is installed.
+- `--timeout` works above 30 seconds with Ollama and OpenAI-compatible endpoints in `acorn infer`, `acorn gather` and `acorn format`. Longer requests used to stop at 30 seconds.
+- `acorn format --interactive` accepts a choice for a record that still has other invalid or missing fields.
+- The `CITATION.cff` that GitLab work-item intake generates keeps ORCIDs, full names, organization authors, the release date and valid licenses from the source `CITATION.cff`.
 - `acorn intake run --index` can promote dates, rights and funding from labelled items in logbook entries. The preview explains each value that contradicts the record, and those entries stay unarchived.
 - RAiD imports leave out start dates that are only a year or month, and warn about each one. They used to write an invalid date.
 

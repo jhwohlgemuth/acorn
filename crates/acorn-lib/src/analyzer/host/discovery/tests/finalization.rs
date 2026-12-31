@@ -92,3 +92,19 @@ fn test_finalize_report_terse_console_skips_output_file_and_preserves_failure() 
     assert!(error.downcast_ref::<OutputFailure>().is_some());
     assert!(!path.exists());
 }
+#[test]
+fn test_policy_prints_text_only_where_no_machine_reads() {
+    let (stdout, file) = (None, Some(PathBuf::from("report.json")));
+    let text = Some(OutputFormat::Text);
+    assert!(policy(text, &stdout, false, false, None).prints_text());
+    assert!(policy(Some(OutputFormat::Json), &file, false, false, None).prints_text());
+    for (format, output, quiet, terse) in [
+        (text, &stdout, true, false),
+        (text, &stdout, false, true),
+        (Some(OutputFormat::Json), &stdout, false, false),
+        (Some(OutputFormat::Raw), &stdout, false, false),
+        (Some(OutputFormat::Raw), &file, false, false),
+    ] {
+        assert!(!policy(format, output, quiet, terse, None).prints_text(), "{format:?}");
+    }
+}

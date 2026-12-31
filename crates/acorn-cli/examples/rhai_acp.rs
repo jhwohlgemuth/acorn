@@ -1,6 +1,6 @@
-//! Run a user-defined Rhai prompt through OpenCode or Codex over ACP
+//! Run a user-defined Rhai prompt through OpenCode, Codex or GitHub Copilot over ACP
 use acorn::agent::{InferencePermissionPolicy, InferenceRequest, PromptContext, PromptScriptHydrator};
-use acorn::io::acp::{AgentProfile, Client, Codex, OpenCode};
+use acorn::io::acp::{AgentProfile, Client, Codex, Copilot, OpenCode};
 use acorn_schema::agent::PromptTemplateConfiguration;
 use color_eyre::eyre::{eyre, Result};
 use serde_json::json;
@@ -24,8 +24,9 @@ fn main() -> Result<()> {
         .map_err(Into::into)
         .and_then(|working_directory| match agent.as_str() {
             | "codex" => Ok(Codex::process_config(None, working_directory)),
+            | "copilot" => Ok(Copilot::process_config(None, working_directory)),
             | "opencode" => Ok(OpenCode::process_config(None, working_directory)),
-            | _ => Err(eyre!("Expected agent 'opencode' or 'codex'")),
+            | _ => Err(eyre!("Expected agent 'opencode', 'codex' or 'copilot'")),
         })
         .and_then(|config| {
             path.as_ref()

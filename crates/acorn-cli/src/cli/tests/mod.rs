@@ -1008,6 +1008,43 @@ fn test_format_interactive_parser() {
     assert!(matches!(parsed.command, Some(Commands::Format(arguments)) if arguments.interactive && arguments.dry_run));
 }
 #[test]
+fn test_format_agents_need_no_model() {
+    let parse = |options: &[&str]| Arguments::try_parse_from(["acorn", "format"].iter().chain(options)).map(|parsed| parsed.command);
+    let complete = ["--enrich", "--evidence", "notes.md", "--inference", "acp"];
+    for (name, expected) in [
+        ("claude", AcpAgentKind::Claude),
+        ("codex", AcpAgentKind::Codex),
+        ("copilot", AcpAgentKind::Copilot),
+        ("opencode", AcpAgentKind::OpenCode),
+    ] {
+        let parsed = parse(&[&complete[..], &["--agent", name]].concat()).unwrap();
+        assert!(matches!(parsed, Some(Commands::Format(arguments)) if arguments.enrichment.model.agent == Some(expected)));
+    }
+    assert!(parse(&complete).is_ok());
+    assert!(parse(&["--agent", "codex"]).is_err());
+}
+#[test]
+fn test_format_model_options_need_enrichment_and_evidence() {
+    let parse = |options: &[&str]| Arguments::try_parse_from(["acorn", "format"].iter().chain(options)).map(|parsed| parsed.command);
+    let complete = ["--enrich", "--inference", "ollama", "--model", "fixture", "--evidence", "notes.md"];
+    for omitted in [0..1, 3..5, 5..7] {
+        let options = complete.iter().enumerate().filter(|(index, _)| !omitted.contains(index));
+        let partial = options.map(|(_, option)| *option).collect::<Vec<_>>();
+        assert!(parse(&partial).is_err(), "{partial:?}");
+    }
+    for orphan in [
+        ["--evidence", "notes.md"],
+        ["--model", "fixture"],
+        ["--report", "found.json"],
+        ["--timeout", "5s"],
+    ] {
+        assert!(parse(&orphan).is_err(), "{orphan:?}");
+    }
+    let is_off = |command: Option<Commands>| matches!(command, Some(Commands::Format(arguments)) if arguments.enrichment.inference.is_none());
+    assert!(is_off(parse(&["--enrich"]).unwrap()));
+    assert!(!is_off(parse(&complete).unwrap()));
+}
+#[test]
 fn test_fuzzy_profiles_parse_for_check_format_and_gather() {
     let check = Arguments::try_parse_from(["acorn", "check", "--fuzzy", "strict"]).unwrap();
     match check.command {
@@ -1066,6 +1103,32 @@ fn test_gather_lab_rejects_overlapping_organization_options() {
         "site-owner"
     ])
     .is_err());
+}
+#[test]
+fn test_gather_model_options_need_one_complete_input() {
+    let parse = |options: &[&str]| Arguments::try_parse_from(["acorn", "gather"].iter().chain(options)).is_ok();
+    let model = ["--inference", "ollama", "--model", "fixture"];
+    let enrich = ["--enrich", "--evidence", "notes.md"];
+    let scrape = ["--scrape", "--selector", "title=h1", "--require", "title"];
+    let both = |first: &[&'static str], second: &[&'static str]| [first, second].concat();
+    assert!(parse(&both(&model, &enrich)));
+    assert!(parse(&both(&model, &scrape)));
+    assert!(parse(&["--enrich", "--report", "found.json"]));
+    assert!(parse(&both(&["--inference", "acp", "--agent", "copilot"], &enrich)));
+    assert!(parse(&both(&["--inference", "acp"], &scrape)));
+    for incomplete in [
+        both(&model, &[]),
+        both(&model, &["--enrich"]),
+        both(&model, &["--evidence", "notes.md"]),
+        both(&model, &["--scrape", "--selector", "title=h1"]),
+        both(&model, &["--require", "title"]),
+        both(&["--inference", "ollama"], &enrich),
+        both(&enrich, &[]),
+        both(&enrich, &both(&model, &scrape)),
+        vec!["--report", "found.json"],
+    ] {
+        assert!(!parse(&incomplete), "{incomplete:?}");
+    }
 }
 #[test]
 fn test_grpc_server_arguments() {

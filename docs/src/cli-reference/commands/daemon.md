@@ -98,7 +98,7 @@ Uninstall a source-built service with `acorn daemon uninstall` before its first 
 
 It uses the same defaults as `acorn serve assistant`: the `llama3.1:8b` model in Ollama on this computer. To change them, add an [`assistant` section](serve.md#oakleys-assistant-service) to the same file.
 
-To answer through [an installed agent](serve.md#installed-agents), set `"provider": { "type": "acp", "agent": "claude" }` in that section. The agent, and for Claude and Codex its [extra npm package](../../learn/oakley.md#use-claude-codex-or-opencode), must be installed, and the agent signed in, for the account that runs `acornd`. A background service often has a shorter `PATH` than your terminal, so if `acornd` cannot find the agent, give its full path as `"executable"`. The folder in that path is also searched for Node.js, which the Claude and Codex packages need. If `node` is in another folder, add that folder to the `PATH` of `acornd` itself.
+To answer through [an installed agent](serve.md#installed-agents), set `"provider": { "type": "acp", "agent": "claude" }` in that section. The agent, and for Claude and Codex its [extra npm package](../../learn/oakley.md#use-claude-codex-github-copilot-or-opencode), must be installed, and the agent signed in, for the account that runs `acornd`. A background service often has a shorter `PATH` than your terminal, so if `acornd` cannot find the agent, give its full path as `"executable"`. The folder in that path is also searched for Node.js, which the Claude and Codex packages need. If `node` is in another folder, add that folder to the `PATH` of `acornd` itself.
 
 Keep the other `daemon` settings, then load the change and check the service. How you load it depends on how `acornd` was installed.
 

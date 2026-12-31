@@ -103,7 +103,42 @@ acorn format index.json --enrich --provider openalex,citeas
 acorn format index.json --enrich --provider orcid --provider ror --dry-run
 ```
 
-Existing populated values are preserved, ambiguous identity matches remain unchanged, and successful provider results survive later provider failures. See [Metadata enrichment](../../concepts/enrichment.md) for provider behavior, environment variables, provenance, and the complete workflow.
+Existing populated values are preserved, ambiguous identity matches remain unchanged, and successful provider results survive later provider failures.
+
+After a research activity is enriched, ACORN shows what it added, what conflicts, which lookups failed, which text fields are still empty and what you can do next. Add `--report <PATH>` to write the same result to a JSON file. It is written before any review and also with `--dry-run`. `--report` cannot replace a file that the command reads or the local database. The report of an earlier run is replaced and never formatted, so you can keep it in the folder that you format.
+
+```sh
+acorn format index.json --enrich --dry-run --report found.json
+```
+
+### Ask a model about empty fields
+
+No model is used unless you ask for one. Add `--inference` and an `--evidence` document to get proposals for text fields that are still empty: `title`, `sections.mission`, `sections.challenge`, `sections.approach` and `sections.impact`.
+
+```sh
+acorn format index.json --enrich --inference ollama --model gemma3 --evidence notes.pdf --interactive
+acorn format index.json --enrich --inference acp --agent copilot --evidence notes.pdf --interactive
+```
+
+`--inference` accepts:
+
+| Value | What answers | Needs |
+| --- | --- | --- |
+| `ollama` | An Ollama server | `--model` |
+| `openai` | An OpenAI-compatible endpoint | `--model` |
+| `acp` | A coding agent installed on this computer: OpenCode, Claude, Codex or GitHub Copilot | `--agent`, unless you use OpenCode |
+
+An agent uses its own sign-in and its default model, unless you name one with `--model`. It runs without tools in an empty temporary folder, so it sees only the text that ACORN sends. An answer made with a tool is dropped. [`acorn infer`](infer.md#backends) explains how to install each agent. Codex needs version 2.17.0 of its adapter, OpenCode 2.2.6 and GitHub Copilot 1.0.120, or later.
+
+- ACORN sends the provider the text and file name of the evidence document and the names of the empty fields. It does not send your file.
+- A proposal is shown only when the document supports it. Each one names the passage behind it when the model gives one.
+- Proposals are never saved by themselves. With `--interactive` you accept or decline each one.
+- If the model cannot answer, enrichment finishes as it would without one. A wrong option or an unreadable document is an error, and nothing is written.
+- `--inference` works on one research activity file at a time. The evidence can be text, Markdown, HTML, PDF or an office document with up to 256 KiB of text.
+
+`--base-url`, `--endpoint-mode` and `--timeout` work as they do for [`acorn gather`](gather.md). The time limit is 30 seconds unless you set `--timeout`. A model on your own computer often needs longer, above all for its first answer, so try `--timeout 5m`. If an agent gives no usable answer, ask it something with `acorn infer run --agent <AGENT>`, which shows why, for example that you are not signed in.
+
+See [Metadata enrichment](../../concepts/enrichment.md) for provider behavior, environment variables, provenance, and the complete workflow.
 
 ## Interactive review
 
@@ -114,7 +149,7 @@ acorn format --interactive --enrich activity.json
 acorn format --interactive --enrich --dry-run activities/
 ```
 
-With `--dry-run`, the session shows each diff and decision but writes nothing. Without `--interactive`, enrichment behaves as before and writes only deterministic results.
+With `--dry-run`, the session shows each diff and decision but writes nothing. Proposals from a model come first, each with **Decline** and **Accept**. An accepted text must fit an empty field and its rules. Without `--interactive`, enrichment writes only what the vocabularies and providers found, and shows proposals without saving them.
 
 ## Resolved values
 - `meta.keywords`: Resolve keywords against [ACORN Keywords Vocabulary](https://code.ornl.gov/research-enablement/acorn/-/blob/main/crates/acorn-schema/assets/constants/keywords.csv)

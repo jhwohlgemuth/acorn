@@ -55,19 +55,20 @@ Before you allow messages, Oakley shows where they go. This notice names the pro
 
 **Settings → Oakley assistant → Set up an assistant service** writes these commands for you.
 
-## Use Claude, Codex or OpenCode
+## Use Claude, Codex, GitHub Copilot or OpenCode
 
 Oakley can also answer through an agent that is installed on the same computer as the service, with the account the agent is signed in to.
 
-Claude and Codex each need an extra npm package, called an adapter, to connect to ACORN. Without it, the service does not start. Installing Claude Code or Codex alone is not enough. The adapters come from the [Agent Client Protocol](https://agentclientprotocol.com) project, and npm needs [Node.js](https://nodejs.org) 22 or later. OpenCode connects without one.
+Claude and Codex each need an extra npm package, called an adapter, to connect to ACORN. Without it, the service does not start. Installing Claude Code or Codex alone is not enough. The adapters come from the [Agent Client Protocol](https://agentclientprotocol.com) project, and npm needs [Node.js](https://nodejs.org) 22 or later. GitHub Copilot and OpenCode connect without one.
 
 | Agent | Install first | Extra package | Sign in | Command |
 | --- | --- | --- | --- | --- |
 | Claude | [Claude Code](https://code.claude.com/docs) | `npm install -g @agentclientprotocol/claude-agent-acp` | `claude auth login` | `acorn serve assistant --agent claude` |
 | Codex | [Codex CLI](https://github.com/openai/codex) | `npm install -g @agentclientprotocol/codex-acp` (2.17 or later) | `codex login` | `acorn serve assistant --agent codex` |
+| GitHub Copilot | [GitHub Copilot CLI](https://docs.github.com/copilot/how-tos/copilot-cli) 1.0.120 or later | None | `copilot login` | `acorn serve assistant --agent copilot` |
 | OpenCode | [OpenCode](https://opencode.ai) 2.2.6 or later | None | `opencode auth login` | `acorn serve assistant --agent opencode` |
 
-In ACORN Desktop, the **Agent** connection needs the same packages. To check what is installed, run `acorn doctor --check software`.
+In ACORN Desktop, the **Agent** connection needs the same agents and packages. To check what is installed, run `acorn doctor --check software`.
 
 The agent answers without its tools: ACORN turns off its file, command and web tools, and refuses a reply if the agent used one anyway. It sees only your messages and the file you share. The agent uses the model it is set to. To choose another, add `--model` with the name the agent lists.
 

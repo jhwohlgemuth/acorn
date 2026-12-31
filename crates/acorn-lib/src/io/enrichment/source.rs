@@ -1,56 +1,87 @@
+use super::agent::AssistedReport;
 use super::{
-    async_trait, stream, warn, Enrich, InputOutput, Location, Pipeline, ResearchActivity, SourceDocument, SourceDocuments, StreamExt, String,
+    stream, ApiResult, Enrich, EnrichmentResult, InputOutput, Location, ResearchActivity, SourceDocument, SourceDocuments, StreamExt, String,
     ToString, Vec,
 };
 
-#[async_trait]
-impl Enrich<()> for SourceDocument {
-    type Output = (Self, Option<String>, Vec<String>);
-    async fn enrich(&self, (): ()) -> Self::Output {
-        match ResearchActivity::parse(&self.content) {
-            | Some(data) => match Pipeline::default().enrich((Location::from(self.source.as_str()), data)).await {
-                | Ok(result) => {
-                    result.conflicts.iter().for_each(|conflict| warn!("Enrichment conflict — {conflict}"));
-                    match serde_json::to_string(&result.data) {
-                        | Ok(content) => (
-                            Self::init()
-                                .content(content.clone())
-                                .format(self.format.clone())
-                                .source(self.source.clone())
-                                .build(),
-                            Some(content),
-                            result.failures,
-                        ),
-                        | Err(why) => (self.clone(), None, result.failures.into_iter().chain([why.to_string()]).collect()),
-                    }
-                }
-                | Err(why) => (self.clone(), None, vec![why.to_string()]),
-            },
-            | None => (self.clone(), None, Vec::new()),
+/// One document after enrichment.
+#[derive(Clone, Debug)]
+pub struct EnrichedSource {
+    /// Values that a lookup contradicts. The document keeps its own.
+    pub conflicts: Vec<String>,
+    /// The enriched document, or the original when it is no research activity or cannot be enriched.
+    pub document: SourceDocument,
+    /// Lookups that failed.
+    pub failures: Vec<String>,
+    /// Whether enrichment changed the research activity.
+    pub is_changed: bool,
+    /// The enriched research activity as JSON.
+    pub json: Option<String>,
+    /// What each step of a planned enrichment found.
+    pub report: Option<Box<AssistedReport>>,
+}
+impl EnrichedSource {
+    fn unchanged(document: SourceDocument, failures: Vec<String>) -> Self {
+        Self {
+            conflicts: Vec::new(),
+            document,
+            failures,
+            is_changed: false,
+            json: None,
+            report: None,
         }
     }
 }
-#[async_trait]
-impl Enrich<bool> for SourceDocuments {
-    type Output = (Self, Vec<String>, Vec<String>);
-    async fn enrich(&self, enabled: bool) -> Self::Output {
-        match enabled {
-            | false => (self.clone(), Vec::new(), Vec::new()),
-            | true => stream::iter(self.0.iter())
-                .then(|document| document.enrich(()))
-                .collect::<Vec<_>>()
-                .await
-                .into_iter()
-                .fold(
-                    (Self::default(), Vec::new(), Vec::new()),
-                    |(documents, enriched, failures), (document, content, errors)| {
-                        (
-                            Self(documents.0.into_iter().chain([document]).collect()),
-                            enriched.into_iter().chain(content).collect(),
-                            failures.into_iter().chain(errors).collect(),
-                        )
-                    },
-                ),
+impl SourceDocument {
+    /// Enrich a research activity with the given capabilities. Any other document stays as it is.
+    pub async fn enrich_with<E>(&self, capabilities: &E) -> EnrichedSource
+    where
+        E: Enrich<(Location, ResearchActivity), Output = ApiResult<EnrichmentResult<ResearchActivity>>>,
+    {
+        match ResearchActivity::parse(&self.content) {
+            | Some(data) => {
+                let before = serde_json::to_string(&data);
+                let enriched = capabilities.enrich((Location::from(self.source.as_str()), data)).await;
+                let encoded = enriched.and_then(|result| {
+                    let after = serde_json::to_string(&result.data);
+                    after.map(|json| (result, json)).map_err(Into::into)
+                });
+                match encoded {
+                    | Ok((result, json)) => {
+                        let document = Self::init().content(json.clone()).format(self.format.clone());
+                        EnrichedSource {
+                            conflicts: result.conflicts,
+                            document: document.source(self.source.clone()).build(),
+                            failures: result.failures,
+                            is_changed: before.is_ok_and(|before| before != json),
+                            json: Some(json),
+                            report: result.report,
+                        }
+                    }
+                    | Err(why) => EnrichedSource::unchanged(self.clone(), vec![why.to_string()]),
+                }
+            }
+            | None => EnrichedSource::unchanged(self.clone(), Vec::new()),
+        }
+    }
+}
+impl SourceDocuments {
+    /// Enrich each document in order, or return them unchanged without capabilities.
+    pub async fn enrich_with<E>(&self, capabilities: Option<&E>) -> Vec<EnrichedSource>
+    where
+        E: Enrich<(Location, ResearchActivity), Output = ApiResult<EnrichmentResult<ResearchActivity>>>,
+    {
+        match capabilities {
+            | None => {
+                let documents = self.0.iter().cloned();
+                documents.map(|document| EnrichedSource::unchanged(document, Vec::new())).collect()
+            }
+            | Some(capabilities) => {
+                stream::iter(self.0.iter())
+                    .then(|document| document.enrich_with(capabilities))
+                    .collect()
+                    .await
+            }
         }
     }
 }

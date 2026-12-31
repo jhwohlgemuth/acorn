@@ -4,7 +4,7 @@
 use acorn::{
     agent::{InferenceRequest, PromptContext, PromptHydrator},
     analyzer::fix::{CheckReference, CheckReferences, Fix, FixAutomation, FixOptions, IntoFixes, Plan, Policy, Runner},
-    io::acp::{AgentProcessConfig, AgentProfile, Claude, Client, Codex, OpenCode},
+    io::acp::{AgentProcessConfig, AgentProfile, Claude, Client, Codex, Copilot, OpenCode},
     util::constants::env::TEST_ACP_AGENT,
 };
 use acorn_schema::{
@@ -250,6 +250,11 @@ fn test_claude_acp_returns_text_and_validated_fix_suggestions_without_mutating_i
 #[ignore = "requires ACORN_TEST_ACP_AGENT=codex and a configured local codex-acp adapter"]
 fn test_codex_acp_returns_text_and_validated_fix_suggestions_without_mutating_input() {
     run_agent_interoperability::<Codex>();
+}
+#[test]
+#[ignore = "requires ACORN_TEST_ACP_AGENT=copilot and an authenticated GitHub Copilot CLI"]
+fn test_copilot_acp_returns_text_and_validated_fix_suggestions_without_mutating_input() {
+    run_agent_interoperability::<Copilot>();
 }
 #[test]
 fn test_hydrated_request_uses_valid_rad_fixture() {

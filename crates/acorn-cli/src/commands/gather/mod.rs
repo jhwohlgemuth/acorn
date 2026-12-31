@@ -1,6 +1,13 @@
 use crate::{
-    cli::WatchOptions,
-    commands::watch::{self, Prepared},
+    cli::{
+        arguments::{Gather as GatherArgs, ReviewArgs},
+        WatchOptions,
+    },
+    commands::{
+        infer::ConfiguredInference,
+        review::DocumentReview,
+        watch::{self, Prepared},
+    },
     io::{is_stdin_piped, read_stdin},
 };
 use acorn::{
@@ -12,15 +19,20 @@ use acorn::{
         config::FilterSet,
         database::{schema::Table, Database},
         document::{SourceDocument, SourceDocuments},
-        enrichment::Enrich,
+        enrichment::{
+            agent::{AssistedPlan, EvidenceDocument},
+            planner::{EnrichmentPlan, HostCapabilities, PlanOptions},
+            EnrichedSource,
+        },
         files_all_with_max_depth, files_from_gitlab_merge_request,
-        gather::{extraction::Field, pipeline::Extraction},
-        remove_fields, ApiResult, Fingerprint, PathExt,
+        gather::{backend::BackendTransport, extraction::Field, pipeline::Extraction},
+        remove_fields, ApiResult, Fingerprint, InputOutput, PathExt,
     },
 };
 use acorn_analysis::{check_err, CheckBatch, CheckCategory};
 use acorn_core::Location;
-use acorn_host::fs::file_uri_to_path;
+use acorn_host::{fs::file_uri_to_path, terminal::Label};
+use acorn_schema::standard::rads::ResearchActivity;
 use color_eyre::eyre::eyre;
 use core::iter::once;
 use futures::future::join_all;
@@ -30,6 +42,7 @@ use std::{
     fs::remove_file,
     path::{Path, PathBuf},
 };
+use tracing::warn;
 
 mod scrape;
 
@@ -45,20 +58,116 @@ enum Input {
     },
     Remote(Vec<RemoteSearchResponse>),
 }
+/// Enrichment of gathered research activities, with a model only when it was asked for.
+pub(crate) struct Enrichment {
+    capabilities: AssistedPlan<BackendTransport<ConfiguredInference>>,
+    review: ReviewArgs,
+}
 /// Results obtained while loading inputs, before analysis and persistence.
 #[derive(Default)]
 struct Gathered {
+    evidence: Option<EvidenceDocument>,
     extractions: Vec<Extraction>,
     resolved: Option<Records>,
 }
+impl Enrichment {
+    /// Check the enrichment options before anything is read; returns `None` without `--enrich`.
+    pub(crate) fn from_args(arguments: &GatherArgs, offline: bool) -> ApiResult<Option<Self>> {
+        let GatherArgs {
+            enrich,
+            fuzzy,
+            osti,
+            output,
+            review,
+            scrape,
+            ..
+        } = arguments;
+        let is_model = scrape.inference.is_some();
+        let is_shared = output
+            .as_ref()
+            .is_some_and(|output| review.report.as_ref().is_some_and(|report| report.same_as(output)));
+        let is_unused = osti.is_some() && (is_model || review.report.is_some());
+        match (*enrich, offline, is_unused, is_shared) {
+            | (false, ..) => Ok(None),
+            | (true, true, ..) => Err(eyre!("--enrich cannot be used with --offline")),
+            | (true, false, true, _) => Err(eyre!("--report and --inference cannot be used with --osti")),
+            | (true, false, false, true) => Err(eyre!("--report and --output need different files")),
+            | (true, false, false, false) => {
+                let planned = EnrichmentPlan::new(PlanOptions {
+                    fuzzy: (*fuzzy).into(),
+                    ..PlanOptions::default()
+                });
+                planned.and_then(|plan| {
+                    let agent = review.agent(scrape.inference, &scrape.model, offline);
+                    agent.map(|agent| {
+                        let capabilities = AssistedPlan {
+                            agent,
+                            plan,
+                            runner: Box::new(HostCapabilities),
+                        };
+                        Some(Self {
+                            capabilities,
+                            review: review.clone(),
+                        })
+                    })
+                })
+            }
+        }
+    }
+    /// Capabilities for one run, with the evidence that was read for it.
+    fn capabilities_with(&self, evidence: Option<EvidenceDocument>) -> AssistedPlan<BackendTransport<ConfiguredInference>> {
+        let AssistedPlan { agent, plan, .. } = &self.capabilities;
+        AssistedPlan {
+            agent: agent.clone().map(|(pass, document)| (pass, evidence.unwrap_or(document))),
+            plan: plan.clone(),
+            runner: Box::new(HostCapabilities),
+        }
+    }
+    /// Refuse proposals that nobody would see.
+    fn check_output(&self, policy: GatherOutputPolicy<'_>) -> ApiResult<()> {
+        let is_visible = self.review.report.is_some() || policy.prints_text();
+        match self.capabilities.agent.is_some() && !is_visible {
+            | true => Err(eyre!("This output leaves out proposals from a model. Add --report to keep them")),
+            | false => Ok(()),
+        }
+    }
+    /// Refuse several research activities with one evidence document.
+    fn check_sources(&self, documents: &SourceDocuments) -> ApiResult<()> {
+        let activities = documents.0.iter().filter(|document| ResearchActivity::parse(&document.content).is_some());
+        match (self.capabilities.agent.is_some(), activities.count()) {
+            | (true, count) if count > 1 => Err(eyre!("--inference works on one research activity at a time, but {count} were gathered")),
+            | _ => Ok(()),
+        }
+    }
+    /// Read the evidence for one run, because it can change between the runs of `--watch`.
+    fn current_evidence(&self) -> ApiResult<Option<EvidenceDocument>> {
+        let path = self.review.evidence.as_deref().filter(|_| self.capabilities.agent.is_some());
+        path.map(EvidenceDocument::from_path).transpose()
+    }
+    /// Write the report, then show each review or log the conflicts that it would have shown.
+    fn present(&self, sources: &[EnrichedSource], policy: GatherOutputPolicy<'_>) -> ApiResult<()> {
+        let results = sources
+            .iter()
+            .filter_map(|source| source.report.as_deref().map(|result| (source, result)));
+        let reviews = results
+            .map(|(source, result)| DocumentReview::new(&source.document.source, source.is_changed, result))
+            .collect::<Vec<_>>();
+        self.review.write_report(&reviews).map(|()| match policy.prints_text() {
+            | true => reviews.iter().for_each(DocumentReview::print),
+            | false => {
+                let conflicts = sources.iter().flat_map(|source| &source.conflicts);
+                conflicts.for_each(|conflict| warn!("=> {} Enrichment conflict — {conflict}", Label::using()));
+            }
+        })
+    }
+}
 impl Process for SourceDocuments {
     async fn process(self, load_checks: CheckBatch, failures: Vec<String>, options: &Options, gathered: Gathered) -> ApiResult<()> {
-        let Gathered { extractions, resolved } = gathered;
+        let Gathered { extractions, resolved, .. } = gathered;
         let output_policy = GatherOutputPolicy::from(options);
         let DiscoveryExtension {
             citation_format,
             database_path,
-            enrich,
             fuzzy,
             no_local_database,
             resolve,
@@ -70,7 +179,7 @@ impl Process for SourceDocuments {
             .map(|why| check_err!(CheckCategory::Link, message: why.clone()))
             .collect::<CheckBatch>();
         let sources: Vec<SourceDocument> = self.into();
-        let discoveries = match (resolved, *enrich, *resolve) {
+        let discoveries = match (resolved, options.extension.enrich, *resolve) {
             | (Some(discoveries), false, _) => discoveries,
             | (_, _, true) => Records::from(sources).resolve().await,
             | _ => Records::from(sources),
@@ -107,9 +216,9 @@ impl Process for SourceDocuments {
         finalize_report(checks.as_slice(), &report, output_policy, !failures.is_empty())
     }
 }
-async fn execute(input: Input, options: &Options) -> ApiResult<()> {
+async fn execute(input: Input, options: &Options, enrichment: Option<&Enrichment>) -> ApiResult<()> {
     match (input, options.extension.remote.as_ref()) {
-        | (Input::Documents { values, gathered }, _) => process(values, gathered, options).await,
+        | (Input::Documents { values, gathered }, _) => process(values, gathered, options, enrichment).await,
         | (Input::Remote(responses), Some(remote)) => remote.process(responses, options),
         | (Input::Remote(_), None) => Err(eyre!("Missing remote gather request")),
     }
@@ -141,7 +250,7 @@ fn is_excluded(value: &str, options: &Options) -> bool {
     });
     output || database
 }
-async fn prepare(options: &Options, scrape: Option<&Scrape>) -> ApiResult<Prepared<Input>> {
+async fn prepare(options: &Options, scrape: Option<&Scrape>, enrichment: Option<&Enrichment>) -> ApiResult<Prepared<Input>> {
     match (options.extension.remote.as_ref(), scrape) {
         | (Some(remote), _) => remote
             .fetch(options.extension.resolve, options.common.offline)
@@ -170,13 +279,19 @@ async fn prepare(options: &Options, scrape: Option<&Scrape>) -> ApiResult<Prepar
                     .map_err(Into::into)
             }),
         | (None, Some(scrape)) => match scrape.load(&options.extension.input, options.common.offline).await {
-            | Ok((values, extractions)) => prepare_values(values, extractions, options.extension.resolve).await,
+            | Ok((values, extractions)) => {
+                let gathered = Gathered {
+                    extractions,
+                    ..Gathered::default()
+                };
+                prepare_values(values, gathered, options.extension.resolve).await
+            }
             | Err(why) => Err(why),
         },
-        | (None, None) => prepare_documents(options).await,
+        | (None, None) => prepare_documents(options, enrichment).await,
     }
 }
-async fn prepare_documents(options: &Options) -> ApiResult<Prepared<Input>> {
+async fn prepare_documents(options: &Options, enrichment: Option<&Enrichment>) -> ApiResult<Prepared<Input>> {
     let common = &options.common;
     let DiscoveryExtension {
         enrich,
@@ -231,9 +346,23 @@ async fn prepare_documents(options: &Options) -> ApiResult<Prepared<Input>> {
                                 .into_iter()
                                 .filter(|value| !is_excluded(value, options))
                                 .collect::<Vec<_>>();
-                            let loaded = join_all(expanded.iter().map(|value| SourceDocument::load(value.as_str(), offline))).await;
-                            let values = items.into_iter().chain(loaded).collect::<Vec<_>>();
-                            prepare_values(values, Vec::new(), *resolve).await
+                            let inputs = match enrichment {
+                                | Some(enrichment) => enrichment.review.checked_inputs(expanded),
+                                | None => Ok(expanded),
+                            };
+                            let evidence = enrichment.map_or(Ok(None), Enrichment::current_evidence);
+                            match (inputs, evidence) {
+                                | (Ok(inputs), Ok(evidence)) => {
+                                    let loaded = join_all(inputs.iter().map(|value| SourceDocument::load(value.as_str(), offline))).await;
+                                    let values = items.into_iter().chain(loaded).collect::<Vec<_>>();
+                                    let gathered = Gathered {
+                                        evidence,
+                                        ..Gathered::default()
+                                    };
+                                    prepare_values(values, gathered, *resolve).await
+                                }
+                                | (Err(why), _) | (_, Err(why)) => Err(why),
+                            }
                         }
                         | Err(why) => Err(why),
                     }
@@ -243,7 +372,7 @@ async fn prepare_documents(options: &Options) -> ApiResult<Prepared<Input>> {
     }
 }
 /// Resolve identifiers when asked and fingerprint everything that can change the report.
-async fn prepare_values(values: Vec<ApiResult<SourceDocument>>, extractions: Vec<Extraction>, resolve: bool) -> ApiResult<Prepared<Input>> {
+async fn prepare_values(values: Vec<ApiResult<SourceDocument>>, gathered: Gathered, resolve: bool) -> ApiResult<Prepared<Input>> {
     let entries = values
         .iter()
         .enumerate()
@@ -255,14 +384,18 @@ async fn prepare_values(values: Vec<ApiResult<SourceDocument>>, extractions: Vec
             | Err(why) => (format!("error:{index}"), why.to_string().into_bytes()),
         })
         .collect::<Vec<_>>();
-    let extracted = extractions.iter().map(|value| {
+    let extracted = gathered.extractions.iter().map(|value| {
         let unresolved = value.unresolved().into_iter().map(Field::path).collect::<Vec<_>>();
         (
             format!("{}:fields", value.source().final_uri),
             json!([value.data(), unresolved]).to_string().into_bytes(),
         )
     });
-    let entries = entries.into_iter().chain(extracted).collect::<Vec<_>>();
+    let evidence = gathered
+        .evidence
+        .iter()
+        .map(|document| (format!("<evidence>:{}", document.source.uri), document.content.as_bytes().to_vec()));
+    let entries = entries.into_iter().chain(extracted).chain(evidence).collect::<Vec<_>>();
     let resolved = match resolve {
         | true => {
             let sources = values.iter().filter_map(|value| value.as_ref().ok().cloned()).collect::<Vec<_>>();
@@ -279,18 +412,14 @@ async fn prepare_values(values: Vec<ApiResult<SourceDocument>>, extractions: Vec
         | None => Ok(entries),
     }
     .map(|entries| {
-        let gathered = Gathered { extractions, resolved };
-        Prepared::new(Input::Documents { values, gathered }, Fingerprint::from_entries(entries))
+        let input = Input::Documents {
+            values,
+            gathered: Gathered { resolved, ..gathered },
+        };
+        Prepared::new(input, Fingerprint::from_entries(entries))
     })
 }
-async fn process(values: Vec<ApiResult<SourceDocument>>, gathered: Gathered, options: &Options) -> ApiResult<()> {
-    match options.extension.enrich && options.common.offline {
-        | true => Err(eyre!("--enrich cannot be used with --offline")),
-        | false => process_available(values, gathered, options).await,
-    }
-}
-async fn process_available(values: Vec<ApiResult<SourceDocument>>, gathered: Gathered, options: &Options) -> ApiResult<()> {
-    let (enrich, format) = (options.extension.enrich, options.extension.format);
+async fn process(values: Vec<ApiResult<SourceDocument>>, gathered: Gathered, options: &Options, enrichment: Option<&Enrichment>) -> ApiResult<()> {
     let load_checks = values
         .iter()
         .filter_map(|value| {
@@ -300,22 +429,39 @@ async fn process_available(values: Vec<ApiResult<SourceDocument>>, gathered: Gat
                 .map(|why| check_err!(CheckCategory::Schema, message: why.to_string()))
         })
         .collect::<CheckBatch>();
-    let sources = values.into_iter().filter_map(core::result::Result::ok).collect::<Vec<_>>();
-    let (sources, enriched, failures) = SourceDocuments::from(sources).enrich(enrich).await;
-    match enrich && format == Some(OutputFormat::Raw) && !enriched.is_empty() {
-        | true => {
-            enriched.iter().for_each(|value| println!("{value}"));
-            match failures.is_empty() {
-                | true => Ok(()),
-                | false => Err(eyre!("Enrichment completed with {} provider failure(s)", failures.len())),
+    let sources = SourceDocuments::from(values.into_iter().filter_map(core::result::Result::ok).collect::<Vec<_>>());
+    match enrichment.map_or(Ok(()), |enrichment| enrichment.check_sources(&sources)) {
+        | Ok(()) => {
+            let policy = GatherOutputPolicy::from(options);
+            let capabilities = enrichment.map(|enrichment| enrichment.capabilities_with(gathered.evidence.clone()));
+            let enriched = sources.enrich_with(capabilities.as_ref()).await;
+            let presented = enrichment.map_or(Ok(()), |enrichment| enrichment.present(&enriched, policy));
+            let lines = enriched.iter().filter_map(|source| source.json.as_ref()).collect::<Vec<_>>();
+            let failures = enriched.iter().flat_map(|source| source.failures.clone()).collect::<Vec<_>>();
+            let is_raw = options.extension.format == Some(OutputFormat::Raw) && !lines.is_empty();
+            match (presented, is_raw) {
+                | (Ok(()), true) => {
+                    lines.iter().for_each(|line| println!("{line}"));
+                    match failures.is_empty() {
+                        | true => Ok(()),
+                        | false => Err(eyre!("Enrichment completed with {} provider failure(s)", failures.len())),
+                    }
+                }
+                | (Ok(()), false) => {
+                    let documents = enriched.into_iter().map(|source| source.document).collect::<Vec<_>>();
+                    SourceDocuments::from(documents).process(load_checks, failures, options, gathered).await
+                }
+                | (Err(why), _) => Err(why),
             }
         }
-        | false => sources.process(load_checks, failures, options, gathered).await,
+        | Err(why) => Err(why),
     }
 }
-pub(crate) async fn run(options: Options, watch: Option<WatchOptions>, scrape: Option<Scrape>) -> ApiResult<()> {
-    match watch {
-        | Some(watch) => {
+pub(crate) async fn run(options: Options, watch: Option<WatchOptions>, scrape: Option<Scrape>, enrichment: Option<Enrichment>) -> ApiResult<()> {
+    let requested = enrichment.as_ref();
+    let checked = requested.map_or(Ok(()), |enrichment| enrichment.check_output(GatherOutputPolicy::from(&options)));
+    match (checked, watch) {
+        | (Ok(()), Some(watch)) => {
             let has_remote_input = options
                 .extension
                 .input
@@ -333,15 +479,16 @@ pub(crate) async fn run(options: Options, watch: Option<WatchOptions>, scrape: O
                 "gather",
                 &roots,
                 watch,
-                || prepare(&options, scrape.as_ref()),
-                |input| execute(input, &options),
+                || prepare(&options, scrape.as_ref(), requested),
+                |input| execute(input, &options, requested),
             )
             .await
         }
-        | None => match prepare(&options, scrape.as_ref()).await {
-            | Ok(prepared) => execute(prepared.value, &options).await,
+        | (Ok(()), None) => match prepare(&options, scrape.as_ref(), requested).await {
+            | Ok(prepared) => execute(prepared.value, &options, requested).await,
             | Err(why) => Err(why),
         },
+        | (Err(why), _) => Err(why),
     }
 }
 

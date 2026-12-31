@@ -70,7 +70,7 @@ use rsa::{
     pkcs8::{EncodePrivateKey, EncodePublicKey},
     RsaPrivateKey, RsaPublicKey,
 };
-use same_file::Handle;
+use same_file::{is_same_file, Handle};
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
@@ -299,7 +299,7 @@ pub trait PathExt {
     fn is_symlink(&self) -> bool;
     /// Return whether this path is a Windows drive path such as `C:/...` or `C:\...`.
     fn is_windows(&self) -> bool;
-    /// Return whether two paths identify the same absolute path.
+    /// Return whether two paths lead to the same file, also through a link, another letter case or a file that does not exist yet.
     fn same_as(&self, other: &Path) -> bool;
     /// Return split GGUF filename parts as `(group, index, count)`.
     fn to_gguf_parts(&self) -> Option<(String, u64, u64)>;
@@ -756,8 +756,28 @@ impl PathExt for Path {
         matches!(self.as_os_str().as_encoded_bytes(), [drive, b':', ..] if drive.is_ascii_alphabetic())
     }
     fn same_as(&self, other: &Path) -> bool {
+        let ignores_case = cfg!(any(windows, target_os = "macos"));
+        let destination = |path: &Path| {
+            let full = absolute(path).ok();
+            let parent = full.as_deref().and_then(Path::parent).and_then(|folder| folder.canonicalize().ok());
+            let filename = full.as_deref().and_then(Path::file_name).map(|name| match ignores_case {
+                | true => name.to_ascii_lowercase(),
+                | false => name.to_os_string(),
+            });
+            parent.zip(filename).map(|(folder, name)| folder.join(name))
+        };
         let absolute_paths = absolute(self).and_then(|left| absolute(other).map(|right| (left, right)));
-        self == other || absolute_paths.is_ok_and(|(left, right)| left == right)
+        let is_same_text = self == other || absolute_paths.is_ok_and(|(left, right)| left == right);
+        is_same_text
+            || match (self.metadata(), other.metadata()) {
+                | (Ok(left), Ok(right)) => {
+                    // Opening a pipe can wait forever, and files of different length need no closer look.
+                    let is_candidate = left.is_file() && right.is_file() && left.len() == right.len();
+                    is_candidate && is_same_file(self, other).unwrap_or_default()
+                }
+                | (Err(_), Err(_)) => destination(self).is_some_and(|path| destination(other) == Some(path)),
+                | _ => false,
+            }
     }
     fn to_gguf_parts(&self) -> Option<(String, u64, u64)> {
         self.file_name()

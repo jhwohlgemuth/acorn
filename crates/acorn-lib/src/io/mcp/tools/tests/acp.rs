@@ -176,30 +176,32 @@ fn test_acp_binding_rejects_untrusted_profile_and_offline_selection() {
         .is_err());
 }
 #[tokio::test]
-async fn test_acp_binding_uses_opencode_profile() {
-    let fake = backend(InferenceFinishReason::Stop, "Final summary");
-    let requests = fake.requests.clone();
-    let registry = ToolRegistry::default()
-        .register_acp_bindings_with(&configuration("opencode"), |_| Ok(Arc::new(fake.clone())))
-        .expect("register OpenCode binding");
-    let selected = registry
-        .select_capability_binding("acorn.summary", None, None, CapabilitySelectionContext::default())
-        .expect("select OpenCode binding");
-    let outcome = registry
-        .execute_selected(
-            &selected,
-            input(),
-            ExecutionContext {
-                grounded: true,
-                ..ExecutionContext::default()
-            },
-        )
-        .await;
-    assert_eq!(outcome.outcome, ExecutionOutcome::Completed);
-    assert_eq!(
-        requests.lock().expect("request log").first().and_then(|request| request.agent.as_deref()),
-        Some("opencode")
-    );
+async fn test_acp_binding_uses_copilot_and_opencode_profiles() {
+    for profile in ["copilot", "opencode"] {
+        let fake = backend(InferenceFinishReason::Stop, "Final summary");
+        let requests = fake.requests.clone();
+        let registry = ToolRegistry::default()
+            .register_acp_bindings_with(&configuration(profile), |_| Ok(Arc::new(fake.clone())))
+            .expect("register binding");
+        let selected = registry
+            .select_capability_binding("acorn.summary", None, None, CapabilitySelectionContext::default())
+            .expect("select binding");
+        let outcome = registry
+            .execute_selected(
+                &selected,
+                input(),
+                ExecutionContext {
+                    grounded: true,
+                    ..ExecutionContext::default()
+                },
+            )
+            .await;
+        assert_eq!(outcome.outcome, ExecutionOutcome::Completed);
+        assert_eq!(
+            requests.lock().expect("request log").first().and_then(|request| request.agent.as_deref()),
+            Some(profile)
+        );
+    }
 }
 #[tokio::test]
 async fn test_claude_binding_hydrates_prompt_and_preserves_selection() {

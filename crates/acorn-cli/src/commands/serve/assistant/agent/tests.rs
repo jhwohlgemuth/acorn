@@ -1,31 +1,19 @@
 use super::{search_path, withheld_variables, InstalledAgent};
+use crate::test::agent::{with_fake, FAKE};
 use acorn_acre::AssistantAgent;
 use acorn_assistant::{Agent, AgentError};
-use acorn_cmd::{find_executable, CommandSpec};
 use acorn_core::Untrusted;
 use core::{future::Future, time::Duration};
 use std::{
     env,
-    ffi::{OsStr, OsString},
+    ffi::OsString,
     fs::write,
     path::{Path, PathBuf},
-    sync::LazyLock,
     time::Instant,
 };
-use tempfile::{tempdir, TempDir};
+use tempfile::tempdir;
 use tokio::{runtime, time};
 
-/// The ACP agent stand-in, compiled once.
-static FAKE: LazyLock<(TempDir, PathBuf)> = LazyLock::new(|| {
-    let directory = tempdir().expect("fake agent directory");
-    let source = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/fixtures/acp/fake_agent.rs");
-    let executable = directory.path().join(format!("fake-agent{}", std::env::consts::EXE_SUFFIX));
-    let rustc = find_executable("rustc").expect("rustc");
-    let arguments = [OsStr::new(source), OsStr::new("-o"), executable.as_os_str()];
-    let output = CommandSpec::new(rustc).args(arguments).output().expect("compile the fake agent");
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-    (directory, executable)
-});
 fn block_on<T>(future: impl Future<Output = T>) -> T {
     let runtime = runtime::Builder::new_current_thread().enable_all().build();
     runtime.expect("runtime").block_on(future)
@@ -33,11 +21,6 @@ fn block_on<T>(future: impl Future<Output = T>) -> T {
 fn start(agent: AssistantAgent, model: Option<&str>) -> InstalledAgent {
     let installed = InstalledAgent::start(agent, Some(FAKE.1.clone()), model.map(str::to_string), vec!["ACORN_FAKE_SECRET".into()]);
     installed.expect("installed agent")
-}
-/// Run with the stand-in reporting a version that every agent accepts.
-fn with_fake<T>(variables: &[(&str, Option<&str>)], run: impl FnOnce() -> T) -> T {
-    let version = ("ACORN_FAKE_VERSION", Some("9.0.0"));
-    temp_env::with_vars(variables.iter().copied().chain([version]).collect::<Vec<_>>(), run)
 }
 
 #[test]
@@ -75,10 +58,16 @@ fn test_agent_variables_from_a_deployment_file_are_withheld() {
 #[test]
 fn test_installed_agent_answers_for_every_agent() {
     with_fake(&[], || {
-        [AssistantAgent::Codex, AssistantAgent::OpenCode].into_iter().for_each(|agent| {
-            let reply = block_on(start(agent, Some("fake-model")).answer("question".to_string()));
-            assert_eq!(reply.expect("reply"), Untrusted::new("fake response"));
-        });
+        [AssistantAgent::Codex, AssistantAgent::Copilot, AssistantAgent::OpenCode]
+            .into_iter()
+            .for_each(|agent| {
+                let reply = block_on(start(agent, Some("fake-model")).answer("question".to_string()));
+                assert_eq!(reply.expect("reply"), Untrusted::new("fake response"));
+            });
+        let reply = block_on(start(AssistantAgent::Copilot, None).answer("labeled".to_string()));
+        assert_eq!(reply.expect("reply"), Untrusted::new("labeled answer"), "Copilot's own notices stay out");
+        let reply = block_on(start(AssistantAgent::Copilot, None).answer("only-notices".to_string()));
+        assert!(matches!(reply, Err(AgentError::Request)), "a notice is not an answer");
     });
     with_fake(&[("ACORN_FAKE_POLICY", Some("accept"))], || {
         let reply = block_on(start(AssistantAgent::Claude, None).answer("question".to_string()));

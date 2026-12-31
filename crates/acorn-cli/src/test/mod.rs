@@ -1,3 +1,4 @@
+pub(crate) mod agent;
 pub(crate) mod server;
 pub(crate) mod util;
 

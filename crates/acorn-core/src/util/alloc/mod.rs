@@ -168,11 +168,22 @@ pub trait StringConversion {
     fn as_day(&self) -> Option<&str> {
         None
     }
+    /// Replace each run of whitespace with one space and drop it at both ends.
+    ///
+    /// ### Example
+    /// ```rust
+    /// use acorn_core::util::StringConversion;
+    ///
+    /// assert_eq!("  River\n  Survey ".collapse_whitespace(), "River Survey");
+    /// ```
+    fn collapse_whitespace(&self) -> String;
     /// Return a file name with its parent folder.
     #[cfg(feature = "std")]
     fn file_name_with_parent(&self) -> String;
     /// Collapse whitespace and convert text to lowercase.
-    fn normalized(&self) -> String;
+    fn normalized(&self) -> String {
+        self.collapse_whitespace().to_ascii_lowercase()
+    }
     /// Percent-encode the string for use in a URL component.
     fn percent_encode(&self) -> String;
     /// Convert non-alphanumeric runs to hyphens and lowercase ASCII letters.
@@ -715,11 +726,11 @@ pub struct SemanticVersion {
 }
 #[cfg(feature = "std")]
 impl StringConversion for &Path {
+    fn collapse_whitespace(&self) -> String {
+        <Path as StringConversion>::collapse_whitespace(self)
+    }
     fn file_name_with_parent(&self) -> String {
         <Path as StringConversion>::file_name_with_parent(self)
-    }
-    fn normalized(&self) -> String {
-        <Path as StringConversion>::normalized(self)
     }
     fn percent_encode(&self) -> String {
         <Path as StringConversion>::percent_encode(self)
@@ -744,12 +755,12 @@ impl StringConversion for &str {
     fn as_day(&self) -> Option<&str> {
         <str as StringConversion>::as_day(self)
     }
+    fn collapse_whitespace(&self) -> String {
+        <str as StringConversion>::collapse_whitespace(self)
+    }
     #[cfg(feature = "std")]
     fn file_name_with_parent(&self) -> String {
         <str as StringConversion>::file_name_with_parent(self)
-    }
-    fn normalized(&self) -> String {
-        <str as StringConversion>::normalized(self)
     }
     fn percent_encode(&self) -> String {
         <str as StringConversion>::percent_encode(self)
@@ -1383,11 +1394,11 @@ impl ParseOptionsExt for ParseOptions {
 }
 #[cfg(feature = "std")]
 impl StringConversion for Path {
+    fn collapse_whitespace(&self) -> String {
+        self.as_os_str().to_string_lossy().as_ref().collapse_whitespace()
+    }
     fn file_name_with_parent(&self) -> String {
         file_name_with_parent(self)
-    }
-    fn normalized(&self) -> String {
-        self.as_os_str().to_string_lossy().as_ref().normalized()
     }
     fn percent_encode(&self) -> String {
         self.as_os_str().to_string_lossy().as_ref().percent_encode()
@@ -1410,11 +1421,11 @@ impl StringConversion for Path {
 }
 #[cfg(feature = "std")]
 impl StringConversion for PathBuf {
+    fn collapse_whitespace(&self) -> String {
+        self.to_string_lossy().as_ref().collapse_whitespace()
+    }
     fn file_name_with_parent(&self) -> String {
         file_name_with_parent(self)
-    }
-    fn normalized(&self) -> String {
-        self.to_string_lossy().as_ref().normalized()
     }
     fn percent_encode(&self) -> String {
         self.to_string_lossy().as_ref().percent_encode()
@@ -1536,12 +1547,12 @@ impl StringConversion for str {
     fn as_day(&self) -> Option<&str> {
         self.get(..10).and_then(<str as StringConversion>::to_complete_date)
     }
+    fn collapse_whitespace(&self) -> String {
+        self.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
     #[cfg(feature = "std")]
     fn file_name_with_parent(&self) -> String {
         file_name_with_parent(Path::new(self))
-    }
-    fn normalized(&self) -> String {
-        self.split_whitespace().collect::<Vec<_>>().join(" ").to_ascii_lowercase()
     }
     fn percent_encode(&self) -> String {
         encode(self).into_owned()
@@ -1613,12 +1624,12 @@ impl StringConversion for String {
     fn as_day(&self) -> Option<&str> {
         <str as StringConversion>::as_day(self.as_str())
     }
+    fn collapse_whitespace(&self) -> String {
+        <str as StringConversion>::collapse_whitespace(self.as_str())
+    }
     #[cfg(feature = "std")]
     fn file_name_with_parent(&self) -> String {
         <str as StringConversion>::file_name_with_parent(self.as_str())
-    }
-    fn normalized(&self) -> String {
-        <str as StringConversion>::normalized(self.as_str())
     }
     fn percent_encode(&self) -> String {
         <str as StringConversion>::percent_encode(self.as_str())

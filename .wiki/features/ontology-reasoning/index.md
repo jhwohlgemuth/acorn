@@ -40,7 +40,7 @@ The planned CLI rollout will run local RADS v1 reasoning by default on applicabl
 
 `acorn_schema::knowledge` holds the portable statement and evidence types. RDO-06 owns the shared bounded evaluator in `acorn-analysis`. ORN-04 adapts imported graphs to it. Neither external RDF import nor nanopublication verification gates the local RADS path. Serialize edits to the same Graph and CLI files.
 
-RDO-03 to RDO-12 share only `ARCHITECTURE.md` with [AEN](../automatic-rad-enrichment.md) and can run beside them. RDO-13 to RDO-15 edit the same enrichment, format, gather and discovery files, so serialize those. The proposed dPID plan blocks nothing. If it is promoted, serialize DPID-04 with RDO-05, and DPID-13/14 with RDO-15.
+RDO-13 to RDO-15 edit the enrichment, format, gather and discovery files and must follow the [capability contract](../../../crates/acorn-lib/src/io/enrichment/capability-contract.md). The proposed dPID plan blocks nothing. If it is promoted, serialize DPID-04 with RDO-05, and DPID-13/14 with RDO-15.
 
 ## Assertion lifecycle
 

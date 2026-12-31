@@ -16,18 +16,20 @@ fn test_activation_installs_a_bundle_again_and_reloads_a_source_build() {
 }
 #[test]
 fn test_agents_are_named_in_the_command_and_the_configuration() {
-    [AssistantAgent::Claude, AssistantAgent::Codex, AssistantAgent::OpenCode]
-        .into_iter()
-        .for_each(|agent| {
-            let settings = Source::Agent(agent).settings();
-            assert_eq!(
-                settings.command(None),
-                format!("acorn serve assistant --agent {}", agent.to_string().to_lowercase())
-            );
-            let document = AcreConfiguration::parse(&settings.configuration(None), MimeType::Json).expect("valid ACRE document");
-            let provider = document.assistant.expect("assistant section").provider;
-            assert_eq!(provider.label(), agent.to_string());
-        });
+    [
+        AssistantAgent::Claude,
+        AssistantAgent::Codex,
+        AssistantAgent::Copilot,
+        AssistantAgent::OpenCode,
+    ]
+    .into_iter()
+    .for_each(|agent| {
+        let settings = Source::Agent(agent).settings();
+        assert_eq!(settings.command(None), format!("acorn serve assistant --agent {}", <&str>::from(agent)));
+        let document = AcreConfiguration::parse(&settings.configuration(None), MimeType::Json).expect("valid ACRE document");
+        let provider = document.assistant.expect("assistant section").provider;
+        assert_eq!(provider.label(), agent.to_string());
+    });
 }
 #[test]
 fn test_allowed_origin_is_named_only_for_another_page() {

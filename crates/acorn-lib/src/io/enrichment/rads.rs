@@ -3,19 +3,28 @@ use super::{
     Configuration, ContactPoint, Enrich, EnrichmentCandidate, EnrichmentCandidateKey, EnrichmentDecision, EnrichmentFields, EnrichmentMetadata,
     EnrichmentOrigin, EnrichmentProvenance, EnrichmentResult, Location, OneOrMany, OrcidBatchResult, OrcidEnrichment, OrcidIdentity, OrcidPersonRef,
     OutputContributor, PersistentIdentifierConvert, PersistentIdentifierParse, Provider, PublicationIdentifierType, ResearchActivity,
-    ResearchActivityMetadata, ResearchOutput, ResearchOutputMetadata, StreamExt, String, StringConversion, ToCitations, ToString, TypedIdentifier,
-    Vec, Website, DEFAULT_ORCID_SCHEMA_URI, DOI, ORCID,
+    ResearchActivityMetadata, ResearchOutput, ResearchOutputMetadata, StreamExt, String, StringConversion, StructuredMetadata, ToCitations, ToString,
+    TypedIdentifier, Vec, Website, DEFAULT_ORCID_SCHEMA_URI, DOI, ORCID,
 };
 use crate::io::api::{citeas, orcid};
 use crate::util::constants::app::ENRICHMENT_FIELDS;
+use color_eyre::eyre::eyre;
 use itertools::Itertools;
 
 #[async_trait]
 pub(in crate::io) trait ResearchActivityEnrichment {
     async fn resolve_ror(&self) -> ApiResult<(ResearchActivity, Option<String>, Vec<ror::SingleRecord>)>;
     fn select_ror(&self, organization: &str, response: ror::SearchResponse) -> (ResearchActivity, Option<String>, Vec<ror::SingleRecord>);
+    /// Return the project whose own DOI is the one that was looked up.
+    fn select_osti(&self, results: osti::SearchResults) -> Option<osti::Project>;
     fn ror_decision(source: &Location, records: &[ror::SingleRecord]) -> ApiResult<Option<EnrichmentDecision>>;
     fn with_organization_ror(self, name: &str, ror: &str) -> Self;
+    /// Add what a DOE CODE project states, whatever its DOI.
+    fn merge_osti_project(&self, project: osti::Project) -> ApiResult<(ResearchActivity, Vec<String>)>;
+    /// Add what a DOE CODE project states and return a description of each value that contradicts the record.
+    ///
+    /// Nothing is added when both have a DOI and none is the same, because the project is then other software.
+    fn with_osti_project(&self, project: osti::Project) -> ApiResult<(ResearchActivity, Vec<String>)>;
 }
 impl OrcidEnrichment for ActivityContributor {
     fn orcid_identity(&self) -> Option<OrcidIdentity> {
@@ -160,34 +169,19 @@ impl Enrich<()> for ResearchActivity {
     async fn enrich_orcid(&self) -> ApiResult<(Self, Vec<String>, Vec<String>)> {
         self.enrich_orcid_people().await
     }
-    async fn enrich_osti(&self) -> ApiResult<(Self, Option<String>)> {
+    async fn enrich_osti(&self) -> ApiResult<(Self, Vec<String>)> {
         let project = match self.meta.identifier.strip_prefix("osti-").and_then(|value| value.parse::<u64>().ok()) {
             | Some(code) => osti::record(code).await.map(Some),
             | None => match self.meta.dois().first() {
                 | Some(doi) => osti::search(&osti::Options::default().with_query(doi))
                     .await
-                    .map(|response| match response.results {
-                        | osti::SearchResults::Projects(projects) => projects.into_iter().next(),
-                        | _ => None,
-                    }),
+                    .map(|response| self.select_osti(response.results)),
                 | None => Ok(None),
             },
         };
-        project.map(|project| match project {
-            | Some(project) => {
-                let candidate = Self::from(project);
-                let key = |identifier: &TypedIdentifier| identifier.identify(self.meta.raid.as_ref()).identity_key();
-                let pid = merge_unique_by(self.meta.pid.clone(), candidate.meta.pid, |left, right| key(left) == key(right));
-                (
-                    Self {
-                        subtitle: self.subtitle.clone().or(candidate.subtitle),
-                        meta: ResearchActivityMetadata { pid, ..self.meta.clone() },
-                        ..self.clone()
-                    },
-                    None,
-                )
-            }
-            | None => (self.clone(), None),
+        project.and_then(|project| match project {
+            | Some(project) => self.with_osti_project(project),
+            | None => Ok((self.clone(), Vec::new())),
         })
     }
     async fn enrich_ror(&self) -> ApiResult<(Self, Option<String>)> {
@@ -213,10 +207,7 @@ impl EnrichmentMetadata for ResearchActivity {
                 .await
                 .map(|(data, conflict, failures)| (data, conflict.into_iter().collect(), failures)),
             | Provider::Orcid => self.enrich_orcid().await,
-            | Provider::Osti => self
-                .enrich_osti()
-                .await
-                .map(|(data, conflict)| (data, conflict.into_iter().collect(), Vec::new())),
+            | Provider::Osti => self.enrich_osti().await.map(|(data, conflicts)| (data, conflicts, Vec::new())),
             | Provider::Ror => self
                 .enrich_ror()
                 .await
@@ -275,7 +266,10 @@ impl OrcidEnrichment for ResearchActivity {
             | _ => format!("{path}.identifiers"),
         }
     }
+    /// People to look up. Contributors have only a name to match, so none is looked up once DOE CODE added people that the author did not name.
     fn orcid_people(&self, _path: Option<&str>) -> Vec<OrcidPersonRef> {
+        let added = |entry: &EnrichmentProvenance| entry.provider == Provider::Osti && entry.fields.iter().any(|field| field == "meta.contributors");
+        let has_added_people = self.meta.enrichment.iter().flat_map(OneOrMany::iter).any(added);
         self.contact
             .orcid_identity()
             .map(|identity| OrcidPersonRef {
@@ -287,6 +281,7 @@ impl OrcidEnrichment for ResearchActivity {
                 self.meta
                     .contributors
                     .as_ref()
+                    .filter(|_| !has_added_people)
                     .map(|people| people.iter().cloned().collect::<Vec<_>>().orcid_people(Some("meta.contributors")))
                     .unwrap_or_default(),
             )
@@ -413,6 +408,17 @@ impl ResearchActivityEnrichment for ResearchActivity {
             ),
         }
     }
+    fn select_osti(&self, results: osti::SearchResults) -> Option<osti::Project> {
+        let key = |value: &str| DOI::format(value).to_ascii_lowercase();
+        let requested = self.meta.dois().first().map(|value| key(value));
+        let projects = match results {
+            | osti::SearchResults::Projects(projects) => projects,
+            | _ => Vec::new(),
+        };
+        projects
+            .into_iter()
+            .find(|project| requested.is_some() && project.doi.as_deref().map(key) == requested)
+    }
     fn ror_decision(source: &Location, records: &[ror::SingleRecord]) -> ApiResult<Option<EnrichmentDecision>> {
         let field = "meta.organizations".to_string();
         let candidates = records
@@ -473,6 +479,54 @@ impl ResearchActivityEnrichment for ResearchActivity {
             }
         }
     }
+    fn with_osti_project(&self, project: osti::Project) -> ApiResult<(ResearchActivity, Vec<String>)> {
+        let comparable = |value: &String| DOI::format(value).to_ascii_lowercase();
+        let own = self.meta.dois();
+        let stated = project.doi.as_ref().filter(|doi| !comparable(doi).is_empty());
+        let other = stated.filter(|doi| !own.is_empty() && !own.iter().any(|known| comparable(known) == comparable(doi)));
+        match other {
+            | Some(doi) => {
+                let conflict = format!(
+                    "meta.pid keeps {}, but DOE CODE project {} has the DOI {doi}",
+                    own.join(", "),
+                    project.code_id
+                );
+                Ok((self.clone(), vec![conflict]))
+            }
+            | None => self.merge_osti_project(project),
+        }
+    }
+    fn merge_osti_project(&self, project: osti::Project) -> ApiResult<(ResearchActivity, Vec<String>)> {
+        let observed = StructuredMetadata::from(&project);
+        let candidate = Self::from(project);
+        let key = |identifier: &TypedIdentifier| identifier.identify(self.meta.raid.as_ref()).identity_key();
+        let pid = merge_unique_by(self.meta.pid.clone(), candidate.meta.pid, |left, right| key(left) == key(right));
+        let subtitle = self.subtitle.clone().or(candidate.subtitle);
+        serde_json::to_value(&self.meta)
+            .and_then(serde_json::from_value::<StructuredMetadata>)
+            .map(|authored| authored.merge(observed))
+            .and_then(|(merged, conflicts)| {
+                serde_json::to_value(merged)
+                    .and_then(serde_json::from_value::<ResearchActivityMetadata>)
+                    .map(|merged| (merged, conflicts))
+            })
+            .map(|(merged, conflicts)| {
+                let meta = ResearchActivityMetadata {
+                    contributors: merged.contributors,
+                    funders: merged.funders,
+                    pid,
+                    typed_dates: merged.typed_dates,
+                    ..self.meta.clone()
+                };
+                let activity = Self {
+                    meta,
+                    subtitle,
+                    ..self.clone()
+                };
+                (activity, conflicts.iter().map(conflict_summary).collect())
+            })
+            .map_err(|why| eyre!("Failed to merge DOE CODE metadata — {why}"))
+    }
 }
 impl ResearchOutputMetadata for ResearchActivity {
     fn publication_identifiers(&self) -> Vec<String> {
@@ -491,4 +545,18 @@ impl ResearchOutputMetadata for ResearchActivity {
             ..self
         }
     }
+}
+/// One line for a `field-conflict` record that names the field, the value kept and the value observed.
+fn conflict_summary(conflict: &serde_json::Value) -> String {
+    let value = |name: &str| match conflict.get(name) {
+        | Some(serde_json::Value::String(text)) => text.clone(),
+        | Some(value) => value.to_string(),
+        | None => "nothing".to_string(),
+    };
+    format!(
+        "{} keeps {}, but the provider states {}",
+        value("path"),
+        value("existing"),
+        value("observed")
+    )
 }

@@ -230,6 +230,12 @@ make test-acp ACP_AGENT=codex
 
 The Codex test checks for `codex-acp` before starting Cargo, then starts the installed adapter directly; it does not invoke `npx`, install packages, or perform authentication.
 
+GitHub Copilot CLI needs no adapter. Run its test when `copilot` 1.0.120 or later is on `PATH` and signed in:
+
+```shell
+make test-acp ACP_AGENT=copilot
+```
+
 Configure the OpenAI-compatible test entirely through the repository `.env` file. The service must support both `/v1/responses` and `/v1/chat/completions` for the selected model. `TEST_OPENAI_API_KEY` is optional when the endpoint does not require bearer authentication.
 
 ```shell

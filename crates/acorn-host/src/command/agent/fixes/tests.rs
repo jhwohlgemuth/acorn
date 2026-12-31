@@ -16,7 +16,7 @@ fn source(content: &str) -> Document<'_> {
 
 #[test]
 fn test_acp_invalid_source_is_rejected_before_provider_startup() {
-    for agent in [AskAgent::Claude, AskAgent::Codex, AskAgent::Opencode] {
+    for agent in [AskAgent::Claude, AskAgent::Codex, AskAgent::Copilot, AskAgent::Opencode] {
         assert!(Provider::Acp(agent)
             .suggest(Path::new("missing"), "", source("[]"), &Options::default(), CancellationToken::new())
             .unwrap_err()

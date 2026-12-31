@@ -36,7 +36,7 @@ pub enum ConfigError {
     #[error("{0}")]
     Invalid(ValidationReport),
     /// The acp provider was chosen without an agent.
-    #[error("The acp provider needs an agent: claude, codex or opencode")]
+    #[error("The acp provider needs an agent: claude, codex, copilot or opencode")]
     NoAgent,
     /// Offline mode forbids the configured provider.
     #[error("assistant.provider: offline mode allows only the fixture provider or a loopback base URL")]

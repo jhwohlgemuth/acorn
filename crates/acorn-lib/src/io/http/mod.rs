@@ -12,7 +12,7 @@ use alloc::sync::Arc;
 use async_trait::async_trait;
 use bon::Builder;
 use color_eyre::eyre::eyre;
-use core::{borrow::Borrow, fmt};
+use core::{borrow::Borrow, fmt, time::Duration};
 use http::{
     header::{HeaderName, HeaderValue, ACCEPT_RANGES, AUTHORIZATION, COOKIE, PROXY_AUTHORIZATION, RANGE, USER_AGENT},
     HeaderMap,
@@ -27,7 +27,7 @@ use std::{
     path::Path,
 };
 use tokio::time::{sleep, timeout};
-use tower::{service_fn, ServiceExt};
+use tower::{service_fn, timeout::TimeoutLayer, ServiceBuilder, ServiceExt};
 use tracing::{debug, warn};
 
 pub mod policy;
@@ -105,6 +105,8 @@ pub struct HttpRequest {
     /// Whether diagnostics must redact the URL path and query.
     #[builder(default)]
     pub sensitive_url: bool,
+    /// Maximum time for each attempt, in place of the shared limit.
+    pub timeout: Option<Duration>,
     /// URL string
     pub url: String,
 }
@@ -155,6 +157,7 @@ pub struct NetrcDownloadOptions<'a> {
 #[derive(Clone, Debug)]
 pub struct ReqwestHttpService {
     client: reqwest::Client,
+    timeout: Option<Duration>,
 }
 impl HeaderMapExt for HeaderMap {}
 impl From<&str> for HttpMethod {
@@ -180,6 +183,7 @@ impl fmt::Debug for HttpRequest {
             .field("max_response_bytes", &self.max_response_bytes)
             .field("method", &self.method)
             .field("sensitive_url", &self.sensitive_url)
+            .field("timeout", &self.timeout)
             .field("url", &self.diagnostic_url())
             .finish()
     }
@@ -312,13 +316,19 @@ impl HttpService for ReqwestHttpService {
         #[cfg(not(feature = "agentic"))]
         let constrained: ApiResult<HttpRequest> = Ok(request);
         match constrained {
-            | Ok(request) => match request.follow_redirects {
-                | true => execute_with_policy(self.client.clone(), request).await,
-                | false => match no_redirect_client() {
-                    | Ok(client) => execute_with_policy(client, request).await,
-                    | Err(why) => Err(why),
-                },
-            },
+            | Ok(request) => {
+                let timed = HttpRequest {
+                    timeout: request.timeout.or(self.timeout),
+                    ..request
+                };
+                match timed.follow_redirects {
+                    | true => execute_with_policy(self.client.clone(), timed).await,
+                    | false => match no_redirect_client() {
+                        | Ok(client) => execute_with_policy(client, timed).await,
+                        | Err(why) => Err(why),
+                    },
+                }
+            }
             | Err(why) => Err(why),
         }
     }
@@ -326,18 +336,25 @@ impl HttpService for ReqwestHttpService {
 impl Default for ReqwestHttpService {
     fn default() -> Self {
         let client = build_native_client(host_http_policy(), true).unwrap_or_else(|_| reqwest::Client::new());
-        Self { client }
+        Self { client, timeout: None }
     }
 }
 impl ReqwestHttpService {
     pub(crate) fn loopback() -> ApiResult<Self> {
         build_native_client(host_http_policy(), false)
-            .map(|client| Self { client })
+            .map(|client| Self { client, timeout: None })
             .map_err(|why| eyre!("Failed to construct loopback HTTP client — {why}"))
     }
     fn streaming() -> Self {
         let client = build_native_client(host_http_policy().without_timeout(), true).unwrap_or_else(|_| reqwest::Client::new());
-        Self { client }
+        Self { client, timeout: None }
+    }
+    /// Give each attempt this much time, in place of the shared limit.
+    pub fn with_timeout(self, timeout: Duration) -> Self {
+        Self {
+            timeout: Some(timeout),
+            ..self
+        }
     }
 }
 impl StreamClient {
@@ -566,7 +583,8 @@ async fn execute_with_policy_attempts(client: reqwest::Client, request: HttpRequ
     Err(eyre!("HTTP request failed after retry attempts"))
 }
 async fn execute_with_timeout(client: reqwest::Client, request: HttpRequest) -> ApiResult<HttpResponse> {
-    let service = policy::http_service_builder().service(service_fn(move |value: HttpRequest| {
+    let limit = request.timeout.map_or_else(policy::http_timeout_layer, TimeoutLayer::new);
+    let service = ServiceBuilder::new().layer(limit).service(service_fn(move |value: HttpRequest| {
         let client = client.clone();
         async move { invoke_request(client, value).await }
     }));
@@ -612,10 +630,12 @@ async fn invoke_request(client: reqwest::Client, request: HttpRequest) -> ApiRes
         max_response_bytes,
         method,
         sensitive_url,
+        timeout,
         url,
         ..
     } = request;
-    let builder = client.request(method.into(), url).header(USER_AGENT, ACORN_USER_AGENT).headers(headers);
+    let base = client.request(method.into(), url).header(USER_AGENT, ACORN_USER_AGENT).headers(headers);
+    let builder = timeout.into_iter().fold(base, reqwest::RequestBuilder::timeout);
     let builder = match (body, json_body) {
         | (Some(value), _) => builder.body(value),
         | (None, Some(value)) => builder.json(&value),

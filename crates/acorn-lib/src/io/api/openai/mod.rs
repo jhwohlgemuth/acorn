@@ -57,6 +57,7 @@ use crate::util::constants::app::DEFAULT_OPENAI_DOMAIN;
 use crate::util::constants::env::{OPENAI_API_KEY, OPENAI_SERVER_HOST};
 use acorn_core::options::{ApiExtension, ApiOptions};
 use color_eyre::eyre::eyre;
+use core::time::Duration;
 use secrecy::ExposeSecret;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -270,7 +271,7 @@ impl EndpointMode {
             | Self::Responses => "response",
         }
     }
-    async fn invoke(self, options: &Options, loopback: bool, max_response_bytes: usize) -> ApiResult<HttpResponse> {
+    async fn invoke(self, options: &Options, loopback: bool, max_response_bytes: usize, timeout: Duration) -> ApiResult<HttpResponse> {
         match prepare_request(options, self.action(), BodyMode::Required) {
             | Err(why) => Err(why),
             | Ok((endpoint, params)) => {
@@ -278,7 +279,8 @@ impl EndpointMode {
                 let service = match loopback {
                     | true => ReqwestHttpService::loopback(),
                     | false => Ok(ReqwestHttpService::default()),
-                };
+                }
+                .map(|service| service.with_timeout(timeout));
                 match (body, service) {
                     | (Err(why), _) | (_, Err(why)) => Err(why),
                     | (Ok(body), Ok(service)) => {

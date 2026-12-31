@@ -17,7 +17,12 @@ use crate::io::config::application::ApplicationConfiguration;
 use crate::{
     fail,
     io::{
-        enrichment::{vocabulary_decisions, Enrich},
+        enrichment::{
+            agent::{AssistedReport, FieldProposal},
+            planner::is_blank,
+            vocabulary_decisions, Enrich,
+        },
+        gather::extraction::Cardinality,
         read_file,
         vocabulary::write_vocabulary_report_audits,
         ApiResult, FromPath, InputOutput,
@@ -46,10 +51,8 @@ use futures::stream::{self, StreamExt, TryStreamExt};
 use owo_colors::OwoColorize;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
-#[cfg(feature = "exec")]
-use std::path::Path;
-use std::path::PathBuf;
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
 use tracing::warn;
 
 /// Pure logbook-entry repository proposal workflow.
@@ -89,6 +92,10 @@ pub enum Change<T> {
         linked: Option<Artifact>,
         /// Exact source content retained for transactional audit rollback.
         original: String,
+        /// Agent proposals that wait for review. None of them is in `data` or `content`.
+        proposals: Vec<FieldProposal>,
+        /// Enrichment steps, unresolved fields and proposals, for a caller to show.
+        report: Option<Box<AssistedReport>>,
         /// Source represented by this change.
         source: Location,
         /// Controlled-vocabulary resolutions that contributed to this rewrite.
@@ -115,6 +122,14 @@ pub enum EnrichmentSelection {
     Choose(EnrichmentCandidateKey),
     /// Leave the field unchanged.
     Skip,
+}
+/// Explicit outcome of reviewing one agent proposal.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProposalReview {
+    /// Put the proposed text in the empty field.
+    Accept,
+    /// Leave the field empty.
+    Decline,
 }
 /// A generated workflow artifact.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -180,6 +195,8 @@ pub struct EnrichmentResult<T> {
     /// Non-fatal provider failures encountered after other providers continued.
     #[builder(default)]
     pub failures: Vec<String>,
+    /// Everything that a planned enrichment found, for a caller to show.
+    pub report: Option<Box<AssistedReport>>,
 }
 /// A complete, validated set of changes prepared before any writes occur.
 #[derive(Clone, Debug, Default)]
@@ -373,6 +390,22 @@ where
             | Self::Check(_) => &[],
         }
     }
+    /// Return the agent proposals that wait for review.
+    pub fn proposals(&self) -> &[FieldProposal] {
+        match self {
+            | Self::Document { proposals, .. } => proposals,
+            #[cfg(feature = "analysis")]
+            | Self::Check(_) => &[],
+        }
+    }
+    /// Return what a planned enrichment found, when one ran.
+    pub fn report(&self) -> Option<&AssistedReport> {
+        match self {
+            | Self::Document { report, .. } => report.as_deref(),
+            #[cfg(feature = "analysis")]
+            | Self::Check(_) => None,
+        }
+    }
     fn has_linked_artifact(&self) -> bool {
         match self {
             | Self::Document { linked, .. } => linked.is_some(),
@@ -476,64 +509,87 @@ where
                 original,
                 source,
                 ..
-            }) => source
-                .local_path()
-                .ok_or_else(|| eyre!("Reviewed source is not a local file — {source}"))
-                .and_then(|path| {
-                    read_file(path.clone()).and_then(|current| match current == *original {
-                        | true => Ok(path),
-                        | false => Err(eyre!("Source changed during interactive review — {source}")),
+            }) => unchanged_path(source, original).and_then(|path| {
+                decisions
+                    .first()
+                    .cloned()
+                    .ok_or_else(|| eyre!("No enrichment decision remains for {source}"))
+                    .and_then(|decision| match decision.source == *source {
+                        | true => Ok(decision),
+                        | false => Err(eyre!("Enrichment decision targets a different source")),
                     })
-                })
-                .and_then(|path| {
-                    decisions
-                        .first()
-                        .cloned()
-                        .ok_or_else(|| eyre!("No enrichment decision remains for {source}"))
-                        .and_then(|decision| match decision.source == *source {
-                            | true => Ok(decision),
-                            | false => Err(eyre!("Enrichment decision targets a different source")),
-                        })
-                        .and_then(|decision| {
-                            serde_json::to_value(data.as_ref())
-                                .map_err(|why| eyre!("Serialize review data — {why}"))
-                                .and_then(|mut value| {
-                                    select_value(&mut value, &decision, &selection).and_then(|selected| match selected {
-                                        | false => Ok(None),
-                                        | true => serde_json::from_value::<T>(value)
-                                            .map_err(|why| eyre!("Selected enrichment value is invalid — {why}"))
-                                            .and_then(|replacement| {
-                                                replacement
-                                                    .validate()
-                                                    .map_err(|why| eyre!("Selected enrichment value failed validation — {why}"))
-                                                    .and_then(|()| {
-                                                        replacement.serialize_as(&MimeType::from_path(&path)).and_then(|content| {
-                                                            match linked.as_ref() {
-                                                                | Some(artifact) => replacement.linked_content().map(|linked| {
-                                                                    linked.map(|content| Artifact {
-                                                                        path: artifact.path.clone(),
-                                                                        content,
-                                                                    })
-                                                                }),
-                                                                | None => Ok(None),
-                                                            }
-                                                            .map(|linked| Some((replacement, content, linked)))
-                                                        })
-                                                    })
-                                            }),
-                                    })
+                    .and_then(|decision| {
+                        serde_json::to_value(data.as_ref())
+                            .map_err(|why| eyre!("Serialize review data — {why}"))
+                            .and_then(|mut value| {
+                                select_value(&mut value, &decision, &selection).and_then(|selected| match selected {
+                                    | false => Ok(None),
+                                    | true => {
+                                        let parsed = serde_json::from_value::<T>(value);
+                                        let replaced = parsed.map_err(|why| eyre!("Selected enrichment value is invalid — {why}"));
+                                        replaced.and_then(|replacement| {
+                                            let known = issues(data.as_ref());
+                                            let added = issues(&replacement).into_iter().find(|issue| !known.contains(issue));
+                                            match added {
+                                                | Some((field, _)) => Err(eyre!("Selected enrichment value failed validation — {field}")),
+                                                | None => render(replacement, &path, linked.as_ref()).map(Some),
+                                            }
+                                        })
+                                    }
                                 })
-                        })
-                        .map(|replacement| {
-                            if let Some((replacement, reviewed_content, reviewed_linked)) = replacement {
-                                **data = replacement;
-                                *changed = *original != reviewed_content;
-                                *content = reviewed_content;
-                                *linked = reviewed_linked;
-                            }
-                            decisions.remove(0);
-                        })
-                }),
+                            })
+                    })
+                    .map(|replacement| {
+                        if let Some((replacement, reviewed_content, reviewed_linked)) = replacement {
+                            **data = replacement;
+                            *changed = *original != reviewed_content;
+                            *content = reviewed_content;
+                            *linked = reviewed_linked;
+                        }
+                        decisions.remove(0);
+                    })
+            }),
+            | _ => Err(eyre!("No planned document exists at index {change_index}")),
+        }
+    }
+    /// Settle the first waiting agent proposal of a planned document after checking its source.
+    ///
+    /// # Errors
+    /// Rejects a changed source, a field that has a value by now, and text that breaks the schema of its field. The proposal then stays in the list.
+    pub fn review_proposal(&mut self, change_index: usize, review: ProposalReview) -> ApiResult<()> {
+        match self.changes.get_mut(change_index) {
+            | Some(Change::Document {
+                changed,
+                content,
+                data,
+                linked,
+                original,
+                proposals,
+                source,
+                ..
+            }) => {
+                let record = serde_json::to_value(data.as_ref()).map_err(|why| eyre!("Serialize review data — {why}"));
+                let fill = |path: PathBuf, proposal| {
+                    let filled = record.and_then(|value| fill_empty_field(value, proposal));
+                    let parsed =
+                        filled.and_then(|value| serde_json::from_value::<T>(value).map_err(|why| eyre!("Accepted proposal is invalid — {why}")));
+                    parsed.and_then(|replacement| render(replacement, &path, linked.as_ref()))
+                };
+                let settled = unchanged_path(source, original).and_then(|path| match (proposals.first().cloned(), review) {
+                    | (None, _) => Err(eyre!("No proposal remains for {source}")),
+                    | (Some(_), ProposalReview::Decline) => Ok(None),
+                    | (Some(proposal), ProposalReview::Accept) => fill(path, proposal).map(Some),
+                });
+                settled.map(|accepted| {
+                    if let Some((replacement, reviewed_content, reviewed_linked)) = accepted {
+                        **data = replacement;
+                        *changed = *original != reviewed_content;
+                        *content = reviewed_content;
+                        *linked = reviewed_linked;
+                    }
+                    proposals.remove(0);
+                })
+            }
             | _ => Err(eyre!("No planned document exists at index {change_index}")),
         }
     }
@@ -666,24 +722,24 @@ where
             .and_then(|plan| plan.apply_enriched(options))
     }
     /// Render and apply an enrichment plan, reporting provider conflicts and failures.
+    ///
+    /// The conflicts and failures of a change with a report are only counted, because the caller shows that report.
     pub fn apply_enriched(self, options: Options) -> ApiResult<()> {
         let failures = self
             .changes
             .iter()
             .flat_map(|change| change.failures().iter().cloned())
             .collect::<Vec<_>>();
-        let conflicts = self
-            .changes
-            .iter()
-            .flat_map(|change| change.conflicts().iter().cloned())
-            .collect::<Vec<_>>();
+        let untold = self.changes.iter().filter(|change| change.report().is_none());
+        let messages = untold.clone().flat_map(|change| change.failures().iter().cloned()).collect::<Vec<_>>();
+        let conflicts = untold.flat_map(|change| change.conflicts().iter().cloned()).collect::<Vec<_>>();
         self.changes
             .iter()
             .try_for_each(|change| change.render_enriched(&options))
             .and_then(|()| Workflow::<T>::apply(self, options).map(|_| ()))
             .and_then(|()| {
                 conflicts.iter().for_each(|conflict| warn!("Enrichment conflict — {conflict}"));
-                failures.iter().for_each(|failure| {
+                messages.iter().for_each(|failure| {
                     fail!("Enrichment provider — {failure}");
                 });
                 match failures.is_empty() {
@@ -910,25 +966,29 @@ where
                 };
                 enriched
                     .and_then(|result| {
-                        vocabulary_decisions(source, &vocabulary_reports).map(|vocabulary_decisions| {
-                            let EnrichmentResult {
-                                data,
-                                conflicts,
-                                decisions,
-                                failures,
-                            } = result;
-                            let formatted = match format {
-                                | true => InputOutput::format_with_vocabulary_report(data, *fuzzy, Some(path.clone())),
-                                | false => VocabularyFormat {
-                                    reports: Vec::new(),
-                                    value: data,
-                                },
-                            };
+                        let EnrichmentResult {
+                            data,
+                            conflicts,
+                            decisions,
+                            failures,
+                            report,
+                        } = result;
+                        let formatted = match format {
+                            | true => InputOutput::format_with_vocabulary_report(data, *fuzzy, Some(path.clone())),
+                            | false => {
+                                let reports = Vec::new();
+                                VocabularyFormat { reports, value: data }
+                            }
+                        };
+                        // Enrichment can add terms, so the choices come from the result and not from the first pass.
+                        vocabulary_decisions(source, &formatted.reports).map(|terms| {
+                            let added = terms.into_iter().filter(|term| !decisions.contains(term)).collect::<Vec<_>>();
                             let enrichment_results = EnrichmentResult::builder()
                                 .data(formatted.value)
                                 .conflicts(conflicts)
-                                .decisions(decisions.into_iter().chain(vocabulary_decisions).collect())
+                                .decisions(decisions.into_iter().chain(added).collect())
                                 .failures(failures)
+                                .maybe_report(report)
                                 .build();
                             vocabulary_reports.extend(formatted.reports);
                             (enrichment_results, vocabulary_reports)
@@ -948,7 +1008,9 @@ where
                             conflicts,
                             decisions,
                             failures,
+                            report,
                         } = result;
+                        let proposals = report.as_ref().map(|report| report.assistance.proposals().to_vec()).unwrap_or_default();
                         InputOutput::serialize_as(&data, &MimeType::from_path(&path)).and_then(|content| {
                             let linked = match link {
                                 | true => data.linked_content().map(|content| {
@@ -968,6 +1030,8 @@ where
                                 failures,
                                 linked,
                                 original,
+                                proposals,
+                                report,
                                 source: source.clone(),
                                 vocabulary_reports,
                             })
@@ -989,6 +1053,54 @@ impl Default for WorkflowExtension {
             show_changes: false,
         }
     }
+}
+/// Put accepted text in a field that is still empty. A record without sections gets empty ones beside it.
+fn fill_empty_field(mut record: Value, proposal: FieldProposal) -> ApiResult<Value> {
+    proposal.accept().and_then(|(field, texts)| {
+        let path = field.path();
+        let (parent, name) = path.split_once('.').map_or((None, path), |(parent, name)| (Some(parent), name));
+        let has_parent = parent.is_none_or(|parent| record.get(parent).is_some_and(Value::is_object));
+        if let (Some(parent), false, Some(fields)) = (parent, has_parent, record.as_object_mut()) {
+            let research = json!({"areas": [], "focus": ""});
+            let empty = json!({"approach": [], "challenge": "", "impact": [], "mission": "", "research": research});
+            fields.insert(parent.to_string(), empty);
+        }
+        let target = match parent {
+            | Some(parent) => record.get_mut(parent),
+            | None => Some(&mut record),
+        };
+        let accepted = match field.cardinality() {
+            | Cardinality::Many => json!(texts),
+            | Cardinality::One => json!(texts.concat()),
+        };
+        match target.and_then(Value::as_object_mut) {
+            | Some(fields) if is_blank(fields.get(name)) => {
+                fields.insert(name.to_string(), accepted);
+                Ok(())
+            }
+            | Some(_) => Err(eyre!("{path} already has a value")),
+            | None => Err(eyre!("{path} is unavailable")),
+        }
+        .map(|()| record)
+    })
+}
+/// Path and code of each schema rule that a record breaks.
+fn issues<T: Validate>(data: &T) -> Vec<(String, String)> {
+    let report = data.validate().err().unwrap_or_default();
+    report.iter().map(|issue| (issue.path.clone(), issue.error.code.to_string())).collect()
+}
+/// Write reviewed data in the format of its source, with its companion when one is planned.
+fn render<T: InputOutput + Serialize>(data: T, path: &Path, linked: Option<&Artifact>) -> ApiResult<(T, String, Option<Artifact>)> {
+    data.serialize_as(&MimeType::from_path(path)).and_then(|content| {
+        let companion = match linked {
+            | Some(artifact) => {
+                let path = artifact.path.clone();
+                data.linked_content().map(|text| text.map(|content| Artifact { path, content }))
+            }
+            | None => Ok(None),
+        };
+        companion.map(|companion| (data, content, companion))
+    })
 }
 fn select_value(value: &mut Value, decision: &EnrichmentDecision, selection: &EnrichmentSelection) -> ApiResult<bool> {
     let segments = decision.field.replace(['.', '['], "/").replace(']', "");
@@ -1037,5 +1149,18 @@ fn select_value(value: &mut Value, decision: &EnrichmentDecision, selection: &En
             })
         })
 }
+/// Path of a source whose content is still the content that was planned.
+fn unchanged_path(source: &Location, original: &str) -> ApiResult<PathBuf> {
+    source
+        .local_path()
+        .ok_or_else(|| eyre!("Reviewed source is not a local file — {source}"))
+        .and_then(|path| {
+            read_file(path.clone()).and_then(|current| match current == original {
+                | true => Ok(path),
+                | false => Err(eyre!("Source changed during interactive review — {source}")),
+            })
+        })
+}
+
 #[cfg(test)]
 mod tests;

@@ -80,3 +80,16 @@ fn test_license_checks_without_a_readable_catalog_say_why() {
         .iter()
         .all(|check| check.message.contains("could not be read") && !check.message.contains("not downloaded")));
 }
+#[cfg(feature = "agentic")]
+#[test]
+fn test_names_accept_one_listed_or_common_id() {
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("acorn.db");
+    populate(path.clone());
+    let accepted = |catalog: LicenseCatalog| {
+        let names = ["MIT", "Apache-2.0", "BSD-3-Clause", "Proprietary", "MIT OR Apache-2.0", "GPLv3", ""];
+        names.into_iter().filter(|name| catalog.names(name)).collect::<Vec<_>>()
+    };
+    assert_eq!(accepted(LicenseCatalog::read(Some(path))), ["MIT", "Apache-2.0"]);
+    assert_eq!(accepted(LicenseCatalog::Missing), ["MIT", "Apache-2.0", "BSD-3-Clause"]);
+}

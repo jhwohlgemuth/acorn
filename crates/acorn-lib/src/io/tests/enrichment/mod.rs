@@ -1,4 +1,4 @@
-use crate::io::api::{orcid, ror};
+use crate::io::api::{orcid, osti, ror};
 use crate::io::enrichment::{orcid_decision, Enrich, OrcidBatch, OrcidBatchResult, OrcidEnrichment, OrcidResolution, ResearchActivityEnrichment};
 use crate::io::workflow::EnrichmentOrigin;
 use acorn_core::Location;
@@ -59,4 +59,5 @@ fn ror_record(identifier: &str, domain: &str) -> ror::SingleRecord {
         .build()
 }
 mod orcid_cases;
+mod osti_cases;
 mod ror_cases;

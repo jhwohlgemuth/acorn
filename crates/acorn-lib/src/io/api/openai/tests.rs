@@ -66,6 +66,9 @@ async fn response_for(mode: EndpointMode, prompt: &str) -> (StatusCode, Json<Val
     if prompt == "slow" {
         tokio::time::sleep(core::time::Duration::from_millis(100)).await;
     }
+    if prompt == "cold start" {
+        tokio::time::sleep(core::time::Duration::from_secs(33)).await;
+    }
     let content = match prompt.contains("You propose reviewable fixes") {
         | true => FIX_RESPONSE,
         | false => match prompt {
@@ -443,6 +446,18 @@ async fn test_structured_output_fallback_parses_without_advertised_capability() 
         let requests = state.requests.lock().unwrap_or_else(PoisonError::into_inner);
         assert_eq!(requests.first().and_then(|(_, body)| body.get("text")), None);
     }
+    server.stop().await.expect("stop test server");
+}
+#[tokio::test]
+#[ignore = "waits for longer than the shared 30-second HTTP limit"]
+async fn test_timeout_can_exceed_the_shared_http_limit() {
+    let (server, _) = server().await;
+    let patient = InferenceRequest {
+        timeout: 60_000.into(),
+        ..request("cold start")
+    };
+    let result = client(&server, EndpointMode::ChatCompletions).infer_checked(&patient).await;
+    assert!(result.is_ok(), "{result:?}");
     server.stop().await.expect("stop test server");
 }
 #[tokio::test]

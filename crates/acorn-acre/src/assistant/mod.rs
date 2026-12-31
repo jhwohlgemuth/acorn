@@ -5,7 +5,7 @@
 use crate::{
     mcp::is_secure_http_url,
     util::constants::{
-        env::{CLAUDE_SIGN_IN, CODEX_SIGN_IN, OPENCODE_SIGN_IN},
+        env::{CLAUDE_SIGN_IN, CODEX_SIGN_IN, COPILOT_SIGN_IN, OPENCODE_SIGN_IN},
         DEFAULT_BASE_URL, DEFAULT_BIND, DEFAULT_MODEL, DEFAULT_ORIGIN, FIXTURE_MODEL, FIXTURE_PRIVACY_NOTICE, MAX_MODEL, MAX_PRIVACY_NOTICE,
     },
     EnvironmentReference,
@@ -34,6 +34,8 @@ pub enum AssistantAgent {
     Claude,
     /// OpenAI Codex, through `codex-acp`.
     Codex,
+    /// GitHub Copilot CLI.
+    Copilot,
     /// OpenCode.
     OpenCode,
 }
@@ -127,6 +129,7 @@ impl AssistantAgent {
         match self {
             | Self::Claude => &CLAUDE_SIGN_IN,
             | Self::Codex => &CODEX_SIGN_IN,
+            | Self::Copilot => &COPILOT_SIGN_IN,
             | Self::OpenCode => &OPENCODE_SIGN_IN,
         }
     }
@@ -136,6 +139,7 @@ impl fmt::Display for AssistantAgent {
         formatter.write_str(match self {
             | Self::Claude => "Claude",
             | Self::Codex => "Codex",
+            | Self::Copilot => "GitHub Copilot",
             | Self::OpenCode => "OpenCode",
         })
     }

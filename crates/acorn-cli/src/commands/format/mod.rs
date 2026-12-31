@@ -1,6 +1,6 @@
 use crate::{
-    cli::{resolve_paths, CommandOptions},
-    commands::preflight,
+    cli::{arguments::EnrichArgs, resolve_paths, CommandOptions},
+    commands::{preflight, review::DocumentReview},
     io::interactive::{PromptOutcome, Viewport},
 };
 #[cfg(feature = "exec")]
@@ -9,12 +9,16 @@ use acorn::{
     fail,
     io::{
         config::application::{ApplicationConfiguration, Hook},
-        enrichment::{EnrichmentMetadata, Pipeline},
+        enrichment::{
+            agent::AssistedPlan,
+            planner::{Capability, EnrichmentPlan, HostCapabilities, PlanOptions},
+            Enrich, EnrichmentMetadata, Pipeline,
+        },
         mcp::normalize_metadata_file,
         slice_path,
         vocabulary::write_vocabulary_report_audits,
-        workflow::{self, Change, EnrichmentSelection, Workflow, WorkflowExtension},
-        InputOutput,
+        workflow::{self, Change, EnrichmentResult, EnrichmentSelection, Plan, ProposalReview, Workflow, WorkflowExtension},
+        ApiResult, InputOutput,
     },
     util::{constants::app::DISPLAY_PATH_CHARACTER_COUNT, StringConversion},
 };
@@ -33,6 +37,7 @@ use acorn_schema::{
 };
 use clap_verbosity_flag::log::Level;
 use color_eyre::eyre::{eyre, Report, Result};
+use core::iter::once;
 use owo_colors::OwoColorize;
 use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
 use serde::{de::DeserializeOwned, Serialize};
@@ -41,10 +46,11 @@ use std::{
     io::{self, IsTerminal},
     path::{Path, PathBuf},
 };
-use strum::IntoEnumIterator;
 use tracing::info;
 
 mod acre;
+/// Enrichment that a workflow runs on each document of one standard.
+type Capabilities<T> = Box<dyn Enrich<(Location, T), Output = ApiResult<EnrichmentResult<T>>>>;
 struct FormatResult {
     audit: Option<VocabularyAudit>,
     feedback: String,
@@ -52,10 +58,9 @@ struct FormatResult {
 struct StandardOptions<'a> {
     command: &'a CommandOptions,
     configuration: &'a ApplicationConfiguration,
-    enrich: bool,
+    enrichment: &'a EnrichArgs,
     explicit_configuration: bool,
     path: &'a Option<PathBuf>,
-    providers: &'a [Provider],
     root: &'a Path,
     standard: Standard,
 }
@@ -66,7 +71,69 @@ struct VocabularyAudit {
     reports: Vec<VocabularyReport>,
     source: String,
 }
+impl EnrichArgs {
+    /// Leave out an earlier report. Refuse several documents with one evidence document, and a report that would replace an input.
+    fn checked_paths(&self, paths: Vec<PathBuf>) -> Result<Vec<PathBuf>, Report> {
+        self.review
+            .checked_inputs(paths)
+            .and_then(|paths| match self.inference.is_some() && paths.len() > 1 {
+                | true => Err(eyre!("--inference works on one file at a time, but {} files are selected", paths.len())),
+                | false => Ok(paths),
+            })
+    }
+}
 impl StandardOptions<'_> {
+    /// Look people up in ORCID, the only enrichment that other standards support.
+    fn person_lookup<T>(&self) -> Result<Capabilities<T>, Report>
+    where
+        T: EnrichmentMetadata + 'static,
+    {
+        let EnrichArgs {
+            inference, provider, review, ..
+        } = self.enrichment;
+        let standard = self.standard;
+        let is_orcid = provider.iter().all(|selected| *selected == Provider::Orcid);
+        match (is_orcid, inference.is_some() || review.report.is_some()) {
+            | (false, _) => Err(eyre!("Only the ORCID provider supports enrichment for the {standard} standard")),
+            | (true, true) => Err(eyre!("--inference and --report are not supported for the {standard} standard")),
+            | (true, false) => Ok(Box::new(Pipeline::new(vec![Provider::Orcid]))),
+        }
+    }
+    /// Plan the selected providers for a research activity, and a model only when it was asked for.
+    fn reviewed_plan(&self) -> Result<Capabilities<ResearchActivity>, Report> {
+        let EnrichArgs {
+            enrich,
+            inference,
+            model,
+            provider,
+            review,
+        } = self.enrichment;
+        let providers = provider.iter().copied().map(Capability::Provider);
+        let selected = match provider.is_empty() {
+            | true => Vec::new(),
+            | false => once(Capability::Vocabulary).chain(providers).collect(),
+        };
+        let planned = EnrichmentPlan::new(PlanOptions {
+            capabilities: selected,
+            fuzzy: self.command.fuzzy,
+            offline: self.command.offline,
+            ..PlanOptions::default()
+        });
+        let agent = match enrich {
+            | true => review.agent(*inference, model, self.command.offline),
+            | false => Ok(None),
+        };
+        planned.and_then(|plan| {
+            agent.map(|agent| {
+                let assisted = AssistedPlan {
+                    agent,
+                    plan,
+                    runner: Box::new(HostCapabilities),
+                };
+                Box::new(assisted) as Capabilities<ResearchActivity>
+            })
+        })
+    }
     fn config_is_unsupported(&self) -> Option<Report> {
         match (self.explicit_configuration, self.configuration.has_hook(Hook::Format)) {
             #[cfg(not(feature = "exec"))]
@@ -183,76 +250,39 @@ where
             })
         })
 }
-pub async fn run(config: &Option<PathBuf>, enrich: bool, providers: &[Provider], standard: Standard, options: &CommandOptions) -> Result<(), Report> {
+pub async fn run(config: &Option<PathBuf>, enrichment: &EnrichArgs, standard: Standard, options: &CommandOptions) -> Result<(), Report> {
     match options.interactive && !(io::stdin().is_terminal() && io::stdout().is_terminal()) {
         | true => Err(eyre!("--interactive requires terminal input and output")),
-        | false => run_validated(config, enrich, providers, standard, options).await,
+        | false => run_validated(config, enrichment, standard, options).await,
     }
 }
-async fn run_as<T>(options: StandardOptions<'_>) -> Result<(), Report>
+async fn run_as<T>(options: StandardOptions<'_>, capabilities: Result<Capabilities<T>, Report>) -> Result<(), Report>
 where
     T: Clone + DeserializeOwned + EnrichmentMetadata + InputOutput + Send + Serialize + Sync + Validate + 'static,
 {
-    let config_is_unsupported = options.config_is_unsupported();
-    let StandardOptions {
-        command,
-        configuration,
-        enrich,
-        explicit_configuration,
-        path,
-        providers,
-        root,
-        standard,
-    } = options;
-    let selected = match (standard, providers.is_empty()) {
-        | (Standard::ResearchActivityData, true) => Ok(Provider::iter().collect()),
-        | (Standard::ResearchActivityData, false) => Ok(providers.to_vec()),
-        | (_, true) => Ok(vec![Provider::Orcid]),
-        | (_, false) if providers.iter().all(|provider| matches!(provider, Provider::Orcid)) => Ok(providers.to_vec()),
-        | _ => Err(eyre!("Only the ORCID provider supports enrichment for the {standard} standard")),
-    };
-    let workflow = match (config_is_unsupported, selected) {
-        | (Some(why), _) | (_, Err(why)) => Err(why),
-        | (None, Ok(selected)) => match enrich || configuration.has_hook(Hook::Format) || command.interactive {
-            | true => {
-                run_workflow::<T>(
-                    command,
-                    Pipeline::new(selected),
-                    enrich,
-                    configuration,
-                    root,
-                    explicit_configuration,
-                    path,
-                )
-                .await
-            }
-            | false => format::<T>(path, command).await,
-        },
-    };
-    workflow
+    let is_planned = options.enrichment.enrich || options.configuration.has_hook(Hook::Format) || options.command.interactive;
+    match (options.config_is_unsupported(), capabilities) {
+        | (Some(why), _) | (None, Err(why)) => Err(why),
+        | (None, Ok(capabilities)) if is_planned => run_workflow::<T>(options, capabilities).await,
+        | (None, Ok(_)) => format::<T>(options.path, options.command).await,
+    }
 }
 async fn run_format_only<T>(options: StandardOptions<'_>) -> Result<(), Report>
 where
     T: InputOutput + Serialize,
 {
     let has_unsupported_hook = options.explicit_configuration || options.configuration.has_hook(Hook::Format);
-    match (options.enrich, has_unsupported_hook) {
+    match (options.enrichment.enrich, has_unsupported_hook) {
         | (true, _) => Err(eyre!("Enrichment is not supported for the {} standard", options.standard)),
         | (false, true) => Err(eyre!("Format hooks are not supported for the {} standard", options.standard)),
         | (false, false) => format::<T>(options.path, options.command).await,
     }
 }
-async fn run_validated(
-    config: &Option<PathBuf>,
-    enrich: bool,
-    providers: &[Provider],
-    standard: Standard,
-    options: &CommandOptions,
-) -> Result<(), Report> {
+async fn run_validated(config: &Option<PathBuf>, enrichment: &EnrichArgs, standard: Standard, options: &CommandOptions) -> Result<(), Report> {
     preflight!(options);
     match standard {
-        | Standard::ApplicationConfigurationResearchEnablement => acre::run(&options.path, options, config, enrich, providers).await,
-        | _ => match enrich && options.offline {
+        | Standard::ApplicationConfigurationResearchEnablement => acre::run(&options.path, options, config, enrichment).await,
+        | _ => match enrichment.enrich && options.offline {
             | true => Err(eyre!("--enrich cannot be used with --offline")),
             | false => match ApplicationConfiguration::load_with_path(config) {
                 | Err(why) => Err(why),
@@ -261,19 +291,30 @@ async fn run_validated(
                     let standard_options = StandardOptions {
                         command: options,
                         configuration: &configuration,
-                        enrich,
+                        enrichment,
                         explicit_configuration: config.is_some(),
                         path: &options.path,
-                        providers,
                         root: &root,
                         standard,
                     };
                     match standard {
-                        | Standard::CitationFileFormat => run_as::<Cff>(standard_options).await,
-                        | Standard::Datacite => run_as::<datacite::Record>(standard_options).await,
+                        | Standard::CitationFileFormat => {
+                            let capabilities = standard_options.person_lookup();
+                            run_as::<Cff>(standard_options, capabilities).await
+                        }
+                        | Standard::Datacite => {
+                            let capabilities = standard_options.person_lookup();
+                            run_as::<datacite::Record>(standard_options, capabilities).await
+                        }
                         | Standard::DublinCore => run_format_only::<DublinCoreDocument>(standard_options).await,
-                        | Standard::Invenio => run_as::<invenio::Record>(standard_options).await,
-                        | Standard::ResearchActivityData => run_as::<ResearchActivity>(standard_options).await,
+                        | Standard::Invenio => {
+                            let capabilities = standard_options.person_lookup();
+                            run_as::<invenio::Record>(standard_options, capabilities).await
+                        }
+                        | Standard::ResearchActivityData => {
+                            let capabilities = standard_options.reviewed_plan();
+                            run_as::<ResearchActivity>(standard_options, capabilities).await
+                        }
                         | _ => Err(eyre!("Formatting is not supported for the {standard} standard")),
                     }
                 }
@@ -281,18 +322,20 @@ async fn run_validated(
         },
     }
 }
-async fn run_workflow<T>(
-    options: &CommandOptions,
-    pipeline: Pipeline,
-    enrich: bool,
-    configuration: &ApplicationConfiguration,
-    root: &Path,
-    explicit_configuration: bool,
-    path: &Option<PathBuf>,
-) -> Result<(), Report>
+async fn run_workflow<T>(standard: StandardOptions<'_>, capabilities: Capabilities<T>) -> Result<(), Report>
 where
     T: Clone + DeserializeOwned + EnrichmentMetadata + InputOutput + Send + Serialize + Sync + Validate + 'static,
 {
+    let StandardOptions {
+        command: options,
+        configuration,
+        enrichment,
+        explicit_configuration,
+        path,
+        root,
+        ..
+    } = standard;
+    let enrich = enrichment.enrich;
     let workflow_options = workflow::Options::init()
         .common(CommonRuntime {
             dry_run: options.dry_run,
@@ -310,7 +353,7 @@ where
             ..WorkflowExtension::default()
         })
         .build();
-    match resolve_paths(path, options).await {
+    match resolve_paths(path, options).await.and_then(|paths| enrichment.checked_paths(paths)) {
         | Ok(paths) => {
             let canonical = paths
                 .iter()
@@ -331,12 +374,13 @@ where
                     let planned = match viewport.as_mut() {
                         | Some(viewport) => {
                             let options = workflow_options.clone();
-                            let operation = Workflow::<T>::plan(&sources, options, Some(&pipeline));
+                            let operation = Workflow::<T>::plan(&sources, options, Some(capabilities.as_ref()));
                             viewport.spin("Planning format", operation).await
                         }
-                        | None => Workflow::<T>::plan(&sources, workflow_options.clone(), Some(&pipeline))
-                            .await
-                            .map(PromptOutcome::Selected),
+                        | None => {
+                            let plan = Workflow::<T>::plan(&sources, workflow_options.clone(), Some(capabilities.as_ref())).await;
+                            plan.map(PromptOutcome::Selected)
+                        }
                     };
                     let reviewed = planned.and_then(|outcome| match outcome {
                         | PromptOutcome::Cancelled => Err(eyre!("Interactive formatting cancelled")),
@@ -362,6 +406,7 @@ where
                                         }),
                                         | _ => Ok(()),
                                     })
+                                    .and_then(|()| review_proposals(&mut plan, viewport, options.no_color))
                                     .and_then(|()| {
                                         (0..plan.changes.len()).try_for_each(|index| loop {
                                             match plan.changes.get(index).and_then(|change| change.decisions().first()).cloned() {
@@ -402,7 +447,15 @@ where
                             .map(|()| plan),
                     });
                     drop(viewport);
-                    match reviewed {
+                    let shown = reviewed.and_then(|plan| {
+                        let reviews = plan.changes.iter().filter_map(reviewed_change).collect::<Vec<_>>();
+                        // An interactive run has shown each review in the viewport.
+                        if !options.interactive && options.verbose.log_level().is_some() {
+                            reviews.iter().for_each(DocumentReview::print);
+                        }
+                        enrichment.review.write_report(&reviews).map(|()| plan)
+                    });
+                    match shown {
                         #[cfg(feature = "exec")]
                         | Ok(plan) => {
                             let hooks = match enrich {
@@ -430,6 +483,42 @@ where
         }
         | Err(why) => Err(why),
     }
+}
+/// Show what enrichment found, then ask about each proposal. Nothing is written here.
+fn review_proposals<T>(plan: &mut Plan<T>, viewport: &mut Viewport, no_color: bool) -> Result<(), Report>
+where
+    T: DeserializeOwned + InputOutput + Serialize + Validate,
+{
+    let options = ["Decline — leave this field empty", "Accept — add this text"].map(str::to_string);
+    (0..plan.changes.len()).try_for_each(|index| {
+        let review = plan.changes.get(index).and_then(reviewed_change).map(|found| found.to_string());
+        review.map_or(Ok(()), |text| viewport.push(text)).and_then(|()| loop {
+            let waiting = plan.changes.get(index).and_then(|change| change.proposals().first());
+            let asked = waiting.map(|proposal| viewport.choose(&proposal.to_string(), &options, no_color));
+            let settled = match asked {
+                | None => Ok(false),
+                | Some(Ok(PromptOutcome::Cancelled)) => Err(eyre!("Interactive formatting cancelled")),
+                | Some(Ok(PromptOutcome::Selected(0))) => plan.review_proposal(index, ProposalReview::Decline).map(|()| true),
+                | Some(Ok(PromptOutcome::Selected(_))) => plan.review_proposal(index, ProposalReview::Accept).map(|()| true),
+                | Some(Err(why)) => Err(why),
+            };
+            match settled {
+                | Ok(true) => {}
+                | Ok(false) => break Ok(()),
+                | Err(why) => break Err(why),
+            }
+        })
+    })
+}
+fn reviewed_change<T>(change: &Change<T>) -> Option<DocumentReview<'_>>
+where
+    T: InputOutput + Serialize,
+{
+    let source = match change {
+        | Change::Document { source, .. } => source.to_string(),
+        | Change::Check(_) => String::new(),
+    };
+    change.report().map(|result| DocumentReview::new(&source, change.is_changed(), result))
 }
 fn write_formatted_content(path: &Path, options: &CommandOptions, old_content: &str, new_content: &str) -> Result<bool, Report> {
     match old_content == new_content {

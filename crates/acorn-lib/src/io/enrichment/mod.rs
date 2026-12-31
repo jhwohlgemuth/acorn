@@ -1,6 +1,11 @@
 //! Provider-neutral research activity enrichment.
+//!
+//! [`Pipeline`] applies providers in order. The [`planner`] adds a plan, a report
+//! for each step and the fields that stay empty. The [`agent`] module can then ask
+//! a configured model for proposals, which never change the report.
 use crate::io::api::citeas::ToCitations;
 use crate::io::api::{openalex, osti, ror, Configuration, Param};
+use crate::io::database::StructuredMetadata;
 use crate::io::document::{SourceDocument, SourceDocuments};
 use crate::io::workflow::{EnrichmentCandidate, EnrichmentCandidateKey, EnrichmentDecision, EnrichmentOrigin, EnrichmentResult};
 use crate::io::{ApiResult, InputOutput};
@@ -25,10 +30,12 @@ use serde::Serialize;
 use strum::IntoEnumIterator;
 use tracing::warn;
 
+pub mod agent;
 mod cff;
 mod datacite_impl;
 mod invenio_impl;
 mod orcid;
+pub mod planner;
 mod rads;
 mod source;
 mod vocabulary;
@@ -37,6 +44,7 @@ pub(super) use orcid::{orcid_decision, OrcidBatch, OrcidResolution};
 pub(super) use orcid::{OrcidBatchResult, OrcidEnrichment, OrcidIdentity, OrcidPersonRef};
 #[cfg(test)]
 pub(super) use rads::ResearchActivityEnrichment;
+pub use source::EnrichedSource;
 pub(crate) use vocabulary::vocabulary_decisions;
 
 /// Provider-specific enrichment operations for a supplied input type.
@@ -68,11 +76,11 @@ pub trait Enrich<Input: Send = ()>: Send + Sync {
         Ok((self.clone(), Vec::new(), Vec::new()))
     }
     /// Enrich DOE CODE metadata using an OSTI identifier or DOI when applicable.
-    async fn enrich_osti(&self) -> ApiResult<(Self, Option<String>)>
+    async fn enrich_osti(&self) -> ApiResult<(Self, Vec<String>)>
     where
         Self: Clone + Sized,
     {
-        Ok((self.clone(), None))
+        Ok((self.clone(), Vec::new()))
     }
     /// Resolve a missing organization ROR when an unambiguous exact match exists.
     async fn enrich_ror(&self) -> ApiResult<(Self, Option<String>)>
@@ -159,6 +167,7 @@ where
                             conflicts,
                             decisions,
                             failures,
+                            ..
                         }) => {
                             let after = serde_json::to_value(&data).unwrap_or_default();
                             let fields = T::enrichment_fields(&before, &after);

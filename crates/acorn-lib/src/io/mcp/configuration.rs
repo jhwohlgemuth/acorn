@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 pub(super) enum AcpProfile {
     Claude,
     Codex,
+    Copilot,
     #[strum(serialize = "opencode")]
     OpenCode,
 }
@@ -86,6 +87,7 @@ impl From<acorn_acre::AcpProfile> for AcpProfile {
         match value {
             | acorn_acre::AcpProfile::Claude => Self::Claude,
             | acorn_acre::AcpProfile::Codex => Self::Codex,
+            | acorn_acre::AcpProfile::Copilot => Self::Copilot,
             | acorn_acre::AcpProfile::OpenCode => Self::OpenCode,
         }
     }

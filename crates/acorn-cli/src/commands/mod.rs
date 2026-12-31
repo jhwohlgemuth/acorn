@@ -44,6 +44,7 @@ pub mod intake;
 pub mod link;
 pub mod mcp;
 pub mod report;
+pub(crate) mod review;
 pub mod say;
 pub mod serve;
 pub mod skill;
@@ -416,16 +417,19 @@ fn run_command(args: &Arguments, offline: bool, config: &DatabaseConfig, threads
                 filter,
                 ignore,
                 dry_run,
-                enrich,
+                enrichment,
                 interactive,
                 fuzzy,
                 no_color,
-                provider,
                 merge_request,
                 standard,
                 verbose,
             } = arguments.as_ref();
-            match initialize_database_with_policy(config, true).await {
+            let prepared = match enrichment.review.check_target(config.database_path.as_ref()) {
+                | Ok(()) => initialize_database_with_policy(config, true).await,
+                | Err(why) => Err(why),
+            };
+            match prepared {
                 | Ok(()) => {
                     let options = CommandOptions::init()
                         .maybe_path(path.clone())
@@ -444,7 +448,7 @@ fn run_command(args: &Arguments, offline: bool, config: &DatabaseConfig, threads
                         .quiet(verbose.is_silent())
                         .threads(threads)
                         .build();
-                    format::run(application_config, *enrich, provider, *standard, &options).await
+                    format::run(application_config, enrichment, *standard, &options).await
                 }
                 | Err(why) => Err(why),
             }
@@ -479,12 +483,17 @@ fn run_command(args: &Arguments, offline: bool, config: &DatabaseConfig, threads
                 verbose,
                 ..
             } = arguments.as_ref();
-            let prepared = match gather::Scrape::from_args(scrape, offline) {
-                | Ok(scrape) => initialize_database(config).await.map(|()| scrape),
+            let checked = gather::Enrichment::from_args(arguments, offline).and_then(|enrichment| {
+                let scraped = gather::Scrape::from_args(scrape, offline);
+                let checked = scraped.and_then(|scrape| arguments.review.check_target(config.database_path.as_ref()).map(|()| scrape));
+                checked.map(|scrape| (scrape, enrichment))
+            });
+            let prepared = match checked {
+                | Ok(checked) => initialize_database(config).await.map(|()| checked),
                 | Err(why) => Err(why),
             };
             match prepared {
-                | Ok(scrape) => {
+                | Ok((scrape, enrichment)) => {
                     let remote = osti.as_ref().map(|view| {
                         let organization = lab.map(|value| value.to_string()).or_else(|| organization.clone());
                         let organization_role = lab.map_or_else(
@@ -543,7 +552,7 @@ fn run_command(args: &Arguments, offline: bool, config: &DatabaseConfig, threads
                             remote,
                         },
                     };
-                    gather::run(options, watch, scrape).await
+                    gather::run(options, watch, scrape, enrichment).await
                 }
                 | Err(why) => Err(why),
             }

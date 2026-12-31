@@ -4,7 +4,7 @@ title: "Discovery and Enrichment"
 code: E-DEN
 description: "Coordinate deterministic discovery and reviewed enrichment so ACORN resolves as much RAD evidence as possible without an agent and uses agents for bounded ambiguity."
 created: "2026-12-09"
-updated: "2026-12-27"
+updated: "2026-12-30"
 difficulty: mixed
 impact: critical
 package: [acorn-schema, acorn-lib, acorn-cli, acorn-desktop]
@@ -13,9 +13,9 @@ status: ready
 execution: coordination
 ---
 
-# Currency review — 2026-12-09
+# Currency review — 2026-12-30
 
-Scope: current gather extraction, provider enrichment, candidate admission, browser/desktop review, media schema, model acquisition, and FastEmbed 7.8.2 capabilities. The current repository supports deterministic discovery, structured provider enrichment, reviewed fixes, and partial candidate drafts, but it has no unified enrichment capability planner, image-similarity index, or automated caption generation. Source and documentation inspection establish the boundary; no new model download or quality run was performed.
+Scope: current gather extraction, provider enrichment, candidate admission, browser/desktop review, media schema, model acquisition, and FastEmbed 7.8.2 capabilities. The current repository supports deterministic discovery, structured provider enrichment, reviewed fixes, and partial candidate drafts, and one enrichment planner with optional, reviewed model proposals for `format`, `gather` and Desktop. Its [capability contract](../../../crates/acorn-lib/src/io/enrichment/capability-contract.md) and [guide](../../../docs/src/concepts/enrichment.md) are the durable record. There is no image-similarity index or automated caption generation yet. The media and FastEmbed statements below date from 2026-12-09 and were not rechecked.
 
 # Outcome
 
@@ -25,7 +25,6 @@ This Epic contains no executable work. Each child plan must preserve authored va
 
 # Child plans
 
-- [Compose automatic RAD enrichment with optional agents](../automatic-rad-enrichment.md) — Orchestrate deterministic/provider enrichment first and use agents only for bounded unresolved fields.
 - [Automated image caption enrichment](../automated-caption-enrichment.md) — Define caption and alternative-text semantics, qualify a generation route, resolve bounded local images, and add reviewed proposals.
 - [Visual media similarity](../visual-media-similarity.md) — Rank related project images and expose duplicate evidence without deleting, selecting, or rewriting media.
 
@@ -46,7 +45,7 @@ None of these uses is authorized merely by this Epic. A concrete consumer must b
 
 The existing `ImageObject.caption` field is required when an image object is supplied and is limited to 100 characters. Browser rendering and exports currently consume this field as visible caption and, in the browser, as image alternative text. A generated sentence therefore must not silently occupy the authored caption field unless the selected product contract accepts that semantic coupling.
 
-Existing enrichment in `acorn-lib` is a provider pipeline for structured metadata and reviewed workflow decisions. Gather extraction remains deterministic before inference is considered. New enrichment capabilities should reuse review, validation, provenance, offline, cancellation, and native-save contracts without expanding the portable `Provider` enum until a concrete second consumer proves that abstraction.
+Enrichment in `acorn-lib` runs vocabularies and providers in a fixed order and then, only on request, one model for empty text fields. Gather extraction remains deterministic before inference is considered. New enrichment capabilities should reuse review, validation, provenance, offline, cancellation, and native-save contracts without expanding the portable `Provider` enum until a concrete second consumer proves that abstraction.
 
 Model acquisition currently owns identity-safe Hugging Face/OCI artifacts, while sidecar planning owns managed inference process contracts. Caption runtime qualification may consume those boundaries, but it must not block model acquisition's existing work or infer that FastEmbed assets are GGUF models.
 
@@ -60,7 +59,6 @@ Agents are optional capability enhancers:
 
 # Dependencies and boundaries
 
-- Automatic and structured enrichment can start: the RADS field names are final since 2026-12-27.
 - FastEmbed and other multimodal runtimes are native-only unless a later plan proves a safe server boundary; do not add them to `acorn-wasm` or portable schema crates.
 - A deterministic enrichment path must work without any configured agent, external model, or credentialed inference endpoint.
 - A browser page may display reviewed caption and alternative-text metadata, but it must not load native ONNX or model weights.

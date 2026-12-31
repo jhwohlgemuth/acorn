@@ -535,7 +535,7 @@ fuzz-smoke: ## Run lightweight fuzz smoke checks for the project.
 	@sh -c 'if command -v timeout >/dev/null 2>&1; then timeout --foreground --kill-after=30 180 cargo +nightly fuzz run --fuzz-dir fuzz toml_value fuzz/corpus/toml_value -- -max_total_time=5 -rss_limit_mb=2048 -timeout=5 -print_final_stats=1; else cargo +nightly fuzz run --fuzz-dir fuzz toml_value fuzz/corpus/toml_value -- -max_total_time=5 -rss_limit_mb=2048 -timeout=5 -print_final_stats=1; fi'
 
 help: ## Show the available development tasks.
-	@awk 'BEGIN {FS = ":.*## "; printf "Usage: make <target> [VERSION=x.y.z] [ACP_AGENT=opencode|codex|claude] [BENCH_ARGS=\"...\"] [BENCH_BASELINE=x.y.z] [BENCH_HISTORY=...] [CI_JOB=<id|name>] [CI_PIPELINE=<id>] [CI_REF=<branch|tag>] [RELEASE_REF=<branch|tag>] [TAG=vX.Y.Z] [WASM_PACK_BUILD_ARGS=\"...\"] [FUZZ_CRASH=path]\n\nTargets:\n"} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-22s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@awk 'BEGIN {FS = ":.*## "; printf "Usage: make <target> [VERSION=x.y.z] [ACP_AGENT=opencode|codex|claude|copilot] [BENCH_ARGS=\"...\"] [BENCH_BASELINE=x.y.z] [BENCH_HISTORY=...] [CI_JOB=<id|name>] [CI_PIPELINE=<id>] [CI_REF=<branch|tag>] [RELEASE_REF=<branch|tag>] [TAG=vX.Y.Z] [WASM_PACK_BUILD_ARGS=\"...\"] [FUZZ_CRASH=path]\n\nTargets:\n"} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-22s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 help-cli: ## Regenerate the ACORN CLI markdown help reference.
 	@cargo run --bin acorn -- --markdown-help | awk 'length($$0) > 0 { while (blank > 0) { print ""; blank-- } print; next } { blank++ }' > CommandLineHelp.md
@@ -745,8 +745,8 @@ storybook-test: ## Test the published Storybook at WEB_BASE_PATH/design with Chr
 test: ## Run the main test suite with nextest.
 	@CARGO_BIN_EXE_acorn="$(CLI_TEST_BIN)" cargo nextest run
 
-test-acp: ## Run interoperability tests for ACP_AGENT=opencode|codex|claude.
-	@case "$(ACP_AGENT)" in claude|codex|opencode) ;; *) echo "Unsupported ACP_AGENT '$(ACP_AGENT)'; expected claude, codex, or opencode"; exit 2;; esac
+test-acp: ## Run interoperability tests for ACP_AGENT=opencode|codex|claude|copilot.
+	@case "$(ACP_AGENT)" in claude|codex|copilot|opencode) ;; *) echo "Unsupported ACP_AGENT '$(ACP_AGENT)'; expected claude, codex, copilot, or opencode"; exit 2;; esac
 	@if [ "$(ACP_AGENT)" = codex ] && ! command -v codex-acp >/dev/null 2>&1; then \
 		echo "codex-acp is required for ACP_AGENT=codex but was not found on PATH."; \
 		echo "Install it with: npm install -g @agentclientprotocol/codex-acp"; \

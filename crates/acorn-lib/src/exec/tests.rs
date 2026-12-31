@@ -242,6 +242,8 @@ fn test_configured_scripts_compile_completely_before_evaluation() {
         failures: Vec::new(),
         linked: None,
         original: String::new(),
+        proposals: Vec::new(),
+        report: None,
         source: Location::from("activity.json"),
         vocabulary_reports: Vec::new(),
     }];

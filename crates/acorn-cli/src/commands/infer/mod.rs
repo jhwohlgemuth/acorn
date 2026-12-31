@@ -1,7 +1,7 @@
 //! Local inference commands
 use crate::{
     assets::draft_placeholder_bytes,
-    cli::arguments::{AcpAgentKind, Infer, InferenceArgs, InferenceBackendKind, InferenceEndpointMode},
+    cli::arguments::{AcpAgentKind, FieldInferenceKind, FieldModelArgs, Infer, InferenceArgs, InferenceBackendKind, InferenceEndpointMode},
     commands::{download::model::ModelDownloadInputExt, report},
     io::{read_stdin, write_stdout},
 };
@@ -22,13 +22,21 @@ use acorn::{
         host::service::AnalysisReport,
     },
     io::{
-        acp::{self, AgentProfile, Claude, Codex, OpenCode},
+        acp::{self, AgentProcessConfig, AgentProfile, Claude, Codex, Copilot, OpenCode},
         api::{
             openai::{Client as OpenAiClient, EndpointMode, Generation, Options},
             operation::InvocationContext,
             Configuration,
         },
         config::ApplicationConfiguration,
+        gather::{
+            backend::BackendTransport,
+            extraction::Field,
+            inference::{
+                InferenceCapability, InferenceLimits, InferenceParameters, ProviderAdapter, ProviderIdentity, MAX_INFERENCE_CONTENT_BYTES,
+                MAX_INFERENCE_RESPONSE_BYTES,
+            },
+        },
         mcp::{
             BindingAvailability, BindingDefinition, BindingKind, CapabilityDefinition, CapabilitySelectionContext, EndpointDataPolicy,
             ExecutionContext, ExecutorConfiguration, ExportRenderServices, MutationAuthority, ToolRegistry,
@@ -39,36 +47,56 @@ use acorn::{
 };
 use acorn_core::util::SemanticVersion;
 use acorn_core::{time::Milliseconds, Noul};
+use acorn_host::fs::TempDir;
 use acorn_schema::agent::tools::ToolEffects;
 use acorn_schema::util::constants::app::DEFAULT_HUGGINGFACE_DOMAIN;
 use acorn_schema::validation::Validate;
 use alloc::sync::Arc;
-use color_eyre::eyre::{eyre, Result};
+use color_eyre::eyre::{eyre, Report, Result};
 use core::time::Duration;
+use jiff::SignedDuration;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::env::{self, current_dir};
+use std::{
+    env::{self, current_dir},
+    io,
+    path::PathBuf,
+};
 
 mod chat;
 mod metadata;
 pub(crate) mod prompt;
+/// Model name recorded when an agent uses its own default.
+const AGENT_DEFAULT_MODEL: &str = "default model";
+/// Output tokens allowed for one answer; reasoning models spend part of this before they write.
+const MAX_FIELD_OUTPUT_TOKENS: u32 = 8192;
+/// Longest time one request may take under the gather inference contract.
+const MAX_FIELD_TIMEOUT: SignedDuration = SignedDuration::from_mins(10);
 const OLLAMA_LOCAL_URL: &str = "http://localhost:11434";
+/// Adapter for the text fields of a research activity, with the settings of each request.
+pub(crate) type FieldAdapter = (
+    ProviderAdapter<BackendTransport<ConfiguredInference>>,
+    InferenceParameters,
+    InferenceLimits,
+);
 trait ExportRenderServicesExt {
     fn configured() -> ApiResult<Self>
     where
         Self: Sized;
 }
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 enum Backend {
     Acp(acp::Client),
     OpenAi(OpenAiClient),
 }
 /// Fully configured inference backend plus request defaults.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct ConfiguredInference {
     agent: Option<String>,
     backend: Backend,
+    /// Private working directory of an agent without tools.
+    _directory: Option<Arc<TempDir>>,
     model: Option<String>,
     timeout: Milliseconds,
 }
@@ -88,6 +116,25 @@ impl InferenceBackend for Backend {
         match self {
             | Self::Acp(client) => client.infer(request),
             | Self::OpenAi(client) => client.infer(request),
+        }
+    }
+}
+impl AcpAgentKind {
+    /// Describe the agent without tools, in a private `working_directory`.
+    fn content_only_config(self, executable: Option<PathBuf>, working_directory: PathBuf) -> io::Result<AgentProcessConfig> {
+        match self {
+            | Self::Claude => Claude::content_only_config(executable, working_directory),
+            | Self::Codex => Codex::content_only_config(executable, working_directory),
+            | Self::Copilot => Copilot::content_only_config(executable, working_directory),
+            | Self::OpenCode => OpenCode::content_only_config(executable, working_directory),
+        }
+    }
+    fn process_config(self, executable: Option<PathBuf>, working_directory: PathBuf) -> AgentProcessConfig {
+        match self {
+            | Self::Claude => Claude::process_config(executable, working_directory),
+            | Self::Codex => Codex::process_config(executable, working_directory),
+            | Self::Copilot => Copilot::process_config(executable, working_directory),
+            | Self::OpenCode => OpenCode::process_config(executable, working_directory),
         }
     }
 }
@@ -135,20 +182,35 @@ impl ConfiguredInference {
             .unwrap_or_else(current_dir)
             .map_err(color_eyre::Report::new);
         working_directory.map(|working_directory| {
-            let process_config = match arguments.agent.unwrap_or_default() {
-                | AcpAgentKind::Claude => Claude::process_config(arguments.agent_executable.clone(), working_directory),
-                | AcpAgentKind::Codex => Codex::process_config(arguments.agent_executable.clone(), working_directory),
-                | AcpAgentKind::OpenCode => OpenCode::process_config(arguments.agent_executable.clone(), working_directory),
-            };
-            let config = process_config.with_timeout(Duration::from(timeout));
-            let agent = config.agent_id().to_string();
-            Self {
-                agent: Some(agent),
-                backend: Backend::Acp(acp::Client::new(config).with_offline(offline)),
-                model: arguments.model.clone(),
-                timeout,
-            }
+            let kind = arguments.agent.unwrap_or_default();
+            let config = kind.process_config(arguments.agent_executable.clone(), working_directory);
+            Self::from_agent(config, arguments.model.clone(), offline, timeout)
         })
+    }
+    /// Configure an installed agent that sees only the text it is sent.
+    fn content_only(arguments: &InferenceArgs, offline: bool) -> Result<Self> {
+        let kind = arguments.agent.unwrap_or_default();
+        let timeout = Milliseconds::try_from(arguments.timeout).map_err(|_| eyre!("--timeout is too large"));
+        timeout.and_then(|timeout| {
+            TempDir::create(APPLICATION).map_err(Report::from).and_then(|directory| {
+                let config = kind.content_only_config(arguments.agent_executable.clone(), directory.path().to_path_buf());
+                config.map_err(Report::from).map(|config| Self {
+                    _directory: Some(Arc::new(directory)),
+                    ..Self::from_agent(config, arguments.model.clone(), offline, timeout)
+                })
+            })
+        })
+    }
+    fn from_agent(config: AgentProcessConfig, model: Option<String>, offline: bool, timeout: Milliseconds) -> Self {
+        let agent = config.agent_id().to_string();
+        let client = acp::Client::new(config.with_timeout(Duration::from(timeout)));
+        Self {
+            agent: Some(agent),
+            backend: Backend::Acp(client.with_offline(offline)),
+            _directory: None,
+            model,
+            timeout,
+        }
     }
     fn openai(arguments: &InferenceArgs, offline: bool, timeout: Milliseconds) -> Result<Self> {
         let ollama = arguments.backend == InferenceBackendKind::Ollama;
@@ -169,6 +231,7 @@ impl ConfiguredInference {
                 Self {
                     agent: None,
                     backend: Backend::OpenAi(client.with_offline(offline)),
+                    _directory: None,
                     model: Some(model.clone()),
                     timeout,
                 }
@@ -179,8 +242,10 @@ impl InferenceBackend for ConfiguredInference {
     fn capabilities(&self) -> InferenceCapabilities {
         self.backend.capabilities()
     }
+    /// Ask for the configured model, so an agent without one uses its own default.
     fn infer<'a>(&'a self, request: &'a InferenceRequest) -> InferenceFuture<'a> {
-        self.backend.infer(request)
+        let configured = request.clone().with_model(self.model.clone());
+        Box::pin(async move { self.backend.infer(&configured).await })
     }
 }
 impl ExportRenderServicesExt for ExportRenderServices {
@@ -223,6 +288,68 @@ impl ExportRenderServicesExt for ExportRenderServices {
                 )
             })
         })
+    }
+}
+impl FieldModelArgs {
+    /// Configure one provider for text fields. No request is made.
+    pub(crate) fn adapter(&self, kind: FieldInferenceKind, offline: bool) -> ApiResult<FieldAdapter> {
+        let (backend, provider, temperature_milli) = match kind {
+            // An agent chooses its own temperature.
+            | FieldInferenceKind::Acp => (InferenceBackendKind::Acp, "acp", 1000),
+            | FieldInferenceKind::Ollama => (InferenceBackendKind::Ollama, "ollama", 0),
+            // Models with fixed sampling reject any other temperature.
+            | FieldInferenceKind::Openai => (InferenceBackendKind::Openai, "openai", 1000),
+        };
+        let arguments = InferenceArgs {
+            agent: self.agent,
+            agent_executable: self.agent_executable.clone(),
+            backend,
+            base_url: self.base_url.clone(),
+            endpoint_mode: self.endpoint_mode,
+            model: self.model.clone(),
+            timeout: self.timeout,
+            ..InferenceArgs::default()
+        };
+        let parameters = InferenceParameters {
+            max_output_tokens: MAX_FIELD_OUTPUT_TOKENS,
+            seed: None,
+            temperature_milli,
+        };
+        let limits = InferenceLimits {
+            max_response_bytes: MAX_INFERENCE_RESPONSE_BYTES,
+            timeout_millis: u64::try_from(self.timeout.as_millis()).unwrap_or(u64::MAX),
+        };
+        let capability = InferenceCapability {
+            fields: Field::ALL.into_iter().collect(),
+            max_content_bytes: MAX_INFERENCE_CONTENT_BYTES,
+        };
+        (self.timeout <= MAX_FIELD_TIMEOUT)
+            .then_some(())
+            .ok_or_else(|| eyre!("--timeout must be at most 10 minutes"))
+            .and_then(|()| self.check_provider(kind))
+            .and_then(|()| match kind {
+                | FieldInferenceKind::Acp => ConfiguredInference::content_only(&arguments, offline),
+                | FieldInferenceKind::Ollama | FieldInferenceKind::Openai => ConfiguredInference::from_args(&arguments, offline),
+            })
+            .map(|configured| {
+                let identity = ProviderIdentity {
+                    model: self.model.clone().unwrap_or_else(|| AGENT_DEFAULT_MODEL.to_owned()),
+                    provider: configured.agent.clone().unwrap_or_else(|| provider.to_owned()),
+                    revision: None,
+                };
+                let transport = BackendTransport::new(configured.with_generation(Generation::from(&parameters)));
+                (ProviderAdapter::new(identity, capability, transport), parameters, limits)
+            })
+    }
+    /// Refuse options that the chosen provider would ignore.
+    fn check_provider(&self, kind: FieldInferenceKind) -> ApiResult<()> {
+        let has_agent = self.agent.is_some() || self.agent_executable.is_some();
+        let has_endpoint = self.base_url.is_some() || self.endpoint_mode.is_some();
+        match (kind, has_agent, has_endpoint) {
+            | (FieldInferenceKind::Acp, _, true) => Err(eyre!("--base-url and --endpoint-mode cannot be used with --inference acp")),
+            | (FieldInferenceKind::Ollama | FieldInferenceKind::Openai, true, _) => Err(eyre!("--agent and --agent-executable need --inference acp")),
+            | _ => Ok(()),
+        }
     }
 }
 impl From<&ConfiguredInference> for FixOptions {

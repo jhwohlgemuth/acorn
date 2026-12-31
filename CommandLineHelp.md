@@ -321,6 +321,8 @@ Perform static analysis on research activity data and apply standardized best pr
     Run the Claude Agent ACP adapter with tools disabled
   - `codex`:
     Run the Codex ACP adapter
+  - `copilot`:
+    Run GitHub Copilot CLI's native ACP server
 
 * `--agent-executable <PATH>` — Explicit ACP agent executable
 * `--working-directory <PATH>` — ACP session working directory
@@ -1229,6 +1231,8 @@ Run bounded inference through Needle or a configured prompt backend
     Run the Claude Agent ACP adapter with tools disabled
   - `codex`:
     Run the Codex ACP adapter
+  - `copilot`:
+    Run GitHub Copilot CLI's native ACP server
 
 * `-E`, `--agent-executable <PATH>` — Explicit ACP agent executable
 * `-W`, `--working-directory <PATH>` — ACP session working directory
@@ -1318,6 +1322,8 @@ Hydrate and run an embedded prompt or local Rhai script
     Run the Claude Agent ACP adapter with tools disabled
   - `codex`:
     Run the Codex ACP adapter
+  - `copilot`:
+    Run GitHub Copilot CLI's native ACP server
 
 * `--agent-executable <PATH>` — Explicit ACP agent executable
 * `--working-directory <PATH>` — ACP session working directory
@@ -1369,7 +1375,50 @@ Formats supported metadata standards in place (inherently includes some elements
 * `-c`, `--commit <COMMIT>` — Format files that were changed in a given Git commit
 * `--config <PATH>` — Path to application configuration containing Rhai quality gates
 * `-d`, `--dry-run` [alias: `what-if`] — Run format without making changes to target file(s). Will print a diff of changes
-* `--enrich` — Enrich metadata after formatting it
+* `--enrich` — Fill missing metadata from public services after formatting, and show what was found.
+
+   Your own values are never replaced. No model is used unless you add `--inference`.
+* `--provider <PROVIDER>` — Enrichment provider(s); may be repeated or comma-delimited
+* `--report <PATH>` — Write what enrichment found to a JSON file. An existing file is replaced
+* `--evidence <PATH>` — Document that a model may use as its only source for empty fields: text, Markdown, HTML, PDF or an office file. HTML is sent with its tags
+* `--inference <PROVIDER>` — Ask a model to propose text for fields that are still empty after enrichment. Works on one file at a time.
+
+   Sends the text and file name of the `--evidence` document and the names of the empty fields to the provider, but not your file. Proposals are shown and never saved, unless you accept them with `--interactive`.
+
+  Possible values:
+  - `acp`:
+    Run a coding agent that is installed on this computer, with its tools turned off
+  - `ollama`:
+    Call an Ollama server through its OpenAI-compatible HTTP API
+  - `openai`:
+    Call an OpenAI-compatible HTTP endpoint
+
+* `--agent <AGENT>` — Coding agent used with `--inference acp` [default: opencode]
+
+  Possible values:
+  - `opencode`:
+    Run OpenCode's native ACP server
+  - `claude`:
+    Run the Claude Agent ACP adapter with tools disabled
+  - `codex`:
+    Run the Codex ACP adapter
+  - `copilot`:
+    Run GitHub Copilot CLI's native ACP server
+
+* `--agent-executable <PATH>` — Path or command name of the agent's ACP program
+* `--model <MODEL>` — Model used with `--inference`. An agent uses its own default model unless you name one
+* `--base-url <URL>` — OpenAI-compatible base URL; overrides `OPENAI_SERVER_HOST`
+* `--endpoint-mode <MODE>` — OpenAI-compatible endpoint shape
+
+  Possible values:
+  - `chat-completions`:
+    Use `POST /v1/chat/completions`
+  - `responses`:
+    Use `POST /v1/responses`
+
+* `--timeout <DURATION>` — Maximum time for each model request, up to 10 minutes
+
+  Default value: `30s`
 * `--interactive` — Review uncertain formatting decisions in an inline terminal session
 * `--fuzzy <MODE>` — Controlled-vocabulary fuzzy matching profile
 
@@ -1384,7 +1433,6 @@ Formats supported metadata standards in place (inherently includes some elements
     Accept lower-confidence fuzzy matches while retaining ambiguity safeguards
 
 * `--no-color` — Disable color in dry-run output
-* `--provider <PROVIDER>` — Enrichment provider(s); may be repeated or comma-delimited
 * `--filter <REGEX>` — Regex pattern applied to absolute paths of files to include in formatting process
 
    Only files matching the pattern will be processed
@@ -1536,7 +1584,11 @@ Directory inputs are searched recursively. Use `--max-depth 1` to search only di
     YAML
 
 * `--raw` — Print identifiers as plain text, or enriched RAD candidates as JSON lines with `--enrich`
-* `--enrich` — Enrich gathered research activity data with all applicable providers
+* `--enrich` — Fill missing metadata of gathered research activities from public services, and show what was found.
+
+   Your files are not changed. No model is used unless you add `--inference`.
+* `--report <PATH>` — Write what enrichment found to a JSON file. An existing file is replaced
+* `--evidence <PATH>` — Document that a model may use as its only source for empty fields: text, Markdown, HTML, PDF or an office file. HTML is sent with its tags
 * `-t`, `--terse` — Use compact check output and suppress the discovery table
 * `--resolve` — Resolve supported identifiers through their metadata providers
 * `--citation-format <FORMAT>` — Citation format used for resolved DOI lines
@@ -1554,17 +1606,36 @@ Directory inputs are searched recursively. Use `--max-depth 1` to search only di
 
    Example: --selector "title=meta[name='citation_title']" --attribute "title=content"
 * `--require <FIELD>` — Fail when a selected field has no value; may be repeated
-* `--inference <PROVIDER>` — Ask a model to propose values for required fields that selectors left empty.
+* `--inference <PROVIDER>` — Ask a model to propose values for fields that are still empty.
 
-   Sends the text of each incomplete page to the provider. Proposals are reported but never saved to the local database.
+   With `--scrape`, sends the text of each page that lacks a required field. Needs `--require`.
+
+   With `--enrich`, sends the text and file name of the `--evidence` document and the names of the empty fields, but not your file. Works on one research activity at a time.
+
+   Proposals are reported but never saved.
 
   Possible values:
+  - `acp`:
+    Run a coding agent that is installed on this computer, with its tools turned off
   - `ollama`:
     Call an Ollama server through its OpenAI-compatible HTTP API
   - `openai`:
     Call an OpenAI-compatible HTTP endpoint
 
-* `--model <MODEL>` — Model used with `--inference`
+* `--agent <AGENT>` — Coding agent used with `--inference acp` [default: opencode]
+
+  Possible values:
+  - `opencode`:
+    Run OpenCode's native ACP server
+  - `claude`:
+    Run the Claude Agent ACP adapter with tools disabled
+  - `codex`:
+    Run the Codex ACP adapter
+  - `copilot`:
+    Run GitHub Copilot CLI's native ACP server
+
+* `--agent-executable <PATH>` — Path or command name of the agent's ACP program
+* `--model <MODEL>` — Model used with `--inference`. An agent uses its own default model unless you name one
 * `--base-url <URL>` — OpenAI-compatible base URL; overrides `OPENAI_SERVER_HOST`
 * `--endpoint-mode <MODE>` — OpenAI-compatible endpoint shape
 
@@ -2160,8 +2231,8 @@ Start a server (assistant, bot, MCP, etc.)
 
 Assistant service for Oakley
 
-Answers through any provider with an OpenAI-compatible Chat Completions API, or through Claude, Codex or OpenCode installed on this
-computer. By default, it uses the llama3.1:8b model in Ollama and serves the published ACORN web app and ACORN Desktop.
+Answers through any provider with an OpenAI-compatible Chat Completions API, or through Claude, Codex, GitHub Copilot or
+OpenCode installed on this computer. By default, it uses the llama3.1:8b model in Ollama and serves the published ACORN web app and ACORN Desktop.
 
 Settings come from the `assistant` section of the ACORN configuration, and each flag replaces the matching setting.
 A configuration that is only found in the current folder must be named before it may choose a program, a secret or a remote provider.
@@ -2177,6 +2248,9 @@ On a terminal, it shows what to enter in Oakley's settings. Otherwise it writes 
     Use Claude or Codex, which each need an extra npm package
     $> acorn serve assistant --agent claude
     $> acorn serve assistant --agent codex
+
+    Use GitHub Copilot
+    $> acorn serve assistant --agent copilot
 
     Use OpenCode with a chosen model
     $> acorn serve assistant --agent opencode --model anthropic/claude-sonnet-5-6
@@ -2202,10 +2276,10 @@ On a terminal, it shows what to enter in Oakley's settings. Otherwise it writes 
 ###### **Options:**
 
 * `--access-file <PATH>` — File holding the access bearer that Oakley's settings ask for
-* `--agent <AGENT>` — Answer through an agent installed on this computer, with its tools turned off: claude, codex or opencode
+* `--agent <AGENT>` — Answer through an agent installed on this computer, with its tools turned off: claude, codex, copilot or opencode
 * `--base-url <URL>` — Base URL of an OpenAI-compatible provider: HTTPS, or HTTP on this computer [default: http://127.0.0.1:11434/v1, Ollama]
 * `--bind <ADDRESS>` — Address to listen on [default: 127.0.0.1:8787]
-* `--executable <PATH>` — Path or command name of the agent's ACP program [default: claude-agent-acp, codex-acp or opencode]
+* `--executable <PATH>` — Path or command name of the agent's ACP program [default: claude-agent-acp, codex-acp, copilot or opencode]
 * `--model <MODEL>` — Model name sent to the provider or agent; required with --base-url [default: llama3.1:8b, or the agent's own choice]
 * `--origin <ORIGIN>` — Exact browser origin allowed to call the service; repeat for more [default: https://www.jasonwohlgemuth.com, the published web app]
 * `--print-access` — Print the access bearer first when standard output is not a terminal. A terminal always shows it

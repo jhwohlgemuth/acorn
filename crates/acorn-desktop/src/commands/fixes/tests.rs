@@ -3,7 +3,7 @@ use serde_json::json;
 
 #[test]
 fn test_acp_requires_consent_and_exclusive_online_selection() {
-    for agent in ["claude", "codex", "opencode"] {
+    for agent in ["claude", "codex", "copilot", "opencode"] {
         let value = json!({"agent":agent,"content":"{}","consent":true,"offline":false});
         assert!(serde_json::from_value::<Request>(value.clone()).unwrap().validate().is_ok());
         for (key, replacement) in [("offline", json!(true)), ("consent", json!(false)), ("agent", Value::Null)] {

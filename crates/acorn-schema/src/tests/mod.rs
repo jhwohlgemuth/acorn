@@ -48,6 +48,13 @@ fn test_codex_identities_round_trip() {
     assert!(SOFTWARE.contains(&Software::CodexAcp));
 }
 #[test]
+fn test_copilot_identity_round_trips() {
+    assert_eq!(Software::from("GitHub Copilot"), Software::Copilot);
+    assert_eq!(Software::Copilot.to_string(), "GitHub Copilot");
+    assert_eq!(Software::Copilot.command(), "copilot");
+    assert!(SOFTWARE.contains(&Software::Copilot));
+}
+#[test]
 fn test_contact_formatting_preserves_unresolved_supplied_organizations() {
     let contact = crate::ContactPoint::init()
         .organization("Example Research Unit".to_string())

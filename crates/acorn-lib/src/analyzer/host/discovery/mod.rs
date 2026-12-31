@@ -925,7 +925,7 @@ impl CitationFormat {
             .citations
             .iter()
             .find(|citation| self.matches(citation))
-            .map(|citation| citation.text.split_whitespace().join(" "))
+            .map(|citation| citation.text.collapse_whitespace())
             .filter(|citation| !citation.is_empty())
     }
     /// Resolve the active citation style, applying CLI precedence before the environment override.
@@ -1035,6 +1035,12 @@ impl GatherOutputPolicy<'_> {
                 | (true, _) | (false, true) => OutputFormat::Text,
                 | (false, false) => OutputFormat::Json,
             })
+    }
+    /// Return whether standard output can hold text for people beside the report.
+    pub fn prints_text(self) -> bool {
+        let format = self.format();
+        let is_readable = self.output.is_some() || (format == OutputFormat::Text && !self.terse);
+        !self.quiet && format != OutputFormat::Raw && is_readable
     }
 }
 impl<'a> From<&'a Options> for GatherOutputPolicy<'a> {

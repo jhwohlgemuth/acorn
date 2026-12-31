@@ -12,17 +12,16 @@
 //! check, and an extracted value is never replaced.
 use super::extraction::{Cardinality, Extractor, Field, FieldValues, Requirement, SelectorRequest, ValueSource};
 use super::fetch::{FetchPolicy, FetchedDocument, Fetcher};
+pub use super::inference::Rejection;
 use super::inference::{
-    InferenceError, InferenceLimits, InferenceParameters, InferenceRequest, InferenceResponse, InferenceTransport, PromptRevision, Proposal,
-    ProviderAdapter, ProviderIdentity, RequestedField, SourceProvenance, INFERENCE_CONTRACT_VERSION,
+    InferenceError, InferenceLimits, InferenceParameters, InferenceRequest, InferenceResponse, InferenceTransport, PromptRevision, ProviderAdapter,
+    ProviderIdentity, RequestedField, SourceProvenance, INFERENCE_CONTRACT_VERSION,
 };
 use crate::io::cache::Cache;
 use crate::io::database::{schema::Table, CandidatePersistence, Database, Provenance, ResearchActivityCandidate};
 use crate::io::fingerprint::Fingerprint;
 use crate::io::{remove_fields, ApiResult};
-use acorn_core::Untrusted;
-use acorn_schema::standard::rads::{ResearchActivity, Sections};
-use acorn_schema::validation::Validate;
+use acorn_core::util::StringConversion;
 use color_eyre::eyre::{eyre, Report};
 use core::future::Future;
 use data_encoding::HEXLOWER;
@@ -152,14 +151,6 @@ pub struct PageSource {
 pub struct Pipeline {
     extractor: Extractor,
     fetcher: Fetcher,
-}
-/// A proposal that failed validation; its text is not retained.
-#[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct Rejection {
-    /// Field the proposal was for.
-    pub path: String,
-    /// Rule the proposal broke.
-    pub reason: String,
 }
 #[derive(Serialize)]
 struct ExtractionRecord<'a> {
@@ -456,37 +447,6 @@ impl Serialize for Extraction {
         record.serialize(serializer)
     }
 }
-impl Field {
-    /// Check values against this field's research activity schema rules.
-    ///
-    /// # Errors
-    /// Reports the first broken rule. The message never quotes a value.
-    pub fn check(self, values: &[String]) -> Result<(), Report> {
-        let first = values.first().cloned().unwrap_or_default();
-        let list = values.to_vec();
-        let mut sections = Sections::init().build();
-        let mut activity = ResearchActivity::init().build();
-        match self {
-            | Self::Achievement => sections.achievement = Some(list),
-            | Self::Approach => sections.approach = list,
-            | Self::Capabilities => sections.capabilities = Some(list),
-            | Self::Challenge => sections.challenge = first,
-            | Self::Impact => sections.impact = list,
-            | Self::Mission => sections.mission = first,
-            | Self::Subtitle => activity.subtitle = Some(first),
-            | Self::Title => activity.title = first,
-        }
-        activity.sections = Some(sections);
-        let path = self.path();
-        let report = activity.validate().err().unwrap_or_default();
-        let broken = report.iter().find(|issue| issue.path.starts_with(path));
-        if values.iter().any(|value| value.chars().any(char::is_control)) {
-            Err(eyre!("{path} contains control characters"))
-        } else {
-            broken.map_or(Ok(()), |issue| Err(eyre!("{path} is invalid — {}", issue.error)))
-        }
-    }
-}
 impl InferenceRequest {
     /// Identify an answer by every input that can change it.
     ///
@@ -571,31 +531,6 @@ impl Pipeline {
             .map(|documents| documents.into_iter().map(|document| self.extract(document)).collect())
     }
 }
-impl Proposal {
-    /// Release proposed text only when it passes the field's shape and schema checks.
-    fn accept(self) -> Result<(Field, Vec<String>), Report> {
-        let Self { path, values, .. } = self;
-        path.parse::<Field>().and_then(|field| {
-            values
-                .into_iter()
-                .map(|value: Untrusted| value.verify(|text| Ok::<_, Report>(text.split_whitespace().collect::<Vec<_>>().join(" "))))
-                .collect::<Result<Vec<_>, _>>()
-                .and_then(|texts| {
-                    let distinct = texts.into_iter().filter(|text| !text.is_empty()).fold(Vec::new(), |mut kept, text| {
-                        if !kept.contains(&text) {
-                            kept.push(text);
-                        }
-                        kept
-                    });
-                    if distinct.is_empty() {
-                        Err(eyre!("{path} proposal is empty"))
-                    } else {
-                        field.check(&distinct).map(|()| (field, distinct))
-                    }
-                })
-        })
-    }
-}
 /// Return a document's text without markup, scripts, or styles.
 ///
 /// Whitespace collapses to single spaces. Nothing is executed or rendered.
@@ -607,7 +542,7 @@ fn readable_text(html: &str) -> String {
         let hidden = element.is_some_and(|element| HIDDEN_ELEMENTS.contains(&element.name()));
         node.value().as_text().filter(|_| !hidden).map(|text| text.to_string())
     });
-    text.collect::<Vec<_>>().join(" ").split_whitespace().collect::<Vec<_>>().join(" ")
+    text.collect::<Vec<_>>().join(" ").collapse_whitespace()
 }
 fn serialize_path<S: Serializer>(field: &Field, serializer: S) -> Result<S::Ok, S::Error> {
     serializer.serialize_str(field.path())

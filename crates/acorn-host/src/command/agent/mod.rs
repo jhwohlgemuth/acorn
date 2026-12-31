@@ -84,7 +84,7 @@ pub fn ask_endpoint(
     })
 }
 /// Read a bare origin, in its canonical form: HTTPS, or HTTP on loopback, without credentials, path, query or fragment.
-fn exact_origin(value: &str) -> Result<Location, String> {
+pub(in crate::command) fn exact_origin(value: &str) -> Result<Location, String> {
     let location = Location::from(value);
     let is_secure = match location.scheme() {
         | Scheme::HTTPS => true,
@@ -139,7 +139,7 @@ pub fn preview_route(companion: &Path, digest: &str, model: &Path, prompt: &str,
         })
     }
 }
-pub(super) fn redact(value: &mut Value, secret: &str) {
+pub(in crate::command) fn redact(value: &mut Value, secret: &str) {
     match value {
         | Value::String(text) => *text = text.replace(secret, "[REDACTED]"),
         | Value::Array(items) => items.iter_mut().for_each(|item| redact(item, secret)),

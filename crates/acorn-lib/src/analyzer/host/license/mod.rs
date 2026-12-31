@@ -8,6 +8,9 @@ use acorn_schema::OneOrMany;
 use alloc::collections::BTreeMap;
 use std::path::PathBuf;
 
+/// Common license IDs that have no version number.
+#[cfg(feature = "agentic")]
+const COMMON_LICENSES: [&str; 7] = ["0BSD", "ISC", "MIT", "PostgreSQL", "Unlicense", "Zlib", "curl"];
 const DEPRECATED_RULE: &str = "license.deprecated";
 /// How SQLite and DuckDB say that a database has no license table yet.
 const NO_TABLE: [&str; 2] = ["no such table", "does not exist"];
@@ -27,6 +30,23 @@ struct LicenseUse<'a> {
     locator: String,
 }
 impl LicenseCatalog {
+    /// Whether the text is one SPDX license ID.
+    ///
+    /// Without a list, only a common ID or one that ends in a version, such as `Apache-2.0`, is accepted.
+    #[cfg(feature = "agentic")]
+    pub(crate) fn names(&self, identifier: &str) -> bool {
+        let is_versioned = identifier
+            .split('-')
+            .skip(1)
+            .any(|part| part.starts_with(|letter: char| letter.is_ascii_digit()));
+        let is_plain = identifier
+            .chars()
+            .all(|letter| letter.is_ascii_alphanumeric() || matches!(letter, '-' | '.' | '+'));
+        match self {
+            | Self::Listed(licenses) => licenses.contains_key(&identifier.to_lowercase()),
+            | Self::Missing | Self::Unreadable(_) => is_plain && (is_versioned || COMMON_LICENSES.contains(&identifier)),
+        }
+    }
     /// Read the downloaded catalog. It is missing when there is no database or the database holds no licenses.
     pub(crate) fn read(path: Option<PathBuf>) -> Self {
         let rows = resolve_database_path(path.as_ref()).and_then(|path| match path.is_file() {

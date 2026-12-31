@@ -2,6 +2,9 @@
 
 /// Application, service, UI, filesystem, and networking constants.
 pub mod app;
+/// Enrichment contract version, default goals and capability descriptions.
+#[cfg(feature = "analysis")]
+pub mod enrichment;
 /// Runtime environment variable names.
 pub mod env;
 /// FAIR metadata names, tokens, and canonical references.

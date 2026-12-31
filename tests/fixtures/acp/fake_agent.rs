@@ -2,11 +2,15 @@ use std::io::{self, BufRead, BufWriter, Write};
 use std::thread;
 use std::time::Duration;
 const CONFIG_OPTIONS: &str = r#"[{"id":"model","name":"Model","category":"model","type":"select","currentValue":"fake-model","options":[{"value":"fake-model","name":"Fake Model"}]}]"#;
+/// Message identifier that marks text as part of an answer.
+const LABEL: &str = r#","messageId":"answer""#;
 fn main() {
     let argument = std::env::args().nth(1).unwrap_or_default();
     match argument.as_str() {
         | "--version" => println!("fake-acp {}", std::env::var("ACORN_FAKE_VERSION").unwrap_or_else(|_| "1.2.3".to_string())),
-        | "" | "acp" => serve(),
+        | "" | "acp" => serve(""),
+        // GitHub Copilot labels the text of its answers.
+        | "--acp" => serve(LABEL),
         | "outlive" => outlive("child-outlived"),
         | "fail-version" => {
             eprintln!("version probe failed");
@@ -48,15 +52,20 @@ fn send(writer: &mut BufWriter<io::StdoutLock<'_>>, message: &str) {
     writer.flush().expect("flush fake ACP response");
 }
 fn send_chunk(writer: &mut BufWriter<io::StdoutLock<'_>>, text: &str) {
+    send_labeled(writer, text, "");
+}
+/// Send reply text with extra `label` fields, such as a message identifier.
+fn send_labeled(writer: &mut BufWriter<io::StdoutLock<'_>>, text: &str, label: &str) {
     let escaped = text.replace('\\', "\\\\").replace('"', "\\\"");
     send(
         writer,
         &format!(
-            r#"{{"jsonrpc":"2.0","method":"session/update","params":{{"sessionId":"fake-session","update":{{"sessionUpdate":"agent_message_chunk","content":{{"type":"text","text":"{escaped}"}}}}}}}}"#,
+            r#"{{"jsonrpc":"2.0","method":"session/update","params":{{"sessionId":"fake-session","update":{{"sessionUpdate":"agent_message_chunk","content":{{"type":"text","text":"{escaped}"}}{label}}}}}}}"#,
         ),
     );
 }
-fn serve() {
+/// Answer requests, with `label` fields on the text of a usual reply.
+fn serve(label: &str) {
     let stdin = io::stdin();
     let stdout = io::stdout();
     let mut writer = BufWriter::new(stdout.lock());
@@ -180,6 +189,31 @@ fn serve() {
                     &format!(r#"{{"jsonrpc":"2.0","id":{id},"result":{{"stopReason":"end_turn"}}}}"#),
                 );
             }
+            | _ if line.contains("\"method\":\"session/prompt\"") && line.contains("announced") => {
+                send_chunk(&mut writer, "Info: Disabled tools {all}.");
+                send_chunk(&mut writer, r#"```json {"answer":{"value":42}} ```"#);
+                send(
+                    &mut writer,
+                    &format!(r#"{{"jsonrpc":"2.0","id":{id},"result":{{"stopReason":"end_turn"}}}}"#),
+                );
+            }
+            | _ if line.contains("\"method\":\"session/prompt\"") && line.contains("only-notices") => {
+                send_chunk(&mut writer, "Info: Disabled tools.");
+                send(
+                    &mut writer,
+                    &format!(r#"{{"jsonrpc":"2.0","id":{id},"result":{{"stopReason":"end_turn"}}}}"#),
+                );
+            }
+            | _ if line.contains("\"method\":\"session/prompt\"") && line.contains("labeled") => {
+                send_chunk(&mut writer, "Info: Disabled tools.");
+                send_labeled(&mut writer, "labeled ", LABEL);
+                send_chunk(&mut writer, "Warning: Sign in again.");
+                send_labeled(&mut writer, "answer", LABEL);
+                send(
+                    &mut writer,
+                    &format!(r#"{{"jsonrpc":"2.0","id":{id},"result":{{"stopReason":"end_turn"}}}}"#),
+                );
+            }
             | _ if line.contains("\"method\":\"session/prompt\"") && line.contains("structured") => {
                 send_chunk(&mut writer, r#"{"answer":42}"#);
                 send(
@@ -188,8 +222,8 @@ fn serve() {
                 );
             }
             | _ if line.contains("\"method\":\"session/prompt\"") => {
-                send_chunk(&mut writer, "fake ");
-                send_chunk(&mut writer, "response");
+                send_labeled(&mut writer, "fake ", label);
+                send_labeled(&mut writer, "response", label);
                 send(
                     &mut writer,
                     &format!(r#"{{"jsonrpc":"2.0","id":{id},"result":{{"stopReason":"end_turn"}}}}"#),

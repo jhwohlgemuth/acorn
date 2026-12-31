@@ -8,6 +8,7 @@ use super::{
     Note, Options, WorkItem,
 };
 use crate::analyzer::host::discovery::{discover_identifiers, group_artifacts, ArtifactCandidate, Candidate};
+use crate::analyzer::host::license::LicenseCatalog;
 use crate::io::api::citeas::{self, ToCitations};
 use crate::io::api::{sluggify, Configuration};
 use crate::io::database::{Provenance, StructuredMetadata};
@@ -15,13 +16,14 @@ use crate::io::workflow::{FileChange, FileChangeKind, ProcessRepositoryResponse}
 use crate::io::ApiResult;
 use crate::util::constants::app::{APPLICATION, WORK_ITEM_REPORT_MARKER};
 use acorn_core::util::{MarkdownSupport, StringConversion};
-use acorn_core::Repository;
+use acorn_core::{Location, Repository};
 use acorn_schema::pid::{Identifier, PersistentIdentifierParse, DOI, PID};
-use acorn_schema::standard::cff::{self, Agent, Cff, IdentifierType, Person};
+use acorn_schema::standard::cff::{self, Agent, Cff, Entity, IdentifierType, Person};
 use acorn_schema::standard::rads::{
     ActivityContributor, ActivityDateType, ActivityOrganization, AgentIdentifier, MetadataField, StructuredRights, TypedActivityDate,
 };
 use acorn_schema::vocabulary::{VocabularyFuzzyMode, VocabularyKind};
+use acorn_schema::OneOrMany;
 use alloc::collections::BTreeSet;
 use color_eyre::eyre::eyre;
 use core::iter::once;
@@ -29,7 +31,10 @@ use data_encoding::HEXLOWER;
 use futures::future::join_all;
 use itertools::Itertools;
 use ring::digest::{digest, SHA256};
+use serde::de::DeserializeOwned;
 use serde::Serialize;
+use serde_json::{Map, Value};
+use validator::ValidateUrl;
 
 const MAINTAINER_ACCESS_LEVEL: u64 = 40;
 /// Authorization result for one work-item command.
@@ -187,13 +192,136 @@ impl ArtifactCandidate {
         .flatten()
         .map(str::to_string)
         .collect::<Vec<_>>();
-        let cff = missing.is_empty().then(|| Cff::from(self.clone()));
+        let cff = missing.is_empty().then(|| self.citation(|| LicenseCatalog::read(None)));
         ArtifactReport {
             artifact: self,
             cff,
             missing,
             enrichment_error,
         }
+    }
+    /// Citation file with what this candidate states.
+    fn citation(&self, licenses: impl FnOnce() -> LicenseCatalog) -> Cff {
+        let doi = self
+            .identifiers
+            .iter()
+            .find(|identifier| identifier.kind == PID::DOI)
+            .map(|identifier| identifier.value.clone());
+        let url = self.canonical_url.clone().or_else(|| {
+            self.identifiers
+                .iter()
+                .find(|identifier| identifier.kind == PID::URL)
+                .map(|identifier| identifier.value.clone())
+        });
+        let identifiers = self
+            .identifiers
+            .iter()
+            .filter(|identifier| identifier.kind != PID::DOI)
+            .map(|identifier| cff::Identifier {
+                description: None,
+                kind: cff_identifier_type(identifier),
+                value: identifier.value.clone(),
+            })
+            .collect::<Vec<_>>();
+        let typed = Map::from(self.structured.clone());
+        let sources = self.stated_citations();
+        let stated = sources.iter().flat_map(|cff| cff.authors.clone()).collect::<Vec<_>>();
+        let people = typed_entries::<ActivityContributor>(&typed, MetadataField::Contributors);
+        let dates = typed_entries::<TypedActivityDate>(&typed, MetadataField::TypedDates);
+        let released = dates.iter().filter(|value| value.date_type == ActivityDateType::Issued);
+        let (license, license_url) = self.stated_license(&typed, &sources, licenses);
+        Cff {
+            authors: self.authors.iter().map(|author| self.cff_author(author, &stated, &people)).collect(),
+            date_released: released.exactly_one().ok().and_then(|value| value.date.as_day()).map(str::to_string),
+            doi,
+            identifiers: (!identifiers.is_empty()).then_some(identifiers),
+            license,
+            license_url,
+            title: self.title.clone().unwrap_or_default(),
+            url,
+            ..Cff::default()
+        }
+    }
+    /// Citation author for one of the author names. An ORCID is added only when the name belongs to exactly one person.
+    fn cff_author(&self, name: &str, stated: &[Agent], people: &[ActivityContributor]) -> Agent {
+        let stated_person = stated.iter().find_map(|agent| match agent {
+            | Agent::Person(person) => Some(person).filter(|person| person_name(person) == name),
+            | Agent::Entity(_) => None,
+        });
+        let is_entity = |agent: &Agent| matches!(agent, Agent::Entity(entity) if entity.name.trim() == name);
+        match stated_person.is_none() && stated.iter().any(is_entity) {
+            | true => Agent::Entity(entity_from_name(name)),
+            | false => {
+                let comparable = ActivityContributor::comparable_name(name);
+                let is_same = |other: &str| ActivityContributor::comparable_name(other) == comparable;
+                let is_only_author = self.authors.iter().filter(|author| is_same(author)).count() == 1;
+                let matches = people.iter().filter(|person| is_same(&person.name)).collect::<Vec<_>>();
+                let known = match matches.as_slice() {
+                    | [person] if is_only_author => person.identifiers.as_slice(),
+                    | _ => &[],
+                };
+                let orcid = known
+                    .iter()
+                    .filter_map(|identifier| Identifier::new(&identifier.value).normalized())
+                    .find(|identifier| identifier.kind == PID::ORCID)
+                    .map(|identifier| identifier.value);
+                let named = person_from_name(name);
+                let parts = stated_person.map(|person| Person {
+                    family_names: person.family_names.clone(),
+                    given_names: person.given_names.clone(),
+                    name_particle: person.name_particle.clone(),
+                    name_suffix: person.name_suffix.clone(),
+                    ..named.clone()
+                });
+                Agent::Person(Person {
+                    orcid,
+                    ..parts.unwrap_or(named)
+                })
+            }
+        }
+    }
+    /// Citation files that the evidence holds, as they were read.
+    fn stated_citations(&self) -> Vec<Cff> {
+        self.provenance
+            .iter()
+            .filter(|evidence| evidence.get("provider").and_then(Value::as_str) == Some("cff"))
+            .filter_map(|evidence| evidence.get("metadata").cloned())
+            .filter_map(|metadata| serde_json::from_value(metadata).ok())
+            .collect()
+    }
+    /// License and license address of the one citation file that states the first of the rights.
+    ///
+    /// The licenses are left out when any of them is not an SPDX ID, because the others would then not be the whole statement.
+    fn stated_license(
+        &self,
+        typed: &Map<String, Value>,
+        sources: &[Cff],
+        read_catalog: impl FnOnce() -> LicenseCatalog,
+    ) -> (Option<OneOrMany<String>>, Option<String>) {
+        let first = typed_entries::<StructuredRights>(typed, MetadataField::Rights).into_iter().next();
+        let source = first.and_then(|first| {
+            sources.iter().find(|cff| match (&first.rights_identifier, &first.rights_uri) {
+                | (Some(identifier), _) => cff.licenses().any(|license| license.eq_ignore_ascii_case(identifier)),
+                | (None, Some(address)) => cff.license_url.as_deref().map(str::trim) == Some(address),
+                | (None, None) => false,
+            })
+        });
+        let licenses = source
+            .into_iter()
+            .flat_map(Cff::licenses)
+            .map(str::to_string)
+            .unique()
+            .collect::<Vec<_>>();
+        let known = (!licenses.is_empty()).then(read_catalog);
+        let is_known = known.is_some_and(|catalog| licenses.iter().all(|license| catalog.names(license)));
+        let license = match licenses.as_slice() {
+            | [license] if is_known => Some(OneOrMany::One(license.clone())),
+            | _ if is_known => Some(OneOrMany::Many(licenses)),
+            | _ => None,
+        };
+        let address = source.and_then(|cff| cff.license_url.as_deref()).map(str::trim);
+        let is_address = |address: &&str| address.validate_url() && Location::from(*address).is_http_or_https();
+        (license, address.filter(is_address).map(str::to_string))
     }
     fn label(&self) -> String {
         self.title
@@ -255,14 +383,10 @@ impl From<Cff> for ArtifactCandidate {
                 .authors
                 .into_iter()
                 .map(|author| match author {
-                    | Agent::Entity(entity) => entity.name,
-                    | Agent::Person(person) => [person.given_names, person.family_names]
-                        .into_iter()
-                        .flatten()
-                        .collect::<Vec<_>>()
-                        .join(" "),
+                    | Agent::Entity(entity) => entity.name.trim().to_string(),
+                    | Agent::Person(person) => person_name(&person),
                 })
-                .filter(|author| !author.trim().is_empty())
+                .filter(|author| !author.is_empty())
                 .collect(),
             provider_ids: Vec::new(),
             provenance: vec![serde_json::to_value(provenance).unwrap_or_default()],
@@ -276,40 +400,6 @@ impl From<Cff> for ArtifactCandidate {
             ..Self::default()
         }
         .with_structured(structured)
-    }
-}
-impl From<ArtifactCandidate> for Cff {
-    fn from(candidate: ArtifactCandidate) -> Self {
-        let doi = candidate
-            .identifiers
-            .iter()
-            .find(|identifier| identifier.kind == PID::DOI)
-            .map(|identifier| identifier.value.clone());
-        let url = candidate.canonical_url.clone().or_else(|| {
-            candidate
-                .identifiers
-                .iter()
-                .find(|identifier| identifier.kind == PID::URL)
-                .map(|identifier| identifier.value.clone())
-        });
-        let identifiers = candidate
-            .identifiers
-            .iter()
-            .filter(|identifier| identifier.kind != PID::DOI)
-            .map(|identifier| cff::Identifier {
-                description: None,
-                kind: cff_identifier_type(identifier),
-                value: identifier.value.clone(),
-            })
-            .collect::<Vec<_>>();
-        Cff {
-            authors: candidate.authors.iter().map(|author| Agent::Person(person_from_name(author))).collect(),
-            doi,
-            identifiers: (!identifiers.is_empty()).then_some(identifiers),
-            title: candidate.title.clone().unwrap_or_default(),
-            url,
-            ..Cff::default()
-        }
     }
 }
 impl Report {
@@ -498,13 +588,7 @@ impl From<&Cff> for StructuredMetadata {
         });
         let people = cff.authors.iter().filter_map(|author| match author {
             | Agent::Person(person) => {
-                let parts = [&person.given_names, &person.name_particle, &person.family_names, &person.name_suffix];
-                let name = parts
-                    .into_iter()
-                    .flatten()
-                    .map(|part| part.trim())
-                    .filter(|part| !part.is_empty())
-                    .join(" ");
+                let name = person_name(person);
                 let orcid = person.orcid.clone().map(|value| Identifier { kind: PID::ORCID, value });
                 let identifiers = orcid
                     .and_then(|identifier| identifier.normalized())
@@ -520,9 +604,9 @@ impl From<&Cff> for StructuredMetadata {
             | Agent::Person(_) => None,
         });
         let organizations = entities.map(|name| ActivityOrganization::from(name.to_string()));
-        let licenses = cff.license.iter().flat_map(|listed| listed.iter()).map(|license| {
+        let licenses = cff.licenses().map(|license| {
             StructuredRights::init()
-                .rights_identifier(license.trim())
+                .rights_identifier(license)
                 .rights_identifier_scheme("SPDX")
                 .build()
         });
@@ -699,6 +783,25 @@ fn eligible_note(note: &Note, command_note_id: u64, bot_user_id: u64) -> Option<
         | Note::MergeRequest { .. } => None,
     }
 }
+fn entity_from_name(name: &str) -> Entity {
+    Entity {
+        address: None,
+        alias: None,
+        city: None,
+        country: None,
+        date_end: None,
+        date_start: None,
+        email: None,
+        fax: None,
+        location: None,
+        name: name.to_string(),
+        orcid: None,
+        postal_code: None,
+        region: None,
+        tel: None,
+        website: None,
+    }
+}
 fn person_from_name(name: &str) -> Person {
     let (given_names, family_names) = name.rsplit_once(' ').map_or((None, Some(name.to_string())), |(given, family)| {
         (Some(given.to_string()), Some(family.to_string()))
@@ -721,6 +824,20 @@ fn person_from_name(name: &str) -> Person {
         tel: None,
         website: None,
     }
+}
+/// Name of a person with every part that the citation file states.
+fn person_name(person: &Person) -> String {
+    [&person.given_names, &person.name_particle, &person.family_names, &person.name_suffix]
+        .into_iter()
+        .flatten()
+        .map(|part| part.trim())
+        .filter(|part| !part.is_empty())
+        .join(" ")
+}
+/// Entries of one typed field. An entry that the schema cannot read is left out.
+fn typed_entries<T: DeserializeOwned>(fields: &Map<String, Value>, field: MetadataField) -> Vec<T> {
+    let entries = fields.get(field.as_ref()).and_then(Value::as_array).into_iter().flatten();
+    entries.filter_map(|entry| serde_json::from_value(entry.clone()).ok()).collect()
 }
 pub(crate) fn verified_command_author(notes: &[Note], command_note_id: u64, actor: &HookActor) -> Option<u64> {
     notes.iter().find_map(|note| match note {

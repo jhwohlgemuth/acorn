@@ -1,12 +1,13 @@
 use super::*;
-use crate::analyzer::host::discovery::{ArtifactCandidate, Candidate};
+use crate::analyzer::host::discovery::{group_artifacts, ArtifactCandidate, Candidate};
 use crate::io::api::citeas;
 use crate::io::api::gitlab::intake::{verified_command_author, Authorization, Report};
 use crate::io::api::gitlab::{webhook, HookActor, Note, WorkItem, WorkItemUser};
 use crate::test::server::TestServer;
 use crate::util::constants::app::WORK_ITEM_REPORT_MARKER;
 use acorn_schema::pid::{Identifier, PID};
-use acorn_schema::standard::cff::Cff;
+use acorn_schema::standard::cff::{Agent, Cff, Person};
+use acorn_schema::validation::Validate;
 use alloc::sync::Arc;
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -29,6 +30,26 @@ fn note_json(identifier: u64, body: &str, author_id: u64) -> serde_json::Value {
         "confidential": false,
         "internal": false
     })
+}
+/// Citation file that intake generates from the given one, after checking that it is valid and reads back unchanged.
+fn generated(cff: serde_json::Value) -> Cff {
+    let mut content = serde_json::json!({"cff-version": "1.2.0", "title": "River Survey", "message": "Cite this", "doi": "10.1234/river-survey"});
+    content.as_object_mut().unwrap().extend(cff.as_object().unwrap().clone());
+    let source = serde_json::from_value::<Cff>(content).unwrap();
+    let generated = ArtifactCandidate::from(source).classify(None).cff.unwrap();
+    generated.validate().unwrap();
+    let written = serde_norway::to_string(&generated).unwrap();
+    assert_eq!(serde_norway::from_str::<Cff>(&written).unwrap(), generated);
+    generated
+}
+fn people(cff: &Cff) -> Vec<&Person> {
+    cff.authors
+        .iter()
+        .filter_map(|author| match author {
+            | Agent::Person(person) => Some(person),
+            | Agent::Entity(_) => None,
+        })
+        .collect()
 }
 fn with_citation_publication(router: Router<TestState>) -> Router<TestState> {
     router
@@ -225,7 +246,7 @@ fn embedded_cff_is_complete_and_identifier_only_candidate_is_excluded() {
 #[tokio::test]
 async fn existing_gitlab_repository_cff_completes_candidate() {
     let state = TestState::default();
-    let cff = "cff-version: 1.2.0\ntitle: Repository result\nmessage: Cite this\nauthors:\n  - family-names: Example\n    given-names: Alice\n";
+    let cff = "cff-version: 1.2.0\ntitle: Repository result\nmessage: Cite this\ndate-released: 2024-03-01\nlicense: MIT\nauthors:\n  - family-names: Example\n    given-names: Alice\n    orcid: https://orcid.org/0000-0002-1825-0097\n";
     let encoded_cff = data_encoding::BASE64.encode(cff.as_bytes());
     let router = with_citation_publication(
         Router::new()
@@ -284,6 +305,13 @@ async fn existing_gitlab_repository_cff_completes_candidate() {
     assert!(candidate.cff.is_some());
     let publication = state.publication.lock().unwrap().clone();
     assert_eq!(publication.len(), 1);
+    let published = serde_norway::from_str::<Cff>(publication[0]["actions"][0]["content"].as_str().unwrap()).unwrap();
+    assert_eq!(published.date_released.as_deref(), Some("2024-03-01"));
+    assert_eq!(published.license.unwrap().into_vec(), ["MIT"]);
+    assert_eq!(
+        people(candidate.cff.as_ref().unwrap())[0].orcid.as_deref(),
+        Some("https://orcid.org/0000-0002-1825-0097")
+    );
     assert!(publication[0]["actions"][0]["file_path"]
         .as_str()
         .is_some_and(|path| path.starts_with("citations/work-items/7/scientist-")));
@@ -417,4 +445,106 @@ async fn reporter_and_membership_lookup_failure_are_denied_safely() {
             .is_some_and(|body| body.contains("No repository changes were made")));
         server.stop().await.unwrap();
     }
+}
+#[test]
+fn test_generated_cff_keeps_authors_as_stated() {
+    let content = include_str!("../../../../../../../tests/fixtures/enrichment/provider.json");
+    let fixture = serde_json::from_str::<serde_json::Value>(content).unwrap()["cff"].clone();
+    let cff = generated(fixture);
+    let people = people(&cff);
+    let names = people
+        .iter()
+        .map(|person| [&person.given_names, &person.name_particle, &person.family_names].map(|part| part.as_deref().unwrap_or_default()))
+        .collect::<Vec<_>>();
+    assert_eq!(names, [["Josiah", "", "Carberry"], ["Sam", "van", "Rivers"]]);
+    assert_eq!(people[0].orcid.as_deref(), Some("https://orcid.org/0000-0002-1825-0097"));
+    assert_eq!(people[1].orcid, None);
+    assert!(matches!(&cff.authors[2], Agent::Entity(entity) if entity.name == "River Survey Team"));
+    assert_eq!(cff.date_released.as_deref(), Some("2024-03-01"));
+    assert_eq!(cff.license.unwrap().into_vec(), ["MIT"]);
+}
+#[test]
+fn test_generated_cff_keeps_licenses_and_suffixes() {
+    let cff = generated(serde_json::json!({
+        "license": ["Apache-2.0", "MIT"],
+        "license-url": "https://example.org/license",
+        "authors": [{"given-names": "Ada", "family-names": "Lake", "name-suffix": "Jr."}],
+    }));
+    assert_eq!(cff.license.as_ref().unwrap().to_vec(), ["Apache-2.0", "MIT"]);
+    assert_eq!(cff.license_url.as_deref(), Some("https://example.org/license"));
+    assert_eq!(people(&cff)[0].family_names.as_deref(), Some("Lake"));
+    assert_eq!(people(&cff)[0].name_suffix.as_deref(), Some("Jr."));
+}
+#[test]
+fn test_generated_cff_leaves_out_invalid_licenses() {
+    for (license, address) in [
+        (serde_json::json!("Proprietary"), "see LICENSE.txt"),
+        (serde_json::json!(["MIT", "Proprietary"]), "ftp://example.org/license"),
+        (serde_json::json!(" "), "https://"),
+    ] {
+        let cff = generated(serde_json::json!({
+            "license": license,
+            "license-url": address,
+            "authors": [{"given-names": "Ada", "family-names": "Lake"}],
+        }));
+        assert_eq!((cff.license, cff.license_url), (None, None), "{license} {address}");
+    }
+}
+#[test]
+fn test_generated_cff_leaves_out_uncertain_values() {
+    let cff = generated(serde_json::json!({
+        "date-released": "2024-03",
+        "authors": [
+            {"given-names": "Sam", "family-names": "Rivers", "orcid": "https://orcid.org/0000-0002-1825-0097"},
+            {"given-names": "Sam", "family-names": "Rivers"},
+        ],
+    }));
+    assert_eq!(people(&cff).len(), 2);
+    assert!(people(&cff).iter().all(|person| person.orcid.is_none()));
+    assert_eq!(cff.date_released, None);
+    assert_eq!(cff.license, None);
+    assert_eq!(cff.license_url, None);
+}
+#[test]
+fn test_generated_cff_takes_the_license_from_one_file() {
+    let candidate = |fields: serde_json::Value| {
+        let mut content = serde_json::json!({
+            "cff-version": "1.2.0",
+            "title": "River Survey",
+            "message": "Cite this",
+            "doi": "10.1234/river-survey",
+            "authors": [{"given-names": "Ada", "family-names": "Lake"}],
+        });
+        content.as_object_mut().unwrap().extend(fields.as_object().unwrap().clone());
+        ArtifactCandidate::from(serde_json::from_value::<Cff>(content).unwrap())
+    };
+    let address = "https://example.org/custom-license";
+    let licensed = || candidate(serde_json::json!({"license": "MIT"}));
+    let custom = || candidate(serde_json::json!({"license-url": address}));
+    let stated = |first: ArtifactCandidate, second: ArtifactCandidate| {
+        let merged = group_artifacts(vec![first, second]);
+        assert_eq!(merged.len(), 1);
+        let cff = merged.into_iter().next().unwrap().classify(None).cff.unwrap();
+        (cff.license.map(|license| license.into_vec()), cff.license_url)
+    };
+    assert_eq!(stated(licensed(), custom()), (Some(vec!["MIT".to_string()]), None));
+    assert_eq!(stated(custom(), licensed()), (None, Some(address.to_string())));
+}
+#[test]
+fn test_generated_cff_without_typed_evidence_has_names_only() {
+    let candidate = ArtifactCandidate {
+        authors: vec!["Alice Example".to_string()],
+        identifiers: vec![Identifier::new("doi:10.1234/example").normalized().unwrap()],
+        title: Some("Result".to_string()),
+        ..ArtifactCandidate::default()
+    };
+    let cff = candidate.classify(None).cff.unwrap();
+    let content = serde_json::to_value(&cff).unwrap();
+    assert_eq!(
+        content["authors"],
+        serde_json::json!([{"given-names": "Alice", "family-names": "Example"}])
+    );
+    assert!(["date-released", "license", "license-url"]
+        .iter()
+        .all(|field| content.get(field).is_none()));
 }

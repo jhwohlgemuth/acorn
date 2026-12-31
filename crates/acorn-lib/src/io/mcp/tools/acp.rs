@@ -1,7 +1,7 @@
 //! Routed bindings for explicitly trusted ACP agent profiles.
 use super::{BindingAvailability, BindingKind, InferenceBackend, InferenceBindingOptions, ToolRegistry};
 use crate::error::ApiResult;
-use crate::io::acp::{AgentProcessConfig, Client};
+use crate::io::acp::{AgentProcessConfig, AgentProfile, Client, Copilot};
 use crate::io::config::ApplicationConfiguration;
 use crate::io::mcp::{configuration::AcpProfile, ExecutorConfiguration};
 use alloc::sync::Arc;
@@ -12,6 +12,7 @@ impl AcpProfile {
         match self {
             | Self::Claude => AgentProcessConfig::claude(None, working_directory),
             | Self::Codex => AgentProcessConfig::codex(None, working_directory),
+            | Self::Copilot => Copilot::process_config(None, working_directory),
             | Self::OpenCode => AgentProcessConfig::opencode(None, working_directory),
         }
     }

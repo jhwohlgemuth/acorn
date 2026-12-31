@@ -13,7 +13,7 @@
 //
 // Live model (opt in, never in CI): set ACORN_ASSISTANT_LIVE=1 with ACORN_ASSISTANT_BASE_URL,
 // ACORN_ASSISTANT_MODEL and ACORN_ASSISTANT_PROVIDER_KEY, or with ACORN_ASSISTANT_AGENT (claude,
-// codex or opencode) for an installed agent. The run records the replies instead of asserting
+// codex, copilot or opencode) for an installed agent. The run records the replies instead of asserting
 // fixture text.
 import assert from 'node:assert/strict';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';

@@ -88,7 +88,7 @@ try {
             const step = text => setup.locator('.oakley-setup-steps pre').filter({ hasText: text });
             await setup.getByText('Set up an assistant service', { exact: true }).click();
             const answers = await setup.getByRole('group', { name: 'Answer with', exact: true }).locator('.choice-bar button').allTextContents();
-            assert.deepEqual(answers.map(name => name.trim()), ['Ollama', 'LM Studio', 'Claude', 'Codex', 'OpenCode', 'Hosted']);
+            assert.deepEqual(answers.map(name => name.trim()), ['Ollama', 'LM Studio', 'Claude', 'Codex', 'GitHub Copilot', 'OpenCode', 'Hosted']);
             await choose('Answer with', 'Hosted');
             await choose('Run with', 'acorn');
             const command = await step('acorn serve assistant').textContent();
@@ -103,10 +103,10 @@ try {
             await choose('Answer with', 'Ollama');
             assert.equal(await step('acorn serve assistant').textContent(), `acorn serve assistant --origin '${origin}'`, 'The default setup names only this page');
             await setupThemes('ollama');
-            for (const [name, agent] of [['Claude', 'claude'], ['Codex', 'codex'], ['OpenCode', 'opencode']]) {
+            for (const [name, agent] of [['Claude', 'claude'], ['Codex', 'codex'], ['GitHub Copilot', 'copilot'], ['OpenCode', 'opencode']]) {
                 await choose('Answer with', name);
                 assert.equal(await step('acorn serve assistant').textContent(), `acorn serve assistant --agent ${agent} --origin '${origin}'`);
-                const packages = { claude: '@agentclientprotocol/claude-agent-acp', codex: '@agentclientprotocol/codex-acp' };
+                const packages = { claude: '@agentclientprotocol/claude-agent-acp', codex: '@agentclientprotocol/codex-acp', copilot: '@github/copilot' };
                 if (packages[agent]) assert.ok((await step('npm install -g').textContent()).startsWith(`npm install -g ${packages[agent]}\n`), `${name} names the package to install`);
                 else assert.equal(await step('npm install -g').count(), 0, `${name} needs no package`);
                 if (agent !== 'opencode') assert.equal(await setup.locator(`img[data-mark="${agent}"]`).evaluate(mark => mark.complete && mark.naturalWidth > 0), true, `${name} shows its mark`);

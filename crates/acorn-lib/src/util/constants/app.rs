@@ -128,16 +128,18 @@ pub const DOCUMENTATION_URL: &str = "https://acorn.ornl.gov";
 /// Maximum number of converted documents retained in the process-local cache.
 pub const DOCUMENT_CACHE_LIMIT: usize = 64;
 /// Research activity fields tracked for enrichment provenance.
-pub const ENRICHMENT_FIELDS: [&str; 9] = [
+pub const ENRICHMENT_FIELDS: [&str; 11] = [
     "title",
     "subtitle",
     "contact.familyName",
     "contact.givenName",
     "contact.identifier",
     "meta.contributors",
+    "meta.funders",
     "meta.organizations",
     "meta.outputs",
     "meta.pid",
+    "meta.typedDates",
 ];
 /// GitLab token environment variables paired with their authentication headers in resolution order.
 pub const GITLAB_CREDENTIAL_VARIABLE_PAIRS: [(&str, &str); 3] = [

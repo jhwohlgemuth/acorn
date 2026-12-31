@@ -22,9 +22,20 @@ fn provider(model: &str) -> AssistantProvider {
 
 #[test]
 fn test_agent_displays_its_product_name_and_keeps_a_lowercase_one() {
-    let names = [AssistantAgent::Claude, AssistantAgent::Codex, AssistantAgent::OpenCode].map(|agent| (agent.to_string(), <&str>::from(agent)));
-    let expected = [("Claude", "claude"), ("Codex", "codex"), ("OpenCode", "opencode")].map(|(name, id)| (name.to_string(), id));
-    assert_eq!(names, expected);
+    let agents = [
+        AssistantAgent::Claude,
+        AssistantAgent::Codex,
+        AssistantAgent::Copilot,
+        AssistantAgent::OpenCode,
+    ];
+    let names = agents.map(|agent| (agent.to_string(), <&str>::from(agent)));
+    let expected = [
+        ("Claude", "claude"),
+        ("Codex", "codex"),
+        ("GitHub Copilot", "copilot"),
+        ("OpenCode", "opencode"),
+    ];
+    assert_eq!(names, expected.map(|(name, id)| (name.to_string(), id)));
     assert!(names
         .iter()
         .all(|(_, id)| id.parse::<AssistantAgent>().is_ok_and(|agent| <&str>::from(agent) == *id)));

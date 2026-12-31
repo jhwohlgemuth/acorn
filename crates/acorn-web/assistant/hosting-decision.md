@@ -51,7 +51,7 @@ The reason the transport decision gave for rejecting a Rust route still holds: m
 | `bind` | Socket address with a literal IP address | `127.0.0.1:8787` |
 | `origins` | At least one exact HTTPS origin, or HTTP on loopback | the published web app, `https://www.jasonwohlgemuth.com` |
 | `provider.type` | `acp`, `fixture` or `openai-compatible` | `openai-compatible` |
-| `provider.agent` | `claude`, `codex` or `opencode`; `acp` only | required |
+| `provider.agent` | `claude`, `codex`, `copilot` or `opencode`; `acp` only | required |
 | `provider.executable` | Path or command name; `acp` only | the agent's usual command |
 | `provider.baseUrl` | HTTPS, or HTTP on loopback; no credentials, query or fragment | `http://127.0.0.1:11434/v1`, Ollama on this computer |
 | `provider.model` | 1–256 characters, no control characters | `fixture-1` for `fixture`, `llama3.1:8b` at the default base URL, the agent's own choice for `acp`; otherwise required |
@@ -162,8 +162,10 @@ Older builds reject a document that uses the `assistant` or `daemon.assistant` s
 
 ## Installed agents
 
-Added on 2026-12-25. The `acp` provider answers through Claude, Codex or OpenCode over the Agent Client Protocol. `acorn-assistant` defines the `Agent` trait and never starts a process; `acorn serve assistant` implements it with the ACP client in `acorn-lib`. acornd needs no change beyond the variables it passes, because it runs the same command.
+Added on 2026-12-25, and GitHub Copilot on 2026-12-30. The `acp` provider answers through Claude, Codex, GitHub Copilot or OpenCode over the Agent Client Protocol. `acorn-assistant` defines the `Agent` trait and never starts a process; `acorn serve assistant` implements it with the ACP client in `acorn-lib`. acornd needs no change beyond the variables it passes, because it runs the same command.
 
 Refusing permission requests does not keep an agent from reading files. With its own defaults, OpenCode 2.4.3 returned a planted file from outside its directory through `read`, `shell` and `grep` without asking, when a stand-in model requested it. So each agent starts with its tools turned off by its own settings, an agent too old for those settings is refused, and a reply is discarded when the agent completed a tool call. With those settings, the same stand-in was offered no tools and all of its calls failed.
 
 Codex still starts the MCP servers in the user's Codex configuration, because `CODEX_CONFIG` can only add settings. The last check is what covers them.
+
+GitHub Copilot CLI speaks the protocol itself, through `copilot --acp`. An empty tool list (`--available-tools=`) leaves the model no tools; versions before 1.0.115 read it as every tool. Copilot also starts the MCP servers in the user's configuration, but in a test with a stand-in server the model was not offered its tool. Copilot writes its own notices, such as the names of disabled tools, into the reply without a message identifier. The client keeps only the labeled answer, so ACORN requires 1.0.120, the oldest version seen to label its answers.

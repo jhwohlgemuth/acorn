@@ -25,7 +25,7 @@ use acorn_schema::validation::{Validate, ValidationReport};
 use acorn_schema::vocabulary::VocabularyFuzzyMode;
 use bon::Builder;
 use clap::ValueEnum;
-use clap::{Args, Subcommand, ValueHint};
+use clap::{ArgGroup, Args, Subcommand, ValueHint};
 use clap_verbosity_flag::Verbosity;
 use core::net::SocketAddr;
 use derive_more::Display;
@@ -162,6 +162,8 @@ pub(crate) enum AcpAgentKind {
     Claude,
     /// Run the Codex ACP adapter.
     Codex,
+    /// Run GitHub Copilot CLI's native ACP server.
+    Copilot,
 }
 /// Archive container format used for BagIt import and export.
 #[derive(Clone, Copy, Debug, Display, Eq, PartialEq, ValueEnum)]
@@ -328,9 +330,11 @@ pub(crate) enum DiffOutputFormat {
     /// Human-readable similarity result.
     Text,
 }
-/// Provider asked for required fields that a page's selectors did not match.
+/// Provider asked for text of fields that are still empty.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, ValueEnum)]
 pub(crate) enum FieldInferenceKind {
+    /// Run a coding agent that is installed on this computer, with its tools turned off.
+    Acp,
     /// Call an Ollama server through its OpenAI-compatible HTTP API.
     Ollama,
     /// Call an OpenAI-compatible HTTP endpoint.
@@ -1200,6 +1204,59 @@ pub(crate) struct Export {
     #[command(flatten)]
     pub(crate) verbose: Verbosity,
 }
+/// Enrichment options of `format`.
+#[derive(Clone, Debug, Args)]
+pub(crate) struct EnrichArgs {
+    /// Fill missing metadata from public services after formatting, and show what was found.
+    ///
+    /// Your own values are never replaced. No model is used unless you add `--inference`.
+    #[arg(long, help_heading = "FLAGS")]
+    pub(crate) enrich: bool,
+    /// Enrichment provider(s); may be repeated or comma-delimited.
+    #[arg(long, requires = "enrich", value_delimiter = ',', value_parser = parse_enrichment_provider, value_name = "PROVIDER", help_heading = "OPTIONS")]
+    pub(crate) provider: Vec<Provider>,
+    #[command(flatten)]
+    pub(crate) review: ReviewArgs,
+    /// Ask a model to propose text for fields that are still empty after enrichment. Works on one file at a time.
+    ///
+    /// Sends the text and file name of the `--evidence` document and the names of the empty fields to the provider, but not your file. Proposals are shown and never saved, unless you accept them with `--interactive`.
+    #[arg(long, requires_all = ["enrich", "evidence"], value_enum, value_name = "PROVIDER", help_heading = "INFERENCE")]
+    pub(crate) inference: Option<FieldInferenceKind>,
+    #[command(flatten)]
+    pub(crate) model: FieldModelArgs,
+}
+/// Options for the result of enrichment, with or without a model.
+#[derive(Clone, Debug, Args)]
+pub(crate) struct ReviewArgs {
+    /// Write what enrichment found to a JSON file. An existing file is replaced.
+    #[arg(long, requires = "enrich", value_name = "PATH", value_hint = ValueHint::FilePath, help_heading = "OPTIONS")]
+    pub(crate) report: Option<PathBuf>,
+    /// Document that a model may use as its only source for empty fields: text, Markdown, HTML, PDF or an office file. HTML is sent with its tags.
+    #[arg(long, requires_all = ["enrich", "inference"], value_name = "PATH", value_hint = ValueHint::FilePath, help_heading = "INFERENCE")]
+    pub(crate) evidence: Option<PathBuf>,
+}
+/// Model options that `--inference` needs.
+#[derive(Clone, Debug, Args)]
+pub(crate) struct FieldModelArgs {
+    /// Coding agent used with `--inference acp` [default: opencode]
+    #[arg(long, requires = "inference", value_enum, value_name = "AGENT", help_heading = "INFERENCE")]
+    pub(crate) agent: Option<AcpAgentKind>,
+    /// Path or command name of the agent's ACP program.
+    #[arg(long, requires = "inference", value_name = "PATH", value_hint = ValueHint::FilePath, help_heading = "INFERENCE")]
+    pub(crate) agent_executable: Option<PathBuf>,
+    /// Model used with `--inference`. An agent uses its own default model unless you name one.
+    #[arg(long, requires = "inference", required_if_eq_any = [("inference", "ollama"), ("inference", "openai")], value_name = "MODEL", help_heading = "INFERENCE")]
+    pub(crate) model: Option<String>,
+    /// OpenAI-compatible base URL; overrides `OPENAI_SERVER_HOST`.
+    #[arg(long, requires = "inference", value_name = "URL", help_heading = "INFERENCE")]
+    pub(crate) base_url: Option<String>,
+    /// OpenAI-compatible endpoint shape.
+    #[arg(long, requires = "inference", value_enum, value_name = "MODE", help_heading = "INFERENCE")]
+    pub(crate) endpoint_mode: Option<InferenceEndpointMode>,
+    /// Maximum time for each model request, up to 10 minutes.
+    #[arg(long, requires = "inference", default_value = "30s", value_parser = parse_watch_duration, value_name = "DURATION", help_heading = "INFERENCE")]
+    pub(crate) timeout: SignedDuration,
+}
 #[derive(Clone, Debug, Args)]
 #[command(long_about = None)]
 pub(crate) struct Format {
@@ -1218,9 +1275,8 @@ pub(crate) struct Format {
     /// Run format without making changes to target file(s). Will print a diff of changes.
     #[arg(short, long = "dry-run", visible_alias = "what-if", value_name = "BOOL", help_heading = "FLAGS")]
     pub(crate) dry_run: bool,
-    /// Enrich metadata after formatting it.
-    #[arg(long, help_heading = "FLAGS")]
-    pub(crate) enrich: bool,
+    #[command(flatten)]
+    pub(crate) enrichment: EnrichArgs,
     /// Review uncertain formatting decisions in an inline terminal session.
     #[arg(long, help_heading = "FLAGS")]
     pub(crate) interactive: bool,
@@ -1230,9 +1286,6 @@ pub(crate) struct Format {
     /// Disable color in dry-run output
     #[arg(long = "no-color", value_name = "BOOL", help_heading = "FLAGS")]
     pub(crate) no_color: bool,
-    /// Enrichment provider(s); may be repeated or comma-delimited.
-    #[arg(long, requires = "enrich", value_delimiter = ',', value_parser = parse_enrichment_provider, value_name = "PROVIDER", help_heading = "OPTIONS")]
-    pub(crate) provider: Vec<Provider>,
     /// Regex pattern applied to absolute paths of files to include in formatting process
     ///
     /// Only files matching the pattern will be processed
@@ -1259,7 +1312,7 @@ pub(crate) struct Format {
     pub(crate) verbose: Verbosity,
 }
 #[derive(Clone, Debug, Args)]
-#[command(long_about = None)]
+#[command(long_about = None, group = ArgGroup::new("inference_input").args(["require", "evidence"]))]
 pub(crate) struct Gather {
     /// Preview partial project drafts as JSON without database persistence.
     #[arg(long, conflicts_with_all = ["format", "raw", "terse"], help_heading = "FLAGS")]
@@ -1323,9 +1376,13 @@ pub(crate) struct Gather {
     /// Print identifiers as plain text, or enriched RAD candidates as JSON lines with `--enrich`.
     #[arg(long, conflicts_with = "format", help_heading = "FLAGS")]
     pub(crate) raw: bool,
-    /// Enrich gathered research activity data with all applicable providers.
+    /// Fill missing metadata of gathered research activities from public services, and show what was found.
+    ///
+    /// Your files are not changed. No model is used unless you add `--inference`.
     #[arg(long, help_heading = "FLAGS")]
     pub(crate) enrich: bool,
+    #[command(flatten)]
+    pub(crate) review: ReviewArgs,
     /// Use compact check output and suppress the discovery table.
     #[arg(short = 't', long, conflicts_with_all = ["format", "output", "raw"], help_heading = "FLAGS")]
     pub(crate) terse: bool,
@@ -1769,23 +1826,17 @@ pub(crate) struct ScrapeArgs {
     /// Fail when a selected field has no value; may be repeated.
     #[arg(long, requires = "scrape", value_name = "FIELD", value_parser = parse_gather_field, help_heading = "EXTRACTION")]
     pub(crate) require: Vec<Field>,
-    /// Ask a model to propose values for required fields that selectors left empty.
+    /// Ask a model to propose values for fields that are still empty.
     ///
-    /// Sends the text of each incomplete page to the provider. Proposals are reported but never saved to the local database.
-    #[arg(long, requires_all = ["scrape", "require", "model"], value_enum, value_name = "PROVIDER", help_heading = "INFERENCE")]
+    /// With `--scrape`, sends the text of each page that lacks a required field. Needs `--require`.
+    ///
+    /// With `--enrich`, sends the text and file name of the `--evidence` document and the names of the empty fields, but not your file. Works on one research activity at a time.
+    ///
+    /// Proposals are reported but never saved.
+    #[arg(long, requires = "inference_input", value_enum, value_name = "PROVIDER", help_heading = "INFERENCE")]
     pub(crate) inference: Option<FieldInferenceKind>,
-    /// Model used with `--inference`.
-    #[arg(long, requires = "inference", value_name = "MODEL", help_heading = "INFERENCE")]
-    pub(crate) model: Option<String>,
-    /// OpenAI-compatible base URL; overrides `OPENAI_SERVER_HOST`.
-    #[arg(long, requires = "inference", value_name = "URL", help_heading = "INFERENCE")]
-    pub(crate) base_url: Option<String>,
-    /// OpenAI-compatible endpoint shape.
-    #[arg(long, requires = "inference", value_enum, value_name = "MODE", help_heading = "INFERENCE")]
-    pub(crate) endpoint_mode: Option<InferenceEndpointMode>,
-    /// Maximum time for each model request, up to 10 minutes.
-    #[arg(long, requires = "inference", default_value = "30s", value_parser = parse_watch_duration, value_name = "DURATION", help_heading = "INFERENCE")]
-    pub(crate) timeout: SignedDuration,
+    #[command(flatten)]
+    pub(crate) model: FieldModelArgs,
 }
 /// Arguments for `acorn serve assistant`. Each one replaces the matching setting of the `assistant` section.
 #[derive(Clone, Debug, Args)]
@@ -1797,7 +1848,7 @@ pub(crate) struct ServeAssistant {
     /// File holding the access bearer that Oakley's settings ask for
     #[arg(long, value_name = "PATH", value_hint = ValueHint::FilePath, help_heading = "OPTIONS")]
     pub(crate) access_file: Option<String>,
-    /// Answer through an agent installed on this computer, with its tools turned off: claude, codex or opencode
+    /// Answer through an agent installed on this computer, with its tools turned off: claude, codex, copilot or opencode
     #[arg(long, value_name = "AGENT", value_parser = parse_assistant_agent, help_heading = "OPTIONS")]
     pub(crate) agent: Option<AssistantAgent>,
     /// Base URL of an OpenAI-compatible provider: HTTPS, or HTTP on this computer [default: http://127.0.0.1:11434/v1, Ollama]
@@ -1806,7 +1857,7 @@ pub(crate) struct ServeAssistant {
     /// Address to listen on [default: 127.0.0.1:8787]
     #[arg(long, value_name = "ADDRESS", help_heading = "OPTIONS")]
     pub(crate) bind: Option<SocketAddr>,
-    /// Path or command name of the agent's ACP program [default: claude-agent-acp, codex-acp or opencode]
+    /// Path or command name of the agent's ACP program [default: claude-agent-acp, codex-acp, copilot or opencode]
     #[arg(long, value_name = "PATH", value_hint = ValueHint::CommandName, help_heading = "OPTIONS")]
     pub(crate) executable: Option<String>,
     /// Model name sent to the provider or agent; required with --base-url [default: llama3.1:8b, or the agent's own choice]

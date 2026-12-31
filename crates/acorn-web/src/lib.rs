@@ -3,6 +3,7 @@ extern crate alloc;
 pub mod acre_buckets;
 pub mod date_folder;
 pub mod deck;
+pub mod enrichment;
 pub mod file_changes;
 pub mod geospatial;
 pub mod media;

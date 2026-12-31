@@ -11,7 +11,9 @@
 //! contract; a transport supplies its own.
 use super::extraction::{Cardinality, Field};
 use crate::io::fingerprint::Fingerprint;
-use acorn_core::Untrusted;
+use acorn_core::{util::StringConversion, Untrusted};
+use acorn_schema::standard::rads::{ResearchActivity, Sections};
+use acorn_schema::validation::Validate as ValidateSchema;
 use alloc::collections::BTreeSet;
 use async_trait::async_trait;
 use color_eyre::eyre::{eyre, Report};
@@ -203,6 +205,14 @@ pub struct ProviderIdentity {
     #[validate(length(min = 1, max = 256))]
     pub revision: Option<String>,
 }
+/// A proposal that failed validation; its text is not retained.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Rejection {
+    /// Field the proposal was for.
+    pub path: String,
+    /// Rule the proposal broke.
+    pub reason: String,
+}
 /// One field the provider is asked to propose.
 #[derive(Clone, Debug, eserde::Deserialize, Eq, PartialEq, Serialize, Validate)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -227,6 +237,37 @@ pub struct SourceProvenance {
     /// URI the caller requested.
     #[validate(length(min = 1, max = 2048))]
     pub uri: String,
+}
+impl Field {
+    /// Check values against this field's research activity schema rules.
+    ///
+    /// # Errors
+    /// Reports the first broken rule. The message never quotes a value.
+    pub fn check(self, values: &[String]) -> Result<(), Report> {
+        let first = values.first().cloned().unwrap_or_default();
+        let list = values.to_vec();
+        let mut sections = Sections::init().build();
+        let mut activity = ResearchActivity::init().build();
+        match self {
+            | Self::Achievement => sections.achievement = Some(list),
+            | Self::Approach => sections.approach = list,
+            | Self::Capabilities => sections.capabilities = Some(list),
+            | Self::Challenge => sections.challenge = first,
+            | Self::Impact => sections.impact = list,
+            | Self::Mission => sections.mission = first,
+            | Self::Subtitle => activity.subtitle = Some(first),
+            | Self::Title => activity.title = first,
+        }
+        activity.sections = Some(sections);
+        let path = self.path();
+        let report = activity.validate().err().unwrap_or_default();
+        let broken = report.iter().find(|issue| issue.path.starts_with(path));
+        if values.iter().any(|value| value.chars().any(char::is_control)) {
+            Err(eyre!("{path} contains control characters"))
+        } else {
+            broken.map_or(Ok(()), |issue| Err(eyre!("{path} is invalid — {}", issue.error)))
+        }
+    }
 }
 impl InferenceRequest {
     /// Check the contract rules that field attributes cannot express.
@@ -339,6 +380,31 @@ impl InferenceResponse {
     /// Return the requested fields this response proposes values for.
     pub fn proposed_fields(&self) -> Vec<Field> {
         self.proposals.iter().filter_map(|proposal| proposal.path.parse().ok()).collect()
+    }
+}
+impl Proposal {
+    /// Release proposed text only when it passes the field's shape and schema checks.
+    pub(in crate::io) fn accept(self) -> Result<(Field, Vec<String>), Report> {
+        let Self { path, values, .. } = self;
+        path.parse::<Field>().and_then(|field| {
+            values
+                .into_iter()
+                .map(|value: Untrusted| value.verify(|text| Ok::<_, Report>(text.collapse_whitespace())))
+                .collect::<Result<Vec<_>, _>>()
+                .and_then(|texts| {
+                    let distinct = texts.into_iter().filter(|text| !text.is_empty()).fold(Vec::new(), |mut kept, text| {
+                        if !kept.contains(&text) {
+                            kept.push(text);
+                        }
+                        kept
+                    });
+                    if distinct.is_empty() {
+                        Err(eyre!("{path} proposal is empty"))
+                    } else {
+                        field.check(&distinct).map(|()| (field, distinct))
+                    }
+                })
+        })
     }
 }
 impl<T: InferenceTransport> ProviderAdapter<T> {

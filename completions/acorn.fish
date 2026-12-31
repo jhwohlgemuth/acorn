@@ -104,7 +104,8 @@ ollama\t'Call an Ollama server through its OpenAI-compatible HTTP API'
 openai\t'Call an OpenAI-compatible HTTP endpoint'"
 complete -c acorn -n "__fish_acorn_using_subcommand check" -l agent -d 'ACP agent identifier; defaults to `opencode`' -r -f -a "opencode\t'Run OpenCode\'s native ACP server'
 claude\t'Run the Claude Agent ACP adapter with tools disabled'
-codex\t'Run the Codex ACP adapter'"
+codex\t'Run the Codex ACP adapter'
+copilot\t'Run GitHub Copilot CLI\'s native ACP server'"
 complete -c acorn -n "__fish_acorn_using_subcommand check" -l agent-executable -d 'Explicit ACP agent executable' -r -F
 complete -c acorn -n "__fish_acorn_using_subcommand check" -l working-directory -d 'ACP session working directory' -r -f -a "(__fish_complete_directories)"
 complete -c acorn -n "__fish_acorn_using_subcommand check" -l model -d 'Model selector; required for OpenAI-compatible inference' -r
@@ -155,7 +156,8 @@ ollama\t'Call an Ollama server through its OpenAI-compatible HTTP API'
 openai\t'Call an OpenAI-compatible HTTP endpoint'"
 complete -c acorn -n "__fish_acorn_using_subcommand lint" -l agent -d 'ACP agent identifier; defaults to `opencode`' -r -f -a "opencode\t'Run OpenCode\'s native ACP server'
 claude\t'Run the Claude Agent ACP adapter with tools disabled'
-codex\t'Run the Codex ACP adapter'"
+codex\t'Run the Codex ACP adapter'
+copilot\t'Run GitHub Copilot CLI\'s native ACP server'"
 complete -c acorn -n "__fish_acorn_using_subcommand lint" -l agent-executable -d 'Explicit ACP agent executable' -r -F
 complete -c acorn -n "__fish_acorn_using_subcommand lint" -l working-directory -d 'ACP session working directory' -r -f -a "(__fish_complete_directories)"
 complete -c acorn -n "__fish_acorn_using_subcommand lint" -l model -d 'Model selector; required for OpenAI-compatible inference' -r
@@ -838,7 +840,8 @@ ollama\t'Call an Ollama server through its OpenAI-compatible HTTP API'
 openai\t'Call an OpenAI-compatible HTTP endpoint'"
 complete -c acorn -n "__fish_acorn_using_subcommand infer; and not __fish_seen_subcommand_from run help" -s a -l agent -d 'ACP agent identifier; defaults to `opencode`' -r -f -a "opencode\t'Run OpenCode\'s native ACP server'
 claude\t'Run the Claude Agent ACP adapter with tools disabled'
-codex\t'Run the Codex ACP adapter'"
+codex\t'Run the Codex ACP adapter'
+copilot\t'Run GitHub Copilot CLI\'s native ACP server'"
 complete -c acorn -n "__fish_acorn_using_subcommand infer; and not __fish_seen_subcommand_from run help" -s E -l agent-executable -d 'Explicit ACP agent executable' -r -F
 complete -c acorn -n "__fish_acorn_using_subcommand infer; and not __fish_seen_subcommand_from run help" -s W -l working-directory -d 'ACP session working directory' -r -f -a "(__fish_complete_directories)"
 complete -c acorn -n "__fish_acorn_using_subcommand infer; and not __fish_seen_subcommand_from run help" -s m -l model -d 'Model selector; required for OpenAI-compatible inference' -r
@@ -877,7 +880,8 @@ ollama\t'Call an Ollama server through its OpenAI-compatible HTTP API'
 openai\t'Call an OpenAI-compatible HTTP endpoint'"
 complete -c acorn -n "__fish_acorn_using_subcommand infer; and __fish_seen_subcommand_from run" -l agent -d 'ACP agent identifier; defaults to `opencode`' -r -f -a "opencode\t'Run OpenCode\'s native ACP server'
 claude\t'Run the Claude Agent ACP adapter with tools disabled'
-codex\t'Run the Codex ACP adapter'"
+codex\t'Run the Codex ACP adapter'
+copilot\t'Run GitHub Copilot CLI\'s native ACP server'"
 complete -c acorn -n "__fish_acorn_using_subcommand infer; and __fish_seen_subcommand_from run" -l agent-executable -d 'Explicit ACP agent executable' -r -F
 complete -c acorn -n "__fish_acorn_using_subcommand infer; and __fish_seen_subcommand_from run" -l working-directory -d 'ACP session working directory' -r -f -a "(__fish_complete_directories)"
 complete -c acorn -n "__fish_acorn_using_subcommand infer; and __fish_seen_subcommand_from run" -l model -d 'Model selector; required for OpenAI-compatible inference' -r
@@ -901,7 +905,8 @@ ollama\t'Call an Ollama server through its OpenAI-compatible HTTP API'
 openai\t'Call an OpenAI-compatible HTTP endpoint'"
 complete -c acorn -n "__fish_acorn_using_subcommand ask; and not __fish_seen_subcommand_from run help" -s a -l agent -d 'ACP agent identifier; defaults to `opencode`' -r -f -a "opencode\t'Run OpenCode\'s native ACP server'
 claude\t'Run the Claude Agent ACP adapter with tools disabled'
-codex\t'Run the Codex ACP adapter'"
+codex\t'Run the Codex ACP adapter'
+copilot\t'Run GitHub Copilot CLI\'s native ACP server'"
 complete -c acorn -n "__fish_acorn_using_subcommand ask; and not __fish_seen_subcommand_from run help" -s E -l agent-executable -d 'Explicit ACP agent executable' -r -F
 complete -c acorn -n "__fish_acorn_using_subcommand ask; and not __fish_seen_subcommand_from run help" -s W -l working-directory -d 'ACP session working directory' -r -f -a "(__fish_complete_directories)"
 complete -c acorn -n "__fish_acorn_using_subcommand ask; and not __fish_seen_subcommand_from run help" -s m -l model -d 'Model selector; required for OpenAI-compatible inference' -r
@@ -940,7 +945,8 @@ ollama\t'Call an Ollama server through its OpenAI-compatible HTTP API'
 openai\t'Call an OpenAI-compatible HTTP endpoint'"
 complete -c acorn -n "__fish_acorn_using_subcommand ask; and __fish_seen_subcommand_from run" -l agent -d 'ACP agent identifier; defaults to `opencode`' -r -f -a "opencode\t'Run OpenCode\'s native ACP server'
 claude\t'Run the Claude Agent ACP adapter with tools disabled'
-codex\t'Run the Codex ACP adapter'"
+codex\t'Run the Codex ACP adapter'
+copilot\t'Run GitHub Copilot CLI\'s native ACP server'"
 complete -c acorn -n "__fish_acorn_using_subcommand ask; and __fish_seen_subcommand_from run" -l agent-executable -d 'Explicit ACP agent executable' -r -F
 complete -c acorn -n "__fish_acorn_using_subcommand ask; and __fish_seen_subcommand_from run" -l working-directory -d 'ACP session working directory' -r -f -a "(__fish_complete_directories)"
 complete -c acorn -n "__fish_acorn_using_subcommand ask; and __fish_seen_subcommand_from run" -l model -d 'Model selector; required for OpenAI-compatible inference' -r
@@ -962,10 +968,25 @@ complete -c acorn -n "__fish_acorn_using_subcommand ask; and __fish_seen_subcomm
 complete -c acorn -n "__fish_acorn_using_subcommand format" -s b -l branch -d 'Format files that were changed in a given Git branch' -r
 complete -c acorn -n "__fish_acorn_using_subcommand format" -s c -l commit -d 'Format files that were changed in a given Git commit' -r
 complete -c acorn -n "__fish_acorn_using_subcommand format" -l config -d 'Path to application configuration containing Rhai quality gates' -r -F
+complete -c acorn -n "__fish_acorn_using_subcommand format" -l provider -d 'Enrichment provider(s); may be repeated or comma-delimited' -r
+complete -c acorn -n "__fish_acorn_using_subcommand format" -l report -d 'Write what enrichment found to a JSON file. An existing file is replaced' -r -F
+complete -c acorn -n "__fish_acorn_using_subcommand format" -l evidence -d 'Document that a model may use as its only source for empty fields: text, Markdown, HTML, PDF or an office file. HTML is sent with its tags' -r -F
+complete -c acorn -n "__fish_acorn_using_subcommand format" -l inference -d 'Ask a model to propose text for fields that are still empty after enrichment. Works on one file at a time' -r -f -a "acp\t'Run a coding agent that is installed on this computer, with its tools turned off'
+ollama\t'Call an Ollama server through its OpenAI-compatible HTTP API'
+openai\t'Call an OpenAI-compatible HTTP endpoint'"
+complete -c acorn -n "__fish_acorn_using_subcommand format" -l agent -d 'Coding agent used with `--inference acp` [default: opencode]' -r -f -a "opencode\t'Run OpenCode\'s native ACP server'
+claude\t'Run the Claude Agent ACP adapter with tools disabled'
+codex\t'Run the Codex ACP adapter'
+copilot\t'Run GitHub Copilot CLI\'s native ACP server'"
+complete -c acorn -n "__fish_acorn_using_subcommand format" -l agent-executable -d 'Path or command name of the agent\'s ACP program' -r -F
+complete -c acorn -n "__fish_acorn_using_subcommand format" -l model -d 'Model used with `--inference`. An agent uses its own default model unless you name one' -r
+complete -c acorn -n "__fish_acorn_using_subcommand format" -l base-url -d 'OpenAI-compatible base URL; overrides `OPENAI_SERVER_HOST`' -r
+complete -c acorn -n "__fish_acorn_using_subcommand format" -l endpoint-mode -d 'OpenAI-compatible endpoint shape' -r -f -a "chat-completions\t'Use `POST /v1/chat/completions`'
+responses\t'Use `POST /v1/responses`'"
+complete -c acorn -n "__fish_acorn_using_subcommand format" -l timeout -d 'Maximum time for each model request, up to 10 minutes' -r
 complete -c acorn -n "__fish_acorn_using_subcommand format" -l fuzzy -d 'Controlled-vocabulary fuzzy matching profile' -r -f -a "strict\t'Require high-confidence fuzzy matches'
 off\t'Disable fuzzy scoring; exact, alias, identifier, and normalized matches remain enabled'
 relaxed\t'Accept lower-confidence fuzzy matches while retaining ambiguity safeguards'"
-complete -c acorn -n "__fish_acorn_using_subcommand format" -l provider -d 'Enrichment provider(s); may be repeated or comma-delimited' -r
 complete -c acorn -n "__fish_acorn_using_subcommand format" -l filter -d 'Regex pattern applied to absolute paths of files to include in formatting process' -r
 complete -c acorn -n "__fish_acorn_using_subcommand format" -s i -l ignore -d 'Regex pattern applied to absolute paths of files that determines whether they should be included in formatting process' -r
 complete -c acorn -n "__fish_acorn_using_subcommand format" -s s -l standard -d 'Metadata standard to validate against' -r
@@ -973,7 +994,7 @@ complete -c acorn -n "__fish_acorn_using_subcommand format" -l watch-mode -d 'Se
 native\t'Require native filesystem notifications'
 poll\t'Poll local and network sources'"
 complete -c acorn -n "__fish_acorn_using_subcommand format" -s d -l dry-run -l what-if -d 'Run format without making changes to target file(s). Will print a diff of changes'
-complete -c acorn -n "__fish_acorn_using_subcommand format" -l enrich -d 'Enrich metadata after formatting it'
+complete -c acorn -n "__fish_acorn_using_subcommand format" -l enrich -d 'Fill missing metadata from public services after formatting, and show what was found'
 complete -c acorn -n "__fish_acorn_using_subcommand format" -l interactive -d 'Review uncertain formatting decisions in an inline terminal session'
 complete -c acorn -n "__fish_acorn_using_subcommand format" -l no-color -d 'Disable color in dry-run output'
 complete -c acorn -n "__fish_acorn_using_subcommand format" -s m -l merge-request -d 'Format files that were changed in a given merge request (Gitlab) or pull request (GitHub)'
@@ -984,10 +1005,25 @@ complete -c acorn -n "__fish_acorn_using_subcommand format" -s h -l help -d 'Pri
 complete -c acorn -n "__fish_acorn_using_subcommand fmt" -s b -l branch -d 'Format files that were changed in a given Git branch' -r
 complete -c acorn -n "__fish_acorn_using_subcommand fmt" -s c -l commit -d 'Format files that were changed in a given Git commit' -r
 complete -c acorn -n "__fish_acorn_using_subcommand fmt" -l config -d 'Path to application configuration containing Rhai quality gates' -r -F
+complete -c acorn -n "__fish_acorn_using_subcommand fmt" -l provider -d 'Enrichment provider(s); may be repeated or comma-delimited' -r
+complete -c acorn -n "__fish_acorn_using_subcommand fmt" -l report -d 'Write what enrichment found to a JSON file. An existing file is replaced' -r -F
+complete -c acorn -n "__fish_acorn_using_subcommand fmt" -l evidence -d 'Document that a model may use as its only source for empty fields: text, Markdown, HTML, PDF or an office file. HTML is sent with its tags' -r -F
+complete -c acorn -n "__fish_acorn_using_subcommand fmt" -l inference -d 'Ask a model to propose text for fields that are still empty after enrichment. Works on one file at a time' -r -f -a "acp\t'Run a coding agent that is installed on this computer, with its tools turned off'
+ollama\t'Call an Ollama server through its OpenAI-compatible HTTP API'
+openai\t'Call an OpenAI-compatible HTTP endpoint'"
+complete -c acorn -n "__fish_acorn_using_subcommand fmt" -l agent -d 'Coding agent used with `--inference acp` [default: opencode]' -r -f -a "opencode\t'Run OpenCode\'s native ACP server'
+claude\t'Run the Claude Agent ACP adapter with tools disabled'
+codex\t'Run the Codex ACP adapter'
+copilot\t'Run GitHub Copilot CLI\'s native ACP server'"
+complete -c acorn -n "__fish_acorn_using_subcommand fmt" -l agent-executable -d 'Path or command name of the agent\'s ACP program' -r -F
+complete -c acorn -n "__fish_acorn_using_subcommand fmt" -l model -d 'Model used with `--inference`. An agent uses its own default model unless you name one' -r
+complete -c acorn -n "__fish_acorn_using_subcommand fmt" -l base-url -d 'OpenAI-compatible base URL; overrides `OPENAI_SERVER_HOST`' -r
+complete -c acorn -n "__fish_acorn_using_subcommand fmt" -l endpoint-mode -d 'OpenAI-compatible endpoint shape' -r -f -a "chat-completions\t'Use `POST /v1/chat/completions`'
+responses\t'Use `POST /v1/responses`'"
+complete -c acorn -n "__fish_acorn_using_subcommand fmt" -l timeout -d 'Maximum time for each model request, up to 10 minutes' -r
 complete -c acorn -n "__fish_acorn_using_subcommand fmt" -l fuzzy -d 'Controlled-vocabulary fuzzy matching profile' -r -f -a "strict\t'Require high-confidence fuzzy matches'
 off\t'Disable fuzzy scoring; exact, alias, identifier, and normalized matches remain enabled'
 relaxed\t'Accept lower-confidence fuzzy matches while retaining ambiguity safeguards'"
-complete -c acorn -n "__fish_acorn_using_subcommand fmt" -l provider -d 'Enrichment provider(s); may be repeated or comma-delimited' -r
 complete -c acorn -n "__fish_acorn_using_subcommand fmt" -l filter -d 'Regex pattern applied to absolute paths of files to include in formatting process' -r
 complete -c acorn -n "__fish_acorn_using_subcommand fmt" -s i -l ignore -d 'Regex pattern applied to absolute paths of files that determines whether they should be included in formatting process' -r
 complete -c acorn -n "__fish_acorn_using_subcommand fmt" -s s -l standard -d 'Metadata standard to validate against' -r
@@ -995,7 +1031,7 @@ complete -c acorn -n "__fish_acorn_using_subcommand fmt" -l watch-mode -d 'Selec
 native\t'Require native filesystem notifications'
 poll\t'Poll local and network sources'"
 complete -c acorn -n "__fish_acorn_using_subcommand fmt" -s d -l dry-run -l what-if -d 'Run format without making changes to target file(s). Will print a diff of changes'
-complete -c acorn -n "__fish_acorn_using_subcommand fmt" -l enrich -d 'Enrich metadata after formatting it'
+complete -c acorn -n "__fish_acorn_using_subcommand fmt" -l enrich -d 'Fill missing metadata from public services after formatting, and show what was found'
 complete -c acorn -n "__fish_acorn_using_subcommand fmt" -l interactive -d 'Review uncertain formatting decisions in an inline terminal session'
 complete -c acorn -n "__fish_acorn_using_subcommand fmt" -l no-color -d 'Disable color in dry-run output'
 complete -c acorn -n "__fish_acorn_using_subcommand fmt" -s m -l merge-request -d 'Format files that were changed in a given merge request (Gitlab) or pull request (GitHub)'
@@ -1044,15 +1080,23 @@ complete -c acorn -n "__fish_acorn_using_subcommand gather" -l format -d 'Struct
 json\t'JavaScript Object Notation'
 markdown\t'GitHub-Flavored Markdown'
 yaml\t'YAML'"
+complete -c acorn -n "__fish_acorn_using_subcommand gather" -l report -d 'Write what enrichment found to a JSON file. An existing file is replaced' -r -F
+complete -c acorn -n "__fish_acorn_using_subcommand gather" -l evidence -d 'Document that a model may use as its only source for empty fields: text, Markdown, HTML, PDF or an office file. HTML is sent with its tags' -r -F
 complete -c acorn -n "__fish_acorn_using_subcommand gather" -l citation-format -d 'Citation format used for resolved DOI lines' -r
 complete -c acorn -n "__fish_acorn_using_subcommand gather" -s s -l standard -d 'Metadata standard to validate against' -r
 complete -c acorn -n "__fish_acorn_using_subcommand gather" -l text -d 'Literal text to inspect; may be repeated' -r
 complete -c acorn -n "__fish_acorn_using_subcommand gather" -l selector -d 'Map one field to a CSS selector; may be repeated for different fields' -r
 complete -c acorn -n "__fish_acorn_using_subcommand gather" -l attribute -d 'Read an HTML attribute instead of the text of a selected field' -r
 complete -c acorn -n "__fish_acorn_using_subcommand gather" -l require -d 'Fail when a selected field has no value; may be repeated' -r
-complete -c acorn -n "__fish_acorn_using_subcommand gather" -l inference -d 'Ask a model to propose values for required fields that selectors left empty' -r -f -a "ollama\t'Call an Ollama server through its OpenAI-compatible HTTP API'
+complete -c acorn -n "__fish_acorn_using_subcommand gather" -l inference -d 'Ask a model to propose values for fields that are still empty' -r -f -a "acp\t'Run a coding agent that is installed on this computer, with its tools turned off'
+ollama\t'Call an Ollama server through its OpenAI-compatible HTTP API'
 openai\t'Call an OpenAI-compatible HTTP endpoint'"
-complete -c acorn -n "__fish_acorn_using_subcommand gather" -l model -d 'Model used with `--inference`' -r
+complete -c acorn -n "__fish_acorn_using_subcommand gather" -l agent -d 'Coding agent used with `--inference acp` [default: opencode]' -r -f -a "opencode\t'Run OpenCode\'s native ACP server'
+claude\t'Run the Claude Agent ACP adapter with tools disabled'
+codex\t'Run the Codex ACP adapter'
+copilot\t'Run GitHub Copilot CLI\'s native ACP server'"
+complete -c acorn -n "__fish_acorn_using_subcommand gather" -l agent-executable -d 'Path or command name of the agent\'s ACP program' -r -F
+complete -c acorn -n "__fish_acorn_using_subcommand gather" -l model -d 'Model used with `--inference`. An agent uses its own default model unless you name one' -r
 complete -c acorn -n "__fish_acorn_using_subcommand gather" -l base-url -d 'OpenAI-compatible base URL; overrides `OPENAI_SERVER_HOST`' -r
 complete -c acorn -n "__fish_acorn_using_subcommand gather" -l endpoint-mode -d 'OpenAI-compatible endpoint shape' -r -f -a "chat-completions\t'Use `POST /v1/chat/completions`'
 responses\t'Use `POST /v1/responses`'"
@@ -1064,7 +1108,7 @@ complete -c acorn -n "__fish_acorn_using_subcommand gather" -l drafts -d 'Previe
 complete -c acorn -n "__fish_acorn_using_subcommand gather" -s m -l merge-request -d 'Process files that were changed in a given merge request (GitLab) or pull request (GitHub)'
 complete -c acorn -n "__fish_acorn_using_subcommand gather" -l all -d 'Retrieve every matching upstream project page'
 complete -c acorn -n "__fish_acorn_using_subcommand gather" -l raw -d 'Print identifiers as plain text, or enriched RAD candidates as JSON lines with `--enrich`'
-complete -c acorn -n "__fish_acorn_using_subcommand gather" -l enrich -d 'Enrich gathered research activity data with all applicable providers'
+complete -c acorn -n "__fish_acorn_using_subcommand gather" -l enrich -d 'Fill missing metadata of gathered research activities from public services, and show what was found'
 complete -c acorn -n "__fish_acorn_using_subcommand gather" -s t -l terse -d 'Use compact check output and suppress the discovery table'
 complete -c acorn -n "__fish_acorn_using_subcommand gather" -l resolve -d 'Resolve supported identifiers through their metadata providers'
 complete -c acorn -n "__fish_acorn_using_subcommand gather" -l scrape -d 'Extract research activity fields from HTML pages with explicit CSS selectors'
@@ -1113,15 +1157,23 @@ complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l format -d 'Struc
 json\t'JavaScript Object Notation'
 markdown\t'GitHub-Flavored Markdown'
 yaml\t'YAML'"
+complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l report -d 'Write what enrichment found to a JSON file. An existing file is replaced' -r -F
+complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l evidence -d 'Document that a model may use as its only source for empty fields: text, Markdown, HTML, PDF or an office file. HTML is sent with its tags' -r -F
 complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l citation-format -d 'Citation format used for resolved DOI lines' -r
 complete -c acorn -n "__fish_acorn_using_subcommand harvest" -s s -l standard -d 'Metadata standard to validate against' -r
 complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l text -d 'Literal text to inspect; may be repeated' -r
 complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l selector -d 'Map one field to a CSS selector; may be repeated for different fields' -r
 complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l attribute -d 'Read an HTML attribute instead of the text of a selected field' -r
 complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l require -d 'Fail when a selected field has no value; may be repeated' -r
-complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l inference -d 'Ask a model to propose values for required fields that selectors left empty' -r -f -a "ollama\t'Call an Ollama server through its OpenAI-compatible HTTP API'
+complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l inference -d 'Ask a model to propose values for fields that are still empty' -r -f -a "acp\t'Run a coding agent that is installed on this computer, with its tools turned off'
+ollama\t'Call an Ollama server through its OpenAI-compatible HTTP API'
 openai\t'Call an OpenAI-compatible HTTP endpoint'"
-complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l model -d 'Model used with `--inference`' -r
+complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l agent -d 'Coding agent used with `--inference acp` [default: opencode]' -r -f -a "opencode\t'Run OpenCode\'s native ACP server'
+claude\t'Run the Claude Agent ACP adapter with tools disabled'
+codex\t'Run the Codex ACP adapter'
+copilot\t'Run GitHub Copilot CLI\'s native ACP server'"
+complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l agent-executable -d 'Path or command name of the agent\'s ACP program' -r -F
+complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l model -d 'Model used with `--inference`. An agent uses its own default model unless you name one' -r
 complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l base-url -d 'OpenAI-compatible base URL; overrides `OPENAI_SERVER_HOST`' -r
 complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l endpoint-mode -d 'OpenAI-compatible endpoint shape' -r -f -a "chat-completions\t'Use `POST /v1/chat/completions`'
 responses\t'Use `POST /v1/responses`'"
@@ -1133,7 +1185,7 @@ complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l drafts -d 'Previ
 complete -c acorn -n "__fish_acorn_using_subcommand harvest" -s m -l merge-request -d 'Process files that were changed in a given merge request (GitLab) or pull request (GitHub)'
 complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l all -d 'Retrieve every matching upstream project page'
 complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l raw -d 'Print identifiers as plain text, or enriched RAD candidates as JSON lines with `--enrich`'
-complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l enrich -d 'Enrich gathered research activity data with all applicable providers'
+complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l enrich -d 'Fill missing metadata of gathered research activities from public services, and show what was found'
 complete -c acorn -n "__fish_acorn_using_subcommand harvest" -s t -l terse -d 'Use compact check output and suppress the discovery table'
 complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l resolve -d 'Resolve supported identifiers through their metadata providers'
 complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l scrape -d 'Extract research activity fields from HTML pages with explicit CSS selectors'
@@ -1500,10 +1552,10 @@ complete -c acorn -n "__fish_acorn_using_subcommand serve; and not __fish_seen_s
 complete -c acorn -n "__fish_acorn_using_subcommand serve; and not __fish_seen_subcommand_from assistant bot grpc mcp rpc help" -f -a "rpc" -d 'Authenticated JSON-RPC HTTP server'
 complete -c acorn -n "__fish_acorn_using_subcommand serve; and not __fish_seen_subcommand_from assistant bot grpc mcp rpc help" -f -a "help" -d 'Print this message or the help of the given subcommand(s)'
 complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l access-file -d 'File holding the access bearer that Oakley\'s settings ask for' -r -F
-complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l agent -d 'Answer through an agent installed on this computer, with its tools turned off: claude, codex or opencode' -r
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l agent -d 'Answer through an agent installed on this computer, with its tools turned off: claude, codex, copilot or opencode' -r
 complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l base-url -d 'Base URL of an OpenAI-compatible provider: HTTPS, or HTTP on this computer [default: http://127.0.0.1:11434/v1, Ollama]' -r -f
 complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l bind -d 'Address to listen on [default: 127.0.0.1:8787]' -r
-complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l executable -d 'Path or command name of the agent\'s ACP program [default: claude-agent-acp, codex-acp or opencode]' -r -f -a "(__fish_complete_command)"
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l executable -d 'Path or command name of the agent\'s ACP program [default: claude-agent-acp, codex-acp, copilot or opencode]' -r -f -a "(__fish_complete_command)"
 complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l model -d 'Model name sent to the provider or agent; required with --base-url [default: llama3.1:8b, or the agent\'s own choice]' -r
 complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l origin -d 'Exact browser origin allowed to call the service; repeat for more [default: https://www.jasonwohlgemuth.com, the published web app]' -r
 complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l privacy-notice -d 'Replace the notice that Oakley shows before asking for consent. The default says where messages go, which is usually enough' -r

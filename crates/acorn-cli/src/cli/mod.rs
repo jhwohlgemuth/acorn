@@ -599,8 +599,8 @@ pub enum McpCommands {
 pub enum ServeCommands {
     /// Assistant service for Oakley
     ///
-    /// Answers through any provider with an OpenAI-compatible Chat Completions API, or through Claude, Codex or OpenCode installed on this
-    /// computer. By default, it uses the llama3.1:8b model in Ollama and serves the published ACORN web app and ACORN Desktop.
+    /// Answers through any provider with an OpenAI-compatible Chat Completions API, or through Claude, Codex, GitHub Copilot or
+    /// OpenCode installed on this computer. By default, it uses the llama3.1:8b model in Ollama and serves the published ACORN web app and ACORN Desktop.
     ///
     /// Settings come from the `assistant` section of the ACORN configuration, and each flag replaces the matching setting.
     /// A configuration that is only found in the current folder must be named before it may choose a program, a secret or a remote provider.
@@ -616,6 +616,9 @@ pub enum ServeCommands {
     ///     Use Claude or Codex, which each need an extra npm package
     ///     $> acorn serve assistant --agent claude
     ///     $> acorn serve assistant --agent codex
+    ///
+    ///     Use GitHub Copilot
+    ///     $> acorn serve assistant --agent copilot
     ///
     ///     Use OpenCode with a chosen model
     ///     $> acorn serve assistant --agent opencode --model anthropic/claude-sonnet-5-6

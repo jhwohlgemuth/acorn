@@ -14,6 +14,7 @@
 //! With the `scrape` feature, [`Extractor`] compiles every CSS selector before
 //! any document is read and extracts values from supplied HTML. Parsed DOM
 //! values stay local to one synchronous [`Extractor::extract`] call.
+use acorn_core::util::StringConversion;
 use alloc::collections::BTreeSet;
 use color_eyre::eyre::{eyre, Report};
 #[cfg(feature = "scrape")]
@@ -270,7 +271,7 @@ impl SelectorRequest {
                 .into_iter()
                 .enumerate()
                 .fold((BTreeSet::new(), Vec::new()), |(mut seen, mut values), (match_index, value)| {
-                    let text = value.unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" ");
+                    let text = value.unwrap_or_default().collapse_whitespace();
                     if !text.is_empty() && seen.insert(text.clone()) {
                         values.push(ExtractedValue { match_index, text });
                     }

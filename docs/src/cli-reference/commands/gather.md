@@ -108,7 +108,7 @@ acorn gather https://example.org/project --scrape \
   --inference ollama --model llama3.2
 ```
 
-`--inference` accepts `ollama` or `openai` and requires `--model` and at least one `--require` field. `--base-url`, `--endpoint-mode`, and `--timeout` work as they do for [`acorn infer`](infer.md). The readable text of each incomplete page is sent to that provider, so use a local model for pages that must not leave your machine.
+With `--scrape`, `--inference` accepts `ollama`, `openai` or `acp` and requires at least one `--require` field. `ollama` and `openai` also require `--model`. `acp` asks a [coding agent on this computer](format.md#ask-a-model-about-empty-fields), which you choose with `--agent`. `--base-url`, `--endpoint-mode`, and `--timeout` work as they do for [`acorn infer`](infer.md). The readable text of each incomplete page is sent to that provider, so use a local model for pages that must not leave your machine.
 
 A page is sent only when it was extracted successfully and still lacks a required value. The model sees only the missing fields. Its answer cannot replace an extracted value, and each proposal must pass the same field rules. Accepted proposals appear with the status `proposed`; JSON and YAML reports record the provider, model, prompt revision, parameters, and request and response fingerprints. Proposals are never saved to the local database, and neither is the page that needed them. If the provider fails or a proposal is rejected, the field stays unresolved, the extracted values are kept, and the command fails.
 
@@ -116,13 +116,18 @@ With `--watch`, answers are kept in memory until you stop watching. An unchanged
 
 ## Enrich RAD inputs
 
-Use `--enrich` to enrich valid RAD inputs in memory before identifier discovery. Unlike `format --enrich`, gather does not rewrite source files. With `--raw --enrich`, enriched RAD candidates are emitted as JSON Lines for downstream processing.
+Use `--enrich` to enrich valid RAD inputs in memory before identifier discovery. It runs the same vocabularies and providers as [`format --enrich`](format.md), always all of them, but does not rewrite source files. With `--raw --enrich`, enriched RAD candidates are emitted as JSON Lines for downstream processing.
+
+ACORN shows what it added to each research activity, what conflicts, which lookups failed and which text fields are still empty. The text appears before a console report, or on the screen when `--output` writes the report to a file. Raw, JSON and YAML output to standard output leave it out. Add `--report <PATH>` to write the same result to a JSON file with any output. It replaces the report of an earlier run, but never a file that the command reads, the `--output` file or the local database. A failed lookup still makes the command fail, after the other results are reported.
+
+To get proposals for the empty text fields, add `--inference` and an `--evidence` document. The [rules](format.md#ask-a-model-about-empty-fields) are the same as for `format`. Gather never saves a proposal: it is not in the JSON Lines, the gather report or the local database. Use `format --interactive` to accept one. Output that cannot show proposals needs `--report`. With `--watch`, a change to the evidence document gathers again.
 
 `--enrich` and `--resolve` operate at different stages: enrichment augments RAD documents before discovery, while resolution looks up identifiers discovered from any supported input. See [Metadata enrichment](../../concepts/enrichment.md) for provider configuration and the broader workflow.
 
 ```sh
 acorn gather path/to/project --enrich
-acorn gather path/to/project --raw --enrich > enriched.jsonl
+acorn gather path/to/project --raw --enrich --report found.json > enriched.jsonl
+acorn gather path/to/project/index.json --enrich --inference ollama --model gemma3 --evidence notes.pdf
 acorn gather report.docx --resolve
 acorn gather --text "ISNI: 0000 0004 9229 9539" --raw --resolve
 acorn gather --osti projects "ACORN" --fuzzy relaxed

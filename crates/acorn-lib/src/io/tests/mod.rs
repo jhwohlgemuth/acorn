@@ -20,7 +20,7 @@ use crate::{
         bagit::{Bag, BagInfo, Save, Tag},
         create_rsa_keypair, current_date,
         document::{SourceDocument, SourceDocuments},
-        enrichment::Enrich,
+        enrichment::Pipeline,
         env_var_is_truthy, extract, files_all, files_from_git_branch, files_from_git_commit, filter_git_command_result, filter_ignored,
         first_env_var,
         http::{
@@ -853,9 +853,11 @@ fn test_enrichment_fields_and_provider_order_are_deterministic() {
             "contact.givenName",
             "contact.identifier",
             "meta.contributors",
+            "meta.funders",
             "meta.organizations",
             "meta.outputs",
-            "meta.pid"
+            "meta.pid",
+            "meta.typedDates"
         ]
     );
     assert_eq!(
@@ -1916,6 +1918,27 @@ fn test_path_ext_compares_normalized_paths() {
     assert!(Path::new("./data/input.json").same_as(Path::new("data/input.json")));
     assert!(!Path::new("data/input.json").same_as(Path::new("data/other.json")));
 }
+#[test]
+fn test_path_ext_finds_the_same_file_under_other_names() {
+    let folder = tempfile::tempdir().expect("create temporary directory");
+    let path = |name: &str| folder.path().join(name);
+    let (file, linked, copied) = (path("input.json"), path("linked.json"), path("copied.json"));
+    std::fs::create_dir(path("nested")).expect("create nested directory");
+    std::fs::write(&file, "{}").expect("write file");
+    std::fs::write(&copied, "{}").expect("write copy");
+    std::fs::hard_link(&file, &linked).expect("create hard link");
+    assert!(file.same_as(&linked));
+    assert!(file.same_as(&path("nested").join("..").join("input.json")));
+    assert!(!file.same_as(&copied));
+    assert!(!file.same_as(&path("missing.json")));
+    assert!(path("missing.json").same_as(&path("nested").join("..").join("missing.json")));
+    assert!(!path("missing.json").same_as(&path("nested").join("missing.json")));
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        assert!(file.same_as(&path("INPUT.json")));
+        assert!(path("missing.json").same_as(&path("MISSING.json")));
+    }
+}
 #[cfg(unix)]
 #[test]
 fn test_path_ext_detects_symlinks() {
@@ -2314,18 +2337,18 @@ fn test_source_classification_is_independent_of_location_representation() {
 #[tokio::test]
 async fn test_source_document_enrichment_preserves_unsupported_content() {
     let document = SourceDocument::init().content("plain text").format("text").source("<text:1>").build();
-    let (enriched, content, failures) = document.enrich(()).await;
-    assert_eq!(enriched.content, "plain text");
-    assert!(content.is_none());
-    assert!(failures.is_empty());
+    let enriched = document.enrich_with(&Pipeline::default()).await;
+    assert_eq!(enriched.document.content, "plain text");
+    assert!(enriched.json.is_none() && enriched.report.is_none());
+    assert!(enriched.failures.is_empty() && !enriched.is_changed);
 }
 #[tokio::test]
 async fn test_source_documents_enrichment_can_be_disabled() {
     let document = SourceDocument::init().content("plain text").format("text").source("<text:1>").build();
-    let (documents, content, failures) = SourceDocuments::from(vec![document]).enrich(false).await;
-    assert_eq!(documents.0.len(), 1);
-    assert!(content.is_empty());
-    assert!(failures.is_empty());
+    let documents = SourceDocuments::from(vec![document]).enrich_with(None::<&Pipeline>).await;
+    assert_eq!(documents.len(), 1);
+    assert!(documents.iter().all(|enriched| enriched.document.content == "plain text"));
+    assert!(documents.iter().all(|enriched| enriched.json.is_none() && enriched.failures.is_empty()));
 }
 #[test]
 fn test_source_from_repository_uses_hugging_face_identifier() {

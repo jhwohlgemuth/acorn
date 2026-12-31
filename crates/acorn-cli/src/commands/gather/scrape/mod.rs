@@ -1,19 +1,11 @@
 //! Page extraction for `gather --scrape`
-use crate::{
-    cli::arguments::{FieldInferenceKind, InferenceArgs, InferenceBackendKind, ScrapeArgs},
-    commands::infer::ConfiguredInference,
-};
+use crate::{cli::arguments::ScrapeArgs, commands::infer::ConfiguredInference};
 use acorn::io::{
-    api::openai::Generation,
     document::SourceDocument,
     gather::{
         backend::BackendTransport,
         extraction::{Field, Requirement, SelectorRequest},
         fetch::FetchPolicy,
-        inference::{
-            InferenceCapability, InferenceLimits, InferenceParameters, ProviderAdapter, ProviderIdentity, MAX_INFERENCE_CONTENT_BYTES,
-            MAX_INFERENCE_RESPONSE_BYTES,
-        },
         pipeline::{Assistant, Extraction, Page, Pipeline},
     },
     ApiResult,
@@ -21,13 +13,7 @@ use acorn::io::{
 use color_eyre::eyre::eyre;
 use core::{future::pending, iter::once};
 use futures::{stream, FutureExt, StreamExt};
-use jiff::SignedDuration;
 use tokio::signal::ctrl_c;
-
-/// Output tokens allowed for one answer; reasoning models spend part of this before they write.
-const MAX_OUTPUT_TOKENS: u32 = 8192;
-/// Longest time one request may take under the gather inference contract.
-const MAX_TIMEOUT: SignedDuration = SignedDuration::from_mins(10);
 
 type FieldAssistant = Assistant<BackendTransport<ConfiguredInference>>;
 type Loaded = (Vec<ApiResult<SourceDocument>>, Vec<Extraction>);
@@ -89,49 +75,9 @@ impl Scrape {
 }
 impl ScrapeArgs {
     fn assistant(&self, offline: bool) -> ApiResult<Option<FieldAssistant>> {
-        self.inference
-            .map(|kind| {
-                let (backend, provider, temperature_milli) = match kind {
-                    | FieldInferenceKind::Ollama => (InferenceBackendKind::Ollama, "ollama", 0),
-                    // Models with fixed sampling reject any other temperature.
-                    | FieldInferenceKind::Openai => (InferenceBackendKind::Openai, "openai", 1000),
-                };
-                let arguments = InferenceArgs {
-                    backend,
-                    base_url: self.base_url.clone(),
-                    endpoint_mode: self.endpoint_mode,
-                    model: self.model.clone(),
-                    timeout: self.timeout,
-                    ..InferenceArgs::default()
-                };
-                let parameters = InferenceParameters {
-                    max_output_tokens: MAX_OUTPUT_TOKENS,
-                    seed: None,
-                    temperature_milli,
-                };
-                let limits = InferenceLimits {
-                    max_response_bytes: MAX_INFERENCE_RESPONSE_BYTES,
-                    timeout_millis: u64::try_from(self.timeout.as_millis()).unwrap_or(u64::MAX),
-                };
-                let identity = ProviderIdentity {
-                    model: self.model.clone().unwrap_or_default(),
-                    provider: provider.to_owned(),
-                    revision: None,
-                };
-                let capability = InferenceCapability {
-                    fields: Field::ALL.into_iter().collect(),
-                    max_content_bytes: MAX_INFERENCE_CONTENT_BYTES,
-                };
-                (self.timeout <= MAX_TIMEOUT)
-                    .then_some(())
-                    .ok_or_else(|| eyre!("--timeout must be at most 10 minutes"))
-                    .and_then(|()| ConfiguredInference::from_args(&arguments, offline))
-                    .map(|configured| {
-                        let transport = BackendTransport::new(configured.with_generation(Generation::from(&parameters)));
-                        Assistant::new(ProviderAdapter::new(identity, capability, transport), parameters, limits)
-                    })
-            })
-            .transpose()
+        let adapter = self.inference.map(|kind| self.model.adapter(kind, offline));
+        let configured = adapter.transpose();
+        configured.map(|configured| configured.map(|(adapter, parameters, limits)| Assistant::new(adapter, parameters, limits)))
     }
     /// Combine selectors with their attributes and requirements.
     fn requests(&self) -> ApiResult<Vec<SelectorRequest>> {

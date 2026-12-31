@@ -67,6 +67,25 @@ async fn test_answers_are_wrapped_in_the_request_identity() {
     }
 }
 #[test]
+fn test_evidence_prompt_asks_for_an_excerpt() {
+    let evidence = InferenceRequest {
+        prompt: PromptRevision::with_evidence(),
+        ..request()
+    };
+    let requires_evidence = |request: &InferenceRequest| {
+        let prompt = agent::InferenceRequest::from(request);
+        let schema = prompt.response_schema.unwrap();
+        let required = schema.pointer("/properties/proposals/items/required").cloned().unwrap();
+        (
+            prompt.prompt.body.contains("<exact passage>"),
+            required.as_array().unwrap().contains(&json!("evidence")),
+        )
+    };
+    assert_eq!(requires_evidence(&evidence), (true, true));
+    assert_eq!(requires_evidence(&request()), (false, false));
+    assert_ne!(PromptRevision::with_evidence(), PromptRevision::current());
+}
+#[test]
 fn test_generation_omits_only_the_default_temperature() {
     let parameters = |temperature_milli| InferenceParameters {
         max_output_tokens: 512,

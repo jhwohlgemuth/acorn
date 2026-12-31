@@ -32,6 +32,10 @@ pub trait AgentProfile: Sized {
     const ENVIRONMENT: &'static [(&'static str, &'static str)] = &[];
     /// Software identity used as the default executable.
     const EXECUTABLE: Software;
+    /// Whether the agent labels the text of its answer, so that unlabeled text is a notice of its own.
+    const LABELS_ANSWERS: bool = false;
+    /// Oldest agent version that ACORN accepts, with or without tools.
+    const MINIMUM_VERSION: Option<SemanticVersion> = None;
     /// Guidance appended when the configured executable cannot be found.
     const MISSING_EXECUTABLE_HELP: &'static str = "";
     /// Mandatory session policy applied before sending inference prompts.
@@ -51,10 +55,11 @@ pub trait AgentProfile: Sized {
             let environment = Self::ENVIRONMENT.iter().chain(Self::CONTENT_ONLY.environment).copied();
             AgentProcessConfig {
                 content_only: true,
-                minimum_version: Self::CONTENT_ONLY.minimum_version,
+                minimum_version: Self::CONTENT_ONLY.minimum_version.max(Self::MINIMUM_VERSION),
                 session_policy: Self::CONTENT_ONLY.session_policy.unwrap_or(Self::SESSION_POLICY),
                 ..Self::process_config(executable, working_directory)
             }
+            .with_acp_arguments(Self::ACP_ARGUMENTS.iter().chain(Self::CONTENT_ONLY.arguments).copied())
             .with_environment(environment)
         })
     }
@@ -65,9 +70,14 @@ pub trait AgentProfile: Sized {
             executable.unwrap_or_else(|| PathBuf::from(Self::EXECUTABLE.command())),
             working_directory,
         );
-        config
+        let supported = AgentProcessConfig {
+            minimum_version: Self::MINIMUM_VERSION,
+            ..config
+        };
+        supported
             .with_acp_arguments(Self::ACP_ARGUMENTS.iter().copied())
             .with_environment(Self::ENVIRONMENT.iter().copied())
+            .with_labels_answers(Self::LABELS_ANSWERS)
             .with_missing_executable_help(Self::MISSING_EXECUTABLE_HELP)
             .with_session_policy(Self::SESSION_POLICY)
             .with_version_arguments(Self::VERSION_ARGUMENTS.iter().copied())
@@ -156,6 +166,12 @@ pub enum Error {
         agent_id: String,
         /// Bounded SDK diagnostic.
         message: String,
+    },
+    /// The agent ended its turn with nothing but its own notices.
+    #[error("ACP agent '{agent_id}' ended without an answer")]
+    NoAnswer {
+        /// Agent identifier.
+        agent_id: String,
     },
     /// ACP process inference was rejected by offline policy.
     #[error("ACP inference through '{agent_id}' is unavailable in offline mode")]
@@ -278,6 +294,9 @@ pub struct AgentProcessConfig {
     /// Executable path or command name.
     #[builder(into)]
     executable: PathBuf,
+    /// Whether text without a message identifier is a notice, which is left out of the reply.
+    #[builder(default)]
+    labels_answers: bool,
     /// Guidance appended when the configured executable cannot be found.
     #[builder(default)]
     missing_executable_help: &'static str,
@@ -323,6 +342,8 @@ pub struct Codex;
 /// Launch changes that leave an agent without tools, for answers drawn from supplied content alone.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ContentOnly {
+    /// Arguments added after the profile's own.
+    pub arguments: &'static [&'static str],
     /// Environment overrides added to the profile's own.
     pub environment: &'static [(&'static str, &'static str)],
     /// Oldest agent version that honors these changes.
@@ -332,6 +353,9 @@ pub struct ContentOnly {
     /// Name and contents of a settings file for the working directory.
     pub settings_file: Option<(&'static str, &'static str)>,
 }
+/// GitHub Copilot CLI ACP launch profile.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Copilot;
 /// OpenCode ACP launch profile.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct OpenCode;
@@ -451,6 +475,7 @@ impl AgentProfile for Codex {
     const ACP_ARGUMENTS: &'static [&'static str] = &[];
     const AGENT: Software = Software::Codex;
     const CONTENT_ONLY: ContentOnly = ContentOnly {
+        arguments: &[],
         environment: &[("CODEX_CONFIG", include_str!("codex.json")), ("NO_BROWSER", "1")],
         minimum_version: Some(SemanticVersion {
             major: 2,
@@ -467,16 +492,45 @@ impl AgentProfile for Codex {
 impl ContentOnly {
     /// No changes, for an agent whose session policy already leaves it without tools.
     pub const UNCHANGED: Self = Self {
+        arguments: &[],
         environment: &[],
         minimum_version: None,
         session_policy: None,
         settings_file: None,
     };
 }
+impl AgentProfile for Copilot {
+    const ACP_ARGUMENTS: &'static [&'static str] = &["--acp"];
+    const AGENT: Software = Software::Copilot;
+    const CONTENT_ONLY: ContentOnly = ContentOnly {
+        arguments: &["--available-tools=", "--disable-builtin-mcps", "--no-custom-instructions"],
+        environment: &[("COPILOT_PLUGIN_DIR_ONLY", "true")],
+        // Earlier versions read an empty list of tools as every tool.
+        minimum_version: Some(SemanticVersion {
+            major: 1,
+            minor: 0,
+            patch: 115,
+        }),
+        session_policy: None,
+        settings_file: None,
+    };
+    const ENVIRONMENT: &'static [(&'static str, &'static str)] = &[("COPILOT_ALLOW_ALL", "false"), ("COPILOT_AUTO_UPDATE", "false")];
+    const EXECUTABLE: Software = Software::Copilot;
+    const LABELS_ANSWERS: bool = true;
+    // The oldest version known to label its answers. Without labels, every reply would count as a notice.
+    const MINIMUM_VERSION: Option<SemanticVersion> = Some(SemanticVersion {
+        major: 1,
+        minor: 0,
+        patch: 120,
+    });
+    const MISSING_EXECUTABLE_HELP: &'static str =
+        "\nInstall it with `npm install -g @github/copilot` and sign in with `copilot login`. Ensure `copilot` is on PATH.";
+}
 impl AgentProfile for OpenCode {
     const ACP_ARGUMENTS: &'static [&'static str] = &["acp"];
     const AGENT: Software = Software::OpenCode;
     const CONTENT_ONLY: ContentOnly = ContentOnly {
+        arguments: &[],
         environment: &[],
         minimum_version: Some(SemanticVersion {
             major: 2,

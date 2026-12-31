@@ -95,10 +95,10 @@ use disposable containers; no user credentials are inspected or modified.
 
 ## Oakley chat
 
-Click Oakley, choose an installed and authenticated Claude, Codex or OpenCode ACP
+Click Oakley, choose an installed and authenticated Claude, Codex, GitHub Copilot or OpenCode ACP
 adapter, and explicitly allow transmission before sending a message. Claude and Codex
 each need an extra npm package; the settings show the command, and so does
-[Chat with Oakley](../../docs/src/learn/oakley.md#use-claude-codex-or-opencode). Sharing the
+[Chat with Oakley](../../docs/src/learn/oakley.md#use-claude-codex-github-copilot-or-opencode). Sharing the
 selected file is separately opt-in; its text and current portable validation
 findings are previewed. Changing the agent or shared content invalidates consent.
 Use Validate selected research activity to run the existing portable validator locally, then review and share its findings. Validation does not contact the agent.
@@ -118,7 +118,7 @@ in a response.
 To get suggested changes that you can review, select **Service** and connect to an
 [assistant service](../acorn-web/assistant/README.md), such as `acorn serve assistant`
 on this computer. **Set up an assistant service** writes the command
-for a model provider or for Claude, Codex or OpenCode. Replies, consent
+for a model provider or for Claude, Codex, GitHub Copilot or OpenCode. Replies, consent
 and proposals work as in the browser: accepting a change edits only an unsaved draft.
 **Save draft** opens a native Save dialog, so you choose the file each time. An existing
 file is replaced only while it still holds the exact text Oakley reviewed. It keeps its
@@ -450,6 +450,8 @@ Desktop **Remote intake** provides source inspection, capture and admission as s
 Select eligible items and separately confirm admission. The versioned digest binds the complete capture, configuration bytes and canonical database identity; replacing the database or changing configuration requires another capture. Captures expire after 15 minutes and native review IDs are consumed once. Discard removes the private retained capture. Only selected records are admitted with transactional duplicate/conflict checks; the admission command does not run a worker, change a poll cursor, clean an inbox, mutate GitLab or send callbacks. An already running worker watching this queue may process newly admitted items. Before and after each admission, the companion checkpoints a private receipt journal. Cancellation stops the companion; the bridge recovers completed receipts and labels any interrupted item uncertain rather than claiming rollback. Inspect the queue before retrying uncertain items. Live configured-target, native picker and cancellation acceptance remain deferred.
 
 **Enrich metadata** also offers OpenAlex and ORCID. Store each token under an Endpoint credential with the exact origin `https://api.openalex.org` or `https://pub.orcid.org`; choose that profile beside its provider. The native worker resolves only those fixed provider scopes, supplies the token in the isolated companion environment and never exposes it to the page. OpenAlex work and ORCID search use bearer headers, reject redirects and anonymous retries, and cap responses at 4 MiB. ORCID search now respects its configured host and access token. Source/provider/profile changes invalidate consent and previous results. The existing diff, accepted Add/Save copy, cancellation and 256 KiB input/output limits remain. Diagnostics redact supplied credentials and any result containing one is withheld. Credentials and live provider/dialog acceptance have not been exercised in this continuation.
+
+The preview lists what each lookup added, conflicts with your values kept, failed lookups and text fields that are still empty. A failed lookup no longer discards the results of the others. **Ask a model about empty text fields** is off by default. When it is on, choose an evidence document from the workspace and an OpenAI-compatible endpoint, which is loopback only unless you turn that off and use a saved credential for its exact origin. The model receives the evidence and the names of the empty fields, not the research activity. Each proposal has its own acceptance and stays out of the copy until you accept it. Changing a proposal, source, evidence, provider or model setting withdraws the acceptance of the copy. If the model cannot answer, the preview says why and keeps the lookup results. The opt-in companion fixture `test_real_model_proposals_stay_outside_the_copy` contacts only a loopback model. Live providers, live models and native dialogs have not been exercised.
 
 Run `make desktop-bot-test` (or set `WEB_PUBLIC=target/dx/acorn-web/debug/web/public`) for the portable observer tests and Chromium/WebKit Bot-page fixtures. The fixture resolves a test credential profile into a loopback bearer and exercises real browser CORS/SSE; it does not certify the OS protected store or a deployed bot. `make desktop-ui-test` also checks native-only navigation, page isolation, tab defaults, and profile-only connection requests.
 

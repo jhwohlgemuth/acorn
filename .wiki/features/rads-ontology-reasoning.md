@@ -3,7 +3,7 @@ type: Plan
 title: "RADS v1 reasoning across docs, CLI and the workspace graph"
 description: "Project validated RAD into the v1 vocabulary, explain local inferences by default and guard reviewed edits with Rust typestate."
 created: "2026-12-18"
-updated: "2026-12-28"
+updated: "2026-12-29"
 difficulty: high
 impact: high
 package: [acorn-schema, acorn-analysis, acorn-lib, acorn-cli, acorn-service, acorn-wasm, acorn-web]
@@ -232,8 +232,8 @@ The projection hashes length-delimited source, path, class and field coordinates
 # Coordination and acceptance
 
 - `acorn_schema::knowledge` holds the [public contract](../../crates/acorn-schema/src/knowledge/contract.md) and portable values for the runtime. ORN-04 adapts imported concepts to the same evaluator. External RDF, nanopublications and dPID do not block local RADS work. The accepted Graph page is the [baseline](../../crates/acorn-web/README.md#graph-identity-and-turtle-profile) RDO-24 replaces.
-- Serialize graph edits with ORN-06, CLI edits with ORN-07, workflow edits with [AEN](automatic-rad-enrichment.md). They share files and contracts. No agent or provider integration is a prerequisite for local reasoning.
-- RDO-13 holds the enrichment capability contract lock that AEN-01 also holds, and edits `io/enrichment/mod.rs` with AEN-02 and AEN-03. RDO-14 and RDO-15 edit the format and gather commands with AEN-04. RDO-15 also edits `analyzer/host/discovery/`. RDO-03 to RDO-12 share only `ARCHITECTURE.md` (RDO-06 with AEN-06). RDO-21 updates command and enrichment pages that AEN-06 also edits.
+- Serialize graph edits with ORN-06, and CLI edits with ORN-07. They share files and contracts. No agent or provider integration is a prerequisite for local reasoning.
+- RDO-13 holds the enrichment capability contract lock and must follow the [capability contract](../../crates/acorn-lib/src/io/enrichment/capability-contract.md), now frozen at version 1. RDO-14 edits the format command and RDO-15 the gather command and `analyzer/host/discovery/`.
 - The [dPID proposal](dpid-research-object-support.md) would edit `ontology/mod.rs` with RDO-05 and the discovery files with RDO-15. It blocks nothing here. The v1 shape allows 13 identifier schemes and dPID is not one of them, so dPIDs stay unresolved in the projection until the vocabulary adds the scheme.
 - Phases that change `crates/acorn-web/` also run `make design-check` and the Pages build and browser tests that [AGENTS.md](../../AGENTS.md) requires. The Graph page itself is outside the published design system.
 - Accept when the published example and a real RAD fixture produce matching scoped statements, traces and diagnostics natively and in WASM. Demonstrate both answers to “Which outputs relate to award A?” and “Which explicitly report funding from A?” Prove the default and skipped paths, explicit approval, rejection of stale writes, reprojection after save, accessibility, bounded execution, Graph metrics computed from the documented asserted metric edge set with recorded deltas from the legacy graph, and a labeled legacy export until its retirement. CI must detect rule, mapping, shape and fixture drift.

@@ -68,8 +68,8 @@ Any provider with an OpenAI-compatible Chat Completions API works. Each default 
 | --- | --- | --- |
 | `--base-url` | `provider.baseUrl` | `http://127.0.0.1:11434/v1`, Ollama on this computer |
 | `--model` | `provider.model` | `llama3.1:8b`; required with another base URL; an agent's own choice with `--agent` |
-| `--agent` | `provider.agent` | none; `claude`, `codex` or `opencode` |
-| `--executable` | `provider.executable` | `claude-agent-acp`, `codex-acp` or `opencode` |
+| `--agent` | `provider.agent` | none; `claude`, `codex`, `copilot` or `opencode` |
+| `--executable` | `provider.executable` | `claude-agent-acp`, `codex-acp`, `copilot` or `opencode` |
 | `--provider-key-file` | `provider.key` | none |
 | `--origin` | `origins` | `https://www.jasonwohlgemuth.com`, the published web app |
 | `--access-file` | `access` | a bearer that the service makes |
@@ -81,17 +81,18 @@ Before a user allows messages, Oakley shows a notice that names the provider's h
 
 ### Installed agents
 
-`--agent` answers through Claude Code, Codex or OpenCode over the [Agent Client Protocol](https://agentclientprotocol.com). The service starts the agent for each question, in a private empty directory, and stops it when the answer arrives, the browser cancels or the deadline passes. At most four run at once. The agent must be installed and signed in for the account that runs the service.
+`--agent` answers through Claude Code, Codex, GitHub Copilot or OpenCode over the [Agent Client Protocol](https://agentclientprotocol.com). The service starts the agent for each question, in a private empty directory, and stops it when the answer arrives, the browser cancels or the deadline passes. At most four run at once. The agent must be installed and signed in for the account that runs the service.
 
-Claude and Codex also need an extra npm package, their ACP adapter: `@agentclientprotocol/claude-agent-acp` or `@agentclientprotocol/codex-acp`. The service does not start without it. OpenCode needs none. [Chat with Oakley](../../learn/oakley.md#use-claude-codex-or-opencode) has the commands.
+Claude and Codex also need an extra npm package, their ACP adapter: `@agentclientprotocol/claude-agent-acp` or `@agentclientprotocol/codex-acp`. The service does not start without it. GitHub Copilot and OpenCode need none. [Chat with Oakley](../../learn/oakley.md#use-claude-codex-github-copilot-or-opencode) has the commands.
 
 An agent that answers for Oakley has its tools turned off, because a shared file could otherwise steer it into reading other files:
 
 - **Claude** runs in plan mode without tools or your Claude settings.
 - **Codex** (`codex-acp` 2.17 or later) runs read-only with its command, web, app and image tools off, and keeps the session out of its history. It still starts the MCP servers in your Codex configuration.
+- **GitHub Copilot** (1.0.120 or later) runs with an empty list of tools, and without its built-in MCP servers, plugins and custom instructions. It still starts the MCP servers in your Copilot configuration, but the model is not offered their tools. It keeps the session in its history.
 - **OpenCode** (2.2.6 or later) runs with a configuration that denies every tool, MCP server, plugin and skill. An organization's managed OpenCode policy ranks above it.
 
-The agent does not receive the access bearer or variables from a `.env` file, except its own sign-in from the `.env` beside the configuration.
+The agent does not receive the access bearer or variables from a `.env` file, except its own sign-in from the `.env` beside the configuration. GitHub Copilot uses `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN` instead of its saved sign-in when one of them is set.
 
 If an agent completes a tool call anyway, the service discards the answer. In a configuration, an agent is:
 

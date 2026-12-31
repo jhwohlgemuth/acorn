@@ -34,6 +34,8 @@ pub enum AcpProfile {
     Claude,
     /// OpenAI Codex agent.
     Codex,
+    /// GitHub Copilot agent.
+    Copilot,
     /// OpenCode agent.
     #[strum(serialize = "opencode")]
     OpenCode,

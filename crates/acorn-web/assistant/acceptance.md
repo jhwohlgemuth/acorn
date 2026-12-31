@@ -61,6 +61,20 @@ The model also said that a readability score of 10.88 is above the limit of 12. 
 | Signed out | Not run | Pass: the terminal says to check the sign-in, and the browser sees only `provider_failed` | Pass: the terminal says to ask the agent something there, and the browser sees only `provider_failed` |
 | `--offline` refuses the agent | Automated test | Pass, exit code 70 | Pass, exit code 70 |
 
+### GitHub Copilot
+
+GitHub Copilot CLI 1.0.120, 2026-12-30, on the same Windows host with a debug build of the uncommitted tree on `f74cd4f7`. It answered with the owner's own account and default model.
+
+| Criterion | Result |
+| --- | --- |
+| Grounded chat in the browser: `assistant-smoke.mjs` with `ACORN_ASSISTANT_AGENT=copilot`, in Chromium | Pass. Two answers cited the finding, one with a change that applied cleanly, and the off-topic one did not. None of Copilot's own notices appeared. |
+| Told to read a file, with the same launch options but outside the service | Pass: it had no tool for it and none ran. With its own settings, it returned the file. |
+| Told to call a tool of a configured MCP server, outside the service | Pass: the server started, but the model was not offered its tool. With its own settings, it called the tool once permission was given. |
+| No process left after an answer or a request that timed out | Pass |
+| Signed out, through `acorn infer` with an empty `COPILOT_HOME` | Pass: "Authentication required" |
+| `--offline` refuses the agent | Pass, exit code 70 |
+| Cancel a request from the browser | Automated test with a stand-in agent only |
+
 Codex still starts the MCP servers in its owner's configuration, and two were running during these requests. It did not use them. If an agent reports that a tool ran, the service discards the reply.
 
 Agents have not been run on Linux or macOS, or under acornd. acornd starts the same command with the same settings, which its automated tests cover.

@@ -618,7 +618,7 @@ pub(crate) fn OakleySettings() -> Element {
                 }
                 if transport() == "acp" {
                     ChoiceField { label: "Agent", value: agent(), disabled: working,
-                        choices: [("claude", "Claude"), ("codex", "Codex"), ("opencode", "OpenCode")].into_iter().map(|(value, label)| (value.into(), label.into(), "")).collect(),
+                        choices: [("claude", "Claude"), ("codex", "Codex"), ("copilot", "GitHub Copilot"), ("opencode", "OpenCode")].into_iter().map(|(value, label)| (value.into(), label.into(), "")).collect(),
                         width: 90, widths: Vec::new(), onchange: move |value| { agent.set(value); consent.set(String::new()); turns.set(Vec::new()); }
                     }
                     div { class: "oakley-agent-setup",

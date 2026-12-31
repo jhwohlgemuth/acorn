@@ -1,8 +1,7 @@
 use super::{format_diff, write_formatted_content};
-use crate::cli::{resolve_paths_including, CommandOptions};
+use crate::cli::{arguments::EnrichArgs, resolve_paths_including, CommandOptions};
 use crate::io::interactive::Viewport;
 use acorn::io::mcp::format_acre;
-use acorn_schema::enrichment::Provider;
 use color_eyre::eyre::{eyre, Report, Result};
 use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
 use std::{
@@ -71,14 +70,8 @@ async fn format_paths(path: &Option<PathBuf>, options: &CommandOptions) -> Resul
             })
         })
 }
-pub(super) async fn run(
-    path: &Option<PathBuf>,
-    options: &CommandOptions,
-    config: &Option<PathBuf>,
-    enrich: bool,
-    providers: &[Provider],
-) -> Result<(), Report> {
-    match (config.is_some(), enrich, providers.is_empty()) {
+pub(super) async fn run(path: &Option<PathBuf>, options: &CommandOptions, config: &Option<PathBuf>, enrichment: &EnrichArgs) -> Result<(), Report> {
+    match (config.is_some(), enrichment.enrich, enrichment.provider.is_empty()) {
         | (true, _, _) => Err(eyre!("--config is not supported when formatting ACRE configuration")),
         | (_, true, _) => Err(eyre!("--enrich is not supported when formatting ACRE configuration")),
         | (_, _, false) => Err(eyre!("--provider is not supported when formatting ACRE configuration")),

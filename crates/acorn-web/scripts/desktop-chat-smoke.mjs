@@ -64,12 +64,12 @@ try {
   const desktopTab = (name) => page.getByRole("tablist", { name: "Desktop section", exact: true }).getByRole("tab", {name, exact: true});
   const category = (name) => page.getByRole("group", {name: "Categories to run", exact: true}).getByRole("button", {name, exact: true});
   const selectedChoice = (label) => page.getByRole("group", {name: label, exact: true}).locator('button[aria-pressed="true"]').getAttribute("data-value");
-  const loadFile = async (file) => {
-    await page.evaluate((file) => {
+  const loadFile = async (file, others = []) => {
+    await page.evaluate(({ file, others }) => {
       const channel = new BroadcastChannel("acorn.v1.message.workspace");
-      channel.postMessage({sender: "desktop-smoke", payload: {files: [file], selected: file.path, validations: {}, skipped: 0}});
+      channel.postMessage({sender: "desktop-smoke", payload: {files: [file, ...others], selected: file.path, validations: {}, skipped: 0}});
       channel.close();
-    }, file);
+    }, { file, others });
   };
   const errors = [];
   // WebKit reports this benign spec notice as a page error; observers still receive the deferred notifications next frame.
@@ -138,7 +138,7 @@ try {
           }
           else if (name === "run_local" && payload.request.kind === "enrich") {
             if (window.enrichmentFailure) result = Promise.reject("Save an OpenAlex API key in the selected credential profile.");
-            else result = Promise.resolve({ content: payload.request.request.content.replace('"identifier":', '"identifier": '), changed: true, diagnostics: "Fixture lookup completed." });
+            else result = Promise.resolve({ content: payload.request.request.content.replace('"identifier":', '"identifier": '), changed: true, diagnostics: "Fixture lookup completed.", review: payload.request.request.assistant ? window.assistedReview : window.lookupReview });
           }
           else if (name === "run_local" && window.localCancelled) result = Promise.resolve(null);
           else if (name === "run_local" && window.localFailure) result = Promise.reject("Selected Vale folder must contain an executable vale and a .vale.ini file.");
@@ -248,6 +248,8 @@ try {
   );
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByRole("alert").filter({ hasText: "Cancelled" }).waitFor();
+  await choice("Agent", "copilot").click();
+  await page.locator(".oakley-agent-setup pre").filter({ hasText: "npm install -g @github/copilot" }).waitFor();
   await choice("Agent", "codex").click();
   await page.locator(".oakley-agent-setup pre").filter({ hasText: "npm install -g @agentclientprotocol/codex-acp" }).waitFor();
   assert.equal(await send.isDisabled(), true, "Changing agent resets consent");
@@ -891,18 +893,35 @@ try {
   await allowLookups.click();
   await previewEnrichment.click();
   await enrichmentCard.getByRole("alert").filter({ hasText: "Save an OpenAlex API key" }).waitFor();
-  await page.evaluate(() => { window.enrichmentFailure = false; });
+  await page.evaluate(() => {
+    const report = {
+      decisions: [],
+      invalid: [],
+      steps: [
+        { capability: "vocabulary", changed: ["meta.technology"], conflicts: [], failures: [] },
+        { capability: "ror", changed: [], conflicts: ["Fixture value differs"], failures: ["Fixture service is down"] },
+      ],
+      unresolved: [{ path: "sections.mission", reason: "missing" }],
+    };
+    const proposal = { path: "sections.mission", values: ["maps river levels to warn towns about floods"], confidence: "quoted", excerpt: "The team maps river levels to warn towns about floods." };
+    window.enrichmentFailure = false;
+    window.lookupReview = { assistance: "not-requested", nextActions: [], report };
+    window.assistedReview = { assistance: { answered: { proposals: [proposal], rejected: [] } }, nextActions: [], report };
+  });
   await allowLookups.click();
   await previewEnrichment.click();
   await addEnriched.waitFor();
   assert.equal(await addEnriched.isDisabled(), true);
   assert.equal(await saveEnriched.isDisabled(), true);
   assert.deepEqual(await page.evaluate(() => window.desktopCalls.filter(({ name, payload }) => name === "run_local" && payload.request.kind === "enrich").at(-1).payload), {
-    request: { kind: "enrich", request: { content: researchSource.content, format: "json", providers: ["ror", "openalex"], consent: true, openalex_profile: "fixture", orcid_profile: null } },
+    request: { kind: "enrich", request: { content: researchSource.content, format: "json", providers: ["ror", "openalex"], consent: true, openalex_profile: "fixture", orcid_profile: null, assistant: null } },
   });
+  for (const text of ["vocabulary: meta.technology", "ror: Fixture value differs", "ror: Fixture service is down", "sections.mission"])
+    await enrichmentCard.getByRole("listitem").filter({ hasText: text }).waitFor();
+  assert.equal(await enrichmentCard.getByText("Proposals from the model").count(), 0, "No model is used unless it is turned on");
   await choice("Accept this enriched copy", "on").click();
   await profile.fill("changed");
-  await enrichmentCard.getByRole("status").filter({ hasText: "Source or provider selection changed" }).waitFor();
+  await enrichmentCard.getByRole("status").filter({ hasText: "Source, provider or model selection changed" }).waitFor();
   assert.equal(await addEnriched.count(), 0);
   await allowLookups.click();
   await previewEnrichment.click();
@@ -911,6 +930,38 @@ try {
   assert.deepEqual(await page.evaluate(() => window.desktopCalls.filter(({ name }) => name === "save_text").at(-1).payload), {
     content: researchSource.content.replace('"identifier":', '"identifier": '), filename: "enriched-copy.json",
   });
+  // A proposal stays out of the copy until it is accepted, and changing that choice withdraws the acceptance.
+  const mission = "maps river levels to warn towns about floods";
+  const draft = JSON.parse(researchSource.content);
+  draft.sections = { mission: "", challenge: "", approach: [], impact: [], research: { focus: "", areas: [] } };
+  const draftSource = { path: "draft-rad.json", content: JSON.stringify(draft, null, 2) };
+  await loadFile(draftSource, [{ path: "notes.txt", content: `The team ${mission}.` }]);
+  await enrichmentCard.getByText(`Source: ${draftSource.path}`, { exact: true }).waitFor();
+  await choice("Ask a model about empty text fields", "on").click();
+  const allowModel = choice("Allow these provider lookups and CLI cache/audit updates, and share the evidence with the displayed model", "on");
+  assert.equal(await allowModel.isDisabled(), true, "A model needs a name and an evidence document");
+  await enrichmentCard.getByLabel("Evidence document").selectOption("notes.txt");
+  await enrichmentCard.getByRole("textbox", { name: "Model", exact: true }).fill("fixture-model");
+  await allowModel.click();
+  await previewEnrichment.click();
+  await enrichmentCard.getByText("Proposals from the model").waitFor();
+  assert.deepEqual(await page.evaluate(() => window.desktopCalls.filter(({ name, payload }) => name === "run_local" && payload.request.kind === "enrich").at(-1).payload.request.request.assistant), {
+    endpoint: { origin: "http://127.0.0.1:11434", model: "fixture-model", mode: "chat-completions", offline: true }, evidence: `The team ${mission}.`, profile: null,
+  });
+  await choice("Accept this enriched copy", "on").click();
+  await saveEnriched.click();
+  const savedCopy = async () => JSON.parse(await page.evaluate(() => window.desktopCalls.filter(({ name }) => name === "save_text").at(-1).payload.content));
+  assert.equal((await savedCopy()).sections.mission, "");
+  await choice("Accept this mission", "on").click();
+  assert.equal(await saveEnriched.isDisabled(), true, "Accepting a proposal needs a new review of the copy");
+  await choice("Accept this enriched copy", "on").click();
+  await saveEnriched.click();
+  assert.equal((await savedCopy()).sections.mission, mission);
+  await choice("Accept this mission", "off").click();
+  await choice("Accept this enriched copy", "on").click();
+  await saveEnriched.click();
+  assert.equal((await savedCopy()).sections.mission, "");
+  if (screenshots) await enrichmentCard.screenshot({ path: `${screenshots}/desktop-enrichment-${engine}.png` });
   await addEnriched.click();
   await enrichmentCard.getByRole("status").filter({ hasText: /Added \d{4}-\d{2}-\d{2}\/enriched-copy(\/index)?\.json/ }).waitFor();
   await page.setViewportSize({ width: 390, height: 700 });

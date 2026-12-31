@@ -40,7 +40,7 @@ fn test_acp_profile_rejection_lists_trusted_names() {
     assert_eq!(AcpProfile::parse("opencode"), Ok(AcpProfile::OpenCode));
     assert_eq!(
         AcpProfile::parse("untrusted").expect_err("untrusted profile"),
-        "ACP profile must be one of: claude, codex, opencode"
+        "ACP profile must be one of: claude, codex, copilot, opencode"
     );
 }
 #[test]

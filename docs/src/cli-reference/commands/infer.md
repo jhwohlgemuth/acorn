@@ -112,7 +112,7 @@ The prompt data block defaults to canonical ZON; use `--format json` for trouble
 
 Backend precedence is an explicit `--backend`, then `ACORN_INFERENCE_BACKEND`, then `acp`. ACORN does not fall back if the selected backend fails.
 
-- ACP uses `opencode acp` by default. Select `--agent codex` for `codex-acp` or `--agent claude` for `claude-agent-acp`. `--agent-executable`, `--working-directory`, and optional `--model` customize the selected agent session; ACORN does not install adapters or fall back between them.
+- ACP uses `opencode acp` by default. Select `--agent codex` for `codex-acp`, `--agent claude` for `claude-agent-acp` or `--agent copilot` for `copilot --acp`. `--agent-executable`, `--working-directory`, and optional `--model` customize the selected agent session; ACORN does not install adapters or fall back between them.
 - Ollama uses its [OpenAI-compatible Chat Completions API](https://docs.ollama.com/api/openai-compatibility) at `http://localhost:11434/v1/chat/completions` by default. Select `--backend ollama --model MODEL` with a model already available to your Ollama server. `--base-url` selects another server and `--endpoint-mode responses` opts into its Responses API. The Ollama selector ignores `OPENAI_SERVER_HOST`; it does not start Ollama or download a model.
 - OpenAI-compatible inference requires `--model`. `--base-url` overrides `OPENAI_SERVER_HOST`, `--endpoint-mode` selects `responses` or `chat-completions`, and `OPENAI_API_KEY` is the only credential source.
 
@@ -147,13 +147,25 @@ Install Claude Code separately if `claude` is missing. `--agent-executable /path
 
 ACORN supplies the prompt content directly. The Claude profile disables agent tools and user/project/local settings sources, disallows permission bypass, and selects Plan mode before sending a prompt. If Plan mode is missing, rejected, or times out, inference fails without sending the prompt. Claude therefore cannot inspect neighboring files or apply suggested changes through this profile. ACORN validates structured proposals and leaves any later application to the existing explicit review workflow. This policy was exercised with adapter 0.113.0, including permissive fixture settings and a startup hook; it is not an operating-system sandbox for an arbitrary replacement executable.
 
+#### GitHub Copilot through ACP
+
+Install [GitHub Copilot CLI](https://docs.github.com/copilot/how-tos/copilot-cli) 1.0.120 or later and sign in, then select it for a run:
+
+```sh
+npm install -g @github/copilot
+copilot login
+acorn infer run summarize input.json --agent copilot --timeout 120s
+```
+
+ACORN starts `copilot --acp`, turns off its allow-all and update settings, and rejects requests to change anything. Copilot can still read files in the working directory. Requests count toward your Copilot allowance.
+
 The opt-in live check exercises summaries, validated fixes, and mutation refusal on disposable inputs:
 
 ```sh
 make test-acp ACP_AGENT=claude
 ```
 
-The test is ignored by default. `ACP_AGENT=codex` and `ACP_AGENT=opencode` select the existing agents.
+The test is ignored by default. `ACP_AGENT=codex`, `ACP_AGENT=copilot` and `ACP_AGENT=opencode` select the other agents.
 
 ## Custom Rhai prompts
 

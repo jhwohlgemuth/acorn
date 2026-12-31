@@ -188,11 +188,12 @@ impl From<&str> for Source {
 }
 impl Source {
     /// Every source, in the order shown.
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 7] = [
         Self::Ollama,
         Self::LmStudio,
         Self::Agent(AssistantAgent::Claude),
         Self::Agent(AssistantAgent::Codex),
+        Self::Agent(AssistantAgent::Copilot),
         Self::Agent(AssistantAgent::OpenCode),
         Self::Hosted,
     ];
@@ -224,6 +225,7 @@ impl Source {
         match self {
             | Self::Agent(AssistantAgent::Claude) => ("Claude needs an extra npm package to connect to ACORN. Install Claude Code and Node.js 22 or later. Then install the package and sign in, in a terminal:", Some("npm install -g @agentclientprotocol/claude-agent-acp\nclaude auth login".to_owned())),
             | Self::Agent(AssistantAgent::Codex) => ("Codex needs an extra npm package, version 2.17 or later, to connect to ACORN. Install Codex and Node.js 22 or later. Then install the package and sign in, in a terminal:", Some("npm install -g @agentclientprotocol/codex-acp\ncodex login".to_owned())),
+            | Self::Agent(AssistantAgent::Copilot) => ("GitHub Copilot needs no other package to connect to ACORN. Install Node.js 22 or later. Then install GitHub Copilot CLI 1.0.120 or later and sign in, in a terminal:", Some("npm install -g @github/copilot\ncopilot login".to_owned())),
             | Self::Agent(AssistantAgent::OpenCode) => ("OpenCode needs no extra package. Install OpenCode 2.2.6 or later. Then sign in to a model provider in a terminal:", Some("opencode auth login".to_owned())),
             | Self::Hosted => ("Any provider with an OpenAI-compatible API works. Save your API key in a file. In the next step, replace the values in angle brackets with the provider's API URL, a model name and the key file's path.", None),
             | Self::LmStudio => ("In LM Studio, download a model and start its local server on port 1234. In the next step, replace <model name> with the model's name as LM Studio shows it.", None),
@@ -277,7 +279,7 @@ pub(crate) fn ServiceSetup(working: bool) -> Element {
         details { class: "oakley-service-examples",
             summary { "Set up an assistant service" }
             div { class: "oakley-service-examples-body",
-                p { Abbreviated { text: "Run the ACORN assistant service on this computer. It passes your messages to a model in Ollama, LM Studio or any provider with an OpenAI-compatible API, or to Claude, Codex or OpenCode installed beside it. Claude and Codex each need an extra npm package." } }
+                p { Abbreviated { text: "Run the ACORN assistant service on this computer. It passes your messages to a model in Ollama, LM Studio or any provider with an OpenAI-compatible API, or to Claude, Codex, GitHub Copilot or OpenCode installed beside it. Claude and Codex each need an extra npm package." } }
                 div { class: "oakley-setup-choices",
                     ChoiceField { label: "Answer with", value: source().to_string(), disabled: working,
                         choices: Source::ALL.into_iter().map(|choice| (choice.to_string(), choice.label(), "")).collect(),

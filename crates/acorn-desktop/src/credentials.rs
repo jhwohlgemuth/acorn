@@ -20,6 +20,7 @@ pub(crate) enum Kind {
     Callback,
     Claude,
     Codex,
+    Copilot,
     Daemon,
     Endpoint,
     Github,

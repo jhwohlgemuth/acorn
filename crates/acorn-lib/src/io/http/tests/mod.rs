@@ -174,6 +174,37 @@ async fn test_restricted_request_rejects_oversized_response_without_leaking_url(
     let logs = String::from_utf8(captured.lock().unwrap().clone()).unwrap();
     assert!(!logs.contains("sig=secret"));
 }
+#[tokio::test]
+async fn test_service_timeout_replaces_the_limit_of_its_client() {
+    let router = Router::new().route(
+        "/slow",
+        post(|| async {
+            sleep(Duration::from_millis(400)).await;
+            "late"
+        }),
+    );
+    let server = TestServer::start(router).await.unwrap();
+    let request = |timeout| {
+        let url = format!("{}/slow", server.base_url);
+        HttpRequest::init().method(HttpMethod::Post).url(url).maybe_timeout(timeout).build()
+    };
+    let service = |limit| ReqwestHttpService {
+        client: build_native_client(host_http_policy().with_timeout(Duration::from_millis(100)), false).unwrap(),
+        timeout: limit,
+    };
+    let patient = Some(Duration::from_secs(20));
+    let brief = Some(Duration::from_millis(100));
+    assert!(
+        service(None).execute(request(None)).await.is_err(),
+        "The limit of the client applies by default"
+    );
+    assert_eq!(service(patient).execute(request(None)).await.unwrap().text().await.unwrap(), "late");
+    assert!(
+        service(patient).execute(request(brief)).await.is_err(),
+        "The limit of the request comes first"
+    );
+    server.stop().await.unwrap();
+}
 #[test]
 fn test_shared_http_policy_defaults() {
     let _backup = RestoreEnv::apply(None, None);

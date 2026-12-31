@@ -1,7 +1,7 @@
 //! Installed agents that answer for the assistant service over the Agent Client Protocol (ACP).
 use acorn::{
     agent::{HydratedPrompt, InferenceFinishReason, InferencePermissionPolicy, InferenceRequest},
-    io::acp::{AgentInstallation, AgentProfile, Claude, Client, Codex, Error, OpenCode},
+    io::acp::{AgentInstallation, AgentProfile, Claude, Client, Codex, Copilot, Error, OpenCode},
 };
 use acorn_acre::AssistantAgent;
 use acorn_assistant::{Agent, AgentError, AgentReply};
@@ -70,6 +70,7 @@ impl InstalledAgent {
             let config = match agent {
                 | AssistantAgent::Claude => Claude::content_only_config(executable, private),
                 | AssistantAgent::Codex => Codex::content_only_config(executable, private),
+                | AssistantAgent::Copilot => Copilot::content_only_config(executable, private),
                 | AssistantAgent::OpenCode => OpenCode::content_only_config(executable, private),
             };
             config.map_err(Report::from).and_then(|config| {
