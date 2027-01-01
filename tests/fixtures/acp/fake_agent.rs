@@ -158,6 +158,13 @@ fn serve(label: &str) {
                     &format!(r#"{{"jsonrpc":"2.0","id":{id},"result":{{"stopReason":"end_turn"}}}}"#),
                 );
             }
+            | _ if line.contains("\"method\":\"session/prompt\"") && line.contains("cut-off") => {
+                send_chunk(&mut writer, "half an ans");
+                send(
+                    &mut writer,
+                    &format!(r#"{{"jsonrpc":"2.0","id":{id},"result":{{"stopReason":"max_tokens"}}}}"#),
+                );
+            }
             | _ if line.contains("\"method\":\"session/prompt\"") && line.contains("early-exit") => {
                 eprintln!("fake agent exited during prompt");
                 std::process::exit(9);

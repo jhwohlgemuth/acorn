@@ -1,3 +1,11 @@
+## Implementation — Assistants for other apps (AOA)
+- Plan: retired 2027-01-01 (AOA-01 to AOA-11 complete). All of the work is uncommitted on `6620857a`; nothing may be committed or pushed without a request.
+- Records: the [contract](../crates/acorn-assistant/contract/profiles.md), the [guide](../docs/src/packages/acorn-assistant.md) and the [acceptance record](../crates/acorn-assistant/contract/acceptance.md).
+- Decision (owner): stay on version 1 of the contract. Nobody uses it yet, so it changes in place.
+- Where things are: `profile/` asks the model, `output/` checks data against the app's schema, `research/` looks up quotes, and `client/` holds the file that apps copy.
+- Learned: a legal 16 KB schema overflowed the stack and ended the service, so schemas are bounded in depth and run on a thread with a 64 MiB stack. A small model cannot name quotes by position, so items carry their own. Playwright's WebKit for Windows sends cookies whatever `credentials` says, and gives up on a request after about a minute.
+- Not verified: Safari itself, a hosted provider, other agents than Claude, and a check of the listed items by a person, which the owner dropped.
+- Next action: none.
 ## Implementation — Automatic RAD enrichment (AEN)
 - Plan: retired 2026-12-30 (AEN-01 to AEN-09 complete). All of the work is uncommitted on `f74cd4f7`; nothing may be committed or pushed without a request.
 - Records: the [capability contract](../crates/acorn-lib/src/io/enrichment/capability-contract.md), the [enrichment guide](../docs/src/concepts/enrichment.md), the [format](../docs/src/cli-reference/commands/format.md#enrichment) and [gather](../docs/src/cli-reference/commands/gather.md#enrich-rad-inputs) pages, [ARCHITECTURE.md](../ARCHITECTURE.md) and the [Desktop record](../crates/acorn-desktop/acceptance/capability-matrix.md).

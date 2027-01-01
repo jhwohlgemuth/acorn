@@ -3,11 +3,12 @@
 //! Bearers are held as SHA-256 digests. Every method takes the current time, so the rules can be tested without waiting.
 use crate::{
     contract::{ErrorCode, ErrorReply},
-    util::constants::server::{BUSY_RETRY, MAX_RETRY, WINDOW},
+    profile::Profile,
+    util::constants::server::{BUSY_RETRY, MAX_APP_REQUESTS, MAX_RETRY, WINDOW},
 };
 use acorn_acre::AssistantLimits;
 use acorn_core::util::constant_time_eq;
-use alloc::collections::VecDeque;
+use alloc::{collections::VecDeque, sync::Arc};
 use core::time::Duration;
 use data_encoding::BASE64URL_NOPAD;
 use ring::{
@@ -19,6 +20,14 @@ use std::{collections::HashMap, time::Instant};
 
 /// SHA-256 digest of a bearer.
 pub(super) type BearerDigest = Vec<u8>;
+/// Who a session answers, which decides the form of its requests.
+#[derive(Clone, Debug)]
+pub(super) enum Scope {
+    /// Oakley, in the browser workspace.
+    Oakley,
+    /// An app that opened a profile.
+    Profile(Arc<Profile>),
+}
 /// Times of recent requests, oldest first.
 #[derive(Debug, Default)]
 struct Hits(VecDeque<Instant>);
@@ -26,14 +35,20 @@ struct Hits(VecDeque<Instant>);
 struct Session {
     busy: bool,
     hits: Hits,
+    scope: Scope,
     used: Instant,
 }
 /// Open sessions and the access bearer that creates them.
+///
+/// Oakley and the other apps share the bearer. Each has limits of its own, so that neither can lock the other out.
 #[derive(Debug)]
 pub(super) struct Sessions {
     access: BearerDigest,
-    access_hits: Hits,
+    /// Sessions that apps asked for.
+    app_hits: Hits,
     limits: AssistantLimits,
+    /// Sessions that Oakley asked for.
+    oakley_hits: Hits,
     open: HashMap<BearerDigest, Session>,
 }
 impl Hits {
@@ -51,31 +66,43 @@ impl Hits {
         }
     }
 }
+impl Scope {
+    /// Whether the session belongs to an app other than Oakley.
+    const fn is_app(&self) -> bool {
+        matches!(self, Self::Profile(_))
+    }
+}
 impl Sessions {
-    /// Check the access bearer and count the attempt.
+    /// Count a request for a session of an app, or of Oakley, against the limit of its own.
+    pub(super) fn admit(&mut self, is_app: bool, now: Instant) -> Result<(), ErrorReply> {
+        let hits = if is_app { &mut self.app_hits } else { &mut self.oakley_hits };
+        hits.admit(self.limits.access_rate, now)
+    }
+    /// Check the access bearer.
     pub(super) fn authorize(&mut self, bearer: Option<&str>, now: Instant) -> Result<(), ErrorReply> {
         self.prune(now);
         if bearer.is_some_and(|bearer| constant_time_eq(hash(bearer), &self.access)) {
-            self.access_hits.admit(self.limits.access_rate, now)
+            Ok(())
         } else {
             Err(ErrorReply::from(ErrorCode::Unauthenticated))
         }
     }
-    /// Mark the bearer's session busy, or say why it cannot answer.
-    pub(super) fn begin(&mut self, bearer: Option<&str>, now: Instant) -> Result<BearerDigest, ErrorReply> {
+    /// Mark the bearer's session busy and say whom it answers, or say why it cannot answer.
+    pub(super) fn begin(&mut self, bearer: Option<&str>, now: Instant) -> Result<(BearerDigest, Scope), ErrorReply> {
         self.prune(now);
         let limit = self.limits.session_rate;
+        let asking = self.open.values().filter(|session| session.busy && session.scope.is_app()).count();
         let key = bearer.map(hash).unwrap_or_default();
         let busy = ErrorReply {
             error: ErrorCode::Busy,
             retry_after: Some(BUSY_RETRY),
         };
         match self.open.get_mut(&key) {
-            | Some(session) if session.busy => Err(busy),
+            | Some(session) if session.busy || (session.scope.is_app() && asking >= MAX_APP_REQUESTS) => Err(busy),
             | Some(session) => {
                 let admitted = session.hits.admit(limit, now);
                 session.busy = admitted.is_ok();
-                admitted.map(|()| key)
+                admitted.map(|()| (key, session.scope.clone()))
             }
             | None => Err(ErrorReply::from(ErrorCode::Unauthenticated)),
         }
@@ -90,20 +117,23 @@ impl Sessions {
     pub(super) fn new(access: &SecretString, limits: AssistantLimits) -> Self {
         Self {
             access: hash(access.expose_secret()),
-            access_hits: Hits::default(),
+            app_hits: Hits::default(),
             limits,
+            oakley_hits: Hits::default(),
             open: HashMap::new(),
         }
     }
-    /// Open a session for `bearer`. At the cap, the session that has been idle longest makes room.
-    pub(super) fn open(&mut self, bearer: &str, now: Instant) -> Result<(), ErrorReply> {
+    /// Open a session for `bearer`. Oakley and the other apps each have the whole cap. At the cap, the session of the same kind that
+    /// has been idle longest makes room.
+    pub(super) fn open(&mut self, bearer: &str, scope: Scope, now: Instant) -> Result<(), ErrorReply> {
         let cap = usize::try_from(self.limits.max_sessions).unwrap_or(usize::MAX);
-        if self.open.len() >= cap {
-            let idle = self.open.iter().filter(|(_, session)| !session.busy);
+        let is_same = |session: &Session| session.scope.is_app() == scope.is_app();
+        if self.open.values().filter(|session| is_same(session)).count() >= cap {
+            let idle = self.open.iter().filter(|(_, session)| !session.busy && is_same(session));
             let oldest = idle.min_by_key(|(_, session)| session.used).map(|(key, _)| key.clone());
             oldest.and_then(|key| self.open.remove(&key));
         }
-        if self.open.len() >= cap {
+        if self.open.values().filter(|session| is_same(session)).count() >= cap {
             Err(rate_limited(Duration::ZERO))
         } else {
             self.open.insert(
@@ -111,6 +141,7 @@ impl Sessions {
                 Session {
                     busy: false,
                     hits: Hits::default(),
+                    scope,
                     used: now,
                 },
             );

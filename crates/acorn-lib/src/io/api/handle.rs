@@ -1,5 +1,5 @@
 //! Handle proxy JSON REST API.
-use super::{is_success, EmptyField, Endpoint, NoFallback, Params, RemoteResource};
+use super::{is_success, EmptyField, Endpoint, NoFallback, Params, RemoteResource, UnknownIdentifier};
 use crate::error::ApiResult;
 use crate::io::http::ReqwestHttpService;
 use acorn_core::prelude::{String, Vec};
@@ -60,9 +60,11 @@ impl Record {
             .collect()
     }
     pub(crate) fn validate(self) -> ApiResult<Self> {
+        let problem = format!("Handle proxy could not resolve the Handle — response code {}", self.response_code);
         match self.response_code {
             | 1 => Ok(self),
-            | code => Err(eyre!("Handle proxy could not resolve the Handle — response code {code}")),
+            | 100 => Err(eyre!(UnknownIdentifier(problem))),
+            | _ => Err(eyre!(problem)),
         }
     }
 }

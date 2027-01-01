@@ -1879,6 +1879,9 @@ pub(crate) struct ServeAssistant {
     /// Replace the notice that Oakley shows before asking for consent. The default says where messages go, which is usually enough
     #[arg(long, value_name = "TEXT", help_heading = "OVERRIDES")]
     pub(crate) privacy_notice: Option<String>,
+    /// Assistant that apps other than Oakley can open: general, research or a configured one; repeat for more [default: the configured ones]
+    #[arg(long = "profile", value_name = "NAME", help_heading = "OPTIONS")]
+    pub(crate) profiles: Vec<String>,
     /// Model provider: openai-compatible, acp for an installed agent, or fixture for fixed test replies [default: openai-compatible with --base-url, acp with --agent, or the configured one]
     #[arg(long, value_name = "PROVIDER", value_parser = parse_assistant_provider, help_heading = "OPTIONS")]
     pub(crate) provider: Option<ProviderKind>,
@@ -1889,7 +1892,7 @@ pub(crate) struct ServeAssistant {
     #[arg(
         long,
         hide = true,
-        conflicts_with_all = ["access_file", "agent", "base_url", "bind", "executable", "model", "origins", "print_access", "privacy_notice", "provider", "provider_key_file"]
+        conflicts_with_all = ["access_file", "agent", "base_url", "bind", "executable", "model", "origins", "print_access", "privacy_notice", "profiles", "provider", "provider_key_file"]
     )]
     pub(crate) supervised: bool,
 }

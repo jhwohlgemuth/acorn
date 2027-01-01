@@ -18,9 +18,12 @@ use alloc::{
     vec,
     vec::Vec,
 };
+use profile::{is_profile_name, ProfileDescription};
 use serde::{de::DeserializeOwned, Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 use strum::{Display, EnumString};
+
+pub mod profile;
 
 /// Display card in a reply. A card points at data the browser already holds and cannot run anything.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
@@ -46,6 +49,10 @@ pub enum ErrorCode {
     NotFound,
     /// The browser origin is not allowed.
     OriginForbidden,
+    /// The reply does not fit the caller's schema or is larger than the profile allows. Profiles only.
+    OutputInvalid,
+    /// The model stopped at its output limit before the reply was complete. Profiles only.
+    OutputTruncated,
     /// The declared body is too large.
     PayloadTooLarge,
     /// The model provider failed or returned something unusable.
@@ -56,6 +63,8 @@ pub enum ErrorCode {
     Timeout,
     /// The bearer is missing, wrong or expired.
     Unauthenticated,
+    /// The service has no profile of that name.
+    UnknownProfile,
     /// The body is not declared as `application/json`.
     UnsupportedMediaType,
 }
@@ -264,15 +273,22 @@ pub struct ServiceDescription {
 pub struct SessionReply {
     /// Seconds until the session expires when idle.
     pub expires_in: u32,
+    /// The profile and its limits. Oakley has none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile: Option<ProfileDescription>,
     /// Provider, model and data handling.
     pub service: ServiceDescription,
     /// Opaque session bearer.
     pub session: String,
 }
-/// Body of a session request, which carries nothing.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+/// Body of a session request. Without a profile it opens Oakley.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct SessionRequest {}
+pub struct SessionRequest {
+    /// Name of the profile that another app opens.
+    #[serde(default, deserialize_with = "present", skip_serializing_if = "Option::is_none")]
+    pub profile: Option<String>,
+}
 /// The file a person chose to share.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, Validate)]
 #[serde(deny_unknown_fields)]
@@ -438,9 +454,9 @@ impl ErrorCode {
             | Self::MethodNotAllowed => 405,
             | Self::PayloadTooLarge => 413,
             | Self::UnsupportedMediaType => 415,
-            | Self::InvalidRequest => 422,
+            | Self::InvalidRequest | Self::UnknownProfile => 422,
             | Self::Busy | Self::RateLimited => 429,
-            | Self::ProviderFailed => 502,
+            | Self::OutputInvalid | Self::OutputTruncated | Self::ProviderFailed => 502,
             | Self::Timeout => 504,
         }
     }
@@ -478,10 +494,11 @@ impl<'a> From<&'a CheckDiagnostic> for SentDiagnostic<'a> {
     }
 }
 impl SessionRequest {
-    /// Parse a request body, or return `None` when it is anything but an empty object.
+    /// Parse a request body, or return `None` when it holds anything but one well-formed profile name or nothing.
     #[must_use]
     pub fn parse(body: &[u8]) -> Option<Self> {
-        serde_json::from_slice(body).ok().and_then(parse_exact)
+        let sent = serde_json::from_slice(body).ok().and_then(parse_exact::<Self>);
+        sent.filter(|request| request.profile.as_deref().is_none_or(is_profile_name))
     }
 }
 impl Validation {

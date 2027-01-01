@@ -6,7 +6,9 @@ use crate::{
     mcp::is_secure_http_url,
     util::constants::{
         env::{CLAUDE_SIGN_IN, CODEX_SIGN_IN, COPILOT_SIGN_IN, OPENCODE_SIGN_IN},
-        DEFAULT_BASE_URL, DEFAULT_BIND, DEFAULT_MODEL, DEFAULT_ORIGIN, FIXTURE_MODEL, FIXTURE_PRIVACY_NOTICE, MAX_MODEL, MAX_PRIVACY_NOTICE,
+        DEFAULT_BASE_URL, DEFAULT_BIND, DEFAULT_MODEL, DEFAULT_ORIGIN, DEFAULT_PROFILE_DATA_BYTES, DEFAULT_PROFILE_DEADLINE_MS,
+        DEFAULT_PROFILE_MESSAGE_BYTES, FIXTURE_MODEL, FIXTURE_PRIVACY_NOTICE, MAX_MODEL, MAX_PRIVACY_NOTICE, MAX_PROFILES, MAX_PROFILE_NAME,
+        MAX_PROFILE_TITLE, PROFILE_DATA_BYTES, PROFILE_DEADLINE_MS, PROFILE_MESSAGE_BYTES,
     },
     EnvironmentReference,
 };
@@ -14,6 +16,7 @@ use acorn_core::{validation::ValidationError, Location};
 use acorn_schema::validation::{Validate, ValidationReport};
 use alloc::{
     borrow::Cow,
+    collections::BTreeMap,
     format,
     string::{String, ToString},
     vec,
@@ -38,6 +41,26 @@ pub enum AssistantAgent {
     Copilot,
     /// OpenCode.
     OpenCode,
+}
+/// Where the text that an operator adds to a profile is read from. There is no form for inline text, and no error repeats any.
+#[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, untagged)]
+pub enum AssistantInstructions {
+    /// Read the text from a file when the service starts.
+    File {
+        /// Path of a UTF-8 text file of at most 16 KiB. A leading `~/` is the home directory.
+        file: String,
+    },
+}
+/// What an assistant profile is for.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize, strum::EnumString)]
+#[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "lowercase")]
+pub enum AssistantProfileKind {
+    /// Chat, with data in the caller's own form on request.
+    General,
+    /// Tasks whose answers quote the documents the caller sends.
+    Research,
 }
 /// Model provider answering assistant requests. Browsers can never choose or change it.
 #[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
@@ -104,6 +127,9 @@ pub struct AssistantConfiguration {
     /// Notice shown before consent, in place of the default one that says where messages go.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub privacy_notice: Option<String>,
+    /// Assistants that apps other than Oakley can open by name. There are none by default.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub profiles: BTreeMap<String, AssistantProfile>,
     /// Model provider. Defaults to Ollama on this computer.
     pub provider: AssistantProvider,
 }
@@ -121,6 +147,33 @@ pub struct AssistantLimits {
     pub session_rate: u32,
     /// Seconds before an idle session expires, from 60 to 1800.
     pub session_seconds: u32,
+}
+/// An assistant that apps other than Oakley can open by name.
+#[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct AssistantProfile {
+    /// Bytes of the largest structured reply, from 65536 to 524288. Defaults to 65536.
+    #[serde(default = "default_data_bytes")]
+    pub data_bytes: u32,
+    /// Milliseconds before a request times out, from 100 to 1800000. Defaults to 120000.
+    #[serde(default = "default_deadline_ms")]
+    pub deadline_ms: u32,
+    /// Text that follows the built-in instructions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instructions: Option<AssistantInstructions>,
+    /// What the profile is for.
+    #[serde(rename = "use")]
+    pub kind: AssistantProfileKind,
+    /// Whether ACORN may look things up in public research registries for a research profile, which sends them short search words from a request.
+    // Defaults to false.
+    #[serde(default)]
+    pub lookups: bool,
+    /// Bytes of the largest message, from 8192 to 2097152. Defaults to 8192.
+    #[serde(default = "default_message_bytes")]
+    pub message_bytes: u32,
+    /// Name for people, of 1 to 128 characters. Defaults to the profile's name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
 }
 impl AssistantAgent {
     /// Return the variables that can hold or locate the agent's sign-in. No other agent receives them.
@@ -161,6 +214,7 @@ impl Default for AssistantConfiguration {
             limits: AssistantLimits::default(),
             origins: vec![DEFAULT_ORIGIN.to_string()],
             privacy_notice: None,
+            profiles: BTreeMap::new(),
             provider: AssistantProvider::default(),
         }
     }
@@ -199,9 +253,26 @@ impl Validate for AssistantConfiguration {
         if self.access.as_ref().is_some_and(|source| !source.is_named()) {
             report.add("access.file", SecretSource::unnamed());
         }
+        if self.profiles.len() > MAX_PROFILES {
+            report.add(
+                "profiles",
+                ValidationError::new("length").with_message(format!("At most {MAX_PROFILES} profiles can be configured")),
+            );
+        }
         let provider = self.provider.validate().err().unwrap_or_default();
         let limits = self.limits.validate().err().unwrap_or_default();
-        report.merge("provider", provider).merge("limits", limits).finish()
+        let merged = report.merge("provider", provider).merge("limits", limits);
+        self.profiles
+            .iter()
+            .fold(merged, |report, (name, profile)| {
+                let path = format!("profiles.{name}");
+                let problem = ValidationError::new("name")
+                    .with_message("A profile name has 1-64 lowercase letters, digits and hyphens, and starts with a letter");
+                let named = (!is_profile_name(name)).then(|| ValidationReport::from_error("", problem));
+                let invalid = profile.validate().err().unwrap_or_default();
+                report.merge(&path, named.unwrap_or_default()).merge(&path, invalid)
+            })
+            .finish()
     }
 }
 impl Default for AssistantLimits {
@@ -224,15 +295,51 @@ impl Validate for AssistantLimits {
             ("sessionRate", self.session_rate, 1..=1000),
             ("sessionSeconds", self.session_seconds, 60..=1800),
         ];
-        checks
-            .into_iter()
-            .filter(|(_, value, range)| !range.contains(value))
-            .fold(ValidationReport::new(), |mut report, (name, _, range)| {
-                let message = format!("{name} must be an integer from {} to {}", range.start(), range.end());
-                report.add(name, ValidationError::new("range").with_message(message));
-                report
-            })
-            .finish()
+        out_of_range(checks).finish()
+    }
+}
+impl AssistantProfile {
+    /// Create a profile with the default limits and no instructions of its own.
+    #[must_use]
+    pub const fn new(kind: AssistantProfileKind) -> Self {
+        Self {
+            data_bytes: DEFAULT_PROFILE_DATA_BYTES,
+            deadline_ms: DEFAULT_PROFILE_DEADLINE_MS,
+            instructions: None,
+            kind,
+            lookups: false,
+            message_bytes: DEFAULT_PROFILE_MESSAGE_BYTES,
+            title: None,
+        }
+    }
+}
+impl Validate for AssistantProfile {
+    fn validate(&self) -> Result<(), ValidationReport> {
+        let mut report = out_of_range([
+            ("dataBytes", self.data_bytes, PROFILE_DATA_BYTES),
+            ("deadlineMs", self.deadline_ms, PROFILE_DEADLINE_MS),
+            ("messageBytes", self.message_bytes, PROFILE_MESSAGE_BYTES),
+        ]);
+        if self.lookups && self.kind != AssistantProfileKind::Research {
+            report.add(
+                "lookups",
+                ValidationError::new("lookups").with_message("Only a research profile can look things up"),
+            );
+        }
+        if self.title.as_ref().is_some_and(|title| !is_bounded(title, MAX_PROFILE_TITLE)) {
+            report.add(
+                "title",
+                ValidationError::new("length").with_message("A profile title must have 1-128 characters"),
+            );
+        }
+        let is_unnamed = |AssistantInstructions::File { file }: &AssistantInstructions| file.trim().is_empty();
+        if self.instructions.as_ref().is_some_and(is_unnamed) {
+            report.add(
+                "instructions.file",
+                ValidationError::new("required").with_message("Instruction file path must not be empty"),
+            );
+        }
+        report.finish()
     }
 }
 impl AssistantProvider {
@@ -346,12 +453,37 @@ impl SecretSource {
 fn default_base_url() -> String {
     DEFAULT_BASE_URL.to_string()
 }
+const fn default_data_bytes() -> u32 {
+    DEFAULT_PROFILE_DATA_BYTES
+}
+const fn default_deadline_ms() -> u32 {
+    DEFAULT_PROFILE_DEADLINE_MS
+}
+const fn default_message_bytes() -> u32 {
+    DEFAULT_PROFILE_MESSAGE_BYTES
+}
 fn is_bounded(value: &str, limit: usize) -> bool {
     !value.is_empty() && value.chars().count() <= limit
 }
 /// Whether `value` is written exactly as a browser sends it in an `Origin` header, over HTTPS or HTTP on loopback.
 fn is_exact_origin(value: &str) -> bool {
     is_secure_http_url(value) && Location::from(value).origin().as_deref() == Some(value)
+}
+/// Whether `name` is a lowercase letter followed by lowercase letters, digits and hyphens.
+fn is_profile_name(name: &str) -> bool {
+    let is_allowed = |letter: char| letter.is_ascii_lowercase() || letter.is_ascii_digit() || letter == '-';
+    name.len() <= MAX_PROFILE_NAME && name.starts_with(|letter: char| letter.is_ascii_lowercase()) && name.chars().all(is_allowed)
+}
+/// Report each setting whose value is outside its range.
+fn out_of_range<const COUNT: usize>(checks: [(&str, u32, RangeInclusive<u32>); COUNT]) -> ValidationReport {
+    checks
+        .into_iter()
+        .filter(|(_, value, range)| !range.contains(value))
+        .fold(ValidationReport::new(), |mut report, (name, _, range)| {
+            let message = format!("{name} must be an integer from {} to {}", range.start(), range.end());
+            report.add(name, ValidationError::new("range").with_message(message));
+            report
+        })
 }
 
 #[cfg(test)]

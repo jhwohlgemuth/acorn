@@ -87,6 +87,7 @@
     - [Protobuf and gRPC](./packages/grpc.md)
     - [WebAssembly development](./packages/acorn-web.md)
   - [LEAF package](./packages/leaf.md)
+  - [Assistant for your own app](./packages/acorn-assistant.md)
   - [🐍 External Python bindings](./packages/acorn-py.md)
   - [MCP client](./packages/mcp-client.md)
   - [MCP Bundles](./packages/mcpb.md)

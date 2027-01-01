@@ -215,7 +215,7 @@ While fixing a failure, rerun only that spec. Name any check that could not run.
 - [Accept the Research Activity Index and multiple buckets](../features/acorn-browser-workspace/research-index/index.md): edits `parity` and `workspace-storage`.
 - [Accept and publish macOS and Linux desktop releases](../features/acorn-browser-workspace/desktop-release/index.md) and [Accept and publish the Windows desktop app](../features/acorn-browser-workspace/windows-desktop/index.md): edit `parity`.
 - [Browser workspace runtime performance](../refactors/browser-performance.md): edits `pages`.
-- [Offer general and research assistants to other apps](../features/assistant-for-other-apps.md): requires `assistant` and `oakley-actions` to pass unchanged. Its own `client/browser-smoke.mjs` belongs to another crate and stays there.
+- Assistants for other apps (AOA, retired 2027-01-01): its [client smoke](../../crates/acorn-assistant/client/browser-smoke.mjs) belongs to another crate and stays there.
 - [Browser RADS project templates and editor URL intake](../features/browser-rads-templates.md) and [Create RevealJS presentations from projects, plans and Epics](../features/revealjs-presentations.md): name `template`, `desktop-chat` and `presentation` as evidence.
 - [Evaluate ACORN WebMCP and MCP interoperability](webmcp-evaluations.md): its native check also runs in `web-test-pages` and is not ported.
 
@@ -292,7 +292,7 @@ While fixing a failure, rerun only that spec. Name any check that could not run.
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: PWT-06
-- Exact write set: `crates/acorn-web/tests/browser/{bot,assistant,desktop-assistant,oakley-browser}.spec.mjs` (new), `crates/acorn-web/scripts/{bot-smoke,assistant-smoke,desktop-assistant-smoke,oakley-browser-smoke}.mjs` (deleted), `crates/acorn-web/tests/browser/support/`, `crates/acorn-web/playwright.config.mjs`, `Makefile`, `crates/acorn-web/README.md`, `crates/acorn-web/assistant/README.md`, `.wiki/features/assistant-for-other-apps.md`
+- Exact write set: `crates/acorn-web/tests/browser/{bot,assistant,desktop-assistant,oakley-browser}.spec.mjs` (new), `crates/acorn-web/scripts/{bot-smoke,assistant-smoke,desktop-assistant-smoke,oakley-browser-smoke}.mjs` (deleted), `crates/acorn-web/tests/browser/support/`, `crates/acorn-web/playwright.config.mjs`, `Makefile`, `crates/acorn-web/README.md`, `crates/acorn-web/assistant/README.md`
 - Primary integration lock: browser smoke suite
 - Outcome: The checks that start the bot fixture or the real assistant service are specs in Chromium and WebKit.
 - Focused validation: `cargo build --bin acorn`, `make desktop-bot-test` and `make desktop-ui-test`, with a build for `/`. Confirm that Desktop's content security policy is sent, that the live mode is off by default, and that a failed test stops the service.
@@ -303,7 +303,7 @@ While fixing a failure, rerun only that spec. Name any check that could not run.
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: PWT-07
-- Exact write set: `crates/acorn-web/tests/browser/{tab-sync,oakley-window,oakley-actions}.spec.mjs` (new), `crates/acorn-web/scripts/{tab-sync-smoke,oakley-window-smoke,oakley-actions-smoke}.mjs` (deleted), `crates/acorn-web/tests/browser/support/`, `crates/acorn-web/playwright.config.mjs`, `Makefile`, `crates/acorn-web/README.md`, `crates/acorn-web/assistant/README.md`, `.wiki/features/assistant-for-other-apps.md`
+- Exact write set: `crates/acorn-web/tests/browser/{tab-sync,oakley-window,oakley-actions}.spec.mjs` (new), `crates/acorn-web/scripts/{tab-sync-smoke,oakley-window-smoke,oakley-actions-smoke}.mjs` (deleted), `crates/acorn-web/tests/browser/support/`, `crates/acorn-web/playwright.config.mjs`, `Makefile`, `crates/acorn-web/README.md`, `crates/acorn-web/assistant/README.md`
 - Primary integration lock: browser smoke suite
 - Outcome: Checks that use several windows at once are specs whose windows share one context.
 - Focused validation: `make desktop-ui-test` with a build for `/`. Break one sync expectation and confirm that the failure shows each open window.

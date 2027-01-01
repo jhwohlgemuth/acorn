@@ -24,8 +24,8 @@ crates=(
     acorn-sdk
     acorn-export
     acorn-analysis
-    acorn-assistant
     acorn-service
+    acorn-assistant
     acorn-store
     acorn-lib
     acorn-server

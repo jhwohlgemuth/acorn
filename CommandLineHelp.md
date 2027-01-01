@@ -2287,6 +2287,7 @@ On a terminal, it shows what to enter in Oakley's settings. Otherwise it writes 
 * `--origin <ORIGIN>` — Exact browser origin allowed to call the service; repeat for more [default: https://acorn.ornl.gov, the published web app]
 * `--print-access` — Print the access bearer first when standard output is not a terminal. A terminal always shows it
 * `--privacy-notice <TEXT>` — Replace the notice that Oakley shows before asking for consent. The default says where messages go, which is usually enough
+* `--profile <NAME>` — Assistant that apps other than Oakley can open: general, research or a configured one; repeat for more [default: the configured ones]
 * `--provider <PROVIDER>` — Model provider: openai-compatible, acp for an installed agent, or fixture for fixed test replies [default: openai-compatible with --base-url, acp with --agent, or the configured one]
 * `--provider-key-file <PATH>` — File holding the provider key
 

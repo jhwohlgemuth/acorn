@@ -41,8 +41,12 @@ SearchResponse {
                         continent_name: "North America",
                         country_code: "US",
                         country_name: "United States",
-                        country_subdivision_code: "TN",
-                        country_subdivision_name: "Tennessee",
+                        country_subdivision_code: Some(
+                            "TN",
+                        ),
+                        country_subdivision_name: Some(
+                            "Tennessee",
+                        ),
                         lat: 36.01036,
                         lng: -84.26964,
                         name: "Oak Ridge",

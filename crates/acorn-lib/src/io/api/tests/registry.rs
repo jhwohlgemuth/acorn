@@ -77,6 +77,18 @@ async fn test_ror_record_uses_the_configured_host() {
     assert_eq!(transport.requests()[0].url, "https://ror.example/v2/organizations/01qz5mb56");
 }
 #[tokio::test]
+async fn test_ror_search_reads_places_without_a_region() {
+    let fixture = read_to_string(fixture_path("response_ror_ornl.json")).unwrap();
+    let mut body = serde_json::from_str::<serde_json::Value>(&fixture).unwrap();
+    for field in ["country_subdivision_code", "country_subdivision_name"] {
+        body["items"][0]["locations"][0]["geonames_details"][field] = serde_json::Value::Null;
+    }
+    let found = ror::search_with(&ror::Options::default(), &Transport::replying(200, body.to_string()))
+        .await
+        .unwrap();
+    assert_eq!(found.items[0].locations[0].details.country_subdivision_code, None);
+}
+#[tokio::test]
 async fn test_status_uses_the_configured_host() {
     let transport = Transport::replying(200, "{}");
     let _ = citeas::status_with(&citeas::Options::default().with_domain("citeas.example"), &transport).await;

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACORN assistant example</title>
+<style>
+    :root { color-scheme: light dark; font: 1rem/1.5 system-ui, sans-serif; }
+    body { margin: 0 auto; max-width: 44rem; padding: 1.5rem 1rem 4rem; }
+    form, fieldset { display: grid; gap: .75rem; }
+    fieldset { border: 1px solid GrayText; border-radius: .5rem; margin: 0 0 1rem; padding: 1rem; }
+    label { display: grid; gap: .25rem; }
+    input, select, textarea, button { box-sizing: border-box; font: inherit; padding: .5rem; width: 100%; }
+    button { justify-self: start; width: auto; }
+    pre, blockquote, #text { overflow-wrap: anywhere; white-space: pre-wrap; }
+    blockquote { border-inline-start: 3px solid GrayText; margin: .5rem 0; padding-inline-start: .75rem; }
+    [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>ACORN assistant example</h1>
+<p>Start the service for this page, then enter the access bearer that it prints:</p>
+<pre id="command"></pre>
+
+<form id="connect">
+    <fieldset>
+        <legend>Connect</legend>
+        <label>Service origin <input name="origin" type="url" value="http://127.0.0.1:8787" required></label>
+        <label>Access bearer <input name="access" type="password" autocomplete="off" required></label>
+        <label>Profile <input name="profile" value="general" pattern="[a-z][a-z0-9\-]*" required></label>
+        <!-- Off until the script runs, because a plain form would put the access bearer in the address. -->
+        <button disabled>Connect</button>
+    </fieldset>
+</form>
+
+<form id="ask" hidden>
+    <fieldset>
+        <legend id="profile"></legend>
+        <p id="notice"></p>
+        <label><span><input name="allow" type="checkbox" style="width: auto"> Send my messages and documents there</span></label>
+        <label id="tasks">Task
+            <select name="task"><option>answer</option><option>summarize</option><option>gaps</option><option>claims</option><option>metadata</option></select>
+        </label>
+        <label>Document <textarea name="document" rows="5"></textarea></label>
+        <label id="schemas">JSON Schema for the reply <textarea name="schema" rows="3"></textarea></label>
+        <label>Message <textarea name="message" rows="3" required></textarea></label>
+        <div><button id="send" disabled>Send</button> <button id="cancel" type="button" disabled>Cancel</button> <button id="clear" type="button">New conversation</button></div>
+    </fieldset>
+</form>
+
+<p id="status" role="status">The script of this page has not loaded.</p>
+<section id="reply" aria-label="Reply" hidden>
+    <h2>Reply</h2>
+    <div id="text"></div>
+    <div id="findings"></div>
+    <p id="tools"></p>
+    <p><small>A model wrote this. A quote is in the document, which does not prove that it supports the words beside it.</small></p>
+</section>
+
+<script type="module">
+    import { connect } from './acorn-assistant.mjs';
+
+    const MESSAGES = {
+        busy: 'The assistant is still answering another message.',
+        invalid_request: 'The service refused the request. A message, document or schema may be too long or unusable.',
+        not_allowed: 'Agree to sending first.',
+        output_invalid: 'The reply does not fit the schema. Try again or ask for less.',
+        output_truncated: 'The reply was cut off. Ask for less, or split the request.',
+        service_changed: 'The service now uses another model. Connect again to read where messages go.',
+        timeout: 'The assistant took too long.',
+        unauthenticated: 'The session has ended or the access bearer is wrong. Connect again.',
+        unknown_profile: 'The service has no profile of that name.',
+        unreachable: "The service is not running, or it does not allow this page's origin.",
+    };
+    const [connecting, asking] = [document.querySelector('#connect'), document.querySelector('#ask')];
+    const find = id => document.getElementById(id);
+    const say = text => { find('status').textContent = text; };
+    const explain = error => {
+        const wait = error.retryAfter ? ` Try again in ${error.retryAfter} seconds.` : '';
+        say(error.name === 'AbortError' ? 'Cancelled.' : `${MESSAGES[error.code] ?? error.message}${wait}`);
+    };
+    /** Makes an element that shows `text` as text. Nothing from a reply reaches the page in another way. */
+    const element = (name, text) => Object.assign(document.createElement(name), { textContent: text });
+    let assistant;
+    let controller;
+
+    const update = () => {
+        asking.hidden = !assistant;
+        asking.allow.checked = Boolean(assistant?.allowed);
+        asking.allow.disabled = asking.allow.checked;
+        find('send').disabled = !assistant?.allowed || Boolean(controller);
+        find('cancel').disabled = !controller;
+    };
+    connecting.querySelector('button').disabled = false;
+    say('');
+    find('command').textContent = `acorn serve assistant --profile general --profile research --origin ${location.origin}`;
+    connecting.addEventListener('submit', async event => {
+        event.preventDefault();
+        const { access, origin, profile } = Object.fromEntries(new FormData(connecting));
+        assistant = undefined;
+        find('reply').hidden = true;
+        update();
+        say('Connecting…');
+        try {
+            assistant = await connect({ origin, access, profile });
+            connecting.access.value = '';
+            const isResearch = assistant.profile.kind === 'research';
+            find('profile').textContent = assistant.profile.title;
+            find('notice').textContent = `${assistant.service.model}: ${assistant.service.data_handling}`;
+            find('tasks').hidden = !isResearch;
+            find('schemas').hidden = isResearch;
+            say('Connected. Nothing was sent.');
+        } catch (error) { explain(error); }
+        update();
+    });
+    asking.allow.addEventListener('change', () => { assistant.allow(); update(); });
+    find('cancel').addEventListener('click', () => controller?.abort());
+    find('clear').addEventListener('click', () => {
+        assistant.clear();
+        find('reply').hidden = true;
+        say('New conversation.');
+    });
+    asking.addEventListener('submit', async event => {
+        event.preventDefault();
+        const isResearch = assistant.profile.kind === 'research';
+        const text = asking.document.value;
+        controller = new AbortController();
+        find('reply').hidden = true;
+        update();
+        say('Waiting for the whole reply…');
+        try {
+            const question = {
+                message: asking.message.value,
+                documents: text.trim() ? [{ label: 'document.txt', text }] : undefined,
+                output: !isResearch && asking.schema.value.trim() ? { schema: JSON.parse(asking.schema.value) } : undefined,
+                task: isResearch ? asking.task.value : undefined,
+                signal: controller.signal,
+            };
+            const { citations = [], data, items, omitted, text: answer, tools = [] } = await assistant.ask(question);
+            const checked = ({ check }) => (!check ? '' : check.valid ? ' (valid form)' : ' (not valid)');
+            const quote = ({ quote }) => element('blockquote', quote);
+            const listed = (items ?? []).map(item => {
+                const entry = element('li', `${item.kind}: ${item.text}${checked(item)}`);
+                entry.append(...item.citations.map(index => quote(citations[index])));
+                return entry;
+            });
+            const list = document.createElement('ul');
+            list.append(...listed);
+            find('text').textContent = answer ?? JSON.stringify(data, null, 2);
+            find('findings').replaceChildren(...(items ? [list] : citations.map(quote)));
+            const used = tools.map(({ input, name, source }) => `${name}${source ? ` (${source})` : ''}: ${JSON.stringify(input)}`);
+            find('tools').textContent = used.length ? `Used ${used.join('; ')}` : '';
+            find('reply').hidden = false;
+            say(omitted ? `Done. ${omitted} items without evidence were left out.` : 'Done.');
+        } catch (error) {
+            if (error instanceof SyntaxError) say('The schema is not JSON.');
+            else explain(error);
+        }
+        controller = undefined;
+        update();
+    });
+</script>
+</body>
+</html>

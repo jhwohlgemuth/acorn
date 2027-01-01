@@ -2,8 +2,10 @@
 use crate::contract::ChatRequest;
 use serde_json::{json, Value};
 
+pub(crate) mod profile;
+
 /// The contract's machine-readable form.
-const SCHEMA: &str = include_str!("../../acorn-web/assistant/bridge.schema.json");
+const SCHEMA: &str = include_str!("../../../acorn-web/assistant/bridge.schema.json");
 /// Return the value at a JSON pointer that must exist.
 pub(crate) fn at<'a>(value: &'a Value, pointer: &str) -> &'a Value {
     value.pointer(pointer).expect(pointer)

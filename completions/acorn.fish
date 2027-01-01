@@ -821,6 +821,7 @@ complete -c acorn -n "__fish_acorn_using_subcommand export" -l to -d 'Target met
 complete -c acorn -n "__fish_acorn_using_subcommand export" -l watch-mode -d 'Select automatic, native, or polling watch behavior' -r -f -a "auto\t'Prefer native notifications and use polling when required'
 native\t'Require native filesystem notifications'
 poll\t'Poll local and network sources'"
+complete -c acorn -n "__fish_acorn_using_subcommand export" -l browser-storage -d 'With --schema, print the schema of what the browser workspace keeps in local storage instead of a metadata standard'
 complete -c acorn -n "__fish_acorn_using_subcommand export" -l combine -d 'Combine all export artifacts into a single artifact'
 complete -c acorn -n "__fish_acorn_using_subcommand export" -l dry-run -l what-if -d 'Run export without making changes. Will print what would happen'
 complete -c acorn -n "__fish_acorn_using_subcommand export" -l full-timestamp -d 'Show the full date and time in updates PDFs instead of month and day'
@@ -1563,6 +1564,7 @@ complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subco
 complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l model -d 'Model name sent to the provider or agent; required with --base-url [default: llama3.1:8b, or the agent\'s own choice]' -r
 complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l origin -d 'Exact browser origin allowed to call the service; repeat for more [default: https://acorn.ornl.gov, the published web app]' -r
 complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l privacy-notice -d 'Replace the notice that Oakley shows before asking for consent. The default says where messages go, which is usually enough' -r
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l profile -d 'Assistant that apps other than Oakley can open: general, research or a configured one; repeat for more [default: the configured ones]' -r
 complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l provider -d 'Model provider: openai-compatible, acp for an installed agent, or fixture for fixed test replies [default: openai-compatible with --base-url, acp with --agent, or the configured one]' -r
 complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l provider-key-file -d 'File holding the provider key' -r -F
 complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l watch-mode -d 'Select automatic, native, or polling watch behavior' -r -f -a "auto\t'Prefer native notifications and use polling when required'

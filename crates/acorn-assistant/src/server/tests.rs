@@ -1,6 +1,9 @@
 use super::*;
-use crate::tests::{at, example, matches_schema, replace};
-use acorn_acre::{AssistantConfiguration, AssistantLimits, AssistantProvider, SecretSource};
+use crate::{
+    tests::{at, example, matches_schema, profile as examples, replace},
+    util::constants::contract::BODY_LIMIT,
+};
+use acorn_acre::{AssistantConfiguration, AssistantLimits, AssistantProfile, AssistantProfileKind, AssistantProvider, SecretSource};
 use axum::http::HeaderName;
 use reqwest::Client;
 use serde_json::{json, Value};
@@ -55,10 +58,25 @@ impl Running {
     async fn ask(&self, session: &str, request: &Value) -> (u16, Value) {
         self.post("/v1/chat", Some(session), request.to_string(), &[]).await
     }
+    /// Send a body without saying how long it is. Return the status alone.
+    async fn chunked(&self, path: &str, session: &str, body: String) -> u16 {
+        let chunks = futures::stream::iter(vec![Ok::<_, io::Error>(body)]);
+        let request = self.client.post(format!("{}{path}", self.base)).bearer_auth(session);
+        let whole = request.header(CONTENT_TYPE, "application/json").body(reqwest::Body::wrap_stream(chunks));
+        whole.send().await.expect("reply").status().as_u16()
+    }
     async fn connect(&self) -> String {
         let (status, body) = self.post("/v1/sessions", Some(ACCESS), "{}".to_string(), &[]).await;
         assert_eq!(status, 201, "{body}");
         at(&body, "/session").as_str().expect("session").to_string()
+    }
+    async fn open(&self, profile: &str) -> String {
+        let (status, body) = self.open_as(Some(ACCESS), &json!({ "profile": profile })).await;
+        assert_eq!(status, 201, "{body}");
+        at(&body, "/session").as_str().expect("session").to_string()
+    }
+    async fn open_as(&self, token: Option<&str>, request: &Value) -> (u16, Value) {
+        self.post("/v1/sessions", token, request.to_string(), &[]).await
     }
     async fn post(&self, path: &str, token: Option<&str>, body: String, headers: &[(HeaderName, &str)]) -> (u16, Value) {
         let response = self.send(Method::POST, path, token, body, headers).await;
@@ -87,6 +105,25 @@ fn configuration(limits: AssistantLimits) -> AssistantConfiguration {
         ..AssistantConfiguration::default()
     }
 }
+/// The configured service with a general profile, a research profile, and a general one with `deadline_ms` that takes the longest messages.
+fn profiled(deadline_ms: u32, limits: AssistantLimits) -> AssistantConfiguration {
+    let papers = AssistantProfile {
+        title: Some("Paper helper".to_string()),
+        ..AssistantProfile::new(AssistantProfileKind::Research)
+    };
+    let long = AssistantProfile {
+        deadline_ms,
+        message_bytes: 2_097_152,
+        ..AssistantProfile::new(AssistantProfileKind::General)
+    };
+    let chat = AssistantProfile::new(AssistantProfileKind::General);
+    AssistantConfiguration {
+        profiles: [("chat", chat), ("long", long), ("papers", papers)]
+            .map(|(name, profile)| (name.to_string(), profile))
+            .into(),
+        ..configuration(limits)
+    }
+}
 /// The contract's error body for a code.
 fn refused(code: &str) -> Value {
     json!({ "error": code })
@@ -108,6 +145,9 @@ async fn start(configuration: AssistantConfiguration) -> Running {
         server,
         stop,
     }
+}
+fn said(message: &str) -> Value {
+    json!({"message": message, "turns": []})
 }
 fn unshared(message: &str) -> Value {
     json!({"message": message, "turns": [], "capabilities": [], "steps": []})
@@ -136,17 +176,7 @@ async fn test_bounds_return_readable_errors() {
     let read = service.send(Method::GET, "/v1/chat", None, String::new(), &[]).await;
     assert_eq!(read.status(), 405);
     assert_eq!(read.headers().get(ALLOW).expect("allow"), "POST, OPTIONS");
-    let chunks = futures::stream::iter(vec![Ok::<_, io::Error>(large)]);
-    let undeclared = service
-        .client
-        .post(format!("{}/v1/chat", service.base))
-        .bearer_auth(&session)
-        .header(CONTENT_TYPE, json)
-        .body(reqwest::Body::wrap_stream(chunks))
-        .send()
-        .await
-        .expect("reply");
-    assert_eq!(undeclared.status(), 422);
+    assert_eq!(service.chunked("/v1/chat", &session, large).await, 422);
     assert_eq!(
         service.ask(&session, &unshared("fixture:general")).await.0,
         200,
@@ -260,6 +290,186 @@ async fn test_logs_carry_no_content_or_bearer() {
         });
 }
 #[tokio::test]
+async fn test_profile_bodies_follow_the_largest_message() {
+    let large = "x".repeat(1_100_000);
+    let service = start(profiled(60_000, AssistantLimits::default())).await;
+    let (long, chat, oakley) = (service.open("long").await, service.open("chat").await, service.connect().await);
+    let invalid = (422, refused("invalid_request"));
+    assert_eq!(service.ask(&long, &said(&large)).await.0, 200);
+    assert_eq!(service.ask(&chat, &said(&large)).await, invalid);
+    assert_eq!(service.ask(&oakley, &unshared(&large)).await, invalid, "Oakley keeps its own limits");
+    let padded = |length: usize| format!("{}{}", said("Hello"), " ".repeat(length - said("Hello").to_string().len()));
+    let limit = BODY_LIMIT + 2 * (2_097_152 - 8192);
+    let over = (413, refused("payload_too_large"));
+    assert_eq!(service.post("/v1/chat", Some(&long), padded(limit), &[]).await.0, 200);
+    assert_eq!(service.post("/v1/chat", Some(&long), padded(limit + 1), &[]).await, over);
+    assert_eq!(service.post("/v1/sessions", Some(ACCESS), padded(limit + 1), &[]).await, over);
+    assert_eq!(service.chunked("/v1/chat", &long, padded(limit)).await, 200);
+    assert_eq!(service.chunked("/v1/chat", &long, padded(limit + 1)).await, 422);
+    let small = start(AssistantConfiguration {
+        profiles: [("chat".to_string(), AssistantProfile::new(AssistantProfileKind::General))].into(),
+        ..configuration(AssistantLimits::default())
+    })
+    .await;
+    let chat = small.open("chat").await;
+    assert_eq!(small.post("/v1/chat", Some(&chat), padded(BODY_LIMIT), &[]).await.0, 200);
+    assert_eq!(small.post("/v1/chat", Some(&chat), padded(BODY_LIMIT + 1), &[]).await, over);
+    assert_eq!(small.chunked("/v1/chat", &chat, padded(BODY_LIMIT + 1)).await, 422);
+}
+#[tokio::test]
+async fn test_profile_cancellation_frees_the_session() {
+    let (log, _guard) = Log::capture();
+    let service = start(profiled(60_000, AssistantLimits::default())).await;
+    let session = service.open("chat").await;
+    let slow = said("fixture:slow");
+    let mut asking = Box::pin(service.ask(&session, &slow));
+    assert!(
+        time::timeout(Duration::from_millis(150), &mut asking).await.is_err(),
+        "The slow reply waits"
+    );
+    let busy = (429, json!({"error": "busy", "retry_after": 5}));
+    assert_eq!(service.ask(&session, &said("Hello")).await, busy);
+    drop(asking);
+    time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(service.ask(&session, &said("Hello")).await.0, 200);
+    let lines = log.lines();
+    assert!(lines.iter().any(|line| line.starts_with("POST /v1/chat 499 cancelled ")), "{lines:?}");
+}
+#[tokio::test]
+async fn test_profile_deadlines_are_their_own() {
+    let quick = AssistantLimits {
+        deadline_ms: 200,
+        ..AssistantLimits::default()
+    };
+    let waits = |service: Running, path: &'static str, token: String, body: Value| async move {
+        time::timeout(Duration::from_millis(600), service.post(path, Some(&token), body.to_string(), &[]))
+            .await
+            .ok()
+    };
+    let over = Some((504, refused("timeout")));
+    let service = start(profiled(60_000, quick)).await;
+    let session = service.connect().await;
+    assert_eq!(waits(service, "/v1/chat", session, unshared("fixture:timeout")).await, over);
+    let service = start(profiled(60_000, quick)).await;
+    let session = service.open("long").await;
+    assert_eq!(waits(service, "/v1/chat", session, said("fixture:timeout")).await, None);
+    let service = start(profiled(200, AssistantLimits::default())).await;
+    let session = service.open("long").await;
+    assert_eq!(waits(service, "/v1/chat", session, said("fixture:timeout")).await, over);
+    let service = start(profiled(200, AssistantLimits::default())).await;
+    let session = service.open("chat").await;
+    assert_eq!(
+        waits(service, "/v1/chat", session, said("fixture:timeout")).await,
+        None,
+        "Each profile has its own"
+    );
+    let service = start(profiled(200, AssistantLimits::default())).await;
+    let session = service.connect().await;
+    assert_eq!(waits(service, "/v1/chat", session, unshared("fixture:timeout")).await, None);
+}
+#[tokio::test]
+async fn test_profile_failures_say_why_and_log_no_content() {
+    let (log, _guard) = Log::capture();
+    let service = start(profiled(60_000, AssistantLimits::default())).await;
+    let session = service.open("chat").await;
+    let wanting = |schema: Value| json!({"message": "fixture:secret", "turns": [], "output": {"schema": schema}});
+    let failures = [
+        (said("fixture:provider-error secret"), 502, "provider_failed"),
+        (said("fixture:truncated secret"), 502, "output_truncated"),
+        (wanting(json!({"type": "integer", "examples": ["secret"]})), 502, "output_invalid"),
+        (wanting(json!({"$ref": "https://secret.example.org"})), 422, "invalid_request"),
+    ];
+    for (request, status, code) in failures {
+        assert_eq!(service.ask(&session, &request).await, (status, refused(code)), "{request}");
+    }
+    let unknown = json!({"profile": "secret"});
+    assert_eq!(service.open_as(Some(ACCESS), &unknown).await, (422, refused("unknown_profile")));
+    let lines = log.lines();
+    assert!(lines.iter().any(|line| line.starts_with("POST /v1/chat 502 ")), "{lines:?}");
+    assert!(lines.iter().any(|line| line.starts_with("POST /v1/sessions 422 ")), "{lines:?}");
+    [ACCESS, &session, "secret", "example.org"]
+        .into_iter()
+        .for_each(|content| assert!(!lines.iter().any(|line| line.contains(content)), "{content}: {lines:?}"));
+}
+#[tokio::test]
+async fn test_profile_replies_match_the_contract_examples() {
+    let service = start(profiled(60_000, AssistantLimits::default())).await;
+    let (status, reply) = service.open_as(Some(ACCESS), &examples::example("SessionRequest", 0)).await;
+    assert_eq!(status, 201);
+    assert!(examples::matches_schema("SessionReply", &reply), "{reply}");
+    let mut expected = examples::example("SessionReply", 0);
+    replace(&mut expected, "/session", at(&reply, "/session").clone());
+    assert_eq!(reply, expected);
+    let (chat, papers) = (service.open("chat").await, service.open("papers").await);
+    let requests = examples::examples("ChatRequest").into_iter().zip(examples::examples("ChatReply"));
+    for (index, (request, reply)) in requests.enumerate() {
+        let session = if index < 3 { &chat } else { &papers };
+        assert_eq!(service.ask(session, &request).await, (200, reply), "{request}");
+    }
+    assert_eq!(
+        service.ask(&papers, &examples::example("ChatRequest", 2)).await,
+        (422, refused("invalid_request"))
+    );
+    assert_eq!(
+        service.ask(&chat, &examples::example("ChatRequest", 4)).await,
+        (422, refused("invalid_request"))
+    );
+}
+#[tokio::test]
+async fn test_profile_requests_follow_the_same_origin_rules() {
+    let service = start(profiled(60_000, AssistantLimits::default())).await;
+    let send = |method: Method, path: &'static str, origin: &'static str| {
+        let service = &service;
+        async move {
+            service
+                .send(method, path, Some(ACCESS), "{\"profile\":\"chat\"}".to_string(), &[(ORIGIN, origin)])
+                .await
+        }
+    };
+    for path in ["/v1/sessions", "/v1/chat"] {
+        assert_eq!(send(Method::POST, path, "http://127.0.0.1:9999").await.status(), 403, "{path}");
+        assert_eq!(send(Method::POST, path, "null").await.status(), 403, "{path}");
+        assert_eq!(send(Method::OPTIONS, path, "http://127.0.0.1:9999").await.status(), 403, "{path}");
+        assert_eq!(send(Method::OPTIONS, path, ORIGIN_ALLOWED).await.status(), 204, "{path}");
+        assert_eq!(send(Method::GET, path, ORIGIN_ALLOWED).await.status(), 405, "{path}");
+    }
+    let opened = send(Method::POST, "/v1/sessions", ORIGIN_ALLOWED).await;
+    assert_eq!(opened.status(), 201);
+    assert_eq!(opened.headers().get(ACCESS_CONTROL_ALLOW_ORIGIN).expect("origin"), ORIGIN_ALLOWED);
+    assert_eq!(opened.headers().get(CACHE_CONTROL).expect("cache"), "no-store");
+    let chat = json!({"profile": "chat"});
+    assert_eq!(service.open_as(Some(ACCESS), &chat).await.0, 201, "A program sends no origin");
+    let refusal = (401, refused("unauthenticated"));
+    assert_eq!(service.open_as(None, &chat).await, refusal);
+    assert_eq!(service.open_as(Some(&"x".repeat(40)), &chat).await, refusal);
+}
+#[tokio::test]
+async fn test_profile_sessions_are_opened_by_name() {
+    let service = start(profiled(60_000, AssistantLimits::default())).await;
+    let invalid = [
+        json!({"profile": null}),
+        json!({"profile": "Chat"}),
+        json!({"profile": ""}),
+        json!({"profile": "chat", "extra": 1}),
+    ];
+    for request in invalid {
+        assert_eq!(
+            service.open_as(Some(ACCESS), &request).await,
+            (422, refused("invalid_request")),
+            "{request}"
+        );
+    }
+    let none = start(configuration(AssistantLimits::default())).await;
+    for name in ["chat", "general", "research"] {
+        let request = json!({ "profile": name });
+        assert_eq!(none.open_as(Some(ACCESS), &request).await, (422, refused("unknown_profile")), "{name}");
+    }
+    assert_eq!(
+        service.open_as(Some(ACCESS), &json!({"profile": "other"})).await,
+        (422, refused("unknown_profile"))
+    );
+}
+#[tokio::test]
 async fn test_provider_failure_and_timeout_hide_details() {
     let limits = AssistantLimits {
         deadline_ms: 200,
@@ -362,6 +572,21 @@ async fn test_service_answers_through_the_configured_provider() {
         "provenance": {"provider": "openai-compatible", "model": "local-model"}
     });
     assert_eq!(service.ask(&session, &unshared("hello")).await, (200, expected));
+}
+#[tokio::test]
+async fn test_sessions_take_only_their_own_requests() {
+    let service = start(profiled(60_000, AssistantLimits::default())).await;
+    let (oakley, app) = (service.connect().await, service.open("chat").await);
+    let refusal = (401, refused("unauthenticated"));
+    let invalid = (422, refused("invalid_request"));
+    assert_eq!(service.ask(&app, &unshared("fixture:general")).await, invalid);
+    assert_eq!(service.ask(&oakley, &said("Hello")).await, invalid);
+    assert_eq!(service.ask(ACCESS, &said("Hello")).await, refusal);
+    assert_eq!(service.open_as(Some(&app), &json!({"profile": "chat"})).await, refusal);
+    let (_, answer) = service.ask(&oakley, &unshared("fixture:general")).await;
+    assert_eq!(at(&answer, "/grounding"), "general");
+    let (_, answer) = service.ask(&app, &said("Hello")).await;
+    assert_eq!(answer.get("grounding"), None);
 }
 #[tokio::test]
 async fn test_shutdown_ends_the_service() {

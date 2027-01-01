@@ -214,10 +214,10 @@ pub struct LocationDetailsField {
     pub country_code: String,
     /// Name of the country that the organization is located in
     pub country_name: String,
-    /// Country subdivision code (derived from ISO-3166-2)
-    pub country_subdivision_code: String,
+    /// Country subdivision code (derived from ISO-3166-2). Some countries, such as Singapore and Monaco, have none.
+    pub country_subdivision_code: Option<String>,
     /// Country subdivision name (derived from ISO-3166-2)
-    pub country_subdivision_name: String,
+    pub country_subdivision_name: Option<String>,
     /// Latitude
     pub lat: f64,
     /// Longitude

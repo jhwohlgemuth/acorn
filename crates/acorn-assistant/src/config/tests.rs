@@ -46,6 +46,18 @@ fn installed(agent: AssistantAgent) -> AssistantConfiguration {
 fn message(configuration: &AssistantConfiguration) -> String {
     ServiceConfig::resolve(configuration).map_or_else(|why| why.to_string(), |config| format!("{config:?}"))
 }
+/// A service with one research profile whose instructions are in the file at `path`.
+fn profiled(path: &str) -> AssistantConfiguration {
+    let profile = AssistantProfile {
+        deadline_ms: 300_000,
+        instructions: Some(AssistantInstructions::File { file: path.to_string() }),
+        ..AssistantProfile::new(AssistantProfileKind::Research)
+    };
+    AssistantConfiguration {
+        profiles: BTreeMap::from([("papers".to_string(), profile)]),
+        ..fixture()
+    }
+}
 /// Resolve with the access bearer and provider key set.
 fn resolve(configuration: &AssistantConfiguration) -> Result<ServiceConfig, ConfigError> {
     let variables = [("ACORN_TEST_ACCESS", Some(ACCESS)), ("ACORN_TEST_KEY", Some("provider-secret"))];
@@ -139,6 +151,45 @@ fn test_overrides_apply_to_the_defaults_without_a_document() {
     assert_eq!(returned.apply(Some(fixture())).expect("overrides").provider, AssistantProvider::default());
 }
 #[test]
+fn test_overrides_choose_profiles_by_name() {
+    let named = |names: &[&str], document: AssistantConfiguration| {
+        let flags = Overrides {
+            profiles: names.iter().map(ToString::to_string).collect(),
+            ..Overrides::default()
+        };
+        flags.apply(Some(document)).map(|settings| settings.profiles)
+    };
+    let own = AssistantProfile {
+        title: Some("Own".to_string()),
+        ..AssistantProfile::new(AssistantProfileKind::Research)
+    };
+    let configured = || {
+        let mut settings = profiled("/run/papers.md");
+        settings.profiles.insert("general".to_string(), own.clone());
+        settings
+    };
+    let papers = configured().profiles.remove("papers").expect("papers");
+    let research = AssistantProfile::new(AssistantProfileKind::Research);
+    let expected = BTreeMap::from([("papers".to_string(), papers), ("research".to_string(), research.clone())]);
+    assert_eq!(
+        named(&["research", "papers", "research"], configured()).expect("profiles"),
+        expected,
+        "Flags replace the whole set"
+    );
+    let general = named(&["general"], configured()).expect("profiles");
+    assert_eq!(general.get("general"), Some(&own), "A configured name comes before a built-in one");
+    let general = named(&["general", "research"], fixture()).expect("profiles");
+    let built_in = AssistantProfile::new(AssistantProfileKind::General);
+    assert_eq!(
+        general,
+        BTreeMap::from([("general".to_string(), built_in), ("research".to_string(), research)])
+    );
+    ["papers", "General", ""].into_iter().for_each(|name| {
+        let why = named(&["general", name], fixture());
+        assert!(matches!(&why, Err(ConfigError::UnknownProfile(unknown)) if unknown == name), "{why:?}");
+    });
+}
+#[test]
 fn test_overrides_drop_what_belongs_to_another_endpoint() {
     let configured = || Some(hosted("https://models.example.org/v1"));
     let moved = Overrides {
@@ -173,7 +224,10 @@ fn test_overrides_drop_what_belongs_to_another_endpoint() {
 }
 #[test]
 fn test_overrides_keep_the_document_unless_given() {
-    let configured = hosted("https://models.example.org/v1");
+    let configured = AssistantConfiguration {
+        profiles: profiled("/run/papers.md").profiles,
+        ..hosted("https://models.example.org/v1")
+    };
     assert_eq!(Overrides::default().apply(Some(configured.clone())).expect("overrides"), configured);
     let same = Overrides {
         access_file: Some("/run/access".to_string()),
@@ -213,6 +267,51 @@ fn test_overrides_refuse_an_endpoint_for_the_fixture() {
     flags
         .into_iter()
         .for_each(|flags| assert!(matches!(flags.apply(Some(fixture())), Err(ConfigError::EndpointFlags))));
+}
+#[test]
+fn test_resolve_keeps_lookups_off_when_offline() {
+    let mut settings = profiled("/run/papers.md");
+    settings.profiles.values_mut().for_each(|papers| {
+        papers.instructions = None;
+        papers.lookups = true;
+    });
+    let config = resolve(&settings).expect("settings");
+    assert!(config.has_lookups());
+    assert!(!config.offline().expect("fixture").has_lookups());
+}
+#[test]
+fn test_resolve_loads_profiles_with_their_instructions() {
+    let directory = tempfile::tempdir().expect("directory");
+    let configured = |name: &str, contents: &[u8]| {
+        let path = directory.path().join(name);
+        fs::write(&path, contents).expect("instruction file");
+        profiled(&path.to_string_lossy())
+    };
+    let config = resolve(&configured("papers.md", "Prefer SI units. é".as_bytes())).expect("configuration");
+    let papers = config.profiles.get("papers").expect("profile");
+    assert_eq!(papers.instructions.as_ref().map(ExposeSecret::expose_secret), Some("Prefer SI units. é"));
+    let described = serde_json::to_value(&papers.description).expect("description");
+    let expected = serde_json::json!({
+        "name": "papers", "title": "papers", "kind": "research", "lookups": false, "deadline_ms": 300_000,
+        "message_bytes": 8192, "data_bytes": 65_536
+    });
+    assert_eq!(described, expected);
+    assert!(!format!("{config:?}").contains("SI units"));
+    assert!(resolve(&configured("full", &[b'a'; MAX_INSTRUCTIONS])).is_ok());
+    let over = [&b"literal-text"[..], &[b'a'; MAX_INSTRUCTIONS]].concat();
+    let invalid = [
+        (configured("empty", b" \n"), "the file is empty"),
+        (configured("over", &over), "the file is larger than 16384 bytes"),
+        (configured("latin", b"literal-text \xe9"), "the file is not UTF-8 text"),
+        (
+            profiled(&directory.path().join("missing").to_string_lossy()),
+            "the file cannot be read (entity not found)",
+        ),
+    ];
+    invalid.iter().for_each(|(configuration, reason)| {
+        let message = resolve(configuration).expect_err(reason).to_string();
+        assert_eq!(message, format!("assistant.profiles.papers.instructions.file: {reason}"));
+    });
 }
 #[test]
 fn test_resolve_loads_secrets_without_showing_them() {

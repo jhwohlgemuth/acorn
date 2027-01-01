@@ -52,7 +52,10 @@ use acorn_core::OneOrMany;
 #[cfg(feature = "alloc")]
 use alloc::string::String;
 #[cfg(feature = "alloc")]
-pub use assistant::{AssistantAgent, AssistantConfiguration, AssistantLimits, AssistantProvider, SecretSource};
+pub use assistant::{
+    AssistantAgent, AssistantConfiguration, AssistantInstructions, AssistantLimits, AssistantProfile, AssistantProfileKind, AssistantProvider,
+    SecretSource,
+};
 #[cfg(feature = "alloc")]
 pub use auth::{AuthCache, AuthCloud, AuthConfiguration, AuthFlow, AuthProfile, AuthProvider, AuthResource, SharePointSource, SourceProvider};
 #[cfg(feature = "alloc")]

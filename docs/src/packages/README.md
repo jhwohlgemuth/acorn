@@ -14,4 +14,6 @@ Use [`acorn-diff`](acorn-diff.md) for in-memory diffs, [`acorn-schema`](acorn-sc
 
 Use the [LEAF package](leaf.md) to give another web app the look and accessible behavior of the ACORN browser workspace.
 
+Let your own web page or program [use the assistant](acorn-assistant.md) that `acorn serve assistant` runs.
+
 Use an [ACORN MCP Bundle](mcpb.md) to install the target-specific CLI and its static, read-only MCP tool declaration as one validated archive.

@@ -2,14 +2,27 @@
 //!
 //! Errors name a setting and never its value.
 use crate::{
-    contract::{Provenance, ProviderKind, ServiceDescription},
+    contract::{
+        profile::{ProfileDescription, ProfileKind},
+        Provenance, ProviderKind, ServiceDescription,
+    },
     provider::Agent,
-    util::constants::server::{MAX_SECRET, MIN_ACCESS},
+    tool::Lookups,
+    util::constants::{
+        contract::{BODY_LIMIT, QUESTION_LIMIT},
+        server::{MAX_INSTRUCTIONS, MAX_SECRET, MIN_ACCESS},
+    },
 };
-use acorn_acre::{util::constants::DEFAULT_BASE_URL, AssistantAgent, AssistantConfiguration, AssistantLimits, AssistantProvider, SecretSource};
+use acorn_acre::{
+    util::constants::DEFAULT_BASE_URL, AssistantAgent, AssistantConfiguration, AssistantInstructions, AssistantLimits, AssistantProfile,
+    AssistantProfileKind, AssistantProvider, SecretSource,
+};
 use acorn_core::{validation::ValidationError, Location};
 use acorn_schema::validation::{Validate, ValidationReport};
-use alloc::{collections::BTreeSet, sync::Arc};
+use alloc::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 use core::net::SocketAddr;
 use secrecy::{ExposeSecret, SecretString};
 use std::{
@@ -29,6 +42,14 @@ pub enum ConfigError {
     /// Endpoint flags were given for another provider.
     #[error("A base URL and provider key apply only to the openai-compatible provider")]
     EndpointFlags,
+    /// The instruction file of a profile could not be read or has the wrong form.
+    #[error("assistant.profiles.{profile}.instructions.file: {reason}")]
+    Instructions {
+        /// Name of the profile.
+        profile: String,
+        /// What went wrong.
+        reason: InstructionsError,
+    },
     /// One or more settings are invalid.
     #[error("{0}")]
     Invalid(ValidationReport),
@@ -46,6 +67,28 @@ pub enum ConfigError {
         /// What went wrong.
         reason: SecretError,
     },
+    /// A profile was asked for that is neither configured nor built in.
+    #[error("There is no profile named {0}. Configure it in assistant.profiles, or use general or research")]
+    UnknownProfile(String),
+}
+/// Reason an instruction file cannot be used.
+#[derive(Debug, Error)]
+pub enum InstructionsError {
+    /// The file is blank.
+    #[error("the file is empty")]
+    Empty,
+    /// The file is not UTF-8.
+    #[error("the file is not UTF-8 text")]
+    Encoding,
+    /// The home directory is unknown, so `~/` cannot be expanded.
+    #[error("the home directory is unknown; use an absolute path")]
+    Home,
+    /// The file is too large.
+    #[error("the file is larger than {MAX_INSTRUCTIONS} bytes")]
+    Oversized,
+    /// The file cannot be read.
+    #[error("the file cannot be read ({0})")]
+    Unreadable(io::ErrorKind),
 }
 /// Reason a secret cannot be used.
 #[derive(Debug, Error)]
@@ -87,8 +130,18 @@ pub struct Overrides {
     pub origins: Vec<String>,
     /// Notice shown before consent, in place of the default one.
     pub privacy_notice: Option<String>,
+    /// Names of the profiles to serve, configured or built in. An empty list keeps the configured profiles.
+    pub profiles: Vec<String>,
     /// Provider kind.
     pub provider: Option<ProviderKind>,
+}
+/// A profile with its instruction file loaded.
+#[derive(Clone, Debug)]
+pub(crate) struct ProfileSettings {
+    /// What apps learn about the profile.
+    pub(crate) description: ProfileDescription,
+    /// The operator's text, held as a secret so that no log or error repeats it.
+    pub(crate) instructions: Option<SecretString>,
 }
 /// Validated settings with their secrets loaded. `Debug` output redacts the secrets.
 #[derive(Clone, Debug)]
@@ -98,7 +151,10 @@ pub struct ServiceConfig {
     bind: SocketAddr,
     pub(crate) description: ServiceDescription,
     pub(crate) limits: AssistantLimits,
+    pub(crate) lookups: Option<Arc<dyn Lookups>>,
     origins: BTreeSet<String>,
+    pub(crate) profile_agent: Option<Arc<dyn Agent>>,
+    pub(crate) profiles: BTreeMap<String, ProfileSettings>,
     pub(crate) upstream: Option<Upstream>,
 }
 /// Fixed endpoint, model and key of the OpenAI-compatible provider. Callers never choose them.
@@ -128,7 +184,8 @@ impl Overrides {
             | ProviderKind::Fixture => Ok(self.fixture(&configured.provider)),
             | ProviderKind::OpenaiCompatible => Ok(self.endpoint(&configured.provider)),
         }
-        .map(|provider| {
+        .and_then(|provider| self.profiles(&configured.profiles).map(|profiles| (provider, profiles)))
+        .map(|(provider, profiles)| {
             let is_same = provider.is_same_destination(&configured.provider);
             AssistantConfiguration {
                 access: self.access_file.map(|file| SecretSource::File { file }).or(configured.access),
@@ -136,6 +193,7 @@ impl Overrides {
                 limits: configured.limits,
                 origins: if self.origins.is_empty() { configured.origins } else { self.origins },
                 privacy_notice: self.privacy_notice.or(configured.privacy_notice.filter(|_| is_same)),
+                profiles,
                 provider,
             }
         })
@@ -185,6 +243,53 @@ impl Overrides {
         let endpoint = self.base_url.as_ref().map(|_| ProviderKind::OpenaiCompatible);
         self.provider.or(agent).or(endpoint).unwrap_or_else(|| ProviderKind::from(configured))
     }
+    /// Choose the named profiles. A name means its configured profile, then the built-in one for that use.
+    fn profiles(&self, configured: &BTreeMap<String, AssistantProfile>) -> Result<BTreeMap<String, AssistantProfile>, ConfigError> {
+        if self.profiles.is_empty() {
+            Ok(configured.clone())
+        } else {
+            let chosen = self.profiles.iter().map(|name| {
+                let built_in = || name.parse::<AssistantProfileKind>().ok().map(AssistantProfile::new);
+                let profile = configured.get(name).cloned().or_else(built_in);
+                profile
+                    .map(|profile| (name.clone(), profile))
+                    .ok_or_else(|| ConfigError::UnknownProfile(name.clone()))
+            });
+            chosen.collect()
+        }
+    }
+}
+impl From<AssistantProfileKind> for ProfileKind {
+    fn from(kind: AssistantProfileKind) -> Self {
+        match kind {
+            | AssistantProfileKind::General => Self::General,
+            | AssistantProfileKind::Research => Self::Research,
+        }
+    }
+}
+impl ProfileSettings {
+    /// Load the instruction file of the profile called `name`.
+    fn resolve(name: &str, profile: &AssistantProfile) -> Result<Self, ConfigError> {
+        let bytes = |limit: u32| usize::try_from(limit).unwrap_or(usize::MAX);
+        let read = |AssistantInstructions::File { file }: &AssistantInstructions| read_instructions(file);
+        let file = profile.instructions.as_ref().map(read);
+        let loaded = file.transpose().map_err(|reason| ConfigError::Instructions {
+            profile: name.to_string(),
+            reason,
+        });
+        loaded.map(|instructions| Self {
+            description: ProfileDescription {
+                data_bytes: bytes(profile.data_bytes),
+                deadline_ms: profile.deadline_ms,
+                kind: ProfileKind::from(profile.kind),
+                lookups: profile.lookups,
+                message_bytes: bytes(profile.message_bytes),
+                name: name.to_string(),
+                title: profile.title.clone().unwrap_or_else(|| name.to_string()),
+            },
+            instructions: instructions.map(SecretString::from),
+        })
+    }
 }
 impl From<&AssistantProvider> for ProviderKind {
     fn from(provider: &AssistantProvider) -> Self {
@@ -206,19 +311,38 @@ impl ServiceConfig {
     pub const fn bind(&self) -> SocketAddr {
         self.bind
     }
+    /// Return the largest request body, in bytes.
+    ///
+    /// JSON writes a quotation mark, a backslash or a line break as two bytes, so each byte of a raised message limit counts twice.
+    pub(crate) fn body_limit(&self) -> usize {
+        let largest = self.profiles.values().map(|profile| profile.description.message_bytes).max();
+        let raised = largest.unwrap_or_default().saturating_sub(QUESTION_LIMIT);
+        raised.saturating_mul(2).saturating_add(BODY_LIMIT)
+    }
     /// Return what the browser shows before asking for consent.
     #[must_use]
     pub const fn description(&self) -> &ServiceDescription {
         &self.description
     }
-    /// Check that the service stays on this computer.
-    pub fn offline(self) -> Result<Self, ConfigError> {
+    /// Whether a profile may look things up in public research registries.
+    #[must_use]
+    pub fn has_lookups(&self) -> bool {
+        self.profiles.values().any(|profile| profile.description.lookups)
+    }
+    /// Whether apps other than Oakley can open a session.
+    #[must_use]
+    pub fn has_profiles(&self) -> bool {
+        !self.profiles.is_empty()
+    }
+    /// Check that the service stays on this computer, and turn the lookups of its profiles off.
+    pub fn offline(mut self) -> Result<Self, ConfigError> {
         let is_local = match self.description.provenance.provider {
             | ProviderKind::Acp => false,
             | ProviderKind::Fixture => true,
             | ProviderKind::OpenaiCompatible => self.upstream.as_ref().is_some_and(Upstream::is_loopback),
         };
         if is_local {
+            self.profiles.values_mut().for_each(|profile| profile.description.lookups = false);
             Ok(self)
         } else {
             Err(ConfigError::Offline)
@@ -246,7 +370,14 @@ impl ServiceConfig {
                 })
             })
         };
-        bind.and_then(access).and_then(|(bind, access)| {
+        let profiles = |(bind, access)| {
+            let loaded = configuration
+                .profiles
+                .iter()
+                .map(|(name, profile)| ProfileSettings::resolve(name, profile).map(|settings| (name.clone(), settings)));
+            loaded.collect::<Result<BTreeMap<_, _>, _>>().map(|profiles| (bind, access, profiles))
+        };
+        bind.and_then(access).and_then(profiles).and_then(|(bind, access, profiles)| {
             Upstream::resolve(&configuration.provider).map(|upstream| Self {
                 access,
                 agent: None,
@@ -259,15 +390,36 @@ impl ServiceConfig {
                     },
                 },
                 limits: configuration.limits,
+                lookups: None,
                 origins: configuration.origins.iter().cloned().collect(),
+                profile_agent: None,
+                profiles,
                 upstream,
             })
         })
     }
-    /// Answer through `agent`. A service configured for an agent cannot start without it.
+    /// Answer Oakley through `agent`. A service configured for an agent cannot start without it.
     #[must_use]
     pub fn with_agent(self, agent: Arc<dyn Agent>) -> Self {
         Self { agent: Some(agent), ..self }
+    }
+    /// Look things up through `lookups`. A service with a profile that may do so cannot start without it.
+    #[must_use]
+    pub fn with_lookups(self, lookups: Arc<dyn Lookups>) -> Self {
+        Self {
+            lookups: Some(lookups),
+            ..self
+        }
+    }
+    /// Answer other apps through `agent`. A service configured for an agent and with profiles cannot start without it.
+    ///
+    /// Requests of other apps can take half an hour, so this agent must not share its places with Oakley's.
+    #[must_use]
+    pub fn with_profile_agent(self, agent: Arc<dyn Agent>) -> Self {
+        Self {
+            profile_agent: Some(agent),
+            ..self
+        }
     }
 }
 impl Upstream {
@@ -287,10 +439,12 @@ impl Upstream {
     }
 }
 /// Replace a leading `~/` with the home directory.
-fn expand(file: &str) -> Result<PathBuf, SecretError> {
+///
+/// Returns nothing when the path needs a home directory that is unknown.
+fn expand(file: &str) -> Option<PathBuf> {
     match file.strip_prefix("~/") {
-        | Some(rest) => env::home_dir().map(|home| home.join(rest)).ok_or(SecretError::Home),
-        | None => Ok(PathBuf::from(file)),
+        | Some(rest) => env::home_dir().map(|home| home.join(rest)),
+        | None => Some(PathBuf::from(file)),
     }
 }
 fn is_secret(value: &str, min: usize) -> bool {
@@ -299,12 +453,34 @@ fn is_secret(value: &str, min: usize) -> bool {
 /// Read a secret file, stopping just past the longest secret so a wrong path cannot exhaust memory.
 fn read_file(file: &str) -> Result<String, SecretError> {
     const LIMIT: u64 = 2 * MAX_SECRET as u64;
-    expand(file).and_then(|path| {
+    expand(file).ok_or(SecretError::Home).and_then(|path| {
         let mut contents = String::new();
         File::open(path)
             .and_then(|file| file.take(LIMIT).read_to_string(&mut contents))
             .map(|_| contents.trim().to_string())
             .map_err(|why| SecretError::Unreadable(why.kind()))
+    })
+}
+/// Read the instruction file of a profile, stopping just past the limit so a wrong path cannot exhaust memory.
+fn read_instructions(file: &str) -> Result<String, InstructionsError> {
+    const LIMIT: u64 = MAX_INSTRUCTIONS as u64 + 1;
+    let contents = expand(file).ok_or(InstructionsError::Home).and_then(|path| {
+        let mut contents = Vec::new();
+        File::open(path)
+            .and_then(|file| file.take(LIMIT).read_to_end(&mut contents))
+            .map(|_| contents)
+            .map_err(|why| InstructionsError::Unreadable(why.kind()))
+    });
+    contents.and_then(|contents| {
+        if contents.len() > MAX_INSTRUCTIONS {
+            Err(InstructionsError::Oversized)
+        } else {
+            match String::from_utf8(contents) {
+                | Ok(text) if text.trim().is_empty() => Err(InstructionsError::Empty),
+                | Ok(text) => Ok(text),
+                | Err(_) => Err(InstructionsError::Encoding),
+            }
+        }
     })
 }
 /// Load and check the secret for one setting.

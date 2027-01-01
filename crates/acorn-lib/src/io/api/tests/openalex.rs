@@ -78,6 +78,22 @@ async fn test_authenticated_work_uses_bounded_header_only_transport() {
     let result = openalex::work_with(&options, &Provider).await.unwrap();
     assert_eq!(result.title, "Example work");
 }
+#[tokio::test]
+async fn test_search_sends_words_and_skips_incomplete_records() {
+    use super::transport::Transport;
+    let body = serde_json::json!({"meta": {}, "results": [work(), {"id": "https://openalex.org/W1", "title": null, "type": "article"}]});
+    let transport = Transport::replying(200, body.to_string());
+    let options = Options::default();
+    let works = openalex::search_with(&options, "Corrosion, slowed|or: \"not\"?", 5, &transport)
+        .await
+        .unwrap();
+    assert_eq!(works.iter().map(|work| work.title.as_str()).collect::<Vec<_>>(), ["Example work"]);
+    let url = &transport.requests()[0].url;
+    assert!(url.starts_with("https://api.openalex.org/works?"), "{url}");
+    assert!(url.contains("filter=title.search%3ACorrosion%20slowed%20or%20not&per-page=5"), "{url}");
+    assert!(openalex::search_with(&options, " ?! ", 5, &transport).await.is_err());
+    assert_eq!(transport.requests().len(), 1, "a title without words sends nothing");
+}
 #[test]
 fn test_endpoint_uses_application_configuration() {
     let endpoint = Endpoint::from_template("openalex").expect("OpenAlex endpoint should be configured");

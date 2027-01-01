@@ -131,6 +131,11 @@ fn test_serve_assistant_found_configuration_needs_confirmation() {
         assert!(why.contains(&format!("acorn serve assistant \"{}\"", path.display())), "{why}");
     });
     assert!(!data.exists(), "a refused configuration creates nothing");
+    let profiled = r#"{"type": "fixture"}, "profiles": {"papers": {"use": "research", "instructions": {"file": "~/.netrc"}, "lookups": true}, "plain": {"use": "general"}}"#;
+    let why = start(profiled, &[]).err().unwrap().to_string();
+    assert!(why.contains("sets profiles.papers.instructions, profiles.papers.lookups."), "{why}");
+    let uninstructed = r#"{"type": "fixture"}, "profiles": {"plain": {"use": "general"}}"#;
+    assert!(start(uninstructed, &[]).is_ok());
     let local = r#"{"type": "openai-compatible", "baseUrl": "http://127.0.0.1:1234/v1", "model": "m"}"#;
     assert!(start(local, &[]).is_ok());
     assert!(start(remote, &["--base-url", "http://127.0.0.1:1234/v1", "--model", "m"]).is_ok());
@@ -176,6 +181,10 @@ fn test_serve_assistant_parses_every_flag() {
         "--print-access",
         "--privacy-notice",
         "Hosted.",
+        "--profile",
+        "general",
+        "--profile",
+        "research",
     ];
     let parsed = arguments(&[&flags[..], &HOSTED].concat());
     assert_eq!(parsed.origins, ["http://localhost:8080", "https://acorn.ornl.gov"]);
@@ -184,17 +193,33 @@ fn test_serve_assistant_parses_every_flag() {
     assert_eq!(parsed.provider_key_file.as_deref(), Some("key"));
     assert!(parsed.print_access);
     assert_eq!(parsed.privacy_notice.as_deref(), Some("Hosted."));
+    assert_eq!(parsed.profiles, ["general", "research"]);
     let agent = arguments(&["--agent", "codex", "--executable", "custom/codex-acp"]);
     assert_eq!(agent.executable.as_deref(), Some("custom/codex-acp"));
     assert!(Arguments::try_parse_from(["acorn", "serve", "assistant", "--provider", "other"]).is_err());
+}
+#[test]
+fn test_serve_assistant_profiles_come_from_flags_or_the_configuration() {
+    let directory = tempdir().unwrap();
+    let config = document(directory.path());
+    let has_profiles =
+        |flags: &[&str]| prepare(&[&[config.as_str()], flags].concat(), directory.path(), false).map(|launch| launch.config.has_profiles());
+    assert!(!has_profiles(&[]).unwrap());
+    assert!(has_profiles(&["--profile", "general", "--profile", "research"]).unwrap());
+    let why = has_profiles(&["--profile", "papers"]).unwrap_err().to_string();
+    assert!(why.contains("no profile named papers") && why.contains("general or research"), "{why}");
 }
 #[test]
 fn test_serve_assistant_supervised_takes_no_settings_from_flags() {
     assert!(arguments(&["--supervised", "acorn.jsonc"]).supervised);
     assert_eq!(arguments(&["acorn.jsonc"]).config.as_deref(), Some(Path::new("acorn.jsonc")));
     assert_eq!(arguments(&[]).config, None, "The configuration file is optional");
-    let conflicting = ["acorn", "serve", "assistant", "--supervised", "--origin", "http://localhost:8080"];
-    assert!(Arguments::try_parse_from(conflicting).is_err());
+    [["--origin", "http://localhost:8080"], ["--profile", "general"]]
+        .into_iter()
+        .for_each(|flags| {
+            let line = ["acorn", "serve", "assistant", "--supervised"].into_iter().chain(flags);
+            assert!(Arguments::try_parse_from(line).is_err(), "{flags:?}");
+        });
 }
 #[test]
 fn test_serve_assistant_unusable_bearer_file_is_an_error() {

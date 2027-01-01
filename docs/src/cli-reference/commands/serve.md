@@ -72,6 +72,7 @@ Any provider with an OpenAI-compatible Chat Completions API works. Each default 
 | `--executable` | `provider.executable` | `claude-agent-acp`, `codex-acp`, `copilot` or `opencode` |
 | `--provider-key-file` | `provider.key` | none |
 | `--origin` | `origins` | `https://acorn.ornl.gov`, the published web app |
+| `--profile` | `profiles` | none; `general`, `research` or [a configured name](#assistants-for-other-apps) |
 | `--access-file` | `access` | a bearer that the service makes |
 | `--bind` | `bind` | `127.0.0.1:8787` |
 
@@ -81,7 +82,7 @@ Before a user allows messages, Oakley shows a notice that names the provider's h
 
 ### Installed agents
 
-`--agent` answers through Claude Code, Codex, GitHub Copilot or OpenCode over the [Agent Client Protocol](https://agentclientprotocol.com). The service starts the agent for each request, in a private empty directory, and stops it when the answer arrives, the browser cancels or the deadline passes. At most four run at once. The agent must be installed and signed in for the account that runs the service.
+`--agent` answers through Claude Code, Codex, GitHub Copilot or OpenCode over the [Agent Client Protocol](https://agentclientprotocol.com). The service starts the agent for each request, in a private empty directory, and stops it when the answer arrives, the browser cancels or the deadline passes. At most four run at once for Oakley, and four more for other apps. The agent must be installed and signed in for the account that runs the service.
 
 Claude and Codex also need an extra npm package, their ACP adapter: `@agentclientprotocol/claude-agent-acp` or `@agentclientprotocol/codex-acp`. The service does not start without it. GitHub Copilot and OpenCode need none. [Chat with Oakley](../../browser/oakley.md#use-claude-codex-github-copilot-or-opencode) has the commands.
 
@@ -104,7 +105,7 @@ When standard output is not a terminal, the command writes one line of JSON that
 
 The same settings can go in the `assistant` section of an [ACRE configuration](../configuration.md). Pass the file as the first argument. Without one, the command uses the first `.acorn.json`, `.acorn.jsonc`, `.acorn.yaml`, `.acorn.yml`, `.acorn.ron` or `.acorn.toml` that it finds in the current folder, then the configuration that [acornd](daemon.md) uses. It prints which file it used, and falls back to the defaults above when there is none.
 
-A configuration in the current folder may have come with someone else's project. If it sets `provider.executable`, `provider.key`, `access` or a `provider.baseUrl` on another computer, the command stops and asks you to name the file. A flag that replaces the setting also works.
+A configuration in the current folder may have come with someone else's project. If it sets `provider.executable`, `provider.key`, `access`, the `instructions` or `lookups` of a profile or a `provider.baseUrl` on another computer, the command stops and asks you to name the file. A flag that replaces the setting also works.
 
 Flags replace the matching settings:
 
@@ -127,6 +128,22 @@ acorn serve assistant ./.acorn.jsonc
 ```
 
 `key` and `access` each take a `file` path or an `env` reference such as `"${PROVIDER_KEY}"`, never the secret itself. ACORN versions up to 0.9.0 reject a configuration that has an `assistant` section.
+
+### Assistants for other apps
+
+Web pages and programs other than Oakley can use the service through a **profile**. There are none until you name them:
+
+```sh
+acorn serve assistant --profile general --profile research --origin https://app.example.org
+```
+
+`general` is for chat and for data in the app's own form. `research` answers with quotes from the documents that the app sends, and can use ACORN's tools on them. Oakley works as before beside them.
+
+The `profiles` setting defines profiles with their own instructions and limits. There, `"lookups": true` lets a `research` profile also ask OpenAlex, CiteAs, ORCID, ROR, OSTI, the Handle System and Software Heritage. It sends them short search words that can come from a document. Lookups are off by default and with `--offline`. Without `--profile`, the service offers all of them. With it, the service offers only those you name. Every allowed page with the access bearer can then spend your model quota.
+
+[Use the assistant in your own app](../../packages/acorn-assistant.md) is the guide for developers.
+
+### Run it in the background
 
 To keep the service running in the background, [let acornd run it](daemon.md#run-oakleys-assistant-service).
 

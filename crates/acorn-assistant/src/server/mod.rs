@@ -5,12 +5,13 @@
 //! A connection that sends no complete request headers in time is closed, and only so many may be open at once, because anyone who can reach the port can open one.
 use crate::{
     config::ServiceConfig,
-    contract::{ChatReply, ChatRequest, ErrorCode, ErrorReply, SessionReply, SessionRequest},
-    provider::{Provider, ProviderError},
+    contract::{profile, ChatReply, ChatRequest, ErrorCode, ErrorReply, ServiceDescription, SessionReply, SessionRequest},
+    profile::{Profile, Profiles},
+    provider::{Oakley, Provider, ProviderError},
     readiness::Readiness,
     util::constants::{
-        contract::BODY_LIMIT,
-        server::{ACCEPT_PAUSE, DISCARD_LIMIT, DISCARD_TIME, GRACE, HEADER_TIME, MAX_BEARER, MAX_CONNECTIONS},
+        server::{ACCEPT_PAUSE, DISCARD_TIME, GRACE, HEADER_TIME, MAX_BEARER, MAX_CONNECTIONS},
+        tool::LOOKUP_NOTICE,
     },
 };
 use alloc::sync::Arc;
@@ -41,7 +42,7 @@ use hyper_util::{
     service::TowerToHyperService,
 };
 use secrecy::ExposeSecret;
-use session::{BearerDigest, Sessions};
+use session::{BearerDigest, Scope, Sessions};
 use std::{
     io,
     sync::{Mutex, MutexGuard, PoisonError},
@@ -70,7 +71,8 @@ enum Route {
 pub struct Assistant(Arc<Inner>);
 struct Inner {
     config: ServiceConfig,
-    provider: Provider,
+    oakley: Oakley,
+    profiles: Profiles,
     sessions: Mutex<Sessions>,
 }
 /// One request's log line, written when the request ends or its connection closes.
@@ -88,9 +90,16 @@ struct Slot {
 impl Assistant {
     /// Create the service
     pub fn new(config: ServiceConfig) -> Result<Self, ProviderError> {
-        Provider::new(&config).map(|provider| {
+        let oakley = Provider::new(&config, config.agent.clone()).and_then(Oakley::new);
+        let answering = oakley.and_then(|oakley| Profiles::new(&config).map(|profiles| (oakley, profiles)));
+        answering.map(|(oakley, profiles)| {
             let sessions = Mutex::new(Sessions::new(config.access(), config.limits));
-            Self(Arc::new(Inner { config, provider, sessions }))
+            Self(Arc::new(Inner {
+                config,
+                oakley,
+                profiles,
+                sessions,
+            }))
         })
     }
     /// Describe the running service in one line for the process that started it
@@ -128,55 +137,123 @@ impl Assistant {
     async fn chat(&self, headers: &HeaderMap, body: Body) -> Response {
         let opened = self.sessions().begin(bearer(headers), Instant::now());
         match opened {
-            | Ok(session) => {
-                let _slot = Slot {
-                    assistant: self.clone(),
-                    session,
-                };
-                time::timeout(self.deadline(), self.reply(body))
-                    .await
-                    .unwrap_or_else(|_| ErrorReply::from(ErrorCode::Timeout).into_response())
-            }
-            | Err(refusal) => refuse(refusal, body),
+            | Ok((session, Scope::Oakley)) => self.within(self.deadline(), session, self.reply(body)).await,
+            | Ok((session, Scope::Profile(profile))) => self.within(profile.deadline(), session, self.profile_reply(&profile, body)).await,
+            | Err(refusal) => self.refuse(refusal, body),
         }
     }
     async fn create_session(&self, headers: &HeaderMap, body: Body) -> Response {
         let authorized = self.sessions().authorize(bearer(headers), Instant::now());
         match authorized {
             | Ok(()) => {
-                let sent = time::timeout(self.deadline(), read(body)).await.ok().flatten();
-                match sent.and_then(|body| SessionRequest::parse(&body)) {
-                    | Some(SessionRequest {}) => self.open_session(),
-                    | None => ErrorReply::from(ErrorCode::InvalidRequest).into_response(),
+                let sent = time::timeout(HEADER_TIME, self.read(body)).await.ok().flatten();
+                let request = sent.and_then(|body| SessionRequest::parse(&body));
+                let is_app = request.as_ref().is_none_or(|request| request.profile.is_some());
+                let admitted = self.sessions().admit(is_app, Instant::now());
+                match (admitted, request) {
+                    | (Ok(()), Some(SessionRequest { profile: None })) => self.open_session(Scope::Oakley),
+                    | (Ok(()), Some(SessionRequest { profile: Some(name) })) => match self.0.profiles.find(&name) {
+                        | Some(profile) => self.open_session(Scope::Profile(profile)),
+                        | None => ErrorReply::from(ErrorCode::UnknownProfile).into_response(),
+                    },
+                    | (Ok(()), None) => ErrorReply::from(ErrorCode::InvalidRequest).into_response(),
+                    | (Err(refusal), _) => refusal.into_response(),
                 }
             }
-            | Err(refusal) => refuse(refusal, body),
+            | Err(refusal) => self.refuse(refusal, body),
         }
     }
+    /// Return the deadline of Oakley. Each profile has its own.
     fn deadline(&self) -> Duration {
         Duration::from_millis(self.0.config.limits.deadline_ms.into())
     }
-    fn open_session(&self) -> Response {
+    /// Read and drop the rest of a body in the background, within bounds.
+    ///
+    /// Closing a connection with unread data resets it, and the client can lose the reply it was sent. Twice the largest body is
+    /// read, so a client that sends a little too much can read why.
+    fn discard(&self, body: BodyDataStream) {
+        let limit = self.0.config.body_limit().saturating_mul(2);
+        let dropped = body.scan(0_usize, move |seen, chunk| {
+            *seen = seen.saturating_add(chunk.map_or(usize::MAX, |chunk| chunk.len()));
+            ready((*seen <= limit).then_some(()))
+        });
+        tokio::spawn(time::timeout(DISCARD_TIME, dropped.for_each(|()| ready(()))));
+    }
+    fn open_session(&self, scope: Scope) -> Response {
+        let profile = match &scope {
+            | Scope::Oakley => None,
+            | Scope::Profile(profile) => Some(profile.description.clone()),
+        };
+        let configured = self.0.config.description.clone();
+        let service = if profile.as_ref().is_some_and(|profile| profile.lookups) {
+            ServiceDescription {
+                data_handling: format!("{} {LOOKUP_NOTICE}", configured.data_handling),
+                ..configured
+            }
+        } else {
+            configured
+        };
         match session::generate_bearer() {
             | Ok(session) => {
-                let opened = self.sessions().open(session.expose_secret(), Instant::now());
-                let reply = opened.map(|()| SessionReply {
-                    expires_in: self.0.config.limits.session_seconds,
-                    service: self.0.config.description.clone(),
-                    session: session.expose_secret().to_string(),
-                });
-                match reply {
-                    | Ok(reply) => (StatusCode::CREATED, Json(reply)).into_response(),
+                let opened = self.sessions().open(session.expose_secret(), scope, Instant::now());
+                match opened {
+                    | Ok(()) => {
+                        let reply = SessionReply {
+                            expires_in: self.0.config.limits.session_seconds,
+                            profile,
+                            service,
+                            session: session.expose_secret().to_string(),
+                        };
+                        (StatusCode::CREATED, Json(reply)).into_response()
+                    }
                     | Err(refusal) => refusal.into_response(),
                 }
             }
             | Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
         }
     }
+    async fn profile_reply(&self, profile: &Profile, body: Body) -> Response {
+        let sent = self.read(body).await;
+        match sent.and_then(|body| profile::ChatRequest::parse(&body, &profile.description)) {
+            | Some(request) => match profile.answer(&request).await {
+                | Ok(answer) => {
+                    let provenance = self.0.config.description.provenance.clone();
+                    Json(profile::ChatReply { answer, provenance }).into_response()
+                }
+                | Err(why) => {
+                    warn!("Assistant profile gave no answer: {why}");
+                    ErrorReply::from(ErrorCode::from(&why)).into_response()
+                }
+            },
+            | None => ErrorReply::from(ErrorCode::InvalidRequest).into_response(),
+        }
+    }
+    /// Read a whole body, or return `None` when it is over the limit or the connection fails.
+    async fn read(&self, body: Body) -> Option<Vec<u8>> {
+        let limit = self.0.config.body_limit();
+        let mut stream = body.into_data_stream();
+        let mut bytes = Vec::new();
+        loop {
+            match stream.next().await {
+                | Some(Ok(chunk)) if bytes.len().saturating_add(chunk.len()) > limit => {
+                    self.discard(stream);
+                    break None;
+                }
+                | Some(Ok(chunk)) => bytes.extend_from_slice(&chunk),
+                | None => break Some(bytes),
+                | Some(Err(_)) => break None,
+            }
+        }
+    }
+    /// Refuse a request without waiting for its body.
+    fn refuse(&self, reason: impl Into<ErrorReply>, body: Body) -> Response {
+        self.discard(body.into_data_stream());
+        reason.into().into_response()
+    }
     async fn reply(&self, body: Body) -> Response {
-        let sent = read(body).await;
+        let sent = self.read(body).await;
         match sent.and_then(|body| ChatRequest::parse(&body)) {
-            | Some(request) => match self.0.provider.answer(&request).await {
+            | Some(request) => match self.0.oakley.answer(&request).await {
                 | Ok(answer) => {
                     let answer = answer.with_applicable_proposals(&request);
                     let provenance = self.0.config.description.provenance.clone();
@@ -192,6 +269,16 @@ impl Assistant {
     }
     fn sessions(&self) -> MutexGuard<'_, Sessions> {
         self.0.sessions.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+    /// Wait for `reply` until `deadline`, and free `session` afterwards, also when the client is gone.
+    async fn within(&self, deadline: Duration, session: BearerDigest, reply: impl Future<Output = Response>) -> Response {
+        let _slot = Slot {
+            assistant: self.clone(),
+            session,
+        };
+        time::timeout(deadline, reply)
+            .await
+            .unwrap_or_else(|_| ErrorReply::from(ErrorCode::Timeout).into_response())
     }
 }
 impl fmt::Debug for Assistant {
@@ -265,16 +352,6 @@ fn bearer(headers: &HeaderMap) -> Option<&str> {
         .and_then(|value| value.strip_prefix("Bearer "))
         .filter(|token| (1..=MAX_BEARER).contains(&token.len()) && token.bytes().all(|byte| byte.is_ascii_graphic()))
 }
-/// Read and drop the rest of a body in the background, within bounds.
-///
-/// Closing a connection with unread data resets it, and the client can lose the reply it was sent.
-fn discard(body: BodyDataStream) {
-    let dropped = body.scan(0_usize, |seen, chunk| {
-        *seen = seen.saturating_add(chunk.map_or(usize::MAX, |chunk| chunk.len()));
-        ready((*seen <= DISCARD_LIMIT).then_some(()))
-    });
-    tokio::spawn(time::timeout(DISCARD_TIME, dropped.for_each(|()| ready(()))));
-}
 async fn handle(State(assistant): State<Assistant>, request: Request) -> Response {
     let (parts, body) = request.into_parts();
     let route = Route::from(parts.uri.path());
@@ -287,21 +364,22 @@ async fn handle(State(assistant): State<Assistant>, request: Request) -> Respons
     let origin = parts.headers.get(ORIGIN);
     let is_allowed = |origin: &HeaderValue| origin.to_str().is_ok_and(|origin| assistant.0.config.origins().contains(origin));
     let mut response = if !origin.is_none_or(is_allowed) {
-        refuse(ErrorCode::OriginForbidden, body)
+        assistant.refuse(ErrorCode::OriginForbidden, body)
     } else if route == Route::Other {
-        refuse(ErrorCode::NotFound, body)
+        assistant.refuse(ErrorCode::NotFound, body)
     } else if parts.method == Method::OPTIONS {
         preflight()
     } else if parts.method != Method::POST {
-        ([(ALLOW, "POST, OPTIONS")], refuse(ErrorCode::MethodNotAllowed, body)).into_response()
-    } else if !has_bounded_length(&parts.headers) {
-        refuse(ErrorCode::PayloadTooLarge, body)
+        ([(ALLOW, "POST, OPTIONS")], assistant.refuse(ErrorCode::MethodNotAllowed, body)).into_response()
+    } else if !has_bounded_length(&parts.headers, assistant.0.config.body_limit()) {
+        assistant.refuse(ErrorCode::PayloadTooLarge, body)
     } else if !is_json(&parts.headers) {
-        refuse(ErrorCode::UnsupportedMediaType, body)
-    } else if route == Route::Sessions {
-        assistant.create_session(&parts.headers, body).await
+        assistant.refuse(ErrorCode::UnsupportedMediaType, body)
     } else {
-        assistant.chat(&parts.headers, body).await
+        match route {
+            | Route::Chat => assistant.chat(&parts.headers, body).await,
+            | Route::Other | Route::Sessions => assistant.create_session(&parts.headers, body).await,
+        }
     };
     let headers = response.headers_mut();
     headers.insert(VARY, HeaderValue::from_static("Origin"));
@@ -312,11 +390,11 @@ async fn handle(State(assistant): State<Assistant>, request: Request) -> Respons
     entry.status = Some(response.status());
     response
 }
-/// Whether the declared body length, if any, is within the limit.
-fn has_bounded_length(headers: &HeaderMap) -> bool {
+/// Whether the declared body length, if any, is within `limit`.
+fn has_bounded_length(headers: &HeaderMap, limit: usize) -> bool {
     headers.get(CONTENT_LENGTH).is_none_or(|value| {
         let length = value.to_str().ok().and_then(|value| value.parse::<usize>().ok());
-        length.is_some_and(|length| length <= BODY_LIMIT)
+        length.is_some_and(|length| length <= limit)
     })
 }
 fn is_json(headers: &HeaderMap) -> bool {
@@ -333,27 +411,6 @@ fn preflight() -> Response {
         (ACCESS_CONTROL_MAX_AGE, "600"),
     ];
     (StatusCode::NO_CONTENT, headers).into_response()
-}
-/// Read a whole body, or return `None` when it is over the limit or the connection fails.
-async fn read(body: Body) -> Option<Vec<u8>> {
-    let mut stream = body.into_data_stream();
-    let mut bytes = Vec::new();
-    loop {
-        match stream.next().await {
-            | Some(Ok(chunk)) if bytes.len().saturating_add(chunk.len()) > BODY_LIMIT => {
-                discard(stream);
-                break None;
-            }
-            | Some(Ok(chunk)) => bytes.extend_from_slice(&chunk),
-            | None => break Some(bytes),
-            | Some(Err(_)) => break None,
-        }
-    }
-}
-/// Refuse a request without waiting for its body.
-fn refuse(reason: impl Into<ErrorReply>, body: Body) -> Response {
-    discard(body.into_data_stream());
-    reason.into().into_response()
 }
 
 #[cfg(test)]

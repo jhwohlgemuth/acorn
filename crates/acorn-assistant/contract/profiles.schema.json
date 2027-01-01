@@ -1,0 +1,369 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:acorn:assistant:profiles",
+  "title": "ACORN assistant service for other apps, version 1",
+  "description": "Wire contract between other apps and the ACORN assistant service. See profiles.md for the byte limits and the rules a schema cannot express. The reply example at each position answers the request example at the same position.",
+  "$defs": {
+    "Provider": {
+      "enum": ["acp", "fixture", "openai-compatible"]
+    },
+    "Model": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "Provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "model"],
+      "properties": {
+        "provider": { "$ref": "#/$defs/Provider" },
+        "model": { "$ref": "#/$defs/Model" }
+      }
+    },
+    "ProfileName": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,63}$"
+    },
+    "Profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "title", "kind", "lookups", "deadline_ms", "message_bytes", "data_bytes"],
+      "properties": {
+        "name": { "$ref": "#/$defs/ProfileName" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "kind": { "enum": ["general", "research"] },
+        "lookups": { "type": "boolean" },
+        "deadline_ms": { "type": "integer", "minimum": 100, "maximum": 1800000 },
+        "message_bytes": { "type": "integer", "minimum": 8192, "maximum": 2097152 },
+        "data_bytes": { "type": "integer", "minimum": 65536, "maximum": 524288 }
+      }
+    },
+    "SessionRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["profile"],
+      "properties": {
+        "profile": { "$ref": "#/$defs/ProfileName" }
+      },
+      "examples": [{ "profile": "papers" }]
+    },
+    "SessionReply": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["session", "expires_in", "service", "profile"],
+      "properties": {
+        "session": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" },
+        "expires_in": { "type": "integer", "minimum": 60, "maximum": 1800 },
+        "service": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["provider", "model", "data_handling"],
+          "properties": {
+            "provider": { "$ref": "#/$defs/Provider" },
+            "model": { "$ref": "#/$defs/Model" },
+            "data_handling": { "type": "string", "minLength": 1, "maxLength": 1024 }
+          }
+        },
+        "profile": { "$ref": "#/$defs/Profile" }
+      },
+      "examples": [
+        {
+          "session": "q3V8n2xYk0bR7tL1mP4sW9cD6fH5jG8aZ2eU0iO3yTw",
+          "expires_in": 1800,
+          "service": {
+            "provider": "fixture",
+            "model": "fixture-1",
+            "data_handling": "Deterministic test replies. Nothing leaves the service and nothing is stored."
+          },
+          "profile": {
+            "name": "papers",
+            "title": "Paper helper",
+            "kind": "research",
+            "lookups": false,
+            "deadline_ms": 120000,
+            "message_bytes": 8192,
+            "data_bytes": 65536
+          }
+        }
+      ]
+    },
+    "Turn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role", "text"],
+      "properties": {
+        "role": { "enum": ["user", "assistant"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 16384 }
+      },
+      "if": { "properties": { "role": { "const": "user" } } },
+      "then": { "properties": { "text": { "maxLength": 8192 } } }
+    },
+    "Document": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "text"],
+      "properties": {
+        "label": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "text": { "type": "string", "pattern": "\\S", "maxLength": 122880 }
+      }
+    },
+    "Task": {
+      "enum": ["answer", "summarize", "gaps", "claims", "metadata"]
+    },
+    "ChatRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message", "turns"],
+      "properties": {
+        "message": { "type": "string", "pattern": "\\S", "maxLength": 2097152 },
+        "turns": { "type": "array", "maxItems": 18, "items": { "$ref": "#/$defs/Turn" } },
+        "documents": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/Document" } },
+        "output": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["schema"],
+          "properties": {
+            "schema": { "type": "object" }
+          }
+        },
+        "task": { "$ref": "#/$defs/Task" }
+      },
+      "not": { "required": ["output", "task"] },
+      "if": { "required": ["task"], "properties": { "task": { "enum": ["summarize", "gaps", "claims", "metadata"] } } },
+      "then": { "required": ["documents"] },
+      "examples": [
+        { "message": "Hello", "turns": [] },
+        {
+          "message": "What do these say?",
+          "turns": [
+            { "role": "user", "text": "Hello" },
+            { "role": "assistant", "text": "Fixture general reply." }
+          ],
+          "documents": [{ "label": "notes.txt", "text": "Corrosion slowed in sample A.\nSee 10.1234/abcd for the data." }]
+        },
+        {
+          "message": "Which sample did best?",
+          "turns": [],
+          "output": {
+            "schema": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["sample"],
+              "properties": { "sample": { "type": "string" } },
+              "examples": [{ "sample": "A" }]
+            }
+          }
+        },
+        {
+          "message": "What slowed?",
+          "turns": [],
+          "documents": [{ "label": "notes.txt", "text": "Corrosion slowed in sample A.\nSee 10.1234/abcd for the data." }]
+        },
+        {
+          "message": "List the claims.",
+          "turns": [],
+          "documents": [{ "label": "notes.txt", "text": "Corrosion slowed in sample A.\nSee 10.1234/abcd for the data." }],
+          "task": "claims"
+        },
+        {
+          "message": "Suggest metadata.",
+          "turns": [],
+          "documents": [{ "label": "notes.txt", "text": "Corrosion slowed in sample A.\nSee 10.1234/abcd for the data." }],
+          "task": "metadata"
+        }
+      ]
+    },
+    "Text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 16384
+    },
+    "Citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["document", "quote"],
+      "properties": {
+        "document": { "type": "integer", "minimum": 0, "maximum": 7 },
+        "quote": { "type": "string", "minLength": 1, "maxLength": 1024 }
+      }
+    },
+    "Item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "text", "citations"],
+      "properties": {
+        "kind": {
+          "enum": [
+            "causal",
+            "comparative",
+            "date",
+            "description",
+            "factual",
+            "funding",
+            "identifier",
+            "keyword",
+            "normative",
+            "organization",
+            "person",
+            "predictive",
+            "title"
+          ]
+        },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1024 },
+        "citations": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": { "type": "integer", "minimum": 0, "maximum": 255 }
+        },
+        "check": { "$ref": "#/$defs/Check" }
+      },
+      "if": { "properties": { "kind": { "enum": ["date", "identifier", "keyword"] } } },
+      "else": { "properties": { "check": false } }
+    },
+    "Check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["valid"],
+      "properties": {
+        "valid": { "type": "boolean" },
+        "scheme": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "value": { "type": "string", "minLength": 1, "maxLength": 512 }
+      }
+    },
+    "ToolUse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "input"],
+      "properties": {
+        "name": {
+          "enum": [
+            "assess_fair",
+            "check_readability",
+            "compare_big_o",
+            "compare_texts",
+            "convert_metadata",
+            "describe_standard",
+            "find_doe_software",
+            "find_identifiers",
+            "find_organization",
+            "find_person",
+            "find_work",
+            "get_citation",
+            "match_keywords",
+            "resolve_identifier",
+            "validate_metadata"
+          ]
+        },
+        "input": true,
+        "output": true,
+        "source": { "enum": ["CiteAs", "Handle System", "OSTI", "OpenAlex", "ORCID", "ROR", "Software Heritage"] }
+      }
+    },
+    "ChatReply": {
+      "oneOf": [
+        {
+          "title": "General text",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["text", "provenance"],
+          "properties": {
+            "text": { "$ref": "#/$defs/Text" },
+            "provenance": { "$ref": "#/$defs/Provenance" }
+          }
+        },
+        {
+          "title": "General data",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["data", "provenance"],
+          "properties": {
+            "data": true,
+            "provenance": { "$ref": "#/$defs/Provenance" }
+          }
+        },
+        {
+          "title": "Research",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["text", "citations", "identifiers", "tools", "provenance"],
+          "properties": {
+            "text": { "$ref": "#/$defs/Text" },
+            "citations": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/Citation" } },
+            "items": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/Item" } },
+            "omitted": { "type": "integer", "minimum": 0 },
+            "identifiers": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/Check" } },
+            "tools": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/ToolUse" } },
+            "provenance": { "$ref": "#/$defs/Provenance" }
+          },
+          "dependentRequired": { "items": ["omitted"], "omitted": ["items"] }
+        }
+      ],
+      "examples": [
+        { "text": "Fixture general reply.", "provenance": { "provider": "fixture", "model": "fixture-1" } },
+        { "text": "Fixture general reply about 1 documents.", "provenance": { "provider": "fixture", "model": "fixture-1" } },
+        { "data": { "sample": "A" }, "provenance": { "provider": "fixture", "model": "fixture-1" } },
+        {
+          "text": "Fixture answer reply.",
+          "citations": [{ "document": 0, "quote": "Corrosion slowed in sample A." }],
+          "identifiers": [{ "valid": true, "scheme": "DOI", "value": "10.1234/abcd" }],
+          "tools": [],
+          "provenance": { "provider": "fixture", "model": "fixture-1" }
+        },
+        {
+          "text": "Fixture claims reply.",
+          "citations": [{ "document": 0, "quote": "Corrosion slowed in sample A." }],
+          "items": [{ "kind": "factual", "text": "Corrosion slowed in sample A.", "citations": [0] }],
+          "omitted": 2,
+          "identifiers": [{ "valid": true, "scheme": "DOI", "value": "10.1234/abcd" }],
+          "tools": [],
+          "provenance": { "provider": "fixture", "model": "fixture-1" }
+        },
+        {
+          "text": "Fixture metadata reply.",
+          "citations": [
+            { "document": 0, "quote": "Corrosion slowed in sample A." },
+            { "document": 0, "quote": "See 10.1234/abcd for the data." }
+          ],
+          "items": [
+            { "kind": "title", "text": "Corrosion slowed in sample A.", "citations": [0] },
+            { "kind": "identifier", "text": "10.1234/abcd", "citations": [1], "check": { "valid": true, "scheme": "DOI", "value": "10.1234/abcd" } }
+          ],
+          "omitted": 2,
+          "identifiers": [{ "valid": true, "scheme": "DOI", "value": "10.1234/abcd" }],
+          "tools": [],
+          "provenance": { "provider": "fixture", "model": "fixture-1" }
+        }
+      ]
+    },
+    "Error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["error"],
+      "properties": {
+        "error": {
+          "enum": [
+            "busy",
+            "invalid_request",
+            "method_not_allowed",
+            "not_found",
+            "origin_forbidden",
+            "output_invalid",
+            "output_truncated",
+            "payload_too_large",
+            "provider_failed",
+            "rate_limited",
+            "timeout",
+            "unauthenticated",
+            "unknown_profile",
+            "unsupported_media_type"
+          ]
+        },
+        "retry_after": { "type": "integer", "minimum": 1, "maximum": 3600 }
+      },
+      "examples": [{ "error": "unknown_profile" }, { "error": "rate_limited", "retry_after": 42 }]
+    }
+  }
+}

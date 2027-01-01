@@ -3211,7 +3211,7 @@ _acorn() {
             return 0
             ;;
         acorn__subcmd__export)
-            opts="-b -c -f -i -m -o -S -r -s -v -q -w -h --branch --chrome-path --combine --commit --config --what-if --dry-run --format --archive-format --filter --full-timestamp --ignore --show-aspect-labels --show-aspect-scores --merge-request --output --schema --tools --template --theme --no-notes --plugins --plugin-file --no-plugins --raw --skip --reference --standard --strict --target --since --from --crosswalk-contact --local-identifier --to --verbose --quiet --watch --watch-mode --help [PATH]"
+            opts="-b -c -f -i -m -o -S -r -s -v -q -w -h --branch --browser-storage --chrome-path --combine --commit --config --what-if --dry-run --format --archive-format --filter --full-timestamp --ignore --show-aspect-labels --show-aspect-scores --merge-request --output --schema --tools --template --theme --no-notes --plugins --plugin-file --no-plugins --raw --skip --reference --standard --strict --target --since --from --crosswalk-contact --local-identifier --to --verbose --quiet --watch --watch-mode --help [PATH]"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -6515,7 +6515,7 @@ _acorn() {
             return 0
             ;;
         acorn__subcmd__serve__subcmd__assistant)
-            opts="-w -v -q -h --access-file --agent --base-url --bind --executable --model --origin --print-access --privacy-notice --provider --provider-key-file --supervised --watch --watch-mode --verbose --quiet --help [CONFIG]"
+            opts="-w -v -q -h --access-file --agent --base-url --bind --executable --model --origin --print-access --privacy-notice --profile --provider --provider-key-file --supervised --watch --watch-mode --verbose --quiet --help [CONFIG]"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -6561,6 +6561,10 @@ _acorn() {
                     return 0
                     ;;
                 --privacy-notice)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --profile)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;

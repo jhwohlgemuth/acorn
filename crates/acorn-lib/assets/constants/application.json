@@ -450,6 +450,11 @@
           "name": "work",
           "method": "get",
           "template": "{{ base }}/works/doi:{{ identifier }}{{ query }}"
+        },
+        {
+          "name": "search",
+          "method": "get",
+          "template": "{{ base }}/works{{ query }}"
         }
       ]
     },

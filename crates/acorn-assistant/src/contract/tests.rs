@@ -1,5 +1,8 @@
-use super::*;
-use crate::tests::{at, example, examples, matches_schema, parse, replace, request, schema, workspace};
+use super::{profile::ProfileKind, *};
+use crate::{
+    tests::{at, example, examples, matches_schema, parse, profile as apps, replace, request, schema, workspace},
+    util::constants::contract::profile::MAX_PROFILE_NAME,
+};
 use alloc::{string::ToString, vec};
 use serde_json::json;
 use strum::IntoEnumIterator;
@@ -279,6 +282,7 @@ fn test_schema_request_examples_parse_unchanged() {
 fn test_session_bodies_match_the_schema() {
     let reply = SessionReply {
         expires_in: 1800,
+        profile: None,
         service: ServiceDescription {
             data_handling: "Deterministic test replies. Nothing leaves the service and nothing is stored.".to_string(),
             provenance: Provenance {
@@ -288,11 +292,39 @@ fn test_session_bodies_match_the_schema() {
         },
         session: "q3V8n2xYk0bR7tL1mP4sW9cD6fH5jG8aZ2eU0iO3yTw".to_string(),
     };
-    assert_eq!(serde_json::to_value(reply).expect("reply"), example("SessionReply", 0));
-    assert!(SessionRequest::parse(b" {} ").is_some());
+    assert_eq!(serde_json::to_value(&reply).expect("reply"), example("SessionReply", 0));
+    let opened = SessionReply {
+        profile: Some(ProfileDescription {
+            name: "papers".to_string(),
+            title: "Paper helper".to_string(),
+            ..apps::profile(ProfileKind::Research)
+        }),
+        ..reply
+    };
+    assert_eq!(serde_json::to_value(opened).expect("reply"), apps::example("SessionReply", 0));
+    assert!(apps::matches_schema("SessionReply", &apps::example("SessionReply", 0)));
+    assert_eq!(SessionRequest::parse(b" {} "), Some(SessionRequest { profile: None }));
     ["", "[]", "null", "{\"extra\":1}"]
         .into_iter()
         .for_each(|body| assert_eq!(SessionRequest::parse(body.as_bytes()), None, "{body}"));
+}
+#[test]
+fn test_session_requests_name_one_profile() {
+    let parsed = |body: &str| SessionRequest::parse(body.as_bytes()).and_then(|request| request.profile);
+    let named = |name: &str| json!({ "profile": name }).to_string();
+    let longest = "a".repeat(MAX_PROFILE_NAME);
+    ["papers", "a", "long-tasks-2", &longest].into_iter().for_each(|name| {
+        assert_eq!(parsed(&named(name)).as_deref(), Some(name));
+        assert!(apps::matches_schema("SessionRequest", &json!({ "profile": name })), "{name}");
+    });
+    let longer = "a".repeat(MAX_PROFILE_NAME + 1);
+    ["", "Papers", "2a", "-a", "a_b", "a b", "é", &longer].into_iter().for_each(|name| {
+        assert_eq!(parsed(&named(name)), None, "{name}");
+        assert!(!apps::matches_schema("SessionRequest", &json!({ "profile": name })), "{name}");
+    });
+    ["", "[\"papers\"]", "{\"profile\":null}", "{\"profile\":\"papers\",\"model\":\"m\"}"]
+        .into_iter()
+        .for_each(|body| assert_eq!(parsed(body), None, "{body}"));
 }
 #[test]
 fn test_workspace_requests_at_the_limits_parse() {

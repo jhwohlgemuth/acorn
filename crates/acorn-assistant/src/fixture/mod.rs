@@ -2,8 +2,11 @@
 //!
 //! Waiting is returned as data, so this module stays free of clocks and I/O. The service does the waiting.
 use crate::{
-    contract::{Action, Answer, Card, ChatRequest, Edit, Grounding, Proposal, Reference},
-    util::constants::fixture::{ECHO, EXAMPLE, MARKDOWN, MAX_TITLE, SLOW, TITLE_KEY},
+    contract::{
+        profile::{self, ItemKind, ProfileKind, Task},
+        Action, Answer, Card, ChatRequest, Edit, Grounding, Proposal, Reference,
+    },
+    util::constants::fixture::{ECHO, EXAMPLE, IDENTIFIER, INVENTED, MARKDOWN, MARKUP, MAX_LINE, MAX_TITLE, SLOW, TITLE_KEY, TOOL_REQUEST},
 };
 use alloc::{
     format,
@@ -12,18 +15,22 @@ use alloc::{
     vec::Vec,
 };
 use core::time::Duration;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 /// What the service should do with a fixture request.
+///
+/// Oakley gets an [`Answer`]. A profile gets text as a model writes it, which the service then checks.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub enum Outcome {
+pub enum Outcome<T = Answer> {
     /// Reply with the answer after waiting.
     Answer {
         /// The answer.
-        answer: Answer,
+        answer: T,
         /// Time to wait first.
         delay: Duration,
     },
+    /// Report that the reply was cut off. Profiles only.
+    CutOff,
     /// Report a provider failure.
     Fail,
     /// Never reply, so the deadline passes.
@@ -100,6 +107,81 @@ impl Answer {
             grounding: Grounding::Unsupported,
             ..Self::fixture_text("Fixture cannot answer this request.")
         }
+    }
+}
+impl profile::ChatRequest {
+    /// Choose the reply for a profile of this kind. With `may_ask`, `fixture:tools` first asks for one of ACORN's tools.
+    #[must_use]
+    pub fn fixture(&self, kind: ProfileKind, may_ask: bool) -> Outcome<String> {
+        let command = self.message.trim_start().strip_prefix("fixture:").unwrap_or_default();
+        let text = || match (command.starts_with("markup"), self.documents().len()) {
+            | (true, _) => MARKUP.to_string(),
+            | (false, 0) => "Fixture general reply.".to_string(),
+            | (false, count) => format!("Fixture general reply about {count} documents."),
+        };
+        let written = || match (&self.output, kind) {
+            | (Some(output), _) => {
+                let examples = output.schema.get("examples").and_then(Value::as_array);
+                let example = examples.and_then(|examples| examples.first());
+                example.map_or_else(|| "The schema holds no example.".to_string(), ToString::to_string)
+            }
+            | (None, ProfileKind::General) => text(),
+            | (None, ProfileKind::Research) if may_ask && command.starts_with("tools") => TOOL_REQUEST.to_string(),
+            | (None, ProfileKind::Research) => self.fixture_research(command).to_string(),
+        };
+        let delay = if command.starts_with("slow") { SLOW } else { Duration::ZERO };
+        match command {
+            | _ if command.starts_with("provider-error") => Outcome::Fail,
+            | _ if command.starts_with("timeout") => Outcome::Hang,
+            | _ if command.starts_with("truncated") => Outcome::CutOff,
+            | _ => Outcome::Answer { answer: written(), delay },
+        }
+    }
+    /// Quote the first line of each document, and the first line of each that holds an identifier when metadata is asked for.
+    ///
+    /// The reply starts with an invented quote and ends with items that lack evidence, which the service must leave out.
+    fn fixture_research(&self, command: &str) -> Value {
+        let task = self.task.unwrap_or_default();
+        let kind = if task == Task::Metadata { ItemKind::Title } else { ItemKind::Factual };
+        let first = |text: &str| {
+            let line = text.lines().map(str::trim).find(|trimmed| !trimmed.is_empty()).unwrap_or_default();
+            let start = line.chars().take(MAX_LINE).collect::<String>();
+            (kind, start.clone(), start)
+        };
+        let identified = |text: &str| {
+            let words = text.lines().flat_map(|line| line.split_whitespace().map(move |word| (line, word)));
+            let mut named = words.map(|(line, word)| (line, word.trim_end_matches(['.', ',', ';'])));
+            let first = named.find(|(line, word)| word.starts_with(IDENTIFIER) && line.chars().count() <= MAX_LINE);
+            first.map(|(line, word)| (ItemKind::Identifier, word.to_string(), line.trim().to_string()))
+        };
+        let documents = || self.documents().iter().enumerate();
+        let firsts = documents().map(|(index, document)| (index, first(&document.text)));
+        let identifiers = documents()
+            .filter(|_| task == Task::Metadata)
+            .filter_map(|(index, document)| identified(&document.text).map(|found| (index, found)));
+        let found = firsts.chain(identifiers).collect::<Vec<_>>();
+        let quotes = found
+            .iter()
+            .map(|(document, (_, _, quote))| json!({"document": document, "quote": quote}));
+        let items = found
+            .iter()
+            .zip(1_usize..)
+            .map(|((_, (kind, text, _)), position)| json!({"kind": kind, "text": text, "citations": [0, position]}));
+        let unsupported = [
+            json!({"kind": kind, "text": "The fixture invented this item.", "citations": [0]}),
+            json!({"kind": ItemKind::Identifier, "text": "10.0000/invented", "citations": [1]}),
+        ];
+        let text = if command.starts_with("markup") {
+            MARKUP.to_string()
+        } else {
+            format!("Fixture {task} reply.")
+        };
+        let invented = json!({"document": 0, "quote": INVENTED});
+        json!({
+            "text": text,
+            "citations": core::iter::once(invented).chain(quotes).collect::<Vec<_>>(),
+            "items": items.chain(unsupported).collect::<Vec<_>>()
+        })
     }
 }
 impl Edit {

@@ -178,6 +178,34 @@ fn test_privacy_notice_defaults_to_the_provider_host() {
     assert_eq!(stated.privacy_notice(), "Kept for a day.");
 }
 #[test]
+fn test_profiles_are_bounded_in_number_name_and_title() {
+    let profile = || AssistantProfile::new(AssistantProfileKind::General);
+    let configured = |profiles: BTreeMap<String, AssistantProfile>| AssistantConfiguration {
+        profiles,
+        ..AssistantConfiguration::default()
+    };
+    let numbered = |count: usize| configured((0..count).map(|index| (format!("p{index}"), profile())).collect());
+    assert!(numbered(MAX_PROFILES).validate().is_ok());
+    assert_eq!(paths(numbered(MAX_PROFILES + 1).validate()), ["profiles"]);
+    let named = |length: usize| configured(BTreeMap::from([("a".repeat(length), profile())]));
+    assert!(named(MAX_PROFILE_NAME).validate().is_ok());
+    assert_eq!(
+        paths(named(MAX_PROFILE_NAME + 1).validate()),
+        [format!("profiles.{}", "a".repeat(MAX_PROFILE_NAME + 1))]
+    );
+    let titled = |length: usize| AssistantProfile {
+        title: Some("é".repeat(length)),
+        ..profile()
+    };
+    assert!(titled(MAX_PROFILE_TITLE).validate().is_ok());
+    assert_eq!(paths(titled(MAX_PROFILE_TITLE + 1).validate()), ["title"]);
+    let read: AssistantProfile = serde_json::from_value(json!({"use": "general"})).expect("profile");
+    assert_eq!(read, profile(), "A profile that names only its use has the default limits");
+    assert!(!serde_json::to_string(&AssistantConfiguration::default())
+        .expect("settings")
+        .contains("profiles"));
+}
+#[test]
 fn test_schema_describes_both_sections() {
     let schema = serde_json::to_string(&schemars::schema_for!(AcreConfiguration)).expect("schema");
     [

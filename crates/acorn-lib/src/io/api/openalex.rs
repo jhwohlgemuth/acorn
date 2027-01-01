@@ -7,7 +7,7 @@ use crate::io::api::{is_success, Configuration, Endpoint, NoFallback, Param, Par
 use crate::io::enrichment::{Enrich, ResearchOutputMetadata};
 use crate::io::http::{HttpService, ReqwestHttpService};
 use crate::io::{workflow, ApiResult};
-use crate::util::constants::app::{DEFAULT_OPENALEX_DOMAIN, OPENALEX_WORK_FIELDS};
+use crate::util::constants::app::{DEFAULT_OPENALEX_DOMAIN, OPENALEX_SEARCH_FIELDS, OPENALEX_WORK_FIELDS};
 use crate::util::constants::env::{OPENALEX_API_HOST, OPENALEX_API_KEY};
 use acorn_core::options::{ApiExtension, ApiOptions};
 use acorn_core::prelude::{format, String, ToString, Vec};
@@ -92,6 +92,12 @@ pub struct OpenAccess {
 #[derive(Clone, Debug)]
 pub struct Provider {
     options: Options,
+}
+/// Works that OpenAlex found for a title, best match first.
+#[derive(Clone, Debug, Default, Deserialize)]
+struct SearchResponse {
+    #[serde(default)]
+    results: Vec<serde_json::Value>,
 }
 /// An OpenAlex work record used by ACORN enrichment.
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -312,6 +318,40 @@ pub(crate) fn merge_work_result(
             failures: result.failures.into_iter().chain([format!("{identifier}: {why}")]).collect(),
             ..result
         },
+    }
+}
+/// Find works whose title holds the words of `title`, best match first and at most `limit`.
+pub async fn search(options: &Options, title: &str, limit: usize) -> ApiResult<Vec<Work>> {
+    search_with(options, title, limit, &ReqwestHttpService::default()).await
+}
+/// Search through a bounded, credential-safe injectable transport.
+///
+/// Records that lack a title or an author's name are left out.
+pub(crate) async fn search_with(options: &Options, title: &str, limit: usize, service: &(impl HttpService + Sync)) -> ApiResult<Vec<Work>> {
+    // OpenAlex reads punctuation in a filter as syntax.
+    let plain = title.replace(|letter: char| !letter.is_alphanumeric() && letter != '-' && letter != '\'', " ");
+    let words = plain.split_whitespace().collect::<Vec<_>>().join(" ");
+    let template = Endpoint::from_template("openalex").map(|endpoint| endpoint.with_domain(options.domain()));
+    match (words.is_empty(), template) {
+        | (true, _) => Err(eyre!("An OpenAlex search requires words of a title")),
+        | (false, Ok(endpoint)) => {
+            let params = Params::new()
+                .with_keyvalue("filter", Some(&format!("title.search:{words}")))
+                .with_keyvalue("per-page", Some(&limit.to_string()))
+                .with_keyvalue("select", Some(OPENALEX_SEARCH_FIELDS))
+                .with_auth_secret(&options.token, None)
+                .with_custom(options.params())
+                .build();
+            let response = endpoint
+                .execute_resource(service, "search", Some(params), None, None, 4 * 1024 * 1024)
+                .await;
+            let found = endpoint.handle_response_or::<SearchResponse, NoFallback>(response, is_success);
+            found.map_err(|why| eyre!("Failed to search OpenAlex — {why}")).map(|response| {
+                let works = response.value.results.into_iter();
+                works.filter_map(|work| serde_json::from_value(work).ok()).take(limit).collect()
+            })
+        }
+        | (false, Err(why)) => Err(why),
     }
 }
 /// Retrieve one OpenAlex work using the DOI in `options`

@@ -1,5 +1,8 @@
 //! Limits and names of the wire contract, which `crates/acorn-web/assistant/contract.md` defines.
 
+/// Limits of profiles.
+pub mod profile;
+
 /// Largest request body, in bytes.
 pub const BODY_LIMIT: usize = 1_048_576;
 /// Largest serialized capability list, in bytes.

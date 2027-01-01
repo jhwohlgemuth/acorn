@@ -1711,6 +1711,7 @@ updates\:"Standalone, since-filtered research activity logbook updates"))' \
 '--watch-mode=[Select automatic, native, or polling watch behavior]:MODE:((auto\:"Prefer native notifications and use polling when required"
 native\:"Require native filesystem notifications"
 poll\:"Poll local and network sources"))' \
+'(-s --standard)--browser-storage[With --schema, print the schema of what the browser workspace keeps in local storage instead of a metadata standard]' \
 '(--schema)--combine[Combine all export artifacts into a single artifact]' \
 '(--schema)--dry-run[Run export without making changes. Will print what would happen]' \
 '(--schema)--what-if[Run export without making changes. Will print what would happen]' \
@@ -3227,13 +3228,14 @@ _arguments "${_arguments_options[@]}" : \
 '--model=[Model name sent to the provider or agent; required with --base-url \[default\: llama3.1\:8b, or the agent'\''s own choice\]]:MODEL:_default' \
 '*--origin=[Exact browser origin allowed to call the service; repeat for more \[default\: https\://acorn.ornl.gov, the published web app\]]:ORIGIN:_default' \
 '--privacy-notice=[Replace the notice that Oakley shows before asking for consent. The default says where messages go, which is usually enough]:TEXT:_default' \
+'*--profile=[Assistant that apps other than Oakley can open\: general, research or a configured one; repeat for more \[default\: the configured ones\]]:NAME:_default' \
 '--provider=[Model provider\: openai-compatible, acp for an installed agent, or fixture for fixed test replies \[default\: openai-compatible with --base-url, acp with --agent, or the configured one\]]:PROVIDER:_default' \
 '--provider-key-file=[File holding the provider key]:PATH:_files' \
 '--watch-mode=[Select automatic, native, or polling watch behavior]:MODE:((auto\:"Prefer native notifications and use polling when required"
 native\:"Require native filesystem notifications"
 poll\:"Poll local and network sources"))' \
 '--print-access[Print the access bearer first when standard output is not a terminal. A terminal always shows it]' \
-'(--access-file --agent --base-url --bind --executable --model --origin --print-access --privacy-notice --provider --provider-key-file)--supervised[Take the settings as one line of JSON on standard input, and stop when that input closes. acornd starts the service this way]' \
+'(--access-file --agent --base-url --bind --executable --model --origin --print-access --privacy-notice --profile --provider --provider-key-file)--supervised[Take the settings as one line of JSON on standard input, and stop when that input closes. acornd starts the service this way]' \
 '-w[Re-run check or gather when input content changes]' \
 '--watch[Re-run check or gather when input content changes]' \
 '*-v[Increase logging verbosity]' \

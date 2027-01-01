@@ -2,6 +2,8 @@
 
 Status: version 1. This is the wire contract between browser Oakley and the ACORN assistant service chosen in the [transport decision](transport-decision.md). The reference implementation is `acorn serve assistant`, in the [`acorn-assistant`](../../acorn-assistant/README.md) crate; [`conformance.mjs`](conformance.mjs) checks a service against this contract. [`bridge.schema.json`](bridge.schema.json) is its machine-readable form; when the two disagree, fix whichever is wrong in the same change. Once a released ACORN uses it, a breaking change needs a new path prefix (`/v2/`).
 
+Other apps use the same two paths and name a profile when they connect. [Their contract](../../acorn-assistant/contract/profiles.md) describes those sessions. Everything below is about sessions without a profile, which are Oakley's.
+
 ## Rules that apply everywhere
 
 - **Encoding:** every body is UTF-8 JSON with `Content-Type: application/json`. Objects reject unknown fields. Byte limits below count UTF-8 bytes of the JSON serialization; the schema's `maxLength` values count characters and are only a coarse first check.
@@ -28,7 +30,7 @@ Connecting sends no message and no file. Oakley shows `service` to the user befo
 
 ## Ask: `POST /v1/chat`
 
-Header `Authorization: Bearer <session>`. The whole body is at most 1 MiB (1,048,576 bytes).
+Header `Authorization: Bearer <session>`. The whole body is at most 1 MiB (1,048,576 bytes), or more when a [profile](../../acorn-assistant/contract/profiles.md#ask-post-v1chat) accepts longer messages. The limits below do not change with it.
 
 | Field | Type | Limit |
 | --- | --- | --- |
@@ -116,7 +118,7 @@ Every error reply has the body `{error: <code>}`, plus `retry_after` (seconds, 1
 | 403 | `origin_forbidden` | `Origin` is not on the allowlist. A browser cannot read this body; it sees a network error. |
 | 404 | `not_found` | Unknown path. |
 | 405 | `method_not_allowed` | A method other than `POST` (or `OPTIONS` for preflight). |
-| 413 | `payload_too_large` | `Content-Length` over 1 MiB, answered before reading the body. |
+| 413 | `payload_too_large` | `Content-Length` over the limit for the whole body, answered before reading it. |
 | 415 | `unsupported_media_type` | Not `application/json`. |
 | 422 | `invalid_request` | Bad JSON, unknown field, or a limit in this contract broken. |
 | 429 | `busy` | A request is already running for this session. |

@@ -236,6 +236,21 @@ Settings of the service that lets Oakley answer in the browser workspace. `acorn
 | `privacyNotice` | No | Up to 512 characters that replace the notice users see before they allow messages. The default says where messages go, naming the provider's host or the agent. |
 | `access` | No | Source of the access bearer that Oakley asks for. Without it, the service makes one on its first start and keeps it in ACORN's data directory. |
 | `limits` | No | `sessionSeconds` (60–1800), `deadlineMs` (100–60000), `maxSessions` (1–10000), and `sessionRate` and `accessRate` (1–1000 a minute). |
+| `profiles` | No | Up to 16 assistants that apps other than Oakley can open by name. There are none by default. |
+
+Each key of `profiles` is a name of 1 to 64 lowercase letters, digits and hyphens that starts with a letter. Its value has these fields:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `use` | Yes | `general` for chat and data in the app's own form, or `research` for tasks whose answers quote the documents sent. |
+| `title` | No | Name for people, of 1 to 128 characters. The default is the profile's name. |
+| `lookups` | No | `true` lets a `research` profile send short search words and identifiers, which can come from a document, to public research registries. The default is `false`, and a `general` profile cannot set it. |
+| `deadlineMs` | No | Longest time for one request, from 100 to 1800000. The default is 120000. |
+| `messageBytes` | No | Largest message in UTF-8 bytes, from 8192 to 2097152. The default is 8192. |
+| `dataBytes` | No | Largest structured reply in bytes, from 65536 to 524288. The default is 65536. |
+| `instructions` | No | `{ "file": "~/.config/acorn/papers.md" }`, UTF-8 text of at most 16 KiB that follows the built-in instructions. The service reads it once, when it starts. |
+
+Any allowed page that has the access bearer can use every profile, and spend the provider's quota. `limits.deadlineMs` applies to Oakley only. `limits.maxSessions` and `limits.accessRate` apply twice: once to Oakley and once to all other apps together, so that neither can lock the other out.
 
 `provider.key` and `access` each name exactly one source: `{ "file": "~/.config/acorn/provider.key" }` or `{ "env": "${PROVIDER_KEY}" }`. An inline secret is an error.
 

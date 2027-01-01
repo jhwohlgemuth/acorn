@@ -44,7 +44,6 @@ Reviewed 2026-12-01 against the [portfolio evidence scope](index.md#portfolio-re
 
 ## Inference and command boundaries
 
-- [AOA](features/assistant-for-other-apps.md): AOA-01 version 2 contract → AOA-03 profiles; AOA-02 provider + AOA-03 → AOA-04 general chat → AOA-05 structured output, AOA-06 checked quotes and AOA-08 command flags; AOA-06 → AOA-07 claims and metadata; AOA-05 + AOA-07 → AOA-09 client; AOA-08 + AOA-09 → AOA-10 guide → AOA-11 real models. AOA-08 shares the CLI syntax lock with [CLI](refactors/core/cli-composition-boundary.md).
 - [Needle](features/needle-routing-release.md) PAR-16 → ADP-06 → ADP-07 and GSR-02 → NDL-02 → NDL-06 are indefinitely owner-deferred with Needle. This does not block non-Needle desktop agents/MCP.
 - [Sidecar coordination](features/slm-sidecars.md) links independent [Swift](features/swift-slm-profile.md) license/host/quality and [Julia](features/julia-decision-sidecar.md) protocol/parity/quality feasibility, plus the [Beam](features/beam-inference-integration.md) endpoint, which depends on neither. All four are proposed. The Swift and Julia adapter releases wait for a released generic router; no current concrete runner is inferred from the generic Sidecar trait.
 - [Desktop Terminal](features/desktop-terminal.md) consumes the selected-root, fixed companion, review/Save and process-lifecycle boundaries established by the [Browser Workspace](features/acorn-browser-workspace/index.md) plans, but does not wait for their acceptance to start its fixed command catalog. It never provides an arbitrary shell.

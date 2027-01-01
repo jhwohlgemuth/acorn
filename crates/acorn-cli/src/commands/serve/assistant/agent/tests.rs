@@ -1,9 +1,10 @@
-use super::{search_path, withheld_variables, InstalledAgent};
+use super::{search_path, withheld_variables, InstalledAgent, MAX_PROCESSES};
 use crate::test::agent::{with_fake, FAKE};
 use acorn_acre::AssistantAgent;
 use acorn_assistant::{Agent, AgentError};
 use acorn_core::Untrusted;
 use core::{future::Future, time::Duration};
+use futures::future::join_all;
 use std::{
     env,
     ffi::OsString,
@@ -112,7 +113,26 @@ fn test_installed_agent_explains_failures_without_agent_text() {
         let ask = |model: Option<&str>, prompt: &str| block_on(start(AssistantAgent::OpenCode, model).answer(prompt.to_string()));
         assert!(matches!(ask(Some("invented-model"), "question"), Err(AgentError::Model)));
         assert!(matches!(ask(None, "early-exit"), Err(AgentError::Process)));
+        assert!(matches!(ask(None, "cut-off"), Err(AgentError::Truncated)), "half an answer is not one");
         assert!(matches!(ask(None, "uses-a-tool"), Err(AgentError::Tool)));
+    });
+}
+#[test]
+fn test_installed_agent_keeps_places_apart_for_apps() {
+    with_fake(&[], || {
+        block_on(async {
+            let oakley = start(AssistantAgent::OpenCode, None);
+            let apps = oakley.separate();
+            let mut waiting = join_all((0..MAX_PROCESSES).map(|_| apps.answer("hang".to_string())));
+            let full = time::timeout(Duration::from_millis(500), &mut waiting).await;
+            assert!(full.is_err() && apps.places.available_permits() == 0, "apps use all their places");
+            let answered = tokio::select! {
+                _ = &mut waiting => None,
+                reply = oakley.answer("question".to_string()) => Some(reply),
+            };
+            let reply = answered.expect("Oakley does not wait for apps");
+            assert_eq!(reply.expect("reply"), Untrusted::new("fake response"));
+        });
     });
 }
 #[test]

@@ -494,6 +494,9 @@ pub struct TypedResponse<T> {
     /// HTTP response status code.
     pub status_code: u16,
 }
+/// Reason a resolver gives when it has no record of an identifier, as opposed to a failed request.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct UnknownIdentifier(pub String);
 impl Searchable<Endpoint> for [Endpoint] {
     fn find_by_name(&self, value: impl Into<String>) -> Option<Endpoint> {
         let name = value.into();
@@ -1337,6 +1340,12 @@ impl fmt::Display for ResponseContent {
     }
 }
 /// Blanket implementation for all types that satisfy the bounds
+impl core::error::Error for UnknownIdentifier {}
+impl fmt::Display for UnknownIdentifier {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
 impl<T> QueryField for T where T: fmt::Display + for<'a> TryFrom<&'a str> {}
 impl fmt::Display for TextResponse {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

@@ -1,14 +1,18 @@
 use super::*;
 use crate::{
-    contract::{ChatReply, Provenance, ProviderKind},
-    tests::{example, examples, matches_schema, request, workspace},
+    contract::{profile::ChatRequest as AppRequest, ChatReply, Provenance, ProviderKind},
+    tests::{
+        at, example, examples, matches_schema,
+        profile::{self, profile},
+        request, workspace,
+    },
 };
 use serde_json::{json, to_value, Value};
 
 fn answer(request: &ChatRequest) -> Option<Answer> {
     match Outcome::from(request) {
         | Outcome::Answer { answer, .. } => Some(answer),
-        | Outcome::Fail | Outcome::Hang => None,
+        | Outcome::CutOff | Outcome::Fail | Outcome::Hang => None,
     }
 }
 fn edits(content: &str) -> Option<Edit> {
@@ -32,6 +36,19 @@ fn reply(request: &ChatRequest) -> Value {
     to_value(reply).expect("reply")
 }
 
+#[test]
+fn test_profile_replies_need_checking() {
+    let papers = profile(ProfileKind::Research);
+    let body = profile::example("ChatRequest", 5).to_string();
+    let request = AppRequest::parse(body.as_bytes(), &papers).expect("request");
+    let answered = match request.fixture(papers.kind, true) {
+        | Outcome::Answer { answer, .. } => Some(answer),
+        | Outcome::CutOff | Outcome::Fail | Outcome::Hang => None,
+    };
+    let written = serde_json::from_str::<Value>(&answered.expect("answer")).expect("JSON");
+    assert_eq!(at(&written, "/citations/0/quote"), INVENTED);
+    assert_eq!(at(&written, "/items").as_array().map(Vec::len), Some(4), "Two of them lack evidence");
+}
 #[test]
 fn test_replies_match_the_contract_examples() {
     let unshared = |message: &str| ChatRequest {
@@ -79,7 +96,7 @@ fn test_title_revision_needs_a_plain_string() {
 fn test_waits_and_failures_are_returned_as_data() {
     let delay = |message: &str| match Outcome::from(&request(message)) {
         | Outcome::Answer { delay, .. } => Some(delay),
-        | Outcome::Fail | Outcome::Hang => None,
+        | Outcome::CutOff | Outcome::Fail | Outcome::Hang => None,
     };
     assert_eq!(delay("fixture:slow"), Some(Duration::from_secs(5)));
     assert_eq!(delay("fixture:general"), Some(Duration::ZERO));

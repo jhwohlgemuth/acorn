@@ -243,6 +243,8 @@ pub const NEEDLE_REPOSITORY: &str = "Cactus-Compute/needle3";
 pub const NEEDLE_REVISION: &str = "b274efcb211a9eef48c9a88da4b43bd569696a39";
 /// Maximum number of online synchronization attempts.
 pub const ONLINE_SYNC_ATTEMPTS: usize = 3;
+/// OpenAlex work fields requested when searching by title.
+pub const OPENALEX_SEARCH_FIELDS: &str = "id,doi,title,type,publication_date,authorships";
 /// OpenAlex work fields used for research-output enrichment.
 pub const OPENALEX_WORK_FIELDS: &str = "id,doi,title,type,publication_date,authorships,grants,open_access,primary_location,best_oa_location,keywords";
 /// Organization name.

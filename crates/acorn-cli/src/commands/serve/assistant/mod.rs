@@ -11,6 +11,7 @@ use alloc::sync::Arc;
 use color_eyre::eyre::{eyre, Report, Result};
 use core::future::pending;
 use directories::ProjectDirs;
+use lookup::Registries;
 use secrecy::ExposeSecret;
 #[cfg(unix)]
 use std::os::unix::fs::OpenOptionsExt;
@@ -26,6 +27,7 @@ use tokio::{net::TcpListener, signal, sync::oneshot};
 use tracing::{info, warn};
 
 mod agent;
+mod lookup;
 
 /// Name of the generated access bearer file in the ACORN data directory.
 const ACCESS_FILE: &str = "assistant-access";
@@ -67,7 +69,8 @@ impl Document {
 impl Launch {
     /// Merge the flags over the configuration, and create a private access bearer in `directory` when neither names one.
     ///
-    /// A configuration that was only found in the current folder may not name a program, a secret or a provider on another computer.
+    /// A configuration that was only found in the current folder may not name a program, a secret, an instruction file or a provider on
+    /// another computer.
     fn prepare(arguments: &ServeAssistant, document: &Document, directory: &Path, offline: bool) -> Result<Self> {
         let application = match document {
             | Document::Found(path) => ApplicationConfiguration::read(path.clone()),
@@ -107,15 +110,33 @@ impl Launch {
                     | Some(SecretSource::File { file }) => Some(file.clone()),
                     | Some(SecretSource::Environment { .. }) | None => None,
                 };
-                let resolved = ServiceConfig::resolve(&settings).and_then(|config| if offline { config.offline() } else { Ok(config) });
+                let resolved = ServiceConfig::resolve(&settings).and_then(|config| {
+                    if offline && config.has_lookups() {
+                        warn!("{} offline mode turns the lookups of profiles off", Label::warning());
+                    }
+                    if offline {
+                        config.offline()
+                    } else if config.has_lookups() {
+                        Ok(config.with_lookups(Arc::new(Registries)))
+                    } else {
+                        Ok(config)
+                    }
+                });
                 resolved
                     .map_err(Report::from)
                     .and_then(|config| match &settings.provider {
                         | AssistantProvider::Acp { agent, executable, model } => {
                             let program = executable.as_ref().map(PathBuf::from);
-                            let withheld = withheld_variables(*agent, file);
-                            let withheld = withheld.into_iter().chain(secret_variable(&settings).map(OsString::from)).collect();
-                            InstalledAgent::start(*agent, program, model.clone(), withheld).map(|installed| config.with_agent(Arc::new(installed)))
+                            let secret = secret_variable(&settings).map(OsString::from);
+                            let withheld = withheld_variables(*agent, file).into_iter().chain(secret).collect();
+                            InstalledAgent::start(*agent, program, model.clone(), withheld).map(|installed| {
+                                let prepared = if config.has_profiles() {
+                                    config.with_profile_agent(Arc::new(installed.separate()))
+                                } else {
+                                    config
+                                };
+                                prepared.with_agent(Arc::new(installed))
+                            })
                         }
                         | AssistantProvider::Fixture { .. } | AssistantProvider::OpenaiCompatible { .. } => Ok(config),
                     })
@@ -170,13 +191,15 @@ impl From<&ServeAssistant> for Overrides {
             model: arguments.model.clone(),
             origins: arguments.origins.clone(),
             privacy_notice: arguments.privacy_notice.clone(),
+            profiles: arguments.profiles.clone(),
             provider: arguments.provider,
         }
     }
 }
 impl ServeAssistant {
-    /// Name the settings that come from the configuration, not from a flag, and run a program, use a secret or send messages elsewhere.
-    fn unconfirmed(&self, settings: &AssistantConfiguration) -> Vec<&'static str> {
+    /// Name the settings that come from the configuration, not from a flag, and run a program, use a secret, send a file to a model or
+    /// send messages elsewhere.
+    fn unconfirmed(&self, settings: &AssistantConfiguration) -> Vec<String> {
         let (base_url, executable, key) = match &settings.provider {
             | AssistantProvider::Acp { executable, .. } => (false, executable.is_some() && self.executable.is_none(), false),
             | AssistantProvider::Fixture { .. } => (false, false, false),
@@ -189,6 +212,11 @@ impl ServeAssistant {
                 )
             }
         };
+        let profiles = settings.profiles.iter().flat_map(|(name, profile)| {
+            let fields = [("instructions", profile.instructions.is_some()), ("lookups", profile.lookups)];
+            let set = fields.into_iter().filter(|(_, is_set)| *is_set);
+            set.map(move |(field, _)| format!("profiles.{name}.{field}"))
+        });
         [
             ("access", settings.access.is_some() && self.access_file.is_none()),
             ("provider.baseUrl", base_url),
@@ -196,7 +224,9 @@ impl ServeAssistant {
             ("provider.key", key),
         ]
         .into_iter()
-        .filter_map(|(name, is_set)| is_set.then_some(name))
+        .filter(|(_, is_set)| *is_set)
+        .map(|(name, _)| name.to_string())
+        .chain(profiles)
         .collect()
     }
 }

@@ -7,6 +7,7 @@ use acorn_acre::AssistantAgent;
 use acorn_assistant::{Agent, AgentError, AgentReply};
 use acorn_host::{fs::TempDir, terminal::Label};
 use acorn_schema::agent::{FrontMatter, PromptFileAsset};
+use alloc::sync::Arc;
 use color_eyre::eyre::{Report, Result};
 use std::{
     env,
@@ -20,14 +21,15 @@ use tracing::info;
 const MAX_PROCESSES: usize = 4;
 /// Name of the prompt in agent requests, and of the private directory.
 const NAME: &str = "acorn-assistant";
-/// Longest a request can run, in milliseconds. The service's own deadline is never longer.
-const TIMEOUT: u64 = 60_000;
+/// Longest a request can run, in milliseconds. It is only a backstop: the service drops a request at its own deadline, which is never longer,
+/// and that stops the agent.
+const TIMEOUT: u64 = 1_800_000;
 /// An agent whose installation was checked when the service started.
 #[derive(Debug)]
 pub(super) struct InstalledAgent {
     client: Client,
     /// Working directory for every session. It holds only the settings that turn the agent's tools off.
-    _directory: TempDir,
+    _directory: Arc<TempDir>,
     installation: AgentInstallation,
     model: Option<String>,
     places: Semaphore,
@@ -56,8 +58,19 @@ impl InstalledAgent {
         drop(place);
         match result {
             | Ok(result) if result.finish_reason == InferenceFinishReason::Stop => Ok(result.text),
+            | Ok(result) if result.finish_reason == InferenceFinishReason::Length => Err(AgentError::Truncated),
             | Ok(_) => Err(AgentError::Request),
             | Err(why) => Err(reason(&why)),
+        }
+    }
+    /// Return the same agent with places of its own, so that requests to one never wait for requests to the other.
+    pub(super) fn separate(&self) -> Self {
+        Self {
+            client: self.client.clone(),
+            _directory: Arc::clone(&self._directory),
+            installation: self.installation.clone(),
+            model: self.model.clone(),
+            places: Semaphore::new(MAX_PROCESSES),
         }
     }
     /// Check that `agent` is installed, and prepare a private directory whose settings turn its tools off.
@@ -81,7 +94,7 @@ impl InstalledAgent {
                     info!("{} {agent}{version} without its tools", Label::using());
                     Self {
                         client,
-                        _directory: directory,
+                        _directory: Arc::new(directory),
                         installation,
                         model,
                         places: Semaphore::new(MAX_PROCESSES),
