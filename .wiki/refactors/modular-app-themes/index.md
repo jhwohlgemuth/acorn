@@ -3,7 +3,7 @@ type: Plan
 title: "Modular web and desktop themes with complete Retro settings coverage"
 description: "Land the finished theme packages with screenshot-proven parity, remove the last hand-written theme lists, and deliver Retro across every settings control."
 created: "2026-11-30"
-updated: "2026-12-31"
+updated: "2027-01-01"
 difficulty: high
 impact: high
 package: [acorn-web, acorn-desktop]
@@ -19,15 +19,15 @@ Adding or changing an ACORN theme takes one theme folder and a build, with no ed
 
 # Current evidence
 
-Reviewed 2026-12-29 on `codex/modular-themes`, rebased onto `main` at `715c364af`, which adds no style change after `f74cd4f77`. The package system exists on that branch ([MR !29](https://code.ornl.gov/research-enablement/acorn/-/merge_requests/29)) and is **not on `main`**. File paths below are on the branch.
+Reviewed 2026-12-29 on `codex/modular-themes`, and rebased onto `main` at `1afa7fa73` on 2027-01-01. The package system exists on that branch ([MR !29](https://code.ornl.gov/research-enablement/acorn/-/merge_requests/29)) and is **not on `main`**. File paths below are on the branch.
 
 - **All five themes are packages.** `crates/acorn-web/themes/` holds `acorn-dark`, `acorn-light`, `grid`, `retro` and `uswds`, each with `theme.json`, `tokens.css` and `overrides.css`. The [authoring guide](../../../crates/acorn-web/themes/README.md) describes them.
 - **One generator writes every consumer file.** `scripts/build-themes.py` reads the packages and three templates (`assets/app.template.css`, `geospatial/src/map.template.css`, `index.template.html`). It writes `assets/app.css`, `geospatial/src/map.css`, `index.html`, `src/themes_generated.rs` and `assets/generated/themes/`. Cargo, the map and editor builds, Storybook and the development server run it. `make web-theme-test` rejects stale output and is part of `make web-test`.
 - **Startup, preferences, the favicon, the Settings picker, the map and the Storybook menu read the registry.** Shared light rules select on `data-color-scheme`.
-- **`main`'s styles through `f74cd4f77` are in the templates and packages.** Compared rule by rule, the generated `app.css` differs from `main`'s only where a rule was split by theme, where a light rule changed selector, and in the branch's own generated preview and startup rules. `map.css` is identical.
-- **A first browser check found no visible change.** On 2026-12-29 the branch's release build was rendered in Chromium with `main`'s stylesheet and with the branch's: 22 routes, two widths and nine appearances, comparing computed styles on every distinct element. The only difference was two alignment values on the ACORN card in Settings, which lay out the same. This covers CSS on unloaded pages. It does not cover startup, map rendering, loaded data, or Firefox and WebKit, so MTH-16 is still needed.
+- **`main`'s styles through `1afa7fa73` are in the templates and packages.** Compared rule by rule, the generated `app.css` differs from `main`'s only where a rule was split by theme, where a light rule changed selector, and in the branch's own generated preview and startup rules. `map.css` is identical.
+- **A first browser check found no visible change.** On 2026-12-29 the branch's release build was rendered in Chromium with `main`'s stylesheet and with the branch's: 22 routes, two widths and nine appearances, comparing computed styles on every distinct element. The only difference was two alignment values on the ACORN card in Settings, which lay out the same. This covers CSS on unloaded pages. It does not cover startup, map rendering, loaded data, or Firefox and WebKit, so MTH-16 is still needed. It also predates the 2027-01-01 rebase, so it does not cover the styles ported then, such as Oakley's dock and the editor's fix marks.
 - **The Retro smoke test passes in Chromium, Firefox and WebKit** against the 2026-12-29 release build under `/acorn`.
-- **Some theme knowledge is still written by hand:** 23 lines in `app.template.css` name themes; `src/ui.rs` lists the Grid accents again and names USWDS and Retro in `Shell`; `index.template.html` and `assets/effects.js` name Grid accents; LEAF's `design-system/build.mjs` keeps a `THEMES` list, as do its HTML example and `docs/src/concepts/leaf.md`.
+- **Some theme knowledge is still written by hand:** 20 lines in `app.template.css` name themes; `src/ui.rs` lists the Grid accents again and names USWDS and Retro in `Shell`; `index.template.html` and `assets/effects.js` name Grid accents; `src/assistant/capability/settings.rs` lists the themes Oakley can choose; `assets/scripts/oakley-notice.js` names Grid and Retro; LEAF's `design-system/build.mjs` keeps a `THEMES` list, as do its HTML example and `docs/src/concepts/leaf.md`.
 - **Capture and comparison tools exist.** `scripts/theme-visual-capture.mjs` takes three repeats per scene in Chromium, Firefox and WebKit, and `theme-visual-compare.mjs` and `theme-visual-matrix-compare.mjs` compare them. The [native fixtures](../../../crates/acorn-desktop/scripts/visual-fixtures/README.md) capture the macOS and Linux apps. No scene definitions are tracked, so a run cannot be repeated from the repository alone.
 - **The recorded screenshot results are out of date.** The [stored reports](_assets/mr29-validation/summary.json) show 306 browser scenes, 54 macOS pairs and 99 Linux pairs matching exactly, but they compare `95cf521f` with an early December revision. They do not cover the current code.
 - **Windows can be driven without a package.** The [capability matrix](../../../crates/acorn-desktop/acceptance/capability-matrix.md) records an unpackaged debug build driven over the WebView2 debugging port on 2026-12-26. No script for it is in the repository, and no packaged Windows app is accepted.
@@ -44,10 +44,10 @@ Reviewed 2026-12-29 on `codex/modular-themes`, rebased onto `main` at `715c364af
 
 ## The baseline is a commit
 
-The old implementation is `main` at `f74cd4f77`. It can be built in a separate worktree at any time, so the reference images do not have to exist before the package code does. This replaces the earlier rule that all browser, macOS, Linux and Windows images be captured before any product change, which could not be met without three native hosts at once.
+The old implementation is `main` at `1afa7fa73`. It can be built in a separate worktree at any time, so the reference images do not have to exist before the package code does. This replaces the earlier rule that all browser, macOS, Linux and Windows images be captured before any product change, which could not be met without three native hosts at once.
 
 - If `main` gains a browser style change before the branch lands, port it to the packages and use the new `main` commit as the baseline.
-- After landing, `f74cd4f77` (or its replacement) stays the reference for the native comparisons.
+- After landing, `1afa7fa73` (or its replacement) stays the reference for the native comparisons.
 - **Browser parity blocks landing. Native parity does not:** the desktop apps embed the same web build, and each native comparison runs right after landing, as soon as its host is available. The plan is not finished without them.
 
 ## Package contract
@@ -183,7 +183,7 @@ Edit templates and packages, never generated files. "Generated theme files" in a
 - Prerequisites: MTH-03A
 - Exact write set: `crates/acorn-web/assets/app.template.css`, `crates/acorn-web/themes/acorn-dark/overrides.css`, `crates/acorn-web/themes/acorn-light/overrides.css`, `crates/acorn-web/themes/grid/overrides.css`, `crates/acorn-web/themes/retro/overrides.css`, `crates/acorn-web/themes/uswds/overrides.css`, `crates/acorn-web/scripts/build-themes.py`, `crates/acorn-web/scripts/test-build-themes.py`, the generated theme files
 - Primary integration lock: Shared frontend styles
-- Outcome: The 23 remaining rules move to packages, color scheme or tokens, and the generator rejects a theme name in a shared template.
+- Outcome: The 20 remaining rules move to packages, color scheme or tokens, and the generator rejects a theme name in a shared template.
 - Focused validation: A test proves the rejection; all nine appearances from MTH-16 match before and after; `node crates/acorn-web/scripts/retro-smoke.mjs`; the browser gates.
 - Handoff: Remove MTH-04C and mark MTH-09B ready.
 

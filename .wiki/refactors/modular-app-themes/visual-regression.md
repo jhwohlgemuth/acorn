@@ -1,6 +1,6 @@
 # Theme screenshot acceptance contract
 
-This contract belongs to the [modular theme plan](index.md). The owner requires near-pixel-perfect results after the move to theme packages. The reference is always the old implementation: `main` at `f74cd4f77`, built in a separate worktree, including its map and editor. A mockup, a replica or the refactored app cannot supply it.
+This contract belongs to the [modular theme plan](index.md). The owner requires near-pixel-perfect results after the move to theme packages. The reference is always the old implementation: `main` at `1afa7fa73`, built in a separate worktree, including its map and editor. A mockup, a replica or the refactored app cannot supply it.
 
 The stored December reports compare older commits and do not cover the current code. MTH-16 records the browser comparison. MTH-10, MTH-11 and MTH-11A record the native ones.
 
