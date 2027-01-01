@@ -4,7 +4,7 @@ use acorn_core::util::MimeType;
 use acorn_web::session::{SuppliedFile, Workspace};
 use acorn_web::util::constants::assistant::{DIAGNOSTIC_LIMIT, LABEL_LIMIT, LOOPBACK, REPLY_LIMIT, SOURCE_LIMIT, TURNS_LIMIT, TURN_COUNT};
 use display::ReplyView;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
@@ -29,7 +29,7 @@ pub(crate) enum ChatOutcome {
     ServiceChanged,
 }
 /// What the user agreed to send, and where; Send is enabled only while the current record equals the confirmed one.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub(crate) struct Consent {
     /// Service origin the messages go to.
     pub origin: String,
@@ -41,7 +41,7 @@ pub(crate) struct Consent {
     pub shares: bool,
 }
 /// A connected assistant service session, held in page memory only.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub(crate) struct Service {
     /// Operator's data handling statement, shown before consent.
     pub data_handling: String,
@@ -51,7 +51,8 @@ pub(crate) struct Service {
     pub origin: String,
     /// Configured provider kind.
     pub provider: String,
-    /// Opaque session bearer.
+    /// Opaque session bearer. It is never written out, so a copy in another window has none.
+    #[serde(skip)]
     pub session: String,
 }
 /// The `source` object of a chat request: exactly the selected text and its bounded validation.

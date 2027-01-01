@@ -4,7 +4,7 @@ title: "Browser Workspace"
 code: E-BWS
 description: "Coordinate acceptance and channel delivery for the implemented Rust browser and Tauri desktop workspace across shell, local, intake, agent, index, map, browser, release and Windows plans."
 created: "2026-11-07"
-updated: "2026-12-23"
+updated: "2026-12-31"
 difficulty: high
 impact: high
 package: [workspace, acorn-web, acorn-desktop, acorn-wasm, acorn-host, acorn-service, acorn-analysis, acorn-schema, acorn-cli, acorn-daemon, acorn-server]
@@ -17,7 +17,7 @@ execution: coordination
 
 Finish acceptance and channel delivery for the implemented browser/desktop workspace. The shared Dioxus app, native shell/companion/credentials, content selection, local/repository/intake workflows, maps/CZML, exports, agents/MCP, models, daemon/servers, Rhai, provisioning, reports and bot status are implemented. The owner prioritizes capability/UX and has deferred manual acceptance, Needle and trusted desktop signing as described below; Windows work resumed on 2026-12-21. Completed implementation details live in the [workspace guide](../../../crates/acorn-web/README.md), [desktop guide](../../../crates/acorn-desktop/README.md), [capability matrix](../../../crates/acorn-desktop/acceptance/capability-matrix.md) and typed host/desktop contracts.
 
-This Epic contains no executable work. It was split from the single ABW plan on 2026-12-21; the former `ABW-NN` phase IDs map to the child-plan IDs in the [phase ID map](#phase-id-map). The Epic is complete when every executable child plan is retired and the owner has accepted or removed the deferred Needle work.
+This Epic contains no executable work. It was split from the single ABW plan on 2026-12-21; the former `ABW-NN` phase IDs map to the child-plan IDs in the [phase ID map](#phase-id-map). The Epic is complete when every executable child plan is retired, BWA-05, BWA-05A, BWA-05B and DWN-03 in [Accept accessibility](../../testing/accessibility-acceptance.md) have passed, and the owner has accepted or removed the deferred Needle work.
 
 # Child plans
 
@@ -26,9 +26,9 @@ This Epic contains no executable work. It was split from the single ABW plan on 
 - [Accept consented repository intake and integration provisioning](repository-intake/index.md) (`DRI`) — repository downloads, reviewed transfers, intake, callback delivery and provisioning.
 - [Accept desktop agents, models and local services](agents-services/index.md) (`DAS`) — agents and endpoints, outbound MCP, models, acornd, local servers, Rhai and bot status.
 - [Accept the Research Activity Index and multiple buckets](research-index/index.md) (`RIX`) — initial index capability and multi-bucket acceptance.
-- [Accept browser, Skill and hosted workspace behavior](browser-acceptance/index.md) (`BWA`) — Skill export and Save, responsive browser behavior, GitHub Pages and the final accessibility matrix.
+- [Accept browser, Skill and hosted workspace behavior](browser-acceptance/index.md) (`BWA`) — Skill export and Save, responsive browser behavior, GitHub Pages, published workflows and the final gates.
 - [Accept and publish macOS and Linux desktop releases](desktop-release/index.md) (`DRP`) — host capability matrix, local bundles, trusted channels and Install metadata.
-- [Accept and publish the Windows desktop app](windows-desktop/index.md) (`DWN`) — Windows daemon adapter, bundle, accessibility, signed release, WinGet and Scoop.
+- [Accept and publish the Windows desktop app](windows-desktop/index.md) (`DWN`) — Windows daemon adapter, bundle, signed release, WinGet and Scoop.
 
 # Current coordination
 
@@ -36,7 +36,7 @@ Source, unit/IPC fixtures and earlier packaged/browser observations establish ca
 
 The manual macOS ARM64 preview and separate `acorn-desktop-preview` cask have published-byte evidence recorded in the desktop guide. Trusted channels remain pending in the bundled manifest. BWA-02's disabled Save state reproduced in Apple TextEdit as well as ACORN; application responsibility has not been established. An optimized rebuild does not resolve that host observation.
 
-- Order: DLW-01 and DRI-01 lead the capability/acceptance work; project maps, local CZML and the map budget are accepted in the drone plan; then exports, diagnostics, agents, native management and release. BWA-05 is the final cross-platform acceptance and depends on every other active child.
+- Order: DLW-01 and DRI-01 lead the capability/acceptance work; project maps, local CZML and the map budget are accepted in the drone plan; then exports, diagnostics, agents, native management and release. BWA-05, BWA-05A and BWA-05B then accept accessibility, and BWA-06 runs the final gates and depends on every other active child.
 - Shared Rust UI, CSS/effects, IPC, manifests and assets keep single-writer coordination across child plans. Claim the exact test/evidence files before a session.
 - The [execution preparation](execution-preparation.md), [design review](design-review.md) and contract documents in this folder apply to every child plan.
 
@@ -48,6 +48,7 @@ The child plans own the shared shell, host authority, acceptance and publication
 | --- | --- | --- |
 | In-app ACORN command composition, output, and cancellation | [Desktop Terminal](../desktop-terminal.md) | Consumes ABW selected-root, companion, write-review, save and process-lifecycle boundaries; adds no arbitrary shell |
 | Deterministic-first RAD enrichment and reviewed agent assistance | [Discovery and Enrichment](../discovery-enrichment/index.md) | DLW-01 and DRI-01 consume completed child contracts; broad ABW acceptance does not block each child |
+| Accessibility of the browser workspace and desktop apps, every theme and the sponsor PDF | [Accept accessibility](../../testing/accessibility-acceptance.md) | Owns BWA-05, BWA-05A, BWA-05B and DWN-03 since 2026-12-31 |
 | Image similarity and duplicate evidence | [Visual media similarity](../visual-media-similarity.md) | Reports into existing reviewed report/media surfaces; no automatic source replacement |
 | Non-RAD concepts, reasoning and nanopublications | [Ontology, Reasoning, and Nanopublications](../ontology-reasoning/index.md) | Extends the read-only Graph after RAD graph acceptance; RIX-02 identity/source behavior remains the baseline |
 | Existing RAD templates, graph, theme and agent chat | TPL plan; agent chat, the graph and the USWDS theme are complete | These remain separately owned acceptance/implementation children rather than missing ABW features |
@@ -97,7 +98,7 @@ Phase IDs are ephemeral and agent-controlled. The 2026-12-21 split renamed the r
 | ABW-97 | BWA-02 |
 | ABW-08 | BWA-03 |
 | ABW-36 | BWA-04 |
-| ABW-09 | BWA-05 |
+| ABW-09 | BWA-05, BWA-05A, BWA-05B (accessibility) and BWA-06 (workflows and final gates) |
 | ABW-54 | DAS-01 |
 | ABW-75 | DAS-02 |
 | ABW-52 | DAS-03 |

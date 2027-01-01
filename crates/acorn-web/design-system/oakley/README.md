@@ -64,10 +64,11 @@ The dock's `data-oakley-state` attribute, its tooltip and a status for screen re
 | The last message failed | `stuck` | Huh? | Something went wrong |
 | A reply or question arrived while the chat was closed | `news`, until the chat opens | Has news | New reply |
 | A reply arrived in the open chat | `speaking`, for 3 seconds | Speaking | Answered |
-| Nobody used Oakley for about a minute, when the page opens, and as soon as its tab is hidden | `sleeping` | Sleeping | Asleep |
+| Nobody used Oakley for about a minute, about half of the time | `bored` | Bored | Bored |
+| Nobody used Oakley for about a minute, the rest of the time; also when the page opens, and as soon as its tab is hidden | `sleeping` | Sleeping | Asleep |
 | None of these | `idle` | Idle | Ready |
 
-Pointing at the dock, focusing it or using the chat wakes Oakley, which then sleeps again after 45 to 90 seconds without any of these, or at once when the browser reports that the page is hidden. It stays asleep until someone uses it again. While no assistant service is connected, the words for `idle` and `sleeping` are "Not connected".
+Pointing at the dock, focusing it or using the chat wakes Oakley, which then falls asleep or gets bored after 45 to 90 seconds without any of these. Chance decides which, evenly. It falls asleep at once when the browser reports that the page is hidden. It stays asleep or bored until someone uses it again. While no assistant service is connected, the words for `idle`, `bored` and `sleeping` are "Not connected".
 
 `asking`, `stuck` and `news` also tint the dock. Pointing at it lights up the whole tab, all of which opens the chat. The pixel drawings show the same states. Reduced motion stops every state animation.
 

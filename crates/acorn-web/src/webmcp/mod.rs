@@ -193,7 +193,7 @@ pub(crate) fn WebMcp() -> Element {
         (state.parse::<Availability>().unwrap_or_default(), listings.collect::<Vec<_>>())
     });
     rsx! {
-        p { class: "lede", "Tools that an AI agent in your browser can run, each with the page where you can do the same yourself." }
+        p { class: "lede", "Tools that an AI agent in your browser can run. Most link to the page where you can do the same yourself." }
         match loaded() {
             Some((availability, listings)) => rsx! {
                 p { id: "webmcp-availability", role: "status", class: if availability == Availability::Installed { "status" } else { "status invalid" }, "{availability.message()}" }

@@ -2051,6 +2051,13 @@ fn test_say_defaults_text_and_rejects_extra_or_invalid_wrap() {
     assert!(Arguments::try_parse_from(["acorn", "say", "one", "--wrap", "0"]).is_err());
 }
 #[test]
+fn test_schema_export_accepts_browser_storage_in_place_of_a_standard() {
+    let schema = Arguments::try_parse_from(["acorn", "export", "--schema", "--browser-storage"]).expect("parse browser storage schema export");
+    assert!(matches!(schema.command, Some(Commands::Export(arguments)) if arguments.schema && arguments.browser_storage));
+    assert!(Arguments::try_parse_from(["acorn", "export", "--browser-storage"]).is_err());
+    assert!(Arguments::try_parse_from(["acorn", "export", "--schema", "--browser-storage", "--standard", "rads"]).is_err());
+}
+#[test]
 fn test_schema_export_defaults_to_json_without_changing_regular_export_default() {
     let schema = Arguments::try_parse_from(["acorn", "export", "--schema"]).expect("parse schema export");
     let regular = Arguments::try_parse_from(["acorn", "export"]).expect("parse regular export");

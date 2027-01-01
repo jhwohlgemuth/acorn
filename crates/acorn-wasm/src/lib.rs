@@ -134,7 +134,7 @@ use acorn_schema::validation::{Validate, ValidationIssue};
 use acorn_schema::vocabulary::VocabularyFuzzyMode;
 use acorn_schema::ContactPoint;
 use acorn_service::model::ParseAcreConfigurationRequest;
-use acorn_service::{AcornService, CheckReadabilityRequest, ValidateResearchActivityRequest, ValidateStandardRequest};
+use acorn_service::{AcornService, CheckReadabilityRequest, SchemaSource, ValidateResearchActivityRequest, ValidateStandardRequest};
 use alloc::collections::BTreeSet;
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -244,6 +244,11 @@ export interface ReadabilityResult {
   checks: ReadabilityCheck[];
   summary: string[][];
 }
+export interface SchemaExportResult {
+  content: string;
+  format: "json" | "yaml";
+  schema: string;
+}
 export interface ValidationResult {
   diagnostics: Diagnostic[];
   valid: boolean;
@@ -304,6 +309,9 @@ extern "C" {
     /// JavaScript readability result returned by [`check_readability`].
     #[wasm_bindgen(typescript_type = "ReadabilityResult")]
     pub type JsReadabilityResult;
+    /// JavaScript schema text returned by [`export_schema`].
+    #[wasm_bindgen(typescript_type = "SchemaExportResult")]
+    pub type JsSchemaExportResult;
     /// JavaScript validation result returned by [`validate_research_activity`].
     #[wasm_bindgen(typescript_type = "ValidationResult")]
     pub type JsValidationResult;
@@ -457,6 +465,13 @@ struct ReadabilityCheck {
 pub struct ReadabilityResult {
     checks: Vec<ReadabilityCheck>,
     summary: Vec<Vec<String>>,
+}
+#[derive(Debug, Serialize)]
+/// Serializable schema text.
+pub struct SchemaExportResult {
+    content: String,
+    format: String,
+    schema: String,
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -1098,6 +1113,31 @@ fn ensure_big_o_input_limit(length: usize) -> Result<(), String> {
     (length <= BIG_O_LIST_LIMIT)
         .then_some(())
         .ok_or_else(|| format!("Big-O lists may contain at most {BIG_O_LIST_LIMIT} items"))
+}
+/// Describe a metadata standard, or `browser-storage`, and return a Rust-native serializable result.
+pub fn export_portable_schema(schema: &str, format: &str) -> Result<SchemaExportResult, String> {
+    parse_format(format).and_then(|syntax| {
+        schema
+            .parse::<SchemaSource>()
+            .and_then(|source| source.schema(&syntax).map(|content| (content, source)))
+            .map_err(|why| why.to_string())
+            .map(|(content, source)| SchemaExportResult {
+                content,
+                format: syntax.metadata_format_key().to_string(),
+                schema: source.to_string(),
+            })
+    })
+}
+/// Get the JSON Schema of a metadata standard, or of what the browser workspace keeps in local storage for `browser-storage`.
+///
+/// The text is what `acorn export --schema` prints.
+/// `format` is `json` or `yaml`, and JSON without one.
+#[wasm_bindgen(js_name = exportSchema)]
+pub fn export_schema(schema: &str, format: Option<String>) -> Result<JsSchemaExportResult, JsValue> {
+    export_portable_schema(schema, format.as_deref().unwrap_or("json"))
+        .map_err(|why| JsValue::from_str(&why))
+        .and_then(|result| serialize_json_compatible(&result))
+        .map(JsValue::unchecked_into)
 }
 fn format_acre_document(content: &str, mime: MimeType, format: &str, standard: &str) -> Result<FormatMetadataResult, String> {
     let within_limit = (content.len() <= FORMAT_CONTENT_LIMIT)

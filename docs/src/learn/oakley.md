@@ -32,13 +32,13 @@ You need ACORN's command line, in a release later than 0.9.0, and [Ollama](https
 
    Below the message box, the chat shows whether Oakley is ready, what answers and how much of your data it can get. **Connection settings** changes that.
 
-The chat slides out from Oakley's dock and takes half of the window, or all of it on a phone. **Oakley's place** in the same settings moves the dock to the right, bottom or top edge. Oakley's face shows what it is doing: thinking, working, asking you something or holding a new reply. It sleeps when you leave it alone or switch to another browser tab, and stretches awake when you point at it. While the chat is open, it looks at the message box while you write, at new replies and at what you point at, and now and then at something else. Point at a starter question, and it leans over with wide eyes. It also reacts to what happens: it nods when you send a message, blinks twice when it is done answering, and wiggles when everything you validate is valid. If your system is set to reduce motion, it looks straight ahead and keeps still. The chat stays open as you move between pages. **New conversation**, beside the chat's close button, starts over.
+The chat slides out from Oakley's dock and takes half of the window, or all of it on a phone. Both float over the page without moving anything in it. **Oakley's place** in the same settings moves the dock to the right, bottom or top edge. At the right edge, Oakley moves beside the details panel while that is open. **Open chat in new tab** at the top of the chat, or **Open chat in new window** in ACORN Desktop, gives the chat its own place, for example on a second screen. The conversation goes along, and what Oakley does still happens in the ACORN workspace, so keep that open. **Move chat back to ACORN** or closing the tab brings the chat back. Oakley's face shows what it is doing: thinking, working, asking you something or holding a new reply. When you leave it alone, it sometimes falls asleep and sometimes looks bored. It always sleeps when you switch to another browser tab, and it stretches awake when you point at it. While the chat is open, it looks at the message box while you write, at new replies and at what you point at, and now and then at something else. Point at a starter question, and it leans over with wide eyes. It also reacts to what happens: it nods when you send a message, blinks twice when it is done answering, and wiggles when everything you validate is valid. If your system is set to reduce motion, it looks straight ahead and keeps still. The chat stays open as you move between pages. **New conversation**, beside the chat's close button, starts over.
 
 Turn on **System notifications** in the same settings to hear from Oakley while you do something else. When ACORN is in the background or Oakley is hidden, you get a notification with Oakley's picture when an answer is ready, when Oakley needs your OK or when it could not finish. Select it to come back to the chat. It never quotes your chat. ACORN Desktop has them on from the start; a browser asks you for permission first, and browsers on phones do not show them.
 
 ### What Oakley's face shows
 
-<div role="img" aria-label="Oakley starts asleep. It is ready when you point at it, and asleep again when you leave it alone. When you send a message, Oakley answers: it thinks, starts an action, works in the workspace and thinks again when the action is done. If an action needs your OK, Oakley needs your answer. If you allow the action, Oakley works, and if you decline, it thinks again. You can cancel, and Oakley is ready at once. When the reply comes and the chat is open, it shows Answered, and is ready after 3 seconds. If the chat is closed, it shows New reply until you open the chat. If answering fails, it shows that something went wrong until you send another message.">
+<div role="img" aria-label="Oakley starts asleep. It is ready when you point at it, and asleep or bored when you leave it alone. When you send a message, Oakley answers: it thinks, starts an action, works in the workspace and thinks again when the action is done. If an action needs your OK, Oakley needs your answer. If you allow the action, Oakley works, and if you decline, it thinks again. You can cancel, and Oakley is ready at once. When the reply comes and the chat is open, it shows Answered, and is ready after 3 seconds. If the chat is closed, it shows New reply until you open the chat. If answering fails, it shows that something went wrong until you send another message.">
 
 ```pikchr
 scale = 1
@@ -49,7 +49,7 @@ $userfill = 0xE8F1FB
 $automatedfill = 0xE7F3E9
 $forward = 0x00662C
 box wid 8.2in ht 6.2in fill white color white thickness 0 at (3.2in,-2.0in)
-Asleep: box "Asleep" bold wid 1.1in ht 0.5in rad 0.08in fill $userfill thickness 0 at (0.7in,0)
+Asleep: box "Asleep" bold "or bored" bold wid 1.1in ht 0.6in rad 0.08in fill $userfill thickness 0 at (0.7in,0)
 Ready: box "Ready" bold wid 1.1in ht 0.5in rad 0.08in fill $userfill thickness 0 at (3.4in,0)
 Answering: box wid 6.8in ht 2.35in rad 0.08in fill white color $forward thickness 0.012in at (3.3in,-2.0in)
 text "Answering your message" bold ljust at Answering.nw+(0.15in,-0.2in)
@@ -98,7 +98,7 @@ text "you open the chat" at (5.4in,0.14in)
 </div>
 <div data-pikchr-fit hidden></div>
 
-*Each box is a state, with the words that Oakley shows when you point at it. Each arrow says what moves Oakley to the next state, and a dot shows where it starts. The frame holds the states that Oakley goes through to answer one message. Oakley falls asleep 45 seconds after you last used it, or when you switch to another browser tab, and using the chat also wakes it. Until it is connected, it says "Not connected" instead of "Asleep" or "Ready".*
+*Each box is a state, with the words that Oakley shows when you point at it. Each arrow says what moves Oakley to the next state, and a dot shows where it starts. The frame holds the states that Oakley goes through to answer one message. About a minute after you last used it, Oakley falls asleep or gets bored, by chance. It also falls asleep when you switch to another browser tab, and using the chat wakes it too. Until it is connected, it says "Not connected" instead of "Asleep", "Bored" or "Ready".*
 
 ## What Oakley sees
 

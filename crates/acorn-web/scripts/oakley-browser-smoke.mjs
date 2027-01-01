@@ -31,7 +31,7 @@ try {
     for (const [engine, launcher] of [['chromium', chromium], ['webkit', webkit]].filter(([engine]) => !process.env.ACORN_BROWSER_ENGINE || process.env.ACORN_BROWSER_ENGINE === engine)) {
         const browser = await launcher.launch(engine === 'chromium' && process.env.ACORN_CHROMIUM_PATH ? { executablePath: process.env.ACORN_CHROMIUM_PATH } : {});
         try {
-            // Wide enough for the Settings column beside the open chat.
+            // The open chat covers half of the page. At the bottom, it leaves room to scroll Settings above it.
             const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, reducedMotion: 'reduce' });
             const errors = [];
             const external = [];
@@ -46,6 +46,7 @@ try {
             });
             await page.addInitScript(() => {
                 localStorage.setItem('acorn.v1.state.oakley.hidden', 'false');
+                localStorage.setItem('acorn.v1.appearance.oakley-dock', 'bottom');
                 window.nativeCalls = [];
                 window.__TAURI__ = { core: { invoke: (name) => { window.nativeCalls.push(name); throw new Error('Native call from browser'); } } };
             });
@@ -57,6 +58,11 @@ try {
             const mood = () => page.locator('.oakley-dock').getAttribute('data-oakley-state');
             const settings = page.locator('#assistant-settings');
             const oakley = settings.locator('.oakley-settings');
+            // The open chat covers part of Settings, which the keyboard still reaches.
+            const press = async (control) => {
+                await control.focus();
+                await page.keyboard.press('Enter');
+            };
             const openSettings = async () => {
                 await page.locator('nav a[title="Settings"]').click();
                 await settings.waitFor();
@@ -190,7 +196,7 @@ try {
             assert.equal(await oakley.getByLabel('Oakley service origin').inputValue(), 'http://127.0.0.1:8787', 'The local service is filled in');
             assert.equal(await oakley.getByLabel('Oakley access bearer').inputValue(), '', 'The page neither makes nor knows the access bearer');
             await setup.getByText('Set up an assistant service', { exact: true }).click();
-            await oakley.getByRole('link', { name: 'View Desktop capabilities' }).click();
+            await press(oakley.getByRole('link', { name: 'View Desktop capabilities' }));
             await page.getByRole('heading', { name: 'Desktop features unavailable in this browser' }).waitFor();
             await panel.getByRole('button', { name: 'Close Oakley chat' }).click();
             await page.locator('nav a[title="Home"]').click();
@@ -206,10 +212,10 @@ try {
             assert.equal(await sharing.getByRole('button', { name: 'OFF', exact: true }).getAttribute('aria-pressed'), 'true');
             await sharing.getByRole('button', { name: 'ON', exact: true }).focus();
             await page.keyboard.press('Space');
-            await oakley.getByText('Review content to share', { exact: true }).click();
+            await press(oakley.getByText('Review content to share', { exact: true }));
             await oakley.locator('details pre').filter({ hasText: 'completeness:' }).waitFor();
             assert.equal(await panel.getByRole('button', { name: 'Send', exact: true }).isDisabled(), true);
-            await oakley.getByText('Review content to share', { exact: true }).click();
+            await press(oakley.getByText('Review content to share', { exact: true }));
             for (const theme of ['dark', 'light', 'uswds', 'grid']) {
                 await page.evaluate(theme => window.acornChrome.theme.choose(theme), theme);
                 if (theme === 'light') {
@@ -247,16 +253,16 @@ try {
             const allow = oakley.getByRole('group', { name: 'Allow this agent to receive my messages and what I share' });
             await oakley.getByLabel('Oakley service origin').fill(serviceOrigin + '/');
             await oakley.getByLabel('Oakley access bearer').fill('wrong-access-bearer-0123456789abcdef');
-            await oakley.getByRole('button', { name: 'Connect', exact: true }).click();
+            await press(oakley.getByRole('button', { name: 'Connect', exact: true }));
             await oakley.getByText('The access bearer was refused.').waitFor();
             await oakley.getByLabel('Oakley access bearer').fill(ACCESS);
-            await oakley.getByRole('button', { name: 'Connect', exact: true }).click();
+            await press(oakley.getByRole('button', { name: 'Connect', exact: true }));
             await oakley.getByText('Connected · fixture · fixture-1').waitFor();
             await oakley.getByText(/Deterministic test replies/).waitFor();
             assert.equal(await panel.getByRole('note', { name: 'Assistant service required' }).count(), 0);
             assert.equal(await send.isDisabled(), true, 'Send waits for consent');
             await oakley.locator('.oakley-shared-summary').filter({ hasText: '70 loaded files can be shared.' }).waitFor();
-            await allow.getByRole('button', { name: 'ON', exact: true }).click();
+            await press(allow.getByRole('button', { name: 'ON', exact: true }));
             const message = page.locator('#oakley-message');
             await message.fill('fixture:general What is a research activity?');
             await send.click();
@@ -319,16 +325,16 @@ try {
             assert.notEqual(await mood(), 'news', 'Opening the chat clears news');
             await transcript.getByText('Fixture general reply.').nth(1).waitFor();
             const turnsBefore = await transcript.locator('.oakley-turn').count();
-            await sharing.getByRole('button', { name: 'OFF', exact: true }).click();
+            await press(sharing.getByRole('button', { name: 'OFF', exact: true }));
             assert.equal(await allow.getByRole('button', { name: 'ON', exact: true }).getAttribute('aria-pressed'), 'false', 'Turning sharing off clears consent');
             assert.equal(await transcript.locator('.oakley-turn').count(), turnsBefore, 'Turning sharing off keeps the conversation');
-            await allow.getByRole('button', { name: 'ON', exact: true }).click();
+            await press(allow.getByRole('button', { name: 'ON', exact: true }));
             await message.fill('fixture:general Without a file');
             await send.click();
             await transcript.getByText('Fixture general reply.').nth(2).waitFor();
             await oakley.getByLabel('Oakley service origin').fill('http://127.0.0.1:1');
             assert.equal(await transcript.locator('.oakley-turn').count(), 0, 'Changing the service origin clears the conversation');
-            await oakley.getByRole('button', { name: 'Connect', exact: true }).click();
+            await press(oakley.getByRole('button', { name: 'Connect', exact: true }));
             await oakley.getByText(/The assistant service is unavailable/).waitFor();
             await page.locator('#oakley-state', { hasText: 'Something went wrong' }).waitFor({ state: 'attached' });
             const chats = serviceRequests.filter(request => request.method === 'POST' && request.path === '/v1/chat');

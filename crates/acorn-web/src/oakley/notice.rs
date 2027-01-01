@@ -44,7 +44,7 @@ impl OakleyState {
     }
     /// Send a system notification when ACORN is in the background or Oakley is hidden.
     pub(super) fn notify(self, occasion: Occasion) {
-        let is_unseen = *self.hidden.peek() || !script::is_page_in_front();
+        let is_unseen = *self.hidden.peek() || !(script::is_page_in_front() || script::is_oakley_window_in_front());
         if is_unseen && *self.notices.peek() {
             keep_running(async move {
                 let mut notice = self.notice(occasion);

@@ -25,11 +25,14 @@ mod panel;
 mod reply;
 mod settings;
 mod setup;
-use dock::Reaction;
+mod window;
+use dock::{Alertness, Reaction};
 pub(crate) use dock::{DockEdge, OakleyDockChoice};
 pub(crate) use notice::{OakleyNoticeChoice, OakleyNotices};
 pub(crate) use panel::OakleyChat;
 pub(crate) use settings::OakleySettings;
+use window::Place;
+pub(crate) use window::{use_chat_window, OakleyWindow};
 
 /// Which drawing of Oakley shows in the dock.
 #[derive(AsRefStr, Clone, Copy, Debug, Default, EnumIter, EnumString, Eq, PartialEq)]
@@ -57,11 +60,11 @@ pub(crate) struct OakleyHidden(pub(crate) Signal<bool>);
 pub(crate) struct OakleyState {
     access: Signal<String>,
     agent: Signal<String>,
+    /// Whether someone used Oakley not long ago; it sleeps or is bored otherwise.
+    alertness: Signal<Alertness>,
     /// Whether a request is under way. A cancelled one still is until it has ended.
     asking: Signal<bool>,
     avatar: Signal<AvatarStyle>,
-    /// Whether someone used Oakley not long ago; it sleeps otherwise.
-    awake: Signal<bool>,
     browser_consent: Signal<Option<Consent>>,
     busy: Signal<bool>,
     /// The selected file and its validation, when the workspace holds no current one.
@@ -76,6 +79,8 @@ pub(crate) struct OakleyState {
     endpoint_origin: Signal<String>,
     endpoint_profile: Signal<String>,
     error: Signal<String>,
+    /// How many files ACORN's window has loaded, when this one holds only the chat.
+    files: Signal<usize>,
     /// Whether the dock and chat are hidden.
     hidden: Signal<bool>,
     /// Text in the composer.
@@ -89,6 +94,8 @@ pub(crate) struct OakleyState {
     open: Signal<bool>,
     /// An action that waits for the person.
     pending: Signal<Option<Question>>,
+    /// Where the chat is.
+    place: Signal<Place>,
     /// Counts the reactions, so the end of one does not end the next.
     reacted: Signal<u64>,
     /// What Oakley does just now because something happened.
@@ -143,17 +150,19 @@ impl OakleyState {
         let workspace = use_context::<Signal<Workspace>>();
         let share = use_signal(|| true);
         let transport = use_signal(|| if native { "acp" } else { "browser" }.to_string());
+        let is_window = is_chat_window();
         let unchecked = use_memo(move || {
-            let shares = share() && uses_service(native, &transport());
+            // ACORN's window sends the messages, so the chat's own window has nothing to check.
+            let shares = !is_window && share() && uses_service(native, &transport());
             shares.then(|| unvalidated_selection(&workspace.read())).flatten()
         });
         let checked = use_memo(move || unchecked().and_then(|file| validate_activity(&file.content).map(|result| (file, result))));
         let state = Self {
             access: use_signal(String::new),
             agent: use_signal(|| "opencode".to_string()),
+            alertness: use_signal(Alertness::default),
             asking: use_signal(|| false),
             avatar: use_context::<OakleyAvatar>().0,
-            awake: use_signal(|| false),
             browser_consent: use_signal(|| None::<Consent>),
             busy: use_signal(|| false),
             checked,
@@ -166,13 +175,15 @@ impl OakleyState {
             endpoint_origin: use_signal(|| "http://localhost:11434".to_string()),
             endpoint_profile: use_signal(|| "default".to_string()),
             error: use_signal(String::new),
+            files: use_signal(|| 0),
             hidden: use_context::<OakleyHidden>().0,
             message: use_signal(String::new),
             news: use_signal(|| false),
             notices: use_context::<OakleyNotices>().0,
             offline: use_signal(|| false),
-            open: use_signal(|| false),
+            open: use_signal(|| is_window),
             pending: use_signal(|| None),
+            place: use_signal(|| if is_window { Place::Window } else { Place::Dock }),
             reacted: use_signal(|| 0),
             reaction: use_signal(|| None),
             run: use_signal(|| 0),
@@ -247,6 +258,16 @@ impl OakleyState {
         }
     }
 }
+impl OakleyView {
+    /// What the person is asked to allow, so that an OK given for it does not count for anything else.
+    fn asked(&self) -> String {
+        if self.is_service {
+            json!(self.current_consent).to_string()
+        } else {
+            self.consent_key.clone()
+        }
+    }
+}
 /// Send one request to the assistant service, through ACORN Desktop when it is the host.
 async fn ask_service(native: bool, request: &Value) -> Result<Value, String> {
     if native {
@@ -255,8 +276,12 @@ async fn ask_service(native: bool, request: &Value) -> Result<Value, String> {
         script::ask_service(request).await
     }
 }
+/// Whether this is ACORN Desktop, or the chat's own window that it opened.
 pub(crate) fn available() -> bool {
-    js_sys::Reflect::has(&js_sys::global(), &"__TAURI_INTERNALS__".into()).unwrap_or(false)
+    let has_native = |window: &wasm_bindgen::JsValue| js_sys::Reflect::has(window, &"__TAURI_INTERNALS__".into()).unwrap_or(false);
+    let window = js_sys::global();
+    let is_opened_by_native = || js_sys::Reflect::get(&window, &"opener".into()).is_ok_and(|opener| has_native(&opener));
+    has_native(&window) || (is_chat_window() && is_opened_by_native())
 }
 /// Connections to show in a browser or in ACORN Desktop.
 fn connections(native: bool) -> Vec<(&'static str, &'static str, &'static str)> {
@@ -266,6 +291,10 @@ fn connections(native: bool) -> Vec<(&'static str, &'static str, &'static str)> 
 /// Whether Oakley starts hidden: a saved choice wins; otherwise it is shown only in the native desktop shell.
 pub(crate) fn initially_hidden(saved: Option<bool>, native: bool) -> bool {
     saved.unwrap_or(!native)
+}
+/// Whether this tab or window holds only Oakley's chat.
+pub(crate) fn is_chat_window() -> bool {
+    js_sys::Reflect::get(&js_sys::global(), &"acornInitialOakleyWindow".into()).is_ok_and(|value| value.is_truthy())
 }
 /// Run `task` for as long as the app runs, whatever becomes of the component that starts it.
 ///

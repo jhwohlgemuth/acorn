@@ -29,6 +29,8 @@
           "urls": [
             "tauri://localhost/*acorn-editor=*",
             "http://tauri.localhost/*acorn-editor=*",
+            "tauri://localhost/*acorn-oakley=chat",
+            "http://tauri.localhost/*acorn-oakley=chat",
             "tauri://localhost/dashboard",
             "http://tauri.localhost/dashboard",
             "tauri://localhost/dashboard[?]source=*",

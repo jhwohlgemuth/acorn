@@ -1,13 +1,14 @@
 use super::connection::{sharing, Readiness, Route};
-use super::dock::{DockEdge, Mood, Reaction, Signs};
+use super::dock::{Alertness, DockEdge, Mood, Reaction, Signs};
 use super::exchange::Entry;
 use super::notice::{Occasion, Outcome};
-use super::{connections, initially_hidden, uses_service, AvatarStyle};
+use super::window::{Mirror, Order, Update};
+use super::{connections, initially_hidden, uses_service, AvatarStyle, OakleyView};
 use crate::assistant::display::ReplyView;
-use crate::assistant::Service;
+use crate::assistant::{Consent, Service};
 use acorn_core::Untrusted;
 use alloc::collections::BTreeSet;
-use serde_json::Value;
+use serde_json::{json, Value};
 use strum::IntoEnumIterator;
 
 #[test]
@@ -129,14 +130,20 @@ fn test_history_names_actions_only_where_oakley_stopped() {
     );
 }
 #[test]
+fn test_left_alone_oakley_is_as_often_bored_as_asleep() {
+    let seen = [0.0, 0.25, 0.49, 0.5, 0.75, 0.99].map(Alertness::left_alone);
+    let [asleep, bored] = [Alertness::Asleep, Alertness::Bored];
+    assert_eq!(seen, [asleep, asleep, asleep, bored, bored, bored]);
+}
+#[test]
 fn test_mood_shows_the_most_pressing_sign() {
     let calm = Signs {
-        awake: true,
+        alertness: Alertness::Awake,
         ..Signs::default()
     };
     let all = Signs {
+        alertness: Alertness::Asleep,
         asking: true,
-        awake: false,
         busy: true,
         failed: true,
         running: true,
@@ -145,6 +152,13 @@ fn test_mood_shows_the_most_pressing_sign() {
     };
     let cases = [
         (Signs::default(), Mood::Sleeping),
+        (
+            Signs {
+                alertness: Alertness::Bored,
+                ..calm
+            },
+            Mood::Bored,
+        ),
         (calm, Mood::Idle),
         (Signs { speaking: true, ..calm }, Mood::Speaking),
         (
@@ -206,6 +220,7 @@ fn test_reaction_gives_way_to_what_the_person_has_to_see() {
         Mood::Thinking,
         Mood::News,
         Mood::Speaking,
+        Mood::Bored,
         Mood::Sleeping,
         Mood::Idle,
     ];
@@ -222,6 +237,87 @@ fn test_reactions_have_their_own_short_drawings() {
     assert!(Reaction::iter().all(|reaction| (500..=2_000).contains(&reaction.duration())));
     let names = Reaction::iter().map(|reaction| reaction.as_ref().to_owned()).collect::<Vec<_>>();
     assert_eq!(names, ["double-blink", "hop", "nod", "stretch", "wiggle", "wink"]);
+}
+#[test]
+fn test_web_chat_window_gets_everything_it_shows_and_no_token() {
+    let service = Service {
+        data_handling: "Kept for a day".to_owned(),
+        model: "llama3.1:8b".to_owned(),
+        origin: "http://127.0.0.1:8787".to_owned(),
+        provider: "openai-compatible".to_owned(),
+        session: "a secret that never leaves".to_owned(),
+    };
+    let reply = Entry::Oakley {
+        is_cut: false,
+        provenance: None,
+        view: ReplyView::from_agent(Untrusted::new("Done")),
+    };
+    let shown = Mirror {
+        decisions: vec![("1:title".to_owned(), true)],
+        question: Some(("3:1".to_owned(), "Delete a.json?".to_owned())),
+        service: Some(service.clone()),
+        turns: vec![Entry::User("Hello".to_owned()), reply],
+        ..Mirror::default()
+    };
+    let sent = serde_json::to_string(&Update::Shown(Box::new(shown.clone()))).unwrap();
+    assert!(!sent.contains("secret") && !sent.contains("session"), "{sent}");
+    let expected = Mirror {
+        service: Some(Service {
+            session: String::new(),
+            ..service
+        }),
+        ..shown
+    };
+    assert_eq!(serde_json::from_str::<Update>(&sent).unwrap(), Update::Shown(Box::new(expected)));
+}
+#[test]
+fn test_web_chat_window_messages_match_what_the_script_sends() {
+    let order = |value: Value| serde_json::from_value::<Order>(value).unwrap();
+    assert_eq!(order(json!({"type": "opened"})), Order::Opened);
+    assert_eq!(order(json!({"type": "seen"})), Order::Seen);
+    assert_eq!(order(json!({"type": "closed", "message": null})), Order::Closed { message: None });
+    let half = Some("half a question".to_owned());
+    assert_eq!(
+        order(json!({"type": "closed", "message": "half a question"})),
+        Order::Closed { message: half }
+    );
+    assert_eq!(serde_json::from_value::<Update>(json!({"type": "left"})).unwrap(), Update::Left);
+    let answer = Order::Answer {
+        is_allowed: true,
+        question: "3:1".to_owned(),
+    };
+    let asked = Order::Allow {
+        asked: "a service".to_owned(),
+    };
+    assert_eq!(serde_json::to_value(asked).unwrap(), json!({"type": "allow", "asked": "a service"}));
+    let sent = json!({"type": "answer", "is_allowed": true, "question": "3:1"});
+    assert_eq!(serde_json::to_value(answer).unwrap(), sent);
+}
+#[test]
+fn test_web_consent_is_for_the_connection_and_sharing_it_was_given_for() {
+    let view = |model: &str, shares: bool| OakleyView {
+        confirmed: false,
+        connection_count: 1,
+        connection_index: 0,
+        consent_key: format!("{model} {shares}"),
+        current_consent: Some(Consent {
+            origin: "http://127.0.0.1:8787".to_owned(),
+            model: model.to_owned(),
+            provider: "openai-compatible".to_owned(),
+            shares,
+        }),
+        endpoint: None,
+        is_service: true,
+        shares,
+    };
+    let agent = |model: &str, shares: bool| OakleyView {
+        is_service: false,
+        ..view(model, shares)
+    };
+    assert_eq!(view("one", true).asked(), view("one", true).asked());
+    assert_ne!(view("one", true).asked(), view("two", true).asked());
+    assert_ne!(view("one", false).asked(), view("one", true).asked());
+    assert_eq!(agent("one", true).asked(), "one true");
 }
 #[test]
 fn test_web_hides_oakley_by_default() {

@@ -1,10 +1,16 @@
 // Explicit user-mediated output effects; no content leaves the browser.
 const safeFilename = (filename) => filename.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) || "acorn-result.txt";
+// Whether this window holds only an editor or Oakley's chat.
+const isPopout = () => Boolean(window.acornInitialEditorId || window.acornInitialOakleyWindow);
+// The desktop app's native commands. A popout has none of its own, so the main window that opened it runs them.
+function nativeHost() {
+    try { return (isPopout() && window.opener?.__TAURI__) || window.__TAURI__; }
+    catch { return window.__TAURI__; }
+}
+window.acornNativeHost = nativeHost;
 // Save text through the desktop app's dialog.
 function saveNative(text, filename) {
-    // An editor popout has no native commands of its own, so the main window that opened it saves the file.
-    const native = (window.acornInitialEditorId && window.opener?.__TAURI__?.core) || window.__TAURI__.core;
-    native.invoke("save_text", { content: text, filename: safeFilename(filename) }).then((saved) => {
+    nativeHost().core.invoke("save_text", { content: text, filename: safeFilename(filename) }).then((saved) => {
         if (saved) window.acornChrome?.notifications.notify("Saved selected file.", "info");
     }).catch(() => window.acornChrome?.notifications.notify("Save unavailable. Copy the result instead.", "warning"));
 }
@@ -465,10 +471,10 @@ function installChrome() {
     });
     window.acornChrome = { notifications, theme, tour };
     theme.sync();
-    themeChannel?.addEventListener("message", (event) => theme.refresh(Boolean(window.acornInitialEditorId) && event.data === "theme"));
+    themeChannel?.addEventListener("message", (event) => theme.refresh(isPopout() && event.data === "theme"));
     window.addEventListener("storage", (event) => {
         if (event.key === null || ["acorn.v1.appearance.grid-accent", "acorn.v1.appearance.syntax-theme", "acorn.v1.appearance.theme"].includes(event.key)) {
-            theme.refresh(Boolean(window.acornInitialEditorId) && (event.key === null || event.key === "acorn.v1.appearance.theme"));
+            theme.refresh(isPopout() && (event.key === null || event.key === "acorn.v1.appearance.theme"));
         }
     });
     installNavHighlight();

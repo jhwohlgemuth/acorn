@@ -1,6 +1,7 @@
 use crate::oakley;
 use crate::script;
 use crate::ui::{editor_popout, Icon};
+use crate::window_sync::popout_noun;
 use acorn_web::presentation::diff_text;
 use acorn_web::util::constants::ui::{EDITOR_ASSETS, HIGHLIGHT_LIMIT};
 use dioxus::prelude::*;
@@ -96,8 +97,7 @@ pub(crate) fn CodeEditor(
     let native = oakley::available();
     // The desktop shell opens popouts only from its main window.
     let hide_popout = hide_popout || (native && editor_popout());
-    let popout = if native { "window" } else { "tab" };
-    let popout_label = format!("Open code editor in new {popout}");
+    let popout_label = format!("Open code editor in new {}", popout_noun());
     rsx! {
         document::Link { rel: "license", title: "CodeMirror dependency licenses", href: "{EDITOR_ASSETS}/LICENSES.txt" }
         document::Script { src: "{EDITOR_ASSETS}/editor.js" }

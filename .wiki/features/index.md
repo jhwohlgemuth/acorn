@@ -47,9 +47,9 @@ SDK is the highest-priority plan, followed by VAL, AOA, DCK and RDO. See the [po
   - [Accept consented repository intake and integration provisioning](acorn-browser-workspace/repository-intake/index.md) — DRI intake and provisioning.
   - [Accept desktop agents, models and local services](acorn-browser-workspace/agents-services/index.md) — DAS agents, MCP, models, acornd, servers, Rhai and bot status.
   - [Accept the Research Activity Index and multiple buckets](acorn-browser-workspace/research-index/index.md) — RIX index and multi-bucket acceptance.
-  - [Accept browser, Skill and hosted workspace behavior](acorn-browser-workspace/browser-acceptance/index.md) — BWA Skill Save, browser matrix, Pages and final accessibility.
+  - [Accept browser, Skill and hosted workspace behavior](acorn-browser-workspace/browser-acceptance/index.md) — BWA Skill Save, browser matrix, Pages and final gates.
   - [Accept and publish macOS and Linux desktop releases](acorn-browser-workspace/desktop-release/index.md) — DRP host matrix, bundles and trusted channels.
-  - [Accept and publish the Windows desktop app](acorn-browser-workspace/windows-desktop/index.md) — DWN Windows daemon adapter, bundle, accessibility and channels (resumed 2026-12-21).
+  - [Accept and publish the Windows desktop app](acorn-browser-workspace/windows-desktop/index.md) — DWN Windows daemon adapter, bundle and channels (resumed 2026-12-21).
 - [Browser RADS project templates and editor URL intake](browser-rads-templates.md) — TPL-06 packaged acceptance.
 - [Needle routing, executor adapters, and Needle 3 release](needle-routing-release.md) — PAR-16, ADP-06/07 and NDL-02/06 consolidated; all Needle work indefinitely owner-deferred. Non-Needle agents, MCP and adapters unaffected.
 

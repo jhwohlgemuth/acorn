@@ -8,14 +8,14 @@ const root = resolve(process.argv[2] ?? "target/dx/acorn-web/release/web/public"
 const prefix = (process.argv[3] ?? "").replace(/\/$/, "");
 const TOOL_NAMES = [
     "acorn_assess_fair_metadata", "acorn_check_readability", "acorn_compare_big_o", "acorn_crosswalk_metadata",
-    "acorn_diff_content", "acorn_discover_persistent_identifiers", "acorn_format_metadata", "acorn_inspect_persistent_identifier",
+    "acorn_diff_content", "acorn_discover_persistent_identifiers", "acorn_export_schema", "acorn_format_metadata", "acorn_inspect_persistent_identifier",
     "acorn_parse_acre_metadata", "acorn_validate_metadata_standard", "acorn_validate_research_activity",
     "acorn_validate_workspace_settings",
 ];
-// The page that each tool opens from the WebMCP page: its address, its heading and the Review tab it selects.
+// The page that each tool opens from the WebMCP page: its address, its heading and the Review tab it selects. No page shows a schema.
 const TOOL_PAGES = [
     ["/review#fair", "Review", "FAIR assessment"], ["/review#readability", "Review", "Readability"], ["/big-o", "Code"], ["/crosswalk", "Convert"],
-    ["/diff", "Compare"], ["/discover", "Discover identifiers"], ["/format", "Format metadata"], ["/inspect", "Inspect identifier"],
+    ["/diff", "Compare"], ["/discover", "Discover identifiers"], null, ["/format", "Format metadata"], ["/inspect", "Inspect identifier"],
     ["/review#metadata-standard", "Review", "Metadata"], ["/review#metadata-standard", "Review", "Metadata"], ["/review#metadata-standard", "Review", "Metadata"],
     ["/settings", "Settings"],
 ];
@@ -56,7 +56,7 @@ try {
     page.on("pageerror", (error) => failures.push(error.message));
     page.on("request", (request) => { if (/^https?:/.test(request.url()) && !request.url().startsWith(`${origin}/`)) failures.push(`External request: ${request.url()}`); });
     await page.goto(`${origin}/settings`);
-    await page.waitForFunction(() => document.getElementById("webmcp-status")?.textContent === "WebMCP ✔ installed" && window.__acornTools?.size === 12);
+    await page.waitForFunction(() => document.getElementById("webmcp-status")?.textContent === "WebMCP ✔ installed" && window.__acornTools?.size >= 13);
     const names = await page.evaluate(() => [...window.__acornTools.keys()]);
     assert.deepEqual(names, TOOL_NAMES);
     assert.equal(await page.evaluate(() => [...window.__acornTools.values()].every((tool) => tool.inputSchema?.additionalProperties === false && tool.annotations?.readOnlyHint === true && tool.annotations?.consequentialHint === false)), true);
@@ -72,7 +72,7 @@ try {
     await page.getByRole("heading", { name: "WebMCP", exact: true }).waitFor();
     await page.locator("#webmcp-availability.status:not(.invalid)", { hasText: "This browser supports WebMCP." }).waitFor();
     assert.deepEqual(await page.locator(".webmcp-tool-name").allTextContents(), TOOL_NAMES);
-    assert.deepEqual(await page.locator(".webmcp-tool > a").evaluateAll((links) => links.map((link) => link.getAttribute("href"))), TOOL_PAGES.map(([address]) => `${prefix}${address}`));
+    assert.deepEqual(await page.locator(".webmcp-tool > a").evaluateAll((links) => links.map((link) => link.getAttribute("href"))), TOOL_PAGES.filter(Boolean).map(([address]) => `${prefix}${address}`));
     // Two columns only while both have room; the sidebar takes part of the window.
     const columns = () => page.locator(".webmcp-tools").evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(" ").length);
     const viewport = page.viewportSize();
@@ -87,7 +87,7 @@ try {
     // Opening it moves only the cards below it in its own column.
     const tops = () => page.locator(".card-column").evaluateAll((columns) => columns.map((column) => [...column.children].map((card) => card.getBoundingClientRect().top)));
     const before = await tops();
-    assert.deepEqual(before.map((column) => column.length), [TOOL_NAMES.length / 2, TOOL_NAMES.length / 2]);
+    assert.deepEqual(before.map((column) => column.length), [Math.ceil(TOOL_NAMES.length / 2), Math.floor(TOOL_NAMES.length / 2)]);
     await input.locator("summary").click();
     await input.getByRole("list", { name: "Allowed values of metric" }).waitFor();
     await page.waitForFunction((top) => document.querySelector(".card-column").children[2].getBoundingClientRect().top > top, before[0][2]);
@@ -95,7 +95,9 @@ try {
     assert.deepEqual([after[0].slice(0, 2), after[1]], [before[0].slice(0, 2), before[1]], "The other column and the cards above stay in place");
     assert.deepEqual(await input.locator(".webmcp-field-need").allTextContents(), ["Required", "Required"]);
     assert.equal(await input.locator(".webmcp-input-preview").isVisible(), false);
-    for (const [index, [address, heading, tab]] of TOOL_PAGES.entries()) {
+    for (const [index, opened] of TOOL_PAGES.entries()) {
+        if (!opened) continue;
+        const [address, heading, tab] = opened;
         await page.locator(".webmcp-tool").nth(index).getByRole("link").click();
         await page.getByRole("heading", { name: heading, exact: true, level: 1 }).waitFor();
         if (tab) await page.getByRole("tab", { name: tab, exact: true, selected: true }).waitFor();
@@ -111,10 +113,10 @@ try {
         [names[3], { content: activity, format: "json", source: "research-activity-data", target: "datacite" }, "crosswalk", { input: activity, target: "datacite" }, ["content", "warnings"]],
         [names[4], { before: "before\n", after: "after\n", mode: "unified" }, "diff", { input: "before\n", after: "after\n" }, ["changed", "diff"]],
         [names[5], { text: "doi:10.1000/182" }, "discover", { input: "doi:10.1000/182" }, ["count", "identifiers"]],
-        [names[6], { content: activity, format: "json", standard: "research-activity-data" }, "format", { input: activity }, ["content", "changed"]],
-        [names[7], { value: "https://doi.org/10.1000/182" }, "inspect", { input: "https://doi.org/10.1000/182" }, ["status", "kind", "normalized"]],
-        [names[9], { content: activity, format: "json", standard: "research-activity-data" }, "metadata-standard", { input: activity }, ["valid"]],
-        [names[10], { json: activity, fuzzy: "off" }, "research-activity", { input: activity }, ["valid"]],
+        [names[7], { content: activity, format: "json", standard: "research-activity-data" }, "format", { input: activity }, ["content", "changed"]],
+        [names[8], { value: "https://doi.org/10.1000/182" }, "inspect", { input: "https://doi.org/10.1000/182" }, ["status", "kind", "normalized"]],
+        [names[10], { content: activity, format: "json", standard: "research-activity-data" }, "metadata-standard", { input: activity }, ["valid"]],
+        [names[11], { json: activity, fuzzy: "off" }, "research-activity", { input: activity }, ["valid"]],
     ];
     const baseRequest = {
         input: "", after: "", standard: "research-activity-data", format: "json", target: "datacite", metric: "fres",
@@ -146,6 +148,11 @@ try {
     assert.equal(reviewed.result?.valid, false, JSON.stringify(reviewed));
     assert.deepEqual(reviewed.result.diagnostics.map(({ path, severity }) => [path, severity]), [["appearance.theme", "error"], ["appearance.later", "warning"]]);
     calls.push({ name: "acorn_validate_workspace_settings", input: settings, expected: reviewed });
+    const described = { schema: "browser-storage" };
+    const schema = await page.evaluate(async (input) => window.__acornTools.get("acorn_export_schema").execute(input), described);
+    assert.equal(schema.ok, true, JSON.stringify(schema).slice(0, 400));
+    assert.ok("acorn.v1.appearance.theme" in JSON.parse(schema.result.content).properties, "The schema names the keys of browser storage");
+    calls.push({ name: "acorn_export_schema", input: described, expected: schema });
     const policy = await page.evaluate(async () => {
         const tool = window.__acornTools.get("acorn_check_readability");
         const input = { metric: "fkgl", text: "The team published clear research results." };

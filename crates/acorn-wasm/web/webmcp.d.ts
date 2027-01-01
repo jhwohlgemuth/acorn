@@ -29,6 +29,24 @@ export type MetadataStandard =
     | "text";
 export type ReadabilityMetric = "ari" | "cli" | "fkgl" | "fres" | "gfi" | "lix" | "smog";
 export type SymbolGrowth = "fixed-log-base" | "fixed-positive" | "growing" | "shrinking-positive";
+export type SchemaFormat = "json" | "yaml";
+export type SchemaSource =
+    | "application-configuration-research-enablement"
+    | "browser-storage"
+    | "citation-file-format"
+    | "ckan"
+    | "czml"
+    | "datacite"
+    | "dcat"
+    | "document"
+    | "dublin-core"
+    | "huwise"
+    | "invenio"
+    | "kitfile"
+    | "modelkit"
+    | "raid"
+    | "research-activity-data"
+    | "text";
 export type ToolName =
     | "acorn_assess_fair_metadata"
     | "acorn_check_readability"
@@ -36,6 +54,7 @@ export type ToolName =
     | "acorn_crosswalk_metadata"
     | "acorn_diff_content"
     | "acorn_discover_persistent_identifiers"
+    | "acorn_export_schema"
     | "acorn_format_metadata"
     | "acorn_inspect_persistent_identifier"
     | "acorn_parse_acre_metadata"
@@ -202,6 +221,12 @@ export interface InvocationEvent {
     tool: ToolName;
 }
 
+export interface SchemaExportResult {
+    content: string;
+    format: SchemaFormat;
+    schema: SchemaSource;
+}
+
 export interface AcornBindings {
     assessFairMetadata(json: string, standard: string, resource?: string): unknown;
     checkReadability(text: string, metric: string): unknown;
@@ -216,6 +241,7 @@ export interface AcornBindings {
     ): unknown;
     diffContent(before: string, after: string, mode: string): unknown;
     discoverPersistentIdentifiers(text: string): unknown;
+    exportSchema(schema: string, format?: string): unknown;
     formatMetadata(content: string, standard: string, format: string, fuzzy?: "off" | "relaxed" | "strict"): unknown;
     inspectPersistentIdentifier(value: string, kind?: string): unknown;
     parseAcreMetadata(content: string, format: AcreFormat): unknown;
@@ -268,6 +294,11 @@ export interface AcornWebMcpAdapter {
         input: { text: string },
         options?: ExecutionOptions,
     ): Promise<ToolResult<IdentifierDiscoveryResult>>;
+    /** Describes a metadata standard, or browser-storage, as JSON Schema. `format` defaults to json. */
+    exportSchema(
+        input: { format?: SchemaFormat; schema: SchemaSource },
+        options?: ExecutionOptions,
+    ): Promise<ToolResult<SchemaExportResult>>;
     formatMetadata(input: FormatMetadataInput, options?: ExecutionOptions): Promise<ToolResult<FormatMetadataResult>>;
     inspectPersistentIdentifier(
         input: { kind?: IdentifierKind; value: string },

@@ -2185,7 +2185,7 @@
         {
           "id": "dock",
           "name": "Dock",
-          "communication": "Set data-position to right, bottom or top. data-oakley-state is asking, stuck, working, thinking, news, speaking, sleeping or idle; asking, stuck and news also tint the tab. The status names the state in words. Pointing at the dock or focusing it wakes a sleeping Oakley, which sleeps again after a while without interaction, or at once when the page is hidden. While the chat is open, it looks at the message box while that has focus, at what people point at, at new replies, and otherwise now and then at one part of the chat after another."
+          "communication": "Set data-position to right, bottom or top. data-oakley-state is asking, stuck, working, thinking, news, speaking, bored, sleeping or idle; asking, stuck and news also tint the tab. The status names the state in words. Pointing at the dock or focusing it wakes a sleeping or bored Oakley. After a while without interaction it falls asleep or is bored, by chance, and it sleeps at once when the page is hidden. While the chat is open, it looks at the message box while that has focus, at what people point at, at new replies, and otherwise now and then at one part of the chat after another. While the chat is in a tab or window of its own, the launcher is named Show Oakley's chat, says so in its tooltip, has neither aria-expanded nor aria-controls, and brings that window to the front."
         },
         {
           "id": "directions",
@@ -2246,6 +2246,7 @@
       "responsive": {
         "constraints": [
           "The dock is centered on the right, bottom or top edge. The open chat takes half of the window from that edge, and all of it up to 700px wide. The tab and the chat are one shape with one outline.",
+          "The dock and the chat float over the page and change no layout. At the right edge they stand beside an open details drawer, where the chat narrows to 360px before it covers any of the drawer.",
           "The avatar is 78px with 18px of padding around it, and 52px with 10px on phones."
         ],
         "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",

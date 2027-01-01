@@ -3,6 +3,7 @@ const BIG_O_TOOL = "acorn_compare_big_o";
 const CROSSWALK_TOOL = "acorn_crosswalk_metadata";
 const DIFF_TOOL = "acorn_diff_content";
 const DISCOVERY_TOOL = "acorn_discover_persistent_identifiers";
+const SCHEMA_TOOL = "acorn_export_schema";
 const FORMAT_TOOL = "acorn_format_metadata";
 const IDENTIFIER_TOOL = "acorn_inspect_persistent_identifier";
 const PARSE_ACRE_TOOL = "acorn_parse_acre_metadata";
@@ -17,6 +18,7 @@ const ACORN_TOOL_NAMES = Object.freeze([
     CROSSWALK_TOOL,
     DIFF_TOOL,
     DISCOVERY_TOOL,
+    SCHEMA_TOOL,
     FORMAT_TOOL,
     IDENTIFIER_TOOL,
     PARSE_ACRE_TOOL,
@@ -139,6 +141,11 @@ export async function runNativeSmoke({ adapter, installation }) {
     const settings = parseExecutionResult(await executeNativeTool(document.modelContext, settingsTool, settingsInput));
     assert(settings.ok && settings.result.diagnostics[0]?.path === "appearance.theme", "Settings validation did not name the invalid value");
     assert(JSON.stringify(settings) === JSON.stringify(await adapter.validateWorkspaceSettings(settingsInput)), "Manual and tool settings validation differ");
+    const schemaTool = acornTools.find(({ name }) => name === SCHEMA_TOOL);
+    const schemaInput = { schema: "browser-storage" };
+    const schema = parseExecutionResult(await executeNativeTool(document.modelContext, schemaTool, schemaInput));
+    assert(schema.ok && JSON.parse(schema.result.content).title === "LocalStorage", "Schema export did not describe browser storage");
+    assert(JSON.stringify(schema) === JSON.stringify(await adapter.exportSchema(schemaInput)), "Manual and tool schema export differ");
     const discoveryTool = acornTools.find(({ name }) => name === DISCOVERY_TOOL);
     const discoveryInput = { text: "See https://doi.org/10.1000/182 and RRID:SCR_003512." };
     const discovery = parseExecutionResult(await executeNativeTool(document.modelContext, discoveryTool, discoveryInput));

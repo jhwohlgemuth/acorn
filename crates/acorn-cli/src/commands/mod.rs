@@ -10,13 +10,14 @@ use acorn::{
     fail,
     io::ContainerTarget,
 };
-use acorn_core::options::CommonRuntime;
+use acorn_core::{options::CommonRuntime, util::MimeType};
 use acorn_export::deck::Notes;
 use acorn_host::terminal::Label;
 use acorn_schema::discovery::RemoteOrganizationRole;
 use acorn_schema::standard::Standard;
 #[cfg(feature = "tui")]
 use acorn_schema::vocabulary::VocabularyFuzzyMode;
+use acorn_service::SchemaSource;
 use clap_verbosity_flag::VerbosityFilter;
 use color_eyre::{eyre, eyre::eyre};
 use core::future::Future;
@@ -317,7 +318,14 @@ fn run_command(args: &Arguments, offline: bool, config: &DatabaseConfig, threads
             },
         },
         | Some(Commands::Export(arguments)) => match (arguments.schema, arguments.tools) {
-            | (true, _) => export_schema(arguments.standard, &arguments.format).map(|output| println!("{output}")),
+            | (true, _) => {
+                let browser_storage = |format| SchemaSource::BrowserStorage.schema(&format).map_err(Into::into);
+                let schema = match arguments.browser_storage {
+                    | true => browser_storage(MimeType::from(&arguments.format)),
+                    | false => export_schema(arguments.standard, &arguments.format),
+                };
+                schema.map(|output| println!("{output}"))
+            }
             | (false, true) => export::tools(arguments.output.as_deref(), arguments.dry_run),
             | (false, false) => with_runtime(async {
                 let arguments::Export {

@@ -67,6 +67,12 @@ async function run(engine, launcher) {
             await page.locator(`nav a[title="${name}"]`).click();
             await page.getByRole('heading', { name, exact: true, level: 1 }).or(page.getByRole('heading', { name, exact: true })).first().waitFor();
         };
+        // The open chat covers half of the page, so people close it to reach what is under it.
+        const underChat = async locator => {
+            await launch.click();
+            await locator.click();
+            await launch.click();
+        };
         await page.getByRole('button', { name: 'Try Sample Data' }).click();
         await page.getByRole('heading', { name: 'Portfolio', exact: true }).waitFor();
 
@@ -252,7 +258,7 @@ async function run(engine, launcher) {
 
         // With the editor in its own tab and another page here, both sides see each change.
         const opening = page.context().waitForEvent('page');
-        await page.locator('.code-editor:has(#content)').getByRole('button', { name: 'Open code editor in new tab' }).click();
+        await underChat(page.locator('.code-editor:has(#content)').getByRole('button', { name: 'Open code editor in new tab' }));
         const popout = await opening;
         popout.on('pageerror', error => errors.push(error.message));
         const inPopout = text => popout.waitForFunction(wanted => document.getElementById('content')?.value.includes(wanted), text);
@@ -382,16 +388,16 @@ async function run(engine, launcher) {
         await ask('fixture:general Hello again', 'Fixture general reply.');
         assert.match(requests.at(-1).context, /Prefers short answers/, 'A later chat gets the note');
         // The preview of what is shared follows the content while it is open.
-        await again.getByText('Review content to share', { exact: true }).click();
+        await underChat(again.getByText('Review content to share', { exact: true }));
         const shared = again.locator('pre').filter({ hasText: 'completeness' });
         await shared.filter({ hasText: 'Prefers short answers' }).waitFor();
-        await again.getByRole('button', { name: 'Delete note 1' }).click();
+        await underChat(again.getByRole('button', { name: 'Delete note 1' }));
         await shared.filter({ hasNotText: 'Prefers short answers' }).waitFor();
         await again.getByText('Oakley has no notes.').waitFor();
         check('notes');
 
         // With sharing off, no content goes out and an action that reads content is refused.
-        await again.getByRole('group', { name: 'Share what is loaded in the workspace' }).getByRole('button', { name: 'OFF', exact: true }).click();
+        await underChat(again.getByRole('group', { name: 'Share what is loaded in the workspace' }).getByRole('button', { name: 'OFF', exact: true }));
         await panel.getByRole('button', { name: 'Allow', exact: true }).click();
         const forged = { text: '', provenance: { provider: 'fixture', model: 'fixture-1' }, grounding: 'general', references: [], cards: [], actions: [{ name: 'read_file', input: { path: other } }] };
         await page.route(`${service.origin}/v1/chat`, route => route.fulfill({ json: forged, headers: { 'access-control-allow-origin': origin } }), { times: 1 });
@@ -433,6 +439,58 @@ async function run(engine, launcher) {
             await page.screenshot({ path: resolve(output, `${engine}-${edge.toLowerCase()}-phone.png`) });
             await page.setViewportSize({ width: 1440, height: 900 });
         }
+        // The dock and the chat float over the app: nothing in it moves for them, from any edge.
+        await go('Portfolio');
+        await page.locator('.catalog-activity-section :is(.catalog-activity-title,.catalog-activity-card-title)').first().click();
+        const drawer = page.locator('.details-drawer');
+        await drawer.waitFor();
+        const layout = () => page.evaluate(() => {
+            const boxes = () => [...document.querySelectorAll('.sidebar, main, main > *, .details-drawer')].map(element => JSON.stringify(element.getBoundingClientRect()));
+            const [oakley, gap] = [document.querySelector('.oakley-dock'), document.createComment('')];
+            const shown = boxes();
+            oakley.replaceWith(gap);
+            const absent = boxes();
+            gap.replaceWith(oakley);
+            return { absent, shown };
+        });
+        const onTop = locator => locator.evaluate(element => {
+            const { height, width, x, y } = element.getBoundingClientRect();
+            return element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+        });
+        const keepsLayout = async state => {
+            const { absent, shown } = await layout();
+            assert.deepEqual(shown, absent, `Oakley moves nothing in the app: ${state}`);
+        };
+        // At the right edge, the dock stands beside the details drawer, and the chat narrows before it covers any of it.
+        const besideDrawer = async state => {
+            await keepsLayout(state);
+            const [tab, chat, details] = [await page.locator('.oakley-tab').boundingBox(), await panel.count() ? await panel.boundingBox() : null, await drawer.boundingBox()];
+            const edge = chat ?? tab;
+            // A drawer that leaves too little room stops the dock at the left edge of the window.
+            const overlap = edge.x + edge.width - details.x;
+            assert.ok(tab.x >= 0 && (Math.abs(overlap) <= 2 || (tab.x <= 1 && overlap <= 4)), `The dock is beside the drawer: ${state} ${JSON.stringify({ tab, chat, details })}`);
+            assert.ok(!chat || chat.width >= 359, `The chat stays wide enough to read: ${state} ${chat?.width}`);
+            assert.ok(await onTop(launch), `Oakley is on top: ${state}`);
+        };
+        await besideDrawer('open chat');
+        await page.screenshot({ path: resolve(output, `${engine}-right-details.png`) });
+        await message.press('Escape');
+        await besideDrawer('closed chat');
+        await page.screenshot({ path: resolve(output, `${engine}-right-details-closed.png`) });
+        await drawer.locator('.details-resize').press('ArrowLeft');
+        await besideDrawer('wider drawer');
+        await page.setViewportSize({ width: 800, height: 900 });
+        await besideDrawer('small window');
+        await launch.click();
+        const [narrow, tab] = [await panel.boundingBox(), await page.locator('.oakley-tab').boundingBox()];
+        assert.ok(narrow.width >= 359 && tab.x >= 0 && await onTop(panel), `Where both do not fit, the chat covers part of the drawer: ${JSON.stringify(narrow)}`);
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await drawer.getByRole('button', { name: 'Close details' }).click();
+        await drawer.waitFor({ state: 'hidden' });
+        assert.ok(Math.abs((await panel.boundingBox()).width - 720) <= 1, 'Without the drawer, the chat is back at the edge');
+        await keepsLayout('open chat without the drawer');
+        check('floats-over-the-app');
+        await go('Settings');
         await place.getByRole('button', { name: 'Bottom', exact: true }).evaluate(button => button.click());
         await message.press('Escape');
         await page.waitForFunction(() => document.activeElement?.id === 'oakley-launcher');
@@ -486,9 +544,11 @@ async function run(engine, launcher) {
         await message.fill('Not sent');
         await go('Settings');
         assert.ok(await transcript.locator('.oakley-turn').count() > 0);
+        await message.press('Escape');
         const saved = page.locator('details.settings-section').filter({ has: page.locator('button', { hasText: 'Delete all data' }) });
         if (!(await saved.evaluate(element => element.open))) await saved.locator(':scope > summary').click();
         await page.getByRole('button', { name: 'Delete all data' }).click();
+        await launch.click();
         await panel.locator('.oakley-turn').first().waitFor({ state: 'detached' });
         assert.deepEqual([await panel.locator('.oakley-turn, .oakley-step').count(), await message.inputValue()], [0, '']);
         check('delete-all-data-empties-the-chat');
@@ -546,10 +606,12 @@ async function run(engine, launcher) {
         await livelyPage.close();
         check('stretches-awake-and-reacts-to-the-chat-and-to-valid-checks');
 
-        // Oakley wakes when someone points at it and sleeps again when nobody uses it.
+        // Oakley wakes when someone points at it, and sleeps or is bored when nobody uses it.
         const quietPage = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
         quietPage.on('pageerror', error => errors.push(error.message));
         await quietPage.addInitScript(() => localStorage.setItem('acorn.v1.state.oakley.hidden', 'false'));
+        // Chance decides which of the two it is, so the check sets the chance.
+        await quietPage.addInitScript(() => { window.chance = 0.25; Math.random = () => window.chance; });
         await quietPage.clock.install();
         await quietPage.goto(`${origin}${prefix}/home`);
         const state = name => quietPage.locator(`.oakley-dock[data-oakley-state=${name}]`).waitFor();
@@ -567,8 +629,21 @@ async function run(engine, launcher) {
         await launcher.press('Shift');
         await state('idle');
         check('wakes-and-sleeps');
+        await quietPage.evaluate(() => { window.chance = 0.75; });
+        await pass(46);
+        await pass(46);
+        await state('bored');
+        assert.equal(await quietPage.locator('#oakley-state').textContent(), 'Not connected');
+        for (const drawing of ['.ok-bored', '.okp-bored']) assert.equal(await launcher.locator(drawing).count(), 1, `The dock holds ${drawing}`);
+        await launcher.press('Shift');
+        await state('idle');
+        assert.equal(await quietPage.locator('.oakley-dock').getAttribute('data-oakley-reaction'), null, 'Only a sleeping Oakley stretches');
+        await pass(46);
+        await pass(46);
+        await state('bored');
+        check('is-bored-instead-of-asleep');
 
-        // Behind another tab Oakley sleeps at once, and coming back does not wake it; using it does.
+        // Behind another tab even a bored Oakley sleeps at once, and coming back does not wake it; using it does.
         const see = visibility => quietPage.evaluate(value => {
             Object.defineProperty(document, 'visibilityState', { configurable: true, value });
             document.dispatchEvent(new Event('visibilitychange'));
@@ -675,6 +750,7 @@ async function run(engine, launcher) {
         assert.equal(await awayPage.evaluate(() => localStorage.getItem('acorn.v1.state.oakley.hidden')), 'true', 'Coming back is for this visit');
 
         // The picture follows the chosen look, and a browser that no longer allows notifications turns them off.
+        await awayPage.locator('#oakley-message').press('Escape');
         await option("Oakley's look", 'Retro').click();
         await option('System notifications', 'OFF').click();
         await pressed('System notifications', 'OFF');

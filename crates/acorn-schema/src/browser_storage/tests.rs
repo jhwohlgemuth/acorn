@@ -1,9 +1,15 @@
 use super::*;
 use core::cell::Cell;
-use serde_json::json;
+use jsonschema::Validator;
+use schemars::schema_for;
 
 const DOCUMENTED: &str = include_str!("../../../acorn-web/STORAGE.md");
 
+/// Check `raw` as the text stored under `key`.
+fn check(key: &str, raw: &str) -> Result<(), StorageProblem> {
+    let found = STORED_VALUES.iter().find(|stored| stored.key == key);
+    found.map_or(Err(StorageProblem::Unknown), |stored| stored.check(raw))
+}
 /// Text of a settings file with `groups` in it.
 fn file(groups: &Value) -> String {
     let mut root = json!({ "format": SETTINGS_FILE_FORMAT, "version": SETTINGS_FILE_VERSION });
@@ -19,12 +25,95 @@ fn found(file: &SettingsFile) -> Vec<(String, String, String)> {
         .map(|issue| (issue.path, issue.error.code, issue.error.message.unwrap_or_default()))
         .collect()
 }
-/// Check `raw` as the text stored under `key`.
-fn check(key: &str, raw: &str) -> Result<(), StorageProblem> {
-    let stored = STORED_VALUES.iter().find(|stored| stored.key == key);
-    stored.map_or(Err(StorageProblem::Unknown), |stored| stored.check(raw))
+/// Validator for the exported schema of local storage.
+fn local_storage() -> Validator {
+    jsonschema::validator_for(&schema_for!(LocalStorage).to_value()).expect("local storage schema compiles")
 }
 
+#[test]
+fn test_local_storage_schema_accepts_what_the_checks_accept() {
+    let schema = local_storage();
+    let graph = |size: f64, x: f64, version: u8| {
+        let nodes = json!([{ "id": "plan", "x": x, "y": 2.5 }]);
+        json!({ "version": version, "signature": "a", "camera": { "x": x, "y": 0, "size": size }, "nodes": nodes })
+    };
+    let globe = |mode: &str, latitude: f64, longitude: f64, height: f64, angle: f64| {
+        let view = json!({
+            "mode": mode, "longitude": longitude, "latitude": latitude, "height": height, "heading": angle, "pitch": angle, "roll": angle,
+        });
+        json!({ "layer": "terrain", "view": view })
+    };
+    let note = |text: &str| json!({ "id": 1, "saved": "2026-12-30", "text": text });
+    let cases = [
+        (keys::APPEARANCE_THEME, json!("dark"), true),
+        (keys::APPEARANCE_THEME, json!("neon"), false),
+        (keys::BOOKMARKS_PLANNING, json!([{ "phase": "A-01", "plan": "a" }, { "plan": "b" }]), true),
+        (keys::BOOKMARKS_PLANNING, json!([{ "phase": "A-01" }]), false),
+        (keys::BOOKMARKS_PLANNING, json!([{ "plan": "a", "later": 1 }]), false),
+        (keys::BOOKMARKS_PORTFOLIO, json!([{ "activity": "a/index.json" }]), true),
+        (keys::BOOKMARKS_PORTFOLIO, json!([{ "plan": "a" }]), false),
+        (keys::HISTORY_BUCKET, json!({ "refs": ["main"] }), true),
+        (keys::HISTORY_BUCKET, json!({ "refs": [1] }), false),
+        (
+            keys::LAYOUT_DASHBOARD,
+            json!({ "schema": 2, "pages": { "portfolio": { "tiles": [] } } }),
+            true,
+        ),
+        (keys::LAYOUT_DASHBOARD, json!({ "schema": 2, "pages": {} }), false),
+        (keys::LAYOUT_DASHBOARD, json!({ "schema": 3, "pages": { "portfolio": {} } }), false),
+        (keys::LAYOUT_TABS, json!({ "planning": "graph" }), true),
+        (keys::LAYOUT_TABS, json!({ "planning": 1 }), false),
+        (keys::NOTES_OAKLEY, json!([note("Prefers short answers")]), true),
+        (keys::NOTES_OAKLEY, json!([note(&"é".repeat(NOTE_LIMIT))]), true),
+        (keys::NOTES_OAKLEY, json!([note(&"é".repeat(NOTE_LIMIT + 1))]), false),
+        (keys::NOTES_OAKLEY, json!([note(" ")]), false),
+        (keys::NOTES_OAKLEY, Value::Array(alloc::vec![note("a"); NOTE_COUNT]), true),
+        (keys::NOTES_OAKLEY, Value::Array(alloc::vec![note("a"); NOTE_COUNT + 1]), false),
+        (
+            keys::SETTINGS_PAGES,
+            json!({ "graph.diagram": { "open": true, "values": { "sort": "kind" } } }),
+            true,
+        ),
+        (keys::SETTINGS_PAGES, json!({ "graph.diagram": 1 }), false),
+        (keys::SETTINGS_PORTFOLIO, json!({ "sort": "title", "later": "any" }), true),
+        (keys::SETTINGS_PORTFOLIO, json!({ "sort": "later" }), false),
+        (keys::SETTINGS_PORTFOLIO, json!({ "later": 1 }), false),
+        (keys::STATE_SETTINGS_SECTIONS_OPEN, json!({ "appearance": true }), true),
+        (keys::STATE_SETTINGS_SECTIONS_OPEN, json!({ "appearance": "true" }), false),
+        (keys::STATE_SIDEBAR_CLOSED, json!(true), true),
+        (keys::STATE_SIDEBAR_CLOSED, json!("true"), false),
+        (keys::VIEW_GLOBE, json!({}), true),
+        (keys::VIEW_GLOBE, globe("3d", -90.0, 180.0, 1e9, -360.0), true),
+        (keys::VIEW_GLOBE, globe("4d", 0.0, 0.0, 1.0, 0.0), false),
+        (keys::VIEW_GLOBE, globe("2d", 90.5, 0.0, 1.0, 0.0), false),
+        (keys::VIEW_GLOBE, globe("2d", 0.0, -180.5, 1.0, 0.0), false),
+        (keys::VIEW_GLOBE, globe("2d", 0.0, 0.0, 0.5, 0.0), false),
+        (keys::VIEW_GLOBE, globe("2d", 0.0, 0.0, 1.0, 360.5), false),
+        (keys::VIEW_GRAPH, graph(160.0, 100_000.0, 3), true),
+        (keys::VIEW_GRAPH, graph(159.0, 0.0, 3), false),
+        (keys::VIEW_GRAPH, graph(160.0, 100_001.0, 3), false),
+        (keys::VIEW_PLANNING_GRAPH, graph(160.0, 0.0, 4), false),
+        (keys::WORKSPACE_CHANGED, json!("any notice"), true),
+    ];
+    cases.iter().for_each(|(key, value, usable)| {
+        let is_readable = STORED_VALUES.iter().any(|stored| stored.key == *key && stored.shape.is_readable(value));
+        assert_eq!(
+            (is_readable, schema.is_valid(&json!({ *key: value }))),
+            (*usable, *usable),
+            "{key}: {value}"
+        );
+    });
+}
+#[test]
+fn test_local_storage_schema_names_every_key() {
+    let schema = schema_for!(LocalStorage).to_value();
+    let properties = schema.get("properties").and_then(Value::as_object).expect("properties");
+    assert_eq!(properties.len(), STORED_VALUES.len());
+    assert!(STORED_VALUES.iter().all(|stored| properties.contains_key(stored.key)));
+    let validator = local_storage();
+    assert!(validator.is_valid(&json!({ "acorn.workspace.v1": "{", "other-app": 1 })));
+    assert!(!validator.is_valid(&json!({ "acorn.v1.view.later": {} })));
+}
 #[test]
 fn test_problems_name_each_unusable_value_once() {
     let stored = BTreeMap::from([

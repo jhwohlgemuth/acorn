@@ -179,7 +179,7 @@ The WebMCP tool `acorn_validate_workspace_settings` checks the text of such a fi
 
 ## Checks
 
-`acorn_schema::browser_storage` lists every local storage key in this file with the values that it may hold. Import, export, the startup check and `acorn_validate_workspace_settings` all use that list.
+`acorn_schema::browser_storage` lists every local storage key in this file with the values that it may hold. Import, export, the startup check and `acorn_validate_workspace_settings` all use that list. `acorn export --schema --browser-storage` prints it as a JSON schema, without the length limits, and so does the WebMCP tool `acorn_export_schema`.
 
 When ACORN starts, it checks local storage and adds a line to the debug log for each value that it cannot use, such as `saved value acorn.v1.view.graph is not JSON`. A line names the key and the reason, never the value, because that can be private. Nothing is changed or removed: whatever reads the value uses its default. Turn the log on under Settings → Debugging.
 

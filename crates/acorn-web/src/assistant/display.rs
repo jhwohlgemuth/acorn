@@ -10,6 +10,7 @@ use acorn_web::util::constants::assistant::{
     ACTION_LIMIT, ANSWER_STARTS, CARD_LIMIT, EDIT_LIMIT, EDIT_TEXT, REFERENCE_LIMIT, REPLY_KEYS, REPLY_LIMIT, SUMMARY_LIMIT,
 };
 use dioxus::prelude::*;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 enum Card {
@@ -17,7 +18,7 @@ enum Card {
     Proposal(ProposalView),
 }
 /// What a reply is based on.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub(crate) enum Grounding {
     /// Anything but the numbered findings.
     #[default]
@@ -36,7 +37,7 @@ struct AgentAnswer {
     text: Option<Untrusted>,
 }
 /// One proposed text replacement.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub(crate) struct EditView {
     /// Text that must occur in the source.
     pub expected: String,
@@ -44,7 +45,7 @@ pub(crate) struct EditView {
     pub replacement: String,
 }
 /// A diagnostic the browser sent, with its index in the request.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub(crate) struct FindingView {
     /// The browser's own copy.
     pub diagnostic: CheckDiagnostic,
@@ -52,7 +53,7 @@ pub(crate) struct FindingView {
     pub index: usize,
 }
 /// A proposal card; it can never dispatch an effect.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub(crate) struct ProposalView {
     /// Whether it was made against the exact source that was sent, in a format that allows fixes.
     pub current: bool,
@@ -70,7 +71,7 @@ pub(crate) struct ProposalView {
     pub summary: Untrusted,
 }
 /// A checked reply, ready to render.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub(crate) struct ReplyView {
     /// Actions to run before Oakley can finish its answer.
     pub actions: Vec<Action>,

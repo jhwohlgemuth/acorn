@@ -63,7 +63,8 @@ pub(crate) trait Prepared {
     fn summary(&self) -> String;
 }
 /// Something an action shows in the chat besides its result.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub(crate) enum Card {
     /// An ASPECT assessment of the file at `path`.
     Aspect { aspect: Value, path: String },
@@ -79,7 +80,7 @@ pub(crate) enum Card {
     },
 }
 /// Why an action that the model asked for cannot run.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum RefusalReason {
     /// It has no name or its input is not an object.
@@ -137,7 +138,7 @@ pub(crate) struct Outcome {
     pub(crate) output: String,
 }
 /// An action that the model asked for but that cannot run.
-#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Refusal {
     /// Untrusted name.
@@ -167,7 +168,7 @@ pub(crate) struct Workbench {
     /// Edge of the screen that holds Oakley.
     pub(super) dock: Signal<DockEdge>,
     /// Entry in the details drawer.
-    pub(super) drawer: Signal<Option<Detail>>,
+    pub(crate) drawer: Signal<Option<Detail>>,
     /// What Oakley noted for later chats.
     pub(crate) notes: Signal<Notes>,
     /// Moves between pages.
@@ -420,7 +421,7 @@ impl Workbench {
             .ok_or_else(|| format!("No loaded file has the path {path}. Use search_files or list_files to find it."))
     }
     /// Move to a page.
-    pub(super) fn go(&self, route: Route) {
+    pub(crate) fn go(&self, route: Route) {
         self.router.push(route);
         script::sync_page_navigation();
     }

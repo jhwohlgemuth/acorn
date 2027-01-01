@@ -1,13 +1,13 @@
 ---
 type: Plan
 title: "Accept browser, Skill and hosted workspace behavior"
-description: "Accept native Skill export, responsive and bounded browser behavior, the mirrored GitHub Pages deployment and the final browser/macOS/Linux accessibility matrix."
+description: "Accept native Skill export, responsive and bounded browser behavior, the mirrored GitHub Pages deployment, the published workflows and the final gates."
 created: "2026-12-21"
-updated: "2026-12-21"
+updated: "2026-12-31"
 difficulty: high
 impact: high
 package: [acorn-web, acorn-desktop, acorn-wasm]
-tags: [feature, browser, accessibility, skills, acceptance, os:macos, os:linux]
+tags: [feature, browser, skills, acceptance, os:macos, os:linux]
 status: blocked
 execution: phased
 phase_budget_hours: 5
@@ -15,11 +15,15 @@ phase_budget_hours: 5
 
 # Outcome
 
-Accept native Skill export, responsive and bounded browser behavior, the mirrored GitHub Pages deployment and the final browser/macOS/Linux accessibility matrix. This plan is a child of the [Browser Workspace](../index.md) Epic (`E-BWS`). Its phases were split from the former single ABW plan on 2026-12-21 and keep their outcomes, write sets and validation.
+Accept native Skill export, responsive and bounded browser behavior, the mirrored GitHub Pages deployment, the published workflows and the final gates. This plan is a child of the [Browser Workspace](../index.md) Epic (`E-BWS`). Its phases were split from the former single ABW plan on 2026-12-21 and keep their outcomes, write sets and validation.
 
 # Boundaries
 
 Follow the Epic's [acceptance references and boundaries](../index.md#acceptance-references-and-boundaries). Report worksheet failures with the [check IDs](../acceptance-reference.md) and open a bounded repair phase here for any defect rather than claiming an unchecked pass. Needle work stays [indefinitely deferred](../index.md#indefinitely-deferred-needle-work).
+
+# Related plans
+
+- [Accept accessibility](../../../testing/accessibility-acceptance.md) owns BWA-05, BWA-05A and BWA-05B, the browser, macOS and Linux accessibility phases that moved out of this plan on 2026-12-31. BWA-06 waits for them.
 
 # Execution phases
 
@@ -54,7 +58,7 @@ Follow the Epic's [acceptance references and boundaries](../index.md#acceptance-
 - Prerequisites: RIX-01, RIX-02, and accepted manual tool/effect/folder and WebMCP fake-context matrices; browser Skill and pending Install contracts are implemented; native/publication acceptance remains independent
 - Exact write set: `crates/acorn-web/src/ui.rs`, `crates/acorn-web/src/workspace.rs`, `crates/acorn-web/src/dashboard/`, `crates/acorn-web/src/details.rs`, `crates/acorn-web/src/geospatial_page.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/assets/effects.js`, `crates/acorn-web/geospatial/src/map.tsx`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/scripts/parity-smoke.mjs`, `crates/acorn-web/README.md`, `.wiki/features/acorn-browser-workspace/browser-acceptance/index.md`
 - Primary integration lock: browser workspace acceptance matrix
-- Outcome: Close responsive, performance, WebGL-fallback, and bounded-error defects across the current route matrix, including Review tabs, configurable Portfolio tiles, the CZML drop zone and picker, and honest ASPECT/S3A construction states, at desktop, phone portrait, and phone landscape without changing operation or geospatial bridge contracts. BWA-05 owns final accessibility testing.
+- Outcome: Close responsive, performance, WebGL-fallback, and bounded-error defects across the current route matrix, including Review tabs, configurable Portfolio tiles, the CZML drop zone and picker, and honest ASPECT/S3A construction states, at desktop, phone portrait, and phone landscape without changing operation or geospatial bridge contracts. BWA-05 in [Accept accessibility](../../../testing/accessibility-acceptance.md) owns final accessibility testing.
 - Focused validation: Run the complete manual-tool and geospatial functional matrix in available Chrome, Firefox, and Safari/WebKit; supported-Chrome WebMCP matrix separately; no horizontal overflow at all three viewports; forced WebGL failure; console/network inspection proving no external map/ROR request; maximum-bound timing and interaction responsiveness; rerun focused Rust/WASM, Resium bridge, and WebMCP tests after repairs.
 - Handoff: Remove BWA-03 and record dated browser/OS/viewport functional evidence plus every unavailable row. Hand the complete route and viewport inventory to BWA-05 for accessibility testing. Any acceptance defect outside the exact write set becomes a bounded repair phase.
 
@@ -70,15 +74,14 @@ Follow the Epic's [acceptance references and boundaries](../index.md#acceptance-
 - Focused validation: Inspect the mirror commit and deployment result, open the live direct tool route, confirm HTTPS/certificate state and unexpected request count, and record the deployed revision and result.
 - Handoff: Record live hosted evidence in the README, remove BWA-04, or retain the exact mirror/certificate blocker without holding local development acceptance.
 
-## BWA-05 — Accept browser, macOS and Linux accessibility and workflows
+## BWA-06 — Publish workspace workflows and run the final gates
 
 - Status: planned
 - Scheduling: Final testing/acceptance stage, after capability and UX implementation.
 - Budget: 5 active hours maximum
-- Prerequisites: BWA-03, accepted Home/chrome and manual-tool/folder/WebMCP matrices, DRP-03/DRP-04, BWA-01/DRP-05/DRP-06/DRP-07/DRP-08/DRP-01, BWA-04, DRP-02; React handoff is complete; dashboard layout is accepted
+- Prerequisites: BWA-05, BWA-05A, BWA-05B, BWA-03, accepted Home/chrome and manual-tool/folder/WebMCP matrices, DRP-03/DRP-04, BWA-01/DRP-05/DRP-06/DRP-07/DRP-08/DRP-01, BWA-04, DRP-02; React handoff is complete; dashboard layout is accepted
 - Exact write set: `Makefile`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/scripts/parity-smoke.mjs`, `crates/acorn-web/scripts/cross-engine-smoke.mjs`, `crates/acorn-web/README.md`, `crates/acorn-desktop/README.md`, `crates/acorn-desktop/acceptance/macos.md`, `crates/acorn-desktop/acceptance/linux.md`, `docs/src/packages/acorn-web.md`, `docs/src/packages/acorn-desktop.md` (new), `docs/src/SUMMARY.md`, `.wiki/features/acorn-browser-workspace/browser-acceptance/index.md`, `.wiki/features/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`
 - Primary integration lock: final browser/native acceptance and wiki retirement
-- Outcome: Execute the browser/macOS/Linux accessibility matrix after all route, map, and bundle phases land; record dated browser/OS/webview/assistive-technology evidence and every unavailable row without inferring a pass. Publish copy/paste browser and Tauri development/build workflows, including the coordinated Dioxus/Vite hot-reload loop, supported hot-reload versus full-reload boundaries, deterministic watcher shutdown, local serving and local-bundle prerequisites, static-host base paths, privacy and capability boundaries, Portfolio and supported-tool behavior, desktop host capability matrix and companion/renderer/service/agent prerequisites, WebMCP behavior, geospatial data/provenance/no-network behavior, ROR refresh procedure, browser/native evidence, measured WASM/map/dataset and bundle sizes, published install/update/removal commands, skill compatibility and rollback, signing/notarization status, and brand-token guidance; add stable focused Make targets; run final integration gates; hand final Epic completion to the [Browser Workspace](../index.md) Epic; Windows accessibility is DWN-03.
+- Outcome: Publish copy/paste browser and Tauri development/build workflows, including the coordinated Dioxus/Vite hot-reload loop, supported hot-reload versus full-reload boundaries, deterministic watcher shutdown, local serving and local-bundle prerequisites, static-host base paths, privacy and capability boundaries, Portfolio and supported-tool behavior, desktop host capability matrix and companion/renderer/service/agent prerequisites, WebMCP behavior, geospatial data/provenance/no-network behavior, ROR refresh procedure, browser/native evidence, measured WASM/map/dataset and bundle sizes, published install/update/removal commands, skill compatibility and rollback, signing/notarization status, and brand-token guidance; add stable focused Make targets; run final integration gates; hand final Epic completion to the [Browser Workspace](../index.md) Epic.
 - Focused validation: Clean focused and release Dioxus builds; `cargo test -p acorn-web`; `cargo check -p acorn-web --target wasm32-unknown-unknown`; run the documented `make web-dev` and `cargo tauri dev` hot-reload smokes and confirm watcher cleanup; `npm ci && npm test && npm run build` from `crates/acorn-web/geospatial`; deterministic ROR-index regeneration/digest check; `cargo test -p acorn-host --features fs`; `cargo test -p acorn-desktop`; `cargo check -p acorn-desktop`; dependency-tree checks for every forbidden edge in the crate-boundary contract; local `cargo tauri build --no-bundle`; inspect retained macOS/Linux native and Debian/AppImage/Homebrew evidence; verify Windows channels belong to DWN-04, DWN-05 and DWN-06; verify source/CLI/browser/desktop/published skill hashes, manifest versions, upgrade/rollback/removal checks and Install availability metadata; `make test-webmcp`; `make test-webmcp-package`; `make build-wasm`; `make lint`; `make test`; `make check-wasm`; documentation build and link check; `git diff --check`; planning-wiki validation; verify generated files remain under ignored build output and no HMR client, React Refresh preamble, loopback URL, development-only CSP source, ion token, unapproved brand asset, signing material, or secret is committed.
-- Accessibility validation: Execute the Browser matrix at desktop, phone portrait, and phone landscape with keyboard-only route, form, editor, result, folder-tree, Portfolio, geospatial table, CZML picker/status/clear, drawer, tour, copy, and download flows; inspect semantics and accessible names, visible focus and focus return, skip link and heading focus, status and result announcements with an observable screen reader, 200% zoom, reduced motion, contrast, no color-only state, and automated accessibility checks. Repeat applicable keyboard, zoom, focus, announcement, and semantic rows in the retained macOS/WebKit and Linux/WebKitGTK bundles on their native hosts. Record exact versions, fixture, outcome, and unavailable rows in the browser README and native acceptance files. A defect outside this phase's write set opens a bounded repair phase; BWA-05 remains open until its accessibility matrix and final gates pass.
-- Handoff: Preserve browser/macOS/Linux evidence and remove BWA-05 when its scoped gates pass. Windows accessibility belongs to [DWN-03](../windows-desktop/index.md); retiring the last child plan completes the [Epic](../index.md).
+- Handoff: Remove BWA-06 when its scoped gates pass. Retiring the last child plan and the workspace accessibility phases completes the [Epic](../index.md).

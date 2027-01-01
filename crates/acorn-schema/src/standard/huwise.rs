@@ -1,10 +1,14 @@
 //! HuWise dataset schema models
 //!
-use crate::standard::crosswalk::{self, mapping::datacite_to_huwise, CrosswalkError, FieldValue, Fields, SchemaBuilder, SchemaExtractor};
+#[cfg(feature = "std")]
+use crate::standard::crosswalk::SchemaExtractor;
+use crate::standard::crosswalk::{self, mapping::datacite_to_huwise, CrosswalkError, FieldValue, Fields, SchemaBuilder};
 use crate::standard::datacite;
 use crate::validation::Validate;
 use acorn_core::prelude::alloc::{vec, String, ToString, Vec};
+#[cfg(feature = "std")]
 use acorn_core::util::ToProse;
+#[cfg(feature = "std")]
 use ammonia::clean;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -499,6 +503,7 @@ fn build_datacite_block(fields: &Fields) -> Datacite {
         geolocation: None,
     }
 }
+#[cfg(feature = "std")]
 impl SchemaExtractor for Dataset {
     fn extract_fields(&self) -> Fields {
         fn extract_json_string_array(value: &Value) -> Option<Vec<String>> {
@@ -646,6 +651,7 @@ impl SchemaExtractor for Dataset {
         fields
     }
 }
+#[cfg(feature = "std")]
 impl ToProse for Dataset {
     fn to_prose(&self) -> String {
         self.metas

@@ -82,6 +82,8 @@ try {
     if (message.type() === "error" && /Content Security Policy|Refused/.test(message.text()))
       errors.push(message.text());
   });
+  // The open chat covers half of the page. At the bottom, it leaves room to scroll Settings above it.
+  await page.addInitScript(() => localStorage.setItem("acorn.v1.appearance.oakley-dock", "bottom"));
   await page.addInitScript(() => {
     window.__TAURI_INTERNALS__ = {};
     window.desktopCalls = [];
@@ -189,9 +191,13 @@ try {
   await page.getByRole("button", {name: "Files", exact: true}).click();
   await (await picker).setFiles({name: "example.json", mimeType: "application/json", buffer: Buffer.from("{}")});
   const defaultViewport = page.viewportSize();
-  // Wide enough for the Settings column beside the open chat.
   await page.setViewportSize({ width: 1920, height: 1080 });
   const oakleySettings = page.locator("#assistant-settings");
+  // The open chat covers part of Settings, which the keyboard still reaches.
+  const press = async (control) => {
+    await control.focus();
+    await page.keyboard.press("Enter");
+  };
   const openOakleySettings = async () => {
     await page.locator(".sidebar").getByRole("link", {name: "Settings", exact: true}).click();
     await oakleySettings.waitFor();
@@ -203,15 +209,15 @@ try {
   await launcher.click();
   await page.waitForFunction(() => document.activeElement?.id === "oakley-message");
   assert.equal(await page.locator("#oakley-chat .oakley-settings, #oakley-settings").count(), 0, "The chat panel has no settings of its own");
-  await page.getByRole("group", {name: "Share what is loaded in the workspace", exact: true}).getByRole("button", {name: "ON", exact: true}).click();
-  await page.getByText("Review content to share", { exact: true }).click();
+  await press(page.getByRole("group", {name: "Share what is loaded in the workspace", exact: true}).getByRole("button", {name: "ON", exact: true}));
+  await press(page.getByText("Review content to share", { exact: true }));
   await oakleySettings.locator("pre").filter({ hasText: "example.json" }).waitFor();
   // Sharing that is turned off and on again starts with a closed preview, which opens as before.
-  for (const name of ["OFF", "ON"]) await page.getByRole("group", {name: "Share what is loaded in the workspace", exact: true}).getByRole("button", {name, exact: true}).click();
+  for (const name of ["OFF", "ON"]) await press(page.getByRole("group", {name: "Share what is loaded in the workspace", exact: true}).getByRole("button", {name, exact: true}));
   assert.equal(await oakleySettings.locator("pre").filter({ hasText: "example.json" }).count(), 0);
-  await page.getByText("Review content to share", { exact: true }).click();
+  await press(page.getByText("Review content to share", { exact: true }));
   await oakleySettings.locator("pre").filter({ hasText: "example.json" }).waitFor();
-  await page.getByRole("group", {name: "Share what is loaded in the workspace", exact: true}).getByRole("button", {name: "OFF", exact: true}).click();
+  await press(page.getByRole("group", {name: "Share what is loaded in the workspace", exact: true}).getByRole("button", {name: "OFF", exact: true}));
   await page.locator("#oakley-message").fill("Explain my metadata");
   const send = page.getByRole("button", { name: "Send", exact: true });
   assert.equal(await send.isDisabled(), true);
@@ -266,7 +272,7 @@ try {
     }), true, "Conversation with replies stays visible");
   }
   await page.setViewportSize(chatViewport);
-  await page.getByRole("group", {name: "Allow this agent to receive my messages and what I share", exact: true}).getByRole("button", {name: "ON", exact: true}).click();
+  await press(page.getByRole("group", {name: "Allow this agent to receive my messages and what I share", exact: true}).getByRole("button", {name: "ON", exact: true}));
   await page.getByRole("group", {name: "Oakley connection", exact: true}).getByRole("button", {name: "Agent", exact: true}).click();
   assert.ok((await page.locator('[role="log"]').textContent()).includes("Fixture grounded response"), "Selecting the active slider option preserves the conversation");
   await page.locator("#oakley-message").fill("Cancel this request");
@@ -327,7 +333,7 @@ try {
   await page.getByRole("group", {name: "Offline (local endpoints only)", exact: true}).getByRole("button", {name: "ON", exact: true}).click();
   await page.locator("#oakley-message").fill("Explain the endpoint fixture");
   assert.equal(await send.isDisabled(), true);
-  await page.getByRole("group", {name: "Allow this agent to receive my messages and what I share", exact: true}).getByRole("button", {name: "ON", exact: true}).click();
+  await press(page.getByRole("group", {name: "Allow this agent to receive my messages and what I share", exact: true}).getByRole("button", {name: "ON", exact: true}));
   await send.click();
   await page.waitForFunction(() => window.desktopCalls.filter((call) => call.name === "ask").length === 6);
   const endpointRequest = await page.evaluate(() => window.desktopCalls.filter((call) => call.name === "ask").at(-1).payload.request);
@@ -343,14 +349,14 @@ try {
   assert.equal(await page.getByRole("group", {name: "Allow this agent to receive my messages and what I share", exact: true}).getByRole("button", {name: "ON", exact: true}).getAttribute("aria-pressed"), "false");
   await page.getByRole("group", {name: "Oakley connection", exact: true}).getByRole("button", {name: "Agent", exact: true}).click();
   await page.locator("#oakley-message").fill("Must remain local");
-  await page.getByRole("group", {name: "Allow this agent to receive my messages and what I share", exact: true}).getByRole("button", {name: "ON", exact: true}).click();
+  await press(page.getByRole("group", {name: "Allow this agent to receive my messages and what I share", exact: true}).getByRole("button", {name: "ON", exact: true}));
   assert.equal(await send.isDisabled(), true, "Offline policy prevents starting an installed ACP agent");
   await page.getByRole("group", {name: "Offline (local endpoints only)", exact: true}).getByRole("button", {name: "OFF", exact: true}).click();
   if (process.env.ACORN_ACCEPT_DEFERRED_NEEDLE === "1") {
   await page.getByRole("group", {name: "Oakley connection", exact: true}).getByRole("button", {name: "Needle", exact: true}).click();
   assert.equal(await send.isDisabled(), true);
   await page.locator("#oakley-message").fill("Preview a local validation route");
-  await page.getByRole("group", {name: "Allow this agent to receive my messages and what I share", exact: true}).getByRole("button", {name: "ON", exact: true}).click();
+  await press(page.getByRole("group", {name: "Allow this agent to receive my messages and what I share", exact: true}).getByRole("button", {name: "ON", exact: true}));
   await send.click();
   await page.waitForFunction(() => window.desktopCalls.filter(call => call.name === "ask").at(-1).payload.request.needle === true);
   const needleRequest = await page.evaluate(() => window.desktopCalls.filter(call => call.name === "ask").at(-1).payload.request);

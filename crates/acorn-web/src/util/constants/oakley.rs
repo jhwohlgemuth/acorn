@@ -36,3 +36,7 @@ pub const STARTER_QUESTIONS: [&str; 4] = ["Explain this", "Find connections", "A
 pub const STEP_LIMIT: usize = 40;
 /// Most results of actions that go to the assistant service, in bytes.
 pub const STEPS_LIMIT: usize = 240 * 1024;
+/// Shown in the chat's own window when it no longer has the chat.
+pub const WINDOW_LEFT: &str = "Use the chat beside the ACORN workspace, or open it in its own place from there.";
+/// Why the chat did not open in its own window.
+pub const WINDOW_REFUSED: &str = "Your browser did not open the chat. Allow pop-ups for this site, then try again.";

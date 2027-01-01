@@ -108,6 +108,7 @@ import init, {
     crosswalkMetadata,
     diffContent,
     discoverPersistentIdentifiers,
+    exportSchema,
     formatMetadata,
     inspectPersistentIdentifier,
     parseAcreMetadata,
@@ -126,6 +127,7 @@ const adapter = createAcornWebMcpAdapter({
     crosswalkMetadata,
     diffContent,
     discoverPersistentIdentifiers,
+    exportSchema,
     formatMetadata,
     inspectPersistentIdentifier,
     parseAcreMetadata,
@@ -139,7 +141,7 @@ console.log(await installation.ready);
 // Call installation.dispose() when the page no longer provides the tools.
 ```
 
-The adapter registers twelve read-only tools:
+The adapter registers thirteen read-only tools:
 
 | Tool | Input | Result |
 |---|---|---|
@@ -149,6 +151,7 @@ The adapter registers twelve read-only tools:
 | `acorn_crosswalk_metadata` | `{ content, format, source, target, contact?, localIdentifier? }` | Pretty JSON target content and typed data-loss warnings for supported RAD, DataCite, RAiD, and Dublin Core conversions |
 | `acorn_diff_content` | `{ before: string, after: string, mode: "json-patch" | "unified" }` | Deterministic RFC 6902 operations or a unified text diff |
 | `acorn_discover_persistent_identifiers` | `{ text: string }` | Up to 100 normalized, deduplicated supported identifiers plus count and truncation state |
+| `acorn_export_schema` | `{ schema: SchemaSource, format?: "json" | "yaml" }` | The schema that `acorn export --schema` prints for a modeled standard, or for `browser-storage`: what the browser workspace keeps in local storage. JSON comes without indentation |
 | `acorn_format_metadata` | `{ content, format, standard, fuzzy? }` | Normalized CFF, DataCite, Dublin Core, Invenio, ACRE, or RAD metadata. ACRE accepts JSON, JSONC, YAML, and TOML; valid TOML is kept |
 | `acorn_inspect_persistent_identifier` | `{ value: string, kind?: "ark" | "arxiv" | "doi" | "handle" | "isbn" | "isni" | "orcid" | "patent" | "raid" | "ror" | "rrid" | "swhid" }` | Valid, invalid, or ambiguous status with a canonical value and deterministic candidates |
 | `acorn_parse_acre_metadata` | `{ content: string, format: "json" | "jsonc" | "yaml" | "toml" | "ron" }` | Validity, schema version, at most 100 diagnostics, and canonical JSON only when valid |
@@ -162,7 +165,7 @@ Cancellation is checked before and after each operation. The current WASM bindin
 
 WebMCP is experimental and browser support is limited. In Chrome, enable the WebMCP testing flag before opening the demo. Unsupported browsers can still use all nine tabbed manual controls.
 
-The browser workspace registers the same tools. Its **WebMCP** page shows whether your browser supports them and links each tool to the page where you can do the same yourself.
+The browser workspace registers the same tools. Its **WebMCP** page shows whether your browser supports them and links a tool to the page where you can do the same yourself, if there is one.
 
 | Browser | Configuration | Verified behavior |
 |---|---|---|

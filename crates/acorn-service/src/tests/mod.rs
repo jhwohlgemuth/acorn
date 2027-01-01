@@ -577,6 +577,23 @@ fn test_research_activity_vocabulary_request_defaults_and_rejects_unknown_modes(
     .is_err());
 }
 #[test]
+fn test_schema_source_reads_names_and_aliases() {
+    for (name, expected) in [
+        ("browser-storage", SchemaSource::BrowserStorage),
+        ("acre", Standard::ApplicationConfigurationResearchEnablement.into()),
+        ("cff", Standard::CitationFileFormat.into()),
+        ("modelkit", Standard::ModelKit.into()),
+        ("rads", Standard::ResearchActivityData.into()),
+        ("research-activity-data", Standard::ResearchActivityData.into()),
+    ] {
+        let source = name.parse::<SchemaSource>().expect("known schema");
+        assert_eq!(source, expected, "{name}");
+        assert_eq!(source.to_string().parse::<SchemaSource>().expect("its own name"), source);
+    }
+    let unknown = "unknown".parse::<SchemaSource>().expect_err("unknown schema");
+    assert_eq!(unknown.kind, ServiceErrorKind::Unsupported);
+}
+#[test]
 fn test_standard_validation_accepts_czml_and_reports_field_path() {
     let request = |content: &str| ValidateStandardRequest {
         content: content.to_string(),

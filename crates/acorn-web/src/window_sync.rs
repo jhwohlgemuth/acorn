@@ -1,5 +1,5 @@
 //! Browser messaging and cross-window state synchronization.
-use crate::script;
+use crate::{oakley, script};
 use acorn_schema::util::constants::workspace::keys::{MESSAGE_DRAFTS, MESSAGE_TOOL};
 use acorn_web::operations::{Request, Tool};
 use acorn_web::session::SuppliedFile;
@@ -135,6 +135,14 @@ pub(crate) fn handoff(tool: Tool, signals: ToolSignals) -> Option<String> {
 }
 pub(crate) fn notify_storage(key: &str) {
     script::notify_storage(key);
+}
+/// What a popout is called: a window in ACORN Desktop, and a tab in a browser.
+pub(crate) fn popout_noun() -> &'static str {
+    if oakley::available() {
+        "window"
+    } else {
+        "tab"
+    }
 }
 fn publish(tool: Tool, message: &ToolMessage) {
     if let Ok(payload) = serde_json::to_string(message) {

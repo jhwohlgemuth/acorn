@@ -43,7 +43,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, reducedMotion: "reduce" });
   const errors = [];
   const external = [];
-  // A browser reports this when a resize takes more than one frame, as when the chat opens beside the page. Nothing is lost.
+  // A browser reports this when a resize takes more than one frame. Nothing is lost.
   const benign = "ResizeObserver loop completed with undelivered notifications.";
   page.on("pageerror", (error) => { if (error.message !== benign) errors.push(error.message); });
   page.on("request", (request) => { if (/^https?:/.test(request.url()) && !request.url().startsWith(origin)) external.push(request.url()); });
@@ -60,6 +60,8 @@ try {
       .catch(() => ({ error: signal.aborted ? "cancelled" : "unreachable" }));
   });
   await page.exposeFunction("nativeCancel", () => controller?.abort());
+  // The open chat covers half of the page. At the bottom, it leaves room to scroll Settings above it.
+  await page.addInitScript(() => localStorage.setItem("acorn.v1.appearance.oakley-dock", "bottom"));
   await page.addInitScript(() => {
     window.__TAURI_INTERNALS__ = {};
     window.saves = [];
@@ -99,6 +101,11 @@ try {
   if (!(await settings.evaluate((node) => node.open))) await settings.locator(":scope > summary").click();
   const oakley = settings.locator(".oakley-settings");
   const group = (name) => oakley.getByRole("group", { name, exact: true });
+  // The open chat covers part of Settings, which the keyboard still reaches.
+  const press = async (control) => {
+    await control.focus();
+    await page.keyboard.press("Enter");
+  };
   const connection = group("Oakley connection").getByRole("button");
   assert.deepEqual(await connection.allInnerTexts(), ["Agent", "Endpoint", "Needle", "Service"]);
   assert.equal(await oakley.getByLabel("Oakley service origin").count(), 0, "The service settings wait for that choice");
@@ -106,39 +113,40 @@ try {
   await page.waitForFunction(() => document.activeElement?.id === "oakley-message");
   const panel = page.getByRole("region", { name: "Oakley metadata chat" });
   assert.equal(await panel.getByRole("note", { name: "Assistant service required" }).count(), 0, "An agent needs no service");
+  assert.equal(await panel.getByRole("button", { name: "Open chat in new window", exact: true }).count(), 1, "Desktop opens the chat in a window");
   const overview = panel.getByRole("group", { name: "Connection overview", exact: true });
   assert.match(await overview.locator("p").textContent(), /^Needs your OK · .+ · agent on this computer · Can share \d+ loaded files$/);
 
   await connection.filter({ hasText: "Service" }).focus();
   await page.keyboard.press("Enter");
   await panel.getByRole("note", { name: "Assistant service required" }).waitFor();
-  await oakley.getByText("Set up an assistant service", { exact: true }).click();
+  await press(oakley.getByText("Set up an assistant service", { exact: true }));
   assert.equal(await oakley.locator(".oakley-setup-steps pre").filter({ hasText: "acorn serve assistant" }).innerText(), "acorn serve assistant", "Desktop needs no settings");
   assert.deepEqual(relayed, [], "Nothing is sent before Connect");
   const fill = async (serviceOrigin, access) => {
     await oakley.getByLabel("Oakley service origin").fill(serviceOrigin);
     await oakley.getByLabel("Oakley access bearer").fill(access);
-    await oakley.getByRole("button", { name: "Connect", exact: true }).click();
+    await press(oakley.getByRole("button", { name: "Connect", exact: true }));
   };
   const offline = group("Offline (local endpoints only)");
-  await offline.getByRole("button", { name: "ON", exact: true }).click();
-  await connection.filter({ hasText: "Agent" }).click();
+  await press(offline.getByRole("button", { name: "ON", exact: true }));
+  await press(connection.filter({ hasText: "Agent" }));
   assert.match(await overview.locator("p").textContent(), /^Blocked by Offline · /, "The overview says why an agent cannot answer");
-  await connection.filter({ hasText: "Service" }).click();
+  await press(connection.filter({ hasText: "Service" }));
   await fill("https://assistant.example.org", ACCESS);
   await oakley.getByText("Offline allows only an assistant service on this computer.").waitFor();
   await fill(service.origin, "wrong-access-bearer-0123456789abcdef");
   await oakley.getByText("The access bearer was refused.").waitFor();
   await fill(service.origin, ACCESS);
   await oakley.getByText(/^Connected · /).waitFor();
-  await offline.getByRole("button", { name: "OFF", exact: true }).click();
+  await press(offline.getByRole("button", { name: "OFF", exact: true }));
 
   const review = oakley.getByText("Review content to share", { exact: true });
   // What Oakley would get about the open file now.
   const shared = async () => {
-    await review.click();
+    await press(review);
     const text = await oakley.locator("details pre").filter({ hasText: "completeness:" }).textContent();
-    await review.click();
+    await press(review);
     return text;
   };
   const before = await shared();
@@ -228,7 +236,7 @@ try {
   assert.notEqual(await shared(), before, "The workspace holds the saved draft");
   assert.match(await shared(), /\(reviewed\)/);
 
-  await connection.filter({ hasText: "Agent" }).click();
+  await press(connection.filter({ hasText: "Agent" }));
   assert.equal(await oakley.getByLabel("Oakley service origin").count(), 0);
   assert.equal(await page.evaluate(() => window.nativeCalls.includes("ask")), false, "No message reached an agent");
   assert.deepEqual(external, [], "The page itself contacts no other host");

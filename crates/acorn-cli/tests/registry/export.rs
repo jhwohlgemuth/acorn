@@ -710,6 +710,22 @@ fn test_powerpoint_and_updates_dry_runs_match_read_only_previews() {
     }
 }
 #[test]
+fn test_schema_export_describes_browser_storage_in_json_and_yaml() {
+    let export = |format: &str| {
+        let output = Command::new(env!("CARGO_BIN_EXE_acorn"))
+            .args(["--no-local-database", "export", "--schema", "--browser-storage", "--format", format])
+            .output()
+            .expect("run browser storage schema export");
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        String::from_utf8_lossy(&output.stdout).into_owned()
+    };
+    let json = serde_json::from_str::<serde_json::Value>(&export("json")).expect("JSON schema");
+    let yaml = serde_norway::from_str::<serde_json::Value>(&export("yaml")).expect("YAML schema");
+    assert_eq!(json, yaml);
+    assert_eq!(json.pointer("/title").and_then(serde_json::Value::as_str), Some("LocalStorage"));
+    assert!(json.pointer("/properties/acorn.v1.appearance.theme/enum").is_some());
+}
+#[test]
 fn test_schema_export_matches_direct_command_without_artifacts() {
     for (format, routed_format) in [("json", MimeType::Json), ("yaml", MimeType::Yaml)] {
         let cli = Command::new(env!("CARGO_BIN_EXE_acorn"))

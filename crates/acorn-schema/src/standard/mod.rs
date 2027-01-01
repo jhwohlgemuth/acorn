@@ -22,10 +22,8 @@ pub mod ckan;
 pub mod crosswalk;
 pub mod czml;
 pub mod datacite;
-#[cfg(feature = "std")]
 pub mod dcat;
 pub mod dublin_core;
-#[cfg(feature = "std")]
 pub mod huwise;
 pub mod invenio;
 pub mod modelkit;

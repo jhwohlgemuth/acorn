@@ -76,9 +76,14 @@ acorn export --schema --standard raid --format yaml
 
 # Print the native Dublin Core graph schema
 acorn export --schema --standard dcmi --format json
+
+# Print the schema of what the browser workspace keeps in local storage
+acorn export --schema --browser-storage
 ```
 
 Schema mode defaults to JSON without changing the ordinary export default of PDF. ACRE, RAD/RADS, CFF, CKAN, DataCite, DCAT, Dublin Core, HuWise, InvenioRDM, Kitfile, ModelKit, RAiD, document, and text are supported. Schema output is limited to JSON and YAML.
+
+`--browser-storage` takes the place of `--standard` and prints the schema of every `acorn.` key that the browser workspace keeps in local storage. Local storage holds only text, so parse each value as JSON before you validate it, except those that the schema lists as strings. The schema does not cover IndexedDB, session storage or the limits on how long a stored text may be.
 
 > [!NOTE]
 > Most export formats use the `--output` option to specify the output file or directory path. If not provided, ACORN will generate a default output path based on the input path and selected format. For example, `--format pdf` and `--format powerpoint` will generate files in the default export location (`./export/`) with names based on the project parent folder(s), `--format bag` will add `.zip` to the output path (i.e., `--output ./export` will create `./export.zip` and `--output /path/to/bag` will create `/path/to/bag.zip`). CFF output is the exception described below.

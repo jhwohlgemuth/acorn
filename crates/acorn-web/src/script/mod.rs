@@ -170,6 +170,10 @@ pub(crate) fn close_drone_image(trigger: &str) {
         "document.getElementById('drone-image-dialog')?.close(); document.getElementById({trigger})?.focus()"
     ));
 }
+/// Close the window that holds only Oakley's chat.
+pub(crate) fn close_oakley_window() {
+    EventName::from(["close", "oakley", "window"]).fire(js!("window.acornOakleyWindow?.close()"));
+}
 /// Close the source-name dialog and return focus to the element `trigger`.
 /// Close the presentation dialog, then return focus: nothing behind an open modal dialog can take it.
 pub(crate) fn close_presentation(trigger: &str) {
@@ -508,6 +512,10 @@ pub(crate) fn focus_oakley(open: bool) {
         "requestAnimationFrame(() => document.getElementById({open} ? 'oakley-message' : 'oakley-launcher')?.focus())"
     ));
 }
+/// Bring the other window to the front: the one with Oakley's chat from ACORN's window, and ACORN's from the chat's. A browser can refuse.
+pub(crate) fn focus_oakley_window() {
+    EventName::from(["focus", "oakley", "window"]).fire(js!("window.acornOakleyWindow?.focus()"));
+}
 /// Once the plan drawer opens, show its Plan tab, scroll the phase `id` section to the top and focus its heading; `line`
 /// is the phase heading's line in the plan source, revealed if the Source tab is opened next.
 pub(crate) fn focus_plan_phase(id: &str, line: usize) {
@@ -607,6 +615,14 @@ pub(crate) async fn inline_deck_images(images: &DeckImages) -> Result<DeckImages
     )
     .await
 }
+/// Whether someone works in the window that holds only Oakley's chat.
+pub(crate) fn is_oakley_window_in_front() -> bool {
+    js_sys::Reflect::get(&js_sys::global(), &"acornOakleyWindow".into())
+        .and_then(|windows| js_sys::Reflect::get(&windows, &"isInFront".into()))
+        .ok()
+        .and_then(|is_in_front| wasm_bindgen::JsCast::dyn_into::<js_sys::Function>(is_in_front).ok())
+        .is_some_and(|is_in_front| is_in_front.call0(&wasm_bindgen::JsValue::NULL).is_ok_and(|value| value.is_truthy()))
+}
 /// Whether nobody can see the page, such as behind another tab. A browser that does not say counts as visible.
 pub(crate) fn is_page_hidden() -> bool {
     js_sys::Reflect::get(&js_sys::global(), &"document".into())
@@ -621,6 +637,10 @@ pub(crate) fn is_page_in_front() -> bool {
             .and_then(|read| read.call0(&document))
     });
     !is_page_hidden() && has_focus.ok().and_then(|value| value.as_bool()).unwrap_or(true)
+}
+/// Close this window, which holds only Oakley's chat, and bring ACORN's to the front.
+pub(crate) fn leave_oakley_window() {
+    EventName::from(["leave", "oakley", "window"]).fire(js!("window.acornOakleyWindow?.focus(); window.close()"));
 }
 /// Fetch staged RevealJS files by name, in the order given.
 pub(crate) async fn load_deck_runtime(base: &str, names: &[String]) -> Result<Vec<String>, String> {
@@ -726,11 +746,11 @@ pub(crate) fn notify_sample_loaded() {
     ));
 }
 pub(crate) fn notify_storage(key: &str) {
-    EventName::from(["notify", "storage"]).fire( js!("if (!window.acornWindowSync) await new Promise(resolve => window.addEventListener('acorn-window-sync-ready', resolve, {once:true})); window.acornWindowSync.notifyStorage({key});"));
+    EventName::from(["notify", "storage"]).fire(js!("(window.acornWindowSync ?? await window.acornWindowSyncReady).notifyStorage({key});"));
 }
 /// Tell other windows what the last workspace save wrote, so each reads only those records from storage.
 pub(crate) fn notify_workspace_changed() {
-    EventName::from(["notify", "workspace", "changed"]).fire(js!("if (!window.acornWindowSync) await new Promise(resolve => window.addEventListener('acorn-window-sync-ready', resolve, {once:true})); window.acornWindowSync.notifyStorage({WORKSPACE_CHANGED}, window.acornWorkspaceStorage.changeNotice());"));
+    EventName::from(["notify", "workspace", "changed"]).fire(js!("(window.acornWindowSync ?? await window.acornWindowSyncReady).notifyStorage({WORKSPACE_CHANGED}, window.acornWorkspaceStorage.changeNotice());"));
 }
 pub(crate) fn notify_workspace_deleted() {
     EventName::from(["notify", "workspace", "deleted"]).fire(js!("window.acornChrome?.notifications.notify('Workspace data deleted.', 'success')"));
@@ -743,6 +763,10 @@ pub(crate) fn notify_workspace_save_failure(message: &str) {
 pub(crate) fn oakley_notice(text: &str, pictures: &[String; 2], avatar: &str, native: bool, asks: bool) -> document::Eval {
     let args = (text, pictures, avatar, native, asks);
     bound_channel("oakley_notice", js_file!("oakley-notice.js", args))
+}
+/// What the other window says, for as long as this one listens.
+pub(crate) fn oakley_window_channel() -> document::Eval {
+    bound_channel("oakley_window_channel", js_file!("oakley-window-channel.js", ()))
 }
 /// Read bounded Rhai source through a native-owned file picker.
 pub(crate) async fn open_desktop_extension() -> Result<Option<serde_json::Value>, String> {
@@ -776,6 +800,10 @@ pub(crate) fn open_file_picker(slug: &'static str) {
     EventName::from(["open", "file", "picker"]).fire(js!(
         "const picker = document.getElementById('source-file-' + {slug}); if (picker) { picker.value = ''; picker.click(); }"
     ));
+}
+/// Open Oakley's chat in a tab, or a window in ACORN Desktop. It is false when the browser refuses.
+pub(crate) async fn open_oakley_window() -> Result<bool, String> {
+    query("open_oakley_window", js!("return window.acornOakleyWindow?.open() ?? false")).await
 }
 /// Show the presentation dialog as a modal dialog.
 pub(crate) fn open_presentation() {
@@ -832,6 +860,10 @@ pub(crate) fn pick_workspace_wiki() {
 pub(crate) fn place_tile_popups() {
     EventName::from(["place", "tile", "popups"]).fire(js_file!("place-tile-popups.js", ()));
 }
+/// Send `message` to the other window.
+pub(crate) fn post_to_oakley_window(message: &impl serde::Serialize) {
+    EventName::from(["post", "to", "oakley", "window"]).fire(js!("window.acornOakleyWindow?.post({message})"));
+}
 pub(crate) async fn prepare_desktop_bag_export() -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>(
         "prepare_desktop_bag_export",
@@ -857,7 +889,8 @@ pub(crate) async fn protect_storage() -> Result<bool, String> {
     query("protect_storage", js!("return await window.acornWorkspaceStorage.protect()")).await
 }
 pub(crate) fn publish_json(topic: &str, payload: &str) {
-    let source = serde_json::from_str::<serde_json::Value>(payload).and_then(|payload| js!("if (!window.acornWindowSync) await new Promise(resolve => window.addEventListener('acorn-window-sync-ready', resolve, {once:true})); window.acornWindowSync.publish({topic}, {payload});"));
+    let source = serde_json::from_str::<serde_json::Value>(payload)
+        .and_then(|payload| js!("(window.acornWindowSync ?? await window.acornWindowSyncReady).publish({topic}, {payload});"));
     EventName::from(["publish", "json"]).fire(source);
 }
 pub(crate) fn query<T: DeserializeOwned>(name: &'static str, source: Result<String, serde_json::Error>) -> impl Future<Output = Result<T, String>> {
@@ -940,11 +973,15 @@ pub(crate) async fn repository_credential_context(url: &str) -> Result<serde_jso
 }
 pub(crate) fn request_editor_state(topic: &str, after: u64) {
     EventName::from(["request", "editor", "state"]).fire(js!(
-        "window.opener?.postMessage({type: 'acorn-editor-state-refresh', topic: {topic}, after: {after}}, location.origin)"
+        "(window.acornWindowSync ?? await window.acornWindowSyncReady).postToOpener({type: 'acorn-editor-state-refresh', topic: {topic}, after: {after}})"
     ));
 }
 pub(crate) async fn reset_dashboard_layout() -> Result<bool, String> {
     query("reset_dashboard_layout", js!("return window.acornDashboardLayout?.reset() ?? false")).await
+}
+/// Turn what was the window of Oakley's chat into an ordinary one.
+pub(crate) fn restart_oakley_window() {
+    EventName::from(["restart", "oakley", "window"]).fire(js!("window.acornOakleyWindow?.restart()"));
 }
 pub(crate) async fn restore_saved_workspace() -> Result<serde_json::Value, String> {
     query("restore_saved_workspace", js!("return await window.acornWorkspaceStorage.restore()")).await
@@ -1037,7 +1074,7 @@ pub(crate) async fn save_desktop_draft(content: &str, filename: &str, original: 
     let request = serde_json::json!({ "content": content, "filename": filename, "original": original });
     query::<Result<Option<bool>, String>>(
         "save_desktop_draft",
-        js!("try { return {Ok: await window.__TAURI__.core.invoke('save_draft', {request})}; } catch (error) { return {Err: String(error)}; }"),
+        js!("try { return {Ok: await window.acornNativeHost().core.invoke('save_draft', {request})}; } catch (error) { return {Err: String(error)}; }"),
     )
     .await
     .and_then(identity)

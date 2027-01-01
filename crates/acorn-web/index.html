@@ -29,7 +29,10 @@ if (new URLSearchParams(location.search).get('preview-loader') === '1') document
 window.acornThemeOverride = new URLSearchParams(location.search).get('theme');
 if (window.acornThemeOverride === 'gridcn') window.acornThemeOverride = 'grid';
 window.acornInitialEditorId = new URLSearchParams(location.search).get('acorn-editor') || /^acorn-editor:([^:]+):/.exec(window.name)?.[1] || '';
+window.acornInitialOakleyWindow = new URLSearchParams(location.search).get('acorn-oakley') === 'chat' || window.name.startsWith('acorn-oakley:');
 if (!['dark', 'grid', 'light', 'retro', 'uswds'].includes(window.acornThemeOverride)) window.acornThemeOverride = '';
+// For scripts that need window-sync.js before it has loaded.
+window.acornWindowSyncReady = new Promise((resolve) => { window.addEventListener('acorn-window-sync-ready', () => resolve(window.acornWindowSync), { once: true }); });
 // Values saved under the names that older versions used, moved before anything reads them. STORAGE.md describes the names in use now.
 const renamedLocal = {
     "acorn-debug-log": "acorn.v1.state.debug-log.open",

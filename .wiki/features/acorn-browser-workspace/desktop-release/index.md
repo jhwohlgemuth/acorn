@@ -3,7 +3,7 @@ type: Plan
 title: "Accept and publish macOS and Linux desktop releases"
 description: "Accept the desktop host capability matrix and local macOS/Linux bundles, then publish trusted macOS, Debian, AppImage and Homebrew channels with verified Install metadata."
 created: "2026-12-21"
-updated: "2026-12-21"
+updated: "2026-12-31"
 difficulty: high
 impact: high
 package: [acorn-desktop, acorn-web, workspace]
@@ -59,7 +59,7 @@ Publication follows the Epic's [release contract](../index.md#release-contract).
 - Prerequisites: BWA-03 and DRP-02; authorized macOS Apple Silicon or x86_64 host with current Tauri prerequisites
 - Exact write set: `crates/acorn-desktop/tauri.macos.conf.json` (new), `crates/acorn-desktop/acceptance/macos.md` (new), `.wiki/features/acorn-browser-workspace/desktop-release/index.md`
 - Primary integration lock: macOS Tauri bundle acceptance
-- Outcome: Produce and launch an unsigned local macOS application bundle, prove shared UI plus the complete DRP-02 host capability matrix under the system webview, and record OS, architecture, WebKit, artifact, companion, size, capability, and offline evidence without claiming signing, notarization, or App Store readiness. BWA-05 owns native accessibility acceptance.
+- Outcome: Produce and launch an unsigned local macOS application bundle, prove shared UI plus the complete DRP-02 host capability matrix under the system webview, and record OS, architecture, WebKit, artifact, companion, size, capability, and offline evidence without claiming signing, notarization, or App Store readiness. BWA-05A in [Accept accessibility](../../../testing/accessibility-acceptance.md) owns native accessibility acceptance.
 - Focused validation: Native `cargo tauri build --bundles app`; launch/quarantine limitation smoke for the local app bundle; complete ten-tool, geospatial and DRP-02 host capability matrix; theme toggle/system reset, Driver.js tour, notification, icon, footer, offline Resium/Cesium assets and ROR markers/table, forced WebGL fallback, file/folder open/cancel/partial/error and save flows including security-scoped selection, nested tree selection, symlink exclusion, offline, console, network, capability-negative, and actual WebMCP-support checks; record hashes and artifact paths without committing generated bundles.
 - Handoff: Remove DRP-03 and retain the dated macOS evidence in `crates/acorn-desktop/acceptance/macos.md`. Defects outside the write set open a bounded repair phase; a missing authorized host keeps this phase blocked.
 
@@ -71,7 +71,7 @@ Publication follows the Epic's [release contract](../index.md#release-contract).
 - Prerequisites: full acceptance follows BWA-03 and DRP-02. November 28 owner override authorizes the current desktop MVP build on Oklahoma (x86_64) and Dante (ARM64), with manual acceptance afterward.
 - Exact write set: `crates/acorn-desktop/Dockerfile.linux` (new), `crates/acorn-desktop/build-linux.sh` (new), `crates/acorn-desktop/verify-linux.sh` (new), `crates/acorn-desktop/stage-companion.py`, `crates/acorn-desktop/README.md`, `crates/acorn-desktop/tauri.linux.conf.json` (new), `crates/acorn-desktop/acceptance/linux.md` (new), `.wiki/features/acorn-browser-workspace/desktop-release/index.md`
 - Primary integration lock: Linux Tauri bundle acceptance
-- Outcome: Produce and launch one unsigned local Linux bundle, prove shared UI plus the complete DRP-02 host capability matrix under WebKitGTK, and record distribution, architecture, WebKitGTK, artifact, companion, size, capability, and offline evidence without claiming repository, package-manager, or store publication. BWA-05 owns native accessibility acceptance.
+- Outcome: Produce and launch one unsigned local Linux bundle, prove shared UI plus the complete DRP-02 host capability matrix under WebKitGTK, and record distribution, architecture, WebKitGTK, artifact, companion, size, capability, and offline evidence without claiming repository, package-manager, or store publication. BWA-05B in [Accept accessibility](../../../testing/accessibility-acceptance.md) owns native accessibility acceptance.
 - Focused validation: Native `cargo tauri build` for the selected local bundle type; clean launch/removal smoke; complete ten-tool, geospatial and DRP-02 host capability matrix; theme toggle/system reset, Driver.js tour, notification, icon, footer, offline Resium/Cesium assets and ROR markers/table, forced WebGL fallback, file/folder open/cancel/partial/error and save flows, nested tree selection, symlink exclusion, offline, console, network, capability-negative, and actual WebMCP-support checks; record hashes, dynamic-library prerequisites, and artifact paths without committing generated bundles.
 - Handoff: Remove DRP-04 and retain the dated Linux evidence in `crates/acorn-desktop/acceptance/linux.md`. Defects outside the write set open a bounded repair phase; a missing authorized host keeps this phase blocked.
 

@@ -48,6 +48,7 @@ const bindings = (overrides = {}) => ({
     crosswalkMetadata: (_content, _format, source, target) => ({ content: "{}", format: "json", source, target, warnings: [] }),
     diffContent: () => ({ changed: true, diff: "--- before\n+++ after", mode: "unified" }),
     discoverPersistentIdentifiers: () => ({ count: 1, identifiers: [{ kind: "doi", normalized: "10.1000/182" }], truncated: false }),
+    exportSchema: (schema, format) => ({ content: "{}", format, schema }),
     formatMetadata: (content, _standard, format) => ({ changed: true, content, format, standard: "research-activity-data", vocabularyFuzzy: "strict" }),
     inspectPersistentIdentifier: () => identifierValue(),
     parseAcreMetadata: () => ({ configuration: "{\"schemaVersion\":\"2.0.0\"}", diagnostics: [], schemaVersion: "2.0.0", valid: true }),
@@ -437,6 +438,21 @@ test("ACRE parsing rejects unknown fields, bounds content, and reports unsupport
     assert.equal(context.tools.get("acorn_validate_metadata_standard").inputSchema.properties.standard.enum.includes("application-configuration-research-enablement"), true);
     assert.equal(context.tools.get("acorn_assess_fair_metadata").inputSchema.properties.standard.enum.includes("acre"), false);
 });
+test("schema export defaults to JSON, accepts only known schemas and checks the result", async () => {
+    const calls = [];
+    const adapter = createAcornWebMcpAdapter(bindings({
+        exportSchema: (schema, format) => { calls.push([schema, format]); return { content: format === "json" ? "{\n  \"type\": \"object\"\n}" : "type: object\n", format, schema }; },
+    }));
+    const expected = (schema, format) => ({ ok: true, result: { content: format === "json" ? "{\"type\":\"object\"}" : "type: object\n", format, schema } });
+    assert.deepEqual(await adapter.exportSchema({ schema: "browser-storage" }), expected("browser-storage", "json"));
+    assert.deepEqual(await adapter.exportSchema({ format: "yaml", schema: "datacite" }), expected("datacite", "yaml"));
+    for (const input of [{}, { schema: "oci" }, { format: "toml", schema: "datacite" }, { output: "schema.json", schema: "datacite" }]) {
+        assert.equal((await adapter.exportSchema(input)).error.code, "invalid_arguments", JSON.stringify(input));
+    }
+    assert.deepEqual(calls, [["browser-storage", "json"], ["datacite", "yaml"]]);
+    const mismatched = createAcornWebMcpAdapter(bindings({ exportSchema: (_schema, format) => ({ content: "{}", format, schema: "raid" }) }));
+    assert.equal((await mismatched.exportSchema({ schema: "datacite" })).error.code, "execution_failed");
+});
 test("settings validation passes on diagnostics, rejects unknown fields and bounds the file", async () => {
     const calls = [];
     const diagnostics = [{ code: "settings-value", path: "appearance.theme" }];
@@ -470,6 +486,7 @@ test("installation cleans up partial registration and permits retry", async () =
         "acorn_crosswalk_metadata",
         "acorn_diff_content",
         "acorn_discover_persistent_identifiers",
+        "acorn_export_schema",
         "acorn_format_metadata",
         "acorn_inspect_persistent_identifier",
         "acorn_parse_acre_metadata",

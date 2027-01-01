@@ -186,8 +186,9 @@ fn SharedPreview() -> Element {
     let bench = Workbench::use_current();
     let mut is_open = use_signal(|| false);
     rsx! {
-        details { ontoggle: move |_| is_open.toggle(),
-            summary { "Review content to share" }
+        // The browser reports quick toggles only once, so the state is kept here and not counted from its events.
+        details { open: is_open(),
+            summary { onclick: move |event| { event.prevent_default(); is_open.toggle(); }, "Review content to share" }
             if is_open() { pre { tabindex: "0", {bench.preview(CONTEXT_LIMIT)} } }
         }
     }

@@ -83,6 +83,7 @@ pub(crate) enum Route {
 enum WindowType {
     CodeEditor,
     Dashboard,
+    OakleyChat,
     Workspace,
 }
 /// An address drawn in the frame that every page shares.
@@ -405,11 +406,10 @@ impl ToolSessions {
     }
 }
 impl WindowType {
-    fn for_route(route: &Route, editor_popout: bool) -> Self {
-        if editor_popout {
-            return Self::CodeEditor;
-        }
+    fn for_route(route: &Route, editor_popout: bool, oakley_chat: bool) -> Self {
         match route {
+            | _ if oakley_chat => Self::OakleyChat,
+            | _ if editor_popout => Self::CodeEditor,
             | Route::Dashboard { .. } => Self::Dashboard,
             | Route::Home {} | Route::Graph { .. } | Route::NotFound { .. } | Route::Page { .. } | Route::Planning { .. } => Self::Workspace,
         }
@@ -1632,7 +1632,11 @@ fn Shell() -> Element {
     let initially_dark = initial_theme == "dark";
     let initially_uswds = initial_theme == "uswds";
     let route = use_route::<Route>();
-    let window_type = WindowType::for_route(&route, editor_popout());
+    let window_type = WindowType::for_route(&route, editor_popout(), oakley::is_chat_window());
+    // A window keeps its type for as long as it is open.
+    if !oakley::is_chat_window() {
+        oakley::use_chat_window();
+    }
     let current = route.slug();
     let review_active = matches!(current.as_str(), "review" | "metadata" | "research-activity" | "metadata-standard")
         || Tool::iter().any(|tool| tool.is_review() && current == tool.slug());
@@ -1641,9 +1645,9 @@ fn Shell() -> Element {
         let _ = current;
         script::sync_page_navigation();
     }));
-    if window_type.is_dashboard() || window_type.is_code_editor() {
+    if !window_type.is_workspace() {
         rsx! {
-            div { class: "workspace standalone-window", "data-theme": initial_theme, "data-grid-accent": initial_grid_accent.clone(), "data-syntax-theme": initial_syntax_theme.clone(),
+            div { class: if window_type.is_oakley_chat() { "workspace standalone-window oakley-window" } else { "workspace standalone-window" }, "data-theme": initial_theme, "data-grid-accent": initial_grid_accent.clone(), "data-syntax-theme": initial_syntax_theme.clone(), "data-oakley-avatar": oakley_avatar().as_ref(),
                 div { id: "notifications", class: "notifications", "aria-live": "polite", "aria-relevant": "additions", crate::FetchStatus {} }
                 div { id: "notification-template", class: "notification", "data-kind": "info", hidden: true,
                     span { class: "notification-icon notification-icon-success", Icon { name: "check" } }
@@ -1651,7 +1655,7 @@ fn Shell() -> Element {
                     span { class: "notification-icon notification-icon-info", Icon { name: "info" } }
                     span { class: "notification-text" }
                     button { "aria-label": "Dismiss notification", "Dismiss" } }
-                main { id: "content-main", tabindex: "-1", Outlet::<Route> {} }
+                main { id: "content-main", tabindex: "-1", if window_type.is_oakley_chat() { oakley::OakleyWindow {} } else { Outlet::<Route> {} } }
             }
         }
     } else {

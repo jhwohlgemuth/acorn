@@ -6,10 +6,11 @@ use super::{reviewed_file, SharedSource};
 use crate::ui::saved_editor_workspace;
 use acorn_core::util::MimeType;
 use acorn_web::session::{SuppliedFile, Workspace};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// An unsaved copy of the shared file with the accepted proposals applied.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub(crate) struct Draft {
     /// Proposal keys accepted into this draft, in order.
     pub accepted: Vec<String>,

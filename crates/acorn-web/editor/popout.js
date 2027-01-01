@@ -1,7 +1,4 @@
-// crypto.randomUUID exists only on secure pages; plain-http LAN pages, such as a phone on the dev server, fall back to getRandomValues.
-function uniqueId(crypto) {
-    return crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
-}
+// Code editors in tabs or windows of their own. window-sync.js opens them, watches them and carries the messages.
 export function createEditorPopouts(environment = window) {
     const { document, location } = environment;
     const popouts = new Map();
@@ -9,6 +6,18 @@ export function createEditorPopouts(environment = window) {
     if (popoutId) document.body.classList.add("editor-popout");
     const route = () => location.pathname;
     const key = (id, page = route()) => `${page}:${id}`;
+    const sync = () => environment.acornWindowSync;
+    function forget(name, popup) {
+        const record = popouts.get(name);
+        if (record?.popup !== popup) return;
+        record.unwatch();
+        popouts.delete(name);
+        refreshAll();
+    }
+    function keep(name, record) {
+        popouts.get(name)?.unwatch();
+        popouts.set(name, { ...record, unwatch: sync().watch(record.popup, () => forget(name, record.popup)) });
+    }
     function refresh(host) {
         const id = host.querySelector("textarea")?.id;
         if (!id) return;
@@ -18,7 +27,6 @@ export function createEditorPopouts(environment = window) {
         if (!active) {
             host.classList.remove("is-popped-out");
             placeholder?.remove();
-            if (record?.popup.closed) popouts.delete(key(id));
             return;
         }
         host.classList.add("is-popped-out");
@@ -40,7 +48,7 @@ export function createEditorPopouts(environment = window) {
         });
         panel.append(message, link);
         host.append(panel);
-        record.popup.postMessage({ type: "acorn-editor-input-request", id, route: route() }, location.origin);
+        sync().post(record.popup, { type: "acorn-editor-input-request", id, route: route() });
     }
     function refreshAll() {
         document.querySelectorAll(".code-editor").forEach(refresh);
@@ -48,59 +56,57 @@ export function createEditorPopouts(environment = window) {
     function open(id, state) {
         const source = document.getElementById(id);
         const host = source?.closest(".code-editor");
-        if (!host) return;
+        if (!host || !sync()) return;
         const existing = popouts.get(key(id));
         if (existing && !existing.popup.closed) { existing.popup.focus(); return; }
         const url = new URL(location.href);
         url.searchParams.set("acorn-editor", id);
         try { if (state) environment.sessionStorage.setItem("acorn.v1.handoff.editor", state); } catch {}
-        const popup = environment.open(url.href, `acorn-editor:${id}:${uniqueId(environment.crypto)}`);
+        const popup = sync().open(url.href, `acorn-editor:${id}`);
         try { environment.sessionStorage.removeItem("acorn.v1.handoff.editor"); } catch {}
         if (!popup) return;
-        popouts.set(key(id), { popup, route: route(), url: url.href });
+        keep(key(id), { popup, route: route(), url: url.href });
         refresh(host);
     }
     function reveal(id, line, character, endLine, endCharacter) {
         const record = popouts.get(key(id));
         const active = Boolean(record && !record.popup.closed && record.route === route());
         if (active) {
-            record.popup.postMessage({ type: "acorn-editor-reveal", id, route: route(), line, character, endLine, endCharacter }, location.origin);
+            sync().post(record.popup, { type: "acorn-editor-reveal", id, route: route(), line, character, endLine, endCharacter });
             record.popup.focus();
         }
         return active;
     }
     function sendInput(id, value) {
         const record = popouts.get(key(id));
-        if (record && !record.popup.closed) record.popup.postMessage({ type: "acorn-editor-input", id, route: route(), value }, location.origin);
+        if (record) sync().post(record.popup, { type: "acorn-editor-input", id, route: route(), value });
     }
     function connect() {
-        const sync = environment.acornWindowSync;
         let applyingInput = false;
         document.addEventListener("input", event => {
             const input = event.target;
             const id = input?.id;
             if (applyingInput || input?.tagName !== "TEXTAREA" || !id || !input.closest(".code-editor")) return;
             const message = { type: "acorn-editor-input", id, route: route(), value: input.value };
-            if (popoutId === id && environment.opener) sync.postToOpener(message);
+            if (popoutId === id && environment.opener) sync().postToOpener(message);
             else sendInput(id, input.value);
         });
         if (popoutId && environment.opener) {
-            environment.addEventListener("pageshow", () => sync.postToOpener({ type: "acorn-editor-opened", id: popoutId, route: route(), url: location.href }));
-            environment.addEventListener("pagehide", () => sync.postToOpener({ type: "acorn-editor-closed", id: popoutId, route: route() }));
+            const opened = () => sync().postToOpener({ type: "acorn-editor-opened", id: popoutId, route: route(), url: location.href });
+            environment.addEventListener("pageshow", opened);
+            // The page can finish loading before window-sync.js does.
+            if (document.readyState === "complete") opened();
+            environment.addEventListener("pagehide", () => sync().postToOpener({ type: "acorn-editor-closed", id: popoutId, route: route() }));
         }
-        sync.onDirect(event => {
+        sync().onDirect(event => {
             if (event.data?.type === "acorn-editor-opened" && event.source?.opener === environment) {
-                popouts.set(key(event.data.id, event.data.route), { popup: event.source, route: event.data.route, url: event.data.url });
+                keep(key(event.data.id, event.data.route), { popup: event.source, route: event.data.route, url: event.data.url });
                 refreshAll();
             } else if (event.data?.type === "acorn-editor-closed") {
-                const record = popouts.get(key(event.data.id, event.data.route));
-                if (record?.popup === event.source) {
-                    popouts.delete(key(event.data.id, event.data.route));
-                    refreshAll();
-                }
+                forget(key(event.data.id, event.data.route), event.source);
             } else if (event.data?.type === "acorn-editor-input-request" && popoutId === event.data.id && event.data.route === route() && event.source === environment.opener) {
                 const input = document.getElementById(popoutId);
-                if (input?.tagName === "TEXTAREA") sync.postToOpener({ type: "acorn-editor-input", id: popoutId, route: route(), value: input.value });
+                if (input?.tagName === "TEXTAREA") sync().postToOpener({ type: "acorn-editor-input", id: popoutId, route: route(), value: input.value });
             } else if (event.data?.type === "acorn-editor-reveal" && popoutId === event.data.id && event.data.route === route() && event.source === environment.opener) {
                 const { id, line, character, endLine, endCharacter } = event.data;
                 environment.acornEditors?.reveal(id, line, character, endLine, endCharacter, true);
@@ -122,8 +128,5 @@ export function createEditorPopouts(environment = window) {
     }
     if (environment.acornWindowSync) connect();
     else environment.addEventListener("acorn-window-sync-ready", connect, { once: true });
-    environment.setInterval(() => {
-        if (Array.from(popouts.values()).some(({ popup }) => popup.closed)) refreshAll();
-    }, 500);
     return { isPopout: id => popoutId === id, open, refresh, reveal, sendInput };
 }

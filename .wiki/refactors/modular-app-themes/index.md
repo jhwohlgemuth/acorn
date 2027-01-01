@@ -3,7 +3,7 @@ type: Plan
 title: "Modular web and desktop themes with complete Retro settings coverage"
 description: "Keep the Dioxus UI, migrate all themes to automatic package discovery with screenshot-proven parity, and deliver Retro across every settings control."
 created: "2026-11-30"
-updated: "2026-12-23"
+updated: "2026-12-31"
 difficulty: high
 impact: high
 package: [acorn-web, acorn-desktop]
@@ -119,6 +119,7 @@ A visible or markup change also updates the matching specimen, recipe, story and
 
 # Related plans
 
+- [Accept accessibility](../../testing/accessibility-acceptance.md) owns MTH-09A, the check of every theme under accessibility conditions, since 2026-12-31. It still follows MTH-08B and precedes MTH-12.
 - [Publish the workspace design system](../published-workspace-design-system.md) owns LEAF releases. Its first release does not wait for this plan. Serialize MTH-02B and MTH-04 with WDS-08.
 - [RevealJS presentations](../../features/revealjs-presentations.md) uses its own three deck themes and waits for these packages before adding Retro and Grid. Serialize `main.rs` and `effects.js` with it.
 - [Browser performance](../browser-performance.md) and [frontend build quality](../../testing/frontend-build-quality.md) share `effects.js`, `Dioxus.toml`, `main.rs`, `ui.rs`, `bridge.ts` and CI files.
@@ -446,17 +447,6 @@ A visible or markup change also updates the matching specimen, recipe, story and
 - Outcome: Each appearance and Grid accent has a recorded pass or fail for its complete Chromium, Firefox and WebKit matrix.
 - Focused validation: No missing after image, every nonzero difference reviewed by a person, and no baseline refreshed to obtain a pass.
 - Handoff: Remove MTH-09. A failure becomes a new bounded repair phase.
-
-## MTH-09A — Check themes under accessibility conditions
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: MTH-08B
-- Exact write set: `crates/acorn-web/scripts/theme-conditions-smoke.mjs`, `crates/acorn-web/scripts/fixtures/theme-visual/results/conditions.json`
-- Primary integration lock: Theme browser acceptance
-- Outcome: Settings controls in every appearance stay usable by keyboard and under contrast, forced-colors, reduced-motion, zoom and narrow-width conditions.
-- Focused validation: The new smoke test in Chromium, Firefox and WebKit at 320, 390, 768 and 1280 px and at 200% zoom; an unavailable condition is recorded as pending.
-- Handoff: Remove MTH-09A. A failure becomes a new bounded repair phase.
 
 ## MTH-09B — Prove folder-only theme addition
 

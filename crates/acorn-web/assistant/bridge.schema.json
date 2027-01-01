@@ -341,6 +341,7 @@
         "acorn_crosswalk_metadata",
         "acorn_diff_content",
         "acorn_discover_persistent_identifiers",
+        "acorn_export_schema",
         "acorn_format_metadata",
         "acorn_inspect_persistent_identifier",
         "acorn_parse_acre_metadata",

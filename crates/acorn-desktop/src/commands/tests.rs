@@ -59,7 +59,7 @@ fn test_needle_preview_requires_one_offline_prompt() {
     }
 }
 #[test]
-fn test_only_editor_and_dashboard_popouts_open_and_gain_no_native_commands() {
+fn test_only_editor_chat_and_dashboard_popouts_open_and_gain_no_native_commands() {
     let configuration = serde_json::from_str::<Value>(include_str!("../../tauri.conf.json")).unwrap();
     let capability = serde_json::from_str::<Value>(include_str!("../../capabilities/main.json")).unwrap();
     let main = serde_json::from_value::<WindowConfig>(configuration.pointer("/app/windows/0").cloned().unwrap()).unwrap();
@@ -71,6 +71,8 @@ fn test_only_editor_and_dashboard_popouts_open_and_gain_no_native_commands() {
     for url in [
         "tauri://localhost/review?acorn-editor=content",
         "http://tauri.localhost/review?theme=light&acorn-editor=content#review",
+        "tauri://localhost/?acorn-oakley=chat",
+        "http://tauri.localhost/graph?acorn-oakley=chat",
         "tauri://localhost/dashboard",
         "tauri://localhost/dashboard?source=portfolio",
         "http://tauri.localhost/dashboard",
@@ -95,6 +97,8 @@ fn test_only_editor_and_dashboard_popouts_open_and_gain_no_native_commands() {
         "http://tauri.localhost:8080/dashboard",
         "http://127.0.0.1:8080/review?acorn-editor=content",
         "https://example.org/?acorn-editor=content",
+        "https://example.org/?acorn-oakley=chat",
+        "http://tauri.localhost.example.org/?acorn-oakley=chat",
         "https://example.org/http://tauri.localhost/?acorn-editor=content",
         "http://tauri.localhost.example.org/?acorn-editor=content",
         "http://tauri.localhost@example.org/?acorn-editor=content",

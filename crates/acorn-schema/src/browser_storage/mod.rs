@@ -2,7 +2,7 @@
 //!
 //! The workspace falls back to a default for a value that it cannot use. [`problems`] finds those values, so damaged storage does
 //! not pass unnoticed, and [`SettingsFile`] implements [`Validate`] with the same rules. Nothing here reads or writes storage itself.
-//! `crates/acorn-web/STORAGE.md` describes every value.
+//! [`LocalStorage`] gives those rules as a JSON schema. `crates/acorn-web/STORAGE.md` describes every value.
 use crate::util::constants::workspace::keys;
 use crate::util::constants::workspace::storage::{
     BOOKMARKS_LIMIT, DASHBOARD_LIMIT, GRAPH_EXTENT, GRAPH_LIMIT, GRAPH_SIZE, LOADER_LIMIT, NOTES_LIMIT, NOTE_COUNT, NOTE_LIMIT, PORTFOLIO_CHOICES,
@@ -10,16 +10,19 @@ use crate::util::constants::workspace::storage::{
 };
 use crate::validation::{IntoValidationReport, Validate, ValidationReport};
 use acorn_core::validation::ValidationError;
-use alloc::borrow::ToOwned;
+use alloc::borrow::{Cow, ToOwned};
 use alloc::collections::BTreeMap;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
+use schemars::{json_schema, JsonSchema, Schema, SchemaGenerator};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::{json, Map, Value};
 use thiserror::Error;
 
+/// How the globe can be drawn.
+const GLOBE_MODES: [&str; 3] = ["2d", "3d", "columbus"];
 /// Every local storage key, in the order of `STORAGE.md`.
 pub static STORED_VALUES: [StoredValue; 26] = [
     StoredValue::new(keys::APPEARANCE_GRID_ACCENT, Shape::Choice(&["clu", "neon", "quorra", "rinzler", "tron"])),
@@ -71,46 +74,58 @@ pub static STORED_VALUES: [StoredValue; 26] = [
 
 /// Saved page settings by section identifier.
 pub type SavedSections = BTreeMap<String, SavedSection>;
-#[derive(Deserialize)]
+/// Bookmarked research activity, by its path in the workspace.
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct ActivityBookmark {
     activity: String,
 }
 /// Part of a graph in view.
-#[derive(Deserialize, Validate)]
+#[derive(Deserialize, JsonSchema, Validate)]
 struct Camera {
+    #[schemars(range(min = *GRAPH_SIZE.start(), max = *GRAPH_SIZE.end()))]
     #[validate(range(within = "GRAPH_SIZE"))]
     size: f64,
+    #[schemars(range(min = *GRAPH_EXTENT.start(), max = *GRAPH_EXTENT.end()))]
     #[validate(range(within = "GRAPH_EXTENT"))]
     x: f64,
+    #[schemars(range(min = *GRAPH_EXTENT.start(), max = *GRAPH_EXTENT.end()))]
     #[validate(range(within = "GRAPH_EXTENT"))]
     y: f64,
 }
-#[derive(Deserialize, Validate)]
+/// Basemap and view of the globe.
+#[derive(Deserialize, JsonSchema, Validate)]
 struct Globe {
     layer: Option<String>,
     #[validate(nested)]
     view: Option<GlobeView>,
 }
 /// Where the camera of the globe is and how it is turned, in degrees and metres.
-#[derive(Deserialize, Validate)]
+#[derive(Deserialize, JsonSchema, Validate)]
 struct GlobeView {
+    #[schemars(range(min = -360.0, max = 360.0))]
     #[validate(angle)]
     heading: f64,
     #[validate(range(min = 1.0, max = 1e9))]
     height: f64,
+    #[schemars(range(min = -90.0, max = 90.0))]
     #[validate(latitude)]
     latitude: f64,
+    #[schemars(range(min = -180.0, max = 180.0))]
     #[validate(longitude)]
     longitude: f64,
+    #[schemars(extend("enum" = GLOBE_MODES))]
     #[validate(custom(function = "is_globe_mode"))]
     mode: String,
+    #[schemars(range(min = -360.0, max = 360.0))]
     #[validate(angle)]
     pitch: f64,
+    #[schemars(range(min = -360.0, max = 360.0))]
     #[validate(angle)]
     roll: f64,
 }
-#[derive(Deserialize, Validate)]
+/// View of a graph.
+#[derive(Deserialize, JsonSchema, Validate)]
 struct Graph {
     #[validate(nested)]
     camera: Camera,
@@ -119,22 +134,28 @@ struct Graph {
     #[validate(range(min = 1, max = 3))]
     version: u8,
 }
-#[derive(Deserialize, Validate)]
+/// Where a node of a graph is.
+#[derive(Deserialize, JsonSchema, Validate)]
 struct GraphNode {
     id: String,
+    #[schemars(range(min = *GRAPH_EXTENT.start(), max = *GRAPH_EXTENT.end()))]
     #[validate(range(within = "GRAPH_EXTENT"))]
     x: f64,
+    #[schemars(range(min = *GRAPH_EXTENT.start(), max = *GRAPH_EXTENT.end()))]
     #[validate(range(within = "GRAPH_EXTENT"))]
     y: f64,
 }
-#[derive(Default, Deserialize)]
+/// Recent bucket inputs.
+#[derive(Default, Deserialize, JsonSchema)]
 #[serde(default)]
 struct History {
     refs: Vec<String>,
     repositories: Vec<String>,
 }
+/// Everything that the workspace keeps in local storage. Only its [`JsonSchema`] is of use, which follows [`STORED_VALUES`].
+pub struct LocalStorage;
 /// Something that Oakley noted for later chats.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, Validate)]
+#[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize, Validate)]
 #[serde(deny_unknown_fields)]
 pub struct Note {
     /// Number that names the note.
@@ -142,17 +163,19 @@ pub struct Note {
     /// Local date of saving, as `YYYY-MM-DD`.
     pub saved: String,
     /// What it says, which is neither blank nor longer than a note may be.
+    #[schemars(regex(pattern = r"\S"))]
     #[validate(nonempty, length(max = "NOTE_LIMIT"))]
     pub text: String,
 }
-#[derive(Deserialize)]
+/// Bookmarked plan, or one of its phases.
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct PlanningBookmark {
     phase: Option<String>,
     plan: String,
 }
 /// What is saved for one Settings section of a page.
-#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[serde(default)]
 pub struct SavedSection {
     /// Whether the section is open, when that differs from how it starts.
@@ -218,6 +241,25 @@ pub struct StoredValue {
     /// Local storage key.
     pub key: &'static str,
     shape: Shape,
+}
+impl JsonSchema for LocalStorage {
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        let schemas = STORED_VALUES
+            .iter()
+            .map(|stored| (stored.key.to_owned(), stored.shape.schema(generator).to_value()));
+        let properties: Map<String, Value> = schemas.collect();
+        let names: Vec<&str> = STORED_VALUES.iter().map(|stored| stored.key).chain(keys::EARLIER).collect();
+        json_schema!({
+            "description": "What the ACORN browser workspace keeps in local storage, by key. Local storage holds text: a value that is a \
+                            string here is stored as is, and any other value as JSON. Limits on the length of that text are not included.",
+            "type": "object",
+            "properties": properties,
+            "propertyNames": { "anyOf": [{ "enum": names }, { "not": { "pattern": r"^acorn\." } }] },
+        })
+    }
+    fn schema_name() -> Cow<'static, str> {
+        "LocalStorage".into()
+    }
 }
 impl SettingsFile {
     /// Every value in the file by namespace and name, with its storage rules when this version knows it. There are none in a
@@ -351,6 +393,37 @@ impl Shape {
             | Self::Choice(_) | Self::Flag | Self::Globe | Self::History | Self::Unchecked => false,
         }
     }
+    /// Schema of the values that [`Self::is_readable`] accepts.
+    fn schema(&self, generator: &mut SchemaGenerator) -> Schema {
+        match self {
+            | Self::Choice(choices) => json_schema!({ "type": "string", "enum": choices }),
+            | Self::Dashboard => {
+                let pages = json!({ "type": "object", "required": ["portfolio"] });
+                let version = json!({ "type": "integer", "enum": [1, 2] });
+                json_schema!({
+                    "description": "Tiles of the Portfolio dashboard.",
+                    "type": "object",
+                    "properties": { "pages": pages, "schema": version },
+                    "required": ["pages", "schema"],
+                })
+            }
+            | Self::Flag => json_schema!({ "type": "boolean" }),
+            | Self::Flags => json_schema!({ "type": "object", "additionalProperties": { "type": "boolean" } }),
+            | Self::Globe => generator.subschema_for::<Globe>(),
+            | Self::Graph => generator.subschema_for::<Graph>(),
+            | Self::History => generator.subschema_for::<History>(),
+            | Self::Notes => json_schema!({ "type": "array", "items": generator.subschema_for::<Note>(), "maxItems": NOTE_COUNT }),
+            | Self::PlanningBookmarks => generator.subschema_for::<Vec<PlanningBookmark>>(),
+            | Self::PortfolioBookmarks => generator.subschema_for::<Vec<ActivityBookmark>>(),
+            | Self::Sections => generator.subschema_for::<SavedSections>(),
+            | Self::Texts(_, listed) => {
+                let named = listed.iter().map(|(name, choices)| ((*name).to_owned(), json!({ "enum": choices })));
+                let properties: Map<String, Value> = named.collect();
+                json_schema!({ "type": "object", "properties": properties, "additionalProperties": { "type": "string" } })
+            }
+            | Self::Unchecked => json_schema!({ "description": "Workspace data, which the workspace checks when it reads it." }),
+        }
+    }
 }
 impl StoredValue {
     /// Text to store for `value`. Searches are left out of page settings.
@@ -408,7 +481,8 @@ fn all(value: &Value, test: impl Fn(&str, &Value) -> bool) -> bool {
         .is_some_and(|values| values.iter().all(|(name, value)| test(name, value)))
 }
 fn is_globe_mode(value: &str) -> Result<(), ValidationError> {
-    matches!(value, "2d" | "3d" | "columbus")
+    GLOBE_MODES
+        .contains(&value)
         .then_some(())
         .ok_or_else(|| ValidationError::new("mode").with_message("Provide 2d, 3d or columbus"))
 }

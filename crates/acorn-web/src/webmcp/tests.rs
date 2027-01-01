@@ -33,7 +33,7 @@ fn test_every_tool_is_one_of_the_adapter() {
         .for_each(|name| assert!(ADAPTER.contains(&format!("_TOOL_NAME = \"{name}\"")), "{name}"));
 }
 #[test]
-fn test_every_tool_opens_its_page() {
+fn test_every_tool_opens_its_page_if_it_has_one() {
     let pages = tool_names()
         .into_iter()
         .map(|name| (ToolPage::of(&name).map(|page| (page.address(), page.label())), name))
@@ -45,6 +45,7 @@ fn test_every_tool_opens_its_page() {
         ("acorn_crosswalk_metadata", "/crosswalk", "Convert"),
         ("acorn_diff_content", "/diff", "Compare"),
         ("acorn_discover_persistent_identifiers", "/discover", "Discover"),
+        ("acorn_export_schema", "", ""),
         ("acorn_format_metadata", "/format", "Format"),
         ("acorn_inspect_persistent_identifier", "/inspect", "Inspect"),
         ("acorn_parse_acre_metadata", "/review#metadata-standard", "Review · Metadata"),
@@ -52,7 +53,7 @@ fn test_every_tool_opens_its_page() {
         ("acorn_validate_research_activity", "/review#metadata-standard", "Review · Metadata"),
         ("acorn_validate_workspace_settings", "/settings", "Settings"),
     ]
-    .map(|(name, address, label)| (Some((address.to_owned(), label)), name.to_owned()));
+    .map(|(name, address, label)| ((!address.is_empty()).then(|| (address.to_owned(), label)), name.to_owned()));
     assert_eq!(pages, expected);
     assert_eq!(ToolPage::of("open_page"), None);
     assert_eq!(ToolPage::of("unknown"), None);

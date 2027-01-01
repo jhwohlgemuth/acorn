@@ -317,6 +317,7 @@ fn app() -> Element {
         document::Script { src: asset!("/assets/carousel.js") }
         document::Script { src: asset!("/assets/remote.js") }
         document::Script { src: asset!("/assets/oakley-gaze.js") }
+        document::Script { src: asset!("/assets/oakley-window.js") }
         document::Script { src: asset!("/assets/scroll-top.js") }
         document::Script { src: asset!("/assets/workspace-storage.js") }
         document::Script { src: asset!("/assets/dashboard-layout.js") }

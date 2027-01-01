@@ -1069,6 +1069,7 @@ Export research activity data to a specific target
 ###### **Options:**
 
 * `-b`, `--branch <BRANCH>` — Export files that were changed in a given Git branch
+* `--browser-storage` — With --schema, print the schema of what the browser workspace keeps in local storage instead of a metadata standard
 * `--chrome-path <PATH>` — Chrome or Chromium executable to use for PDF export and for the diagrams in RevealJS presentations
 * `--combine` — Combine all export artifacts into a single artifact
 * `-c`, `--commit <COMMIT>` — Export files that were changed in a given Git commit

@@ -1,12 +1,13 @@
 //! Drawing the conversation.
 //! Text from the model is Markdown whose HTML shows as text, whose images are not loaded, and whose links only open when the person follows them.
 use super::exchange::Entry;
+use super::window::Order;
 use super::OakleyState;
 use crate::assistant::capability::{Card, Workbench};
 use crate::assistant::display::{ProposalView, ReplyCards};
 use crate::assistant::review::Draft;
 use crate::assistant::reviewed_file;
-use crate::details::{self, AspectProfile, Detail};
+use crate::details::AspectProfile;
 use crate::planning::detail::markdown::{absolute, parse, FrontMatter, Href};
 use crate::planning::detail::render::{view, Destinations};
 use crate::syntax::DiffReview;
@@ -18,8 +19,8 @@ use serde_json::Value;
 
 /// Where links in a reply lead: loaded files open in the details drawer, and other pages in a new tab.
 struct ReplyLinks {
-    drawer: Signal<Option<Detail>>,
-    workspace: Signal<Workspace>,
+    bench: Workbench,
+    oakley: OakleyState,
 }
 impl Destinations for ReplyLinks {
     const PLACE: &'static str = "this reply";
@@ -30,7 +31,7 @@ impl Destinations for ReplyLinks {
         None
     }
     fn link(&self, href: &Href, label: Vec<Element>) -> Element {
-        let (drawer, workspace) = (self.drawer, self.workspace);
+        let (bench, oakley, workspace) = (self.bench.clone(), self.oakley, self.bench.workspace);
         let is_loaded = |path: &str| workspace.read().files.iter().any(|file| file.path == path);
         match href {
             | Href::External(url) => {
@@ -39,11 +40,7 @@ impl Destinations for ReplyLinks {
             | Href::Project(path) if is_loaded(path) => {
                 let path = path.clone();
                 rsx! {
-                    button { r#type: "button", class: "plan-markdown-link", title: "Open {path}", onclick: move |_| {
-                        let files = workspace.peek();
-                        let detail = files.files.iter().find(|file| file.path == path).map(|file| Detail::file(file, &files));
-                        if let Some(detail) = detail { details::open(drawer, detail); }
-                    }, {label.into_iter()} }
+                    button { r#type: "button", class: "plan-markdown-link", title: "Open {path}", onclick: move |_| oakley.order(bench.clone(), Order::OpenFile { path: path.clone() }), {label.into_iter()} }
                 }
             }
             | _ => rsx! { span { class: "plan-markdown-missing", title: "This link leads nowhere in the workspace", {label.into_iter()} } },
@@ -196,8 +193,8 @@ pub(super) fn EntryView(entry: Entry, index: usize) -> Element {
 #[component]
 pub(super) fn ReplyText(text: Untrusted) -> Element {
     let links = ReplyLinks {
-        drawer: use_context(),
-        workspace: use_context(),
+        bench: Workbench::use_current(),
+        oakley: use_context(),
     };
     let resolve = |href: &str| absolute(href).unwrap_or_else(|| Href::Project(href.trim_start_matches("./").to_owned()));
     let nodes = parse(&text.terminal().to_string(), FrontMatter::Shown, resolve);

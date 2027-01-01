@@ -696,7 +696,7 @@ test("WebMCP survives cached navigation and disposes on final unload", async (t)
     };
     let status = makeStatus();
     let notifyMutation;
-    const names = ["assessFairMetadata", "checkReadability", "compareBigO", "crosswalkMetadata", "diffContent", "discoverPersistentIdentifiers", "formatMetadata", "inspectPersistentIdentifier", "parseAcreMetadata", "validateMetadataStandard", "validateResearchActivity", "validateWorkspaceSettings"];
+    const names = ["assessFairMetadata", "checkReadability", "compareBigO", "crosswalkMetadata", "diffContent", "discoverPersistentIdentifiers", "exportSchema", "formatMetadata", "inspectPersistentIdentifier", "parseAcreMetadata", "validateMetadataStandard", "validateResearchActivity", "validateWorkspaceSettings"];
     const bindings = names.map((name) => `export function ${name}() { return { valid: true, diagnostics: [] }; }`).join("\n");
     const window = new EventTarget();
     Object.defineProperties(globalThis, {

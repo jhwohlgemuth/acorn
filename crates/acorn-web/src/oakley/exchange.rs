@@ -13,10 +13,12 @@ use acorn_web::util::constants::oakley::{
 };
 use alloc::collections::{BTreeSet, VecDeque};
 use dioxus::prelude::*;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 /// One entry of the conversation.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub(super) enum Entry {
     /// What Oakley said before it ran actions.
     Aside(Untrusted),
@@ -51,7 +53,7 @@ enum Failure {
     Unsent(String),
 }
 /// A question on its way to an answer.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Exchange {
     /// Whether the person allowed the next action.
     approved: bool,
@@ -71,6 +73,8 @@ pub(super) struct Exchange {
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Question {
     exchange: Exchange,
+    /// Tells it from every other question, so an answer given elsewhere counts for this one only.
+    pub(super) id: String,
     /// What to ask.
     pub(super) text: String,
 }
@@ -119,7 +123,6 @@ impl OakleyState {
         let Self {
             conversation,
             mut news,
-            open,
             mut pending,
             mut running,
             mut turns,
@@ -137,8 +140,10 @@ impl OakleyState {
                 match question.filter(|_| !next.approved) {
                     | Some(text) => {
                         next.queue.push_front(action);
-                        pending.set(Some(Question { exchange: next, text }));
-                        news.set(!*open.peek());
+                        // Every answer adds a step, so no two questions of a run have the same number of them.
+                        let id = format!("{}:{}", next.run, next.steps.len());
+                        pending.set(Some(Question { exchange: next, id, text }));
+                        news.set(!self.is_seen());
                         self.notify(Occasion::Question);
                         None
                     }
@@ -175,10 +180,11 @@ impl OakleyState {
             }
         }
     }
-    /// Go on with the action that waited, or without it.
-    pub(super) fn answer(self, bench: Workbench, is_allowed: bool) {
+    /// Go on with the action that waited, or without it. An answer to another question than `id` changes nothing.
+    pub(super) fn answer(self, bench: Workbench, id: &str, is_allowed: bool) {
         let Self { mut pending, mut turns, .. } = self;
-        if let Some(Question { exchange, .. }) = pending.take() {
+        let is_asked = pending.peek().as_ref().is_some_and(|question| question.id == id);
+        if let Some(Question { exchange, .. }) = is_asked.then(|| pending.take()).flatten() {
             let mut next = exchange;
             if is_allowed {
                 next.approved = true;
@@ -400,7 +406,7 @@ impl OakleyState {
             ..
         } = self;
         let answered = *run.peek();
-        news.set(!*open.peek());
+        news.set(!self.is_seen());
         speaking.set(true);
         keep_running(async move {
             script::wait(SPEAKING_MS).await.unwrap_or_default();
@@ -548,6 +554,16 @@ impl OakleyState {
             } else {
                 script::cancel_service_ask();
             }
+        }
+    }
+}
+impl Question {
+    /// The question as the chat's own window shows it. The exchange it belongs to stays in ACORN's window.
+    pub(super) fn shown(id: String, text: String) -> Self {
+        Self {
+            exchange: Exchange::default(),
+            id,
+            text,
         }
     }
 }

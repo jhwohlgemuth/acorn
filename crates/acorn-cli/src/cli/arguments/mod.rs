@@ -1031,6 +1031,9 @@ pub(crate) struct Export {
     /// Export files that were changed in a given Git branch
     #[arg(short, long, value_name = "BRANCH", help_heading = "OPTIONS", conflicts_with = "schema")]
     pub(crate) branch: Option<String>,
+    /// With --schema, print the schema of what the browser workspace keeps in local storage instead of a metadata standard
+    #[arg(long, value_name = "BOOL", help_heading = "FLAGS", requires = "schema", conflicts_with = "standard")]
+    pub(crate) browser_storage: bool,
     /// Chrome or Chromium executable to use for PDF export and for the diagrams in RevealJS presentations
     #[arg(long, env = CHROME_PATH, value_name = "PATH", value_hint = ValueHint::FilePath, help_heading = "OPTIONS")]
     pub(crate) chrome_path: Option<PathBuf>,

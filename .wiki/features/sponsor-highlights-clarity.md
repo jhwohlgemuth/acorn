@@ -3,7 +3,7 @@ type: Plan
 title: "Make monthly sponsor highlights easier to interpret and reuse"
 description: "Add sponsor-facing project synthesis and reviewed, evidence-backed ASPECT graduation to the monthly highlights workflow."
 created: "2026-10-19"
-updated: "2026-12-01"
+updated: "2026-12-31"
 difficulty: mixed
 impact: high
 package: [acorn-cli, acorn-lib, acorn-schema]
@@ -57,7 +57,7 @@ Help a sponsor reader answer what changed, why it matters to the mission, what c
 
 # Dependencies and acceptance
 
-HIL-01 establishes the authoring contract. HIL-02 defines the optional editorial data contract; HIL-03 wires it into report generation. HIL-04 and HIL-05 render project and portfolio views from the same data. HIL-06 audits the resulting PDF. HIL-07 requires a named publication owner and approved route, but does not block local authoring or rendering. HIL-08 establishes the ASPECT evidence contract; HIL-09 makes graduation target-specific; HIL-10 adds reviewed maturity transitions. HIL-11 through HIL-14 add portability, motivity, autonomy, and data targets one at a time after their field-specific evidence rules are approved. HIL-19 carries target-specific selection into the existing local CLI after HIL-09/10; HIL-15 verifies database and MCP persistence; HIL-16 verifies the GitLab review path; HIL-17 surfaces only accepted capability changes in sponsor output. HIL-08 through HIL-16 can proceed independently of editorial-input work, but HIL-17 follows HIL-04 and HIL-16. HIL-03 through HIL-06 and HIL-17 serialize with [grouped report separators](grouped-report-separators.md) and the shared export pipeline on report renderer files. HIL-02 and HIL-09 through HIL-14 claim the research-activity schema lock; HIL-03 claims the CLI contract lock. HIL-16 serializes with GitLab intake work on shared automation files, without waiting for its live publication pilot. HIL-19 claims the CLI contract and local graduation adapter; it does not reopen the completed manual MVP. HIL-18 also waits for HIL-19.
+HIL-01 establishes the authoring contract. HIL-02 defines the optional editorial data contract; HIL-03 wires it into report generation. HIL-04 and HIL-05 render project and portfolio views from the same data. HIL-06 audits the resulting PDF; it moved to [Accept accessibility](../testing/accessibility-acceptance.md) on 2026-12-31 and kept its ID. HIL-07 requires a named publication owner and approved route, but does not block local authoring or rendering. HIL-08 establishes the ASPECT evidence contract; HIL-09 makes graduation target-specific; HIL-10 adds reviewed maturity transitions. HIL-11 through HIL-14 add portability, motivity, autonomy, and data targets one at a time after their field-specific evidence rules are approved. HIL-19 carries target-specific selection into the existing local CLI after HIL-09/10; HIL-15 verifies database and MCP persistence; HIL-16 verifies the GitLab review path; HIL-17 surfaces only accepted capability changes in sponsor output. HIL-08 through HIL-16 can proceed independently of editorial-input work, but HIL-17 follows HIL-04 and HIL-16. HIL-03 through HIL-06 and HIL-17 serialize with [grouped report separators](grouped-report-separators.md) and the shared export pipeline on report renderer files. HIL-02 and HIL-09 through HIL-14 claim the research-activity schema lock; HIL-03 claims the CLI contract lock. HIL-16 serializes with GitLab intake work on shared automation files, without waiting for its live publication pilot. HIL-19 claims the CLI contract and local graduation adapter; it does not reopen the completed manual MVP. HIL-18 also waits for HIL-19.
 
 Acceptance requires a complete synthetic monthly report whose project pages present the five parts in a stable order, identify mission relevance without inventing impact, show supported measures with context, and retain the underlying logbook entries and their statuses. Its first page must surface at least one concrete cross-project opportunity with a proposed next action. Missing or stale editorial input must fail clearly when explicitly supplied; absent optional input must preserve current output. A qualifying completed event must produce a reviewable ASPECT maturity candidate, and accepting only that target must update the canonical TRL once while retaining the event and prior revision. Nonqualifying, unsupported, stale, duplicate, and conflicting proposals must not change ASPECT; accepting one target must not implicitly accept another. The other ASPECT attributes require tested, field-specific evidence and update rules before they can graduate. Sponsor output must distinguish accepted capability changes from proposed changes. The PDF accessibility audit must pass or produce bounded repair phases before this plan retires. Wider distribution is complete only after approved audience and publication checks on the named sponsor systems; a denied route must be recorded as an explicit decision, not silently bypassed.
 
@@ -121,17 +121,6 @@ Use focused schema and report-command tests, a dry-run over `tests/fixtures/repo
 - Outcome: Add a scannable first-page synopsis and named cross-project opportunities with shared asset, contact, and next action; retain general updates below it.
 - Focused validation: Focused title-page tests plus visual review with zero, one, and several opportunities and a long synopsis.
 - Handoff: Record first-page visual evidence and release the renderer lock for HIL-06; remove this phase after checks pass.
-
-## HIL-06 — Audit sponsor PDF accessibility
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: HIL-04 and HIL-05
-- Exact write set: `docs/src/cli-reference/commands/report.md`, `tests/fixtures/report/README.md`
-- Primary integration lock: report validation evidence
-- Outcome: Record repeatable checks for tagged headings, reading order, text alternatives, and contrast on the generated sample PDF. If a check fails, create a bounded repair phase with its own exact write set before closing the plan.
-- Focused validation: Inspect generated PDF structure and reading sequence with an accessibility checker and a screen reader or equivalent accessibility-tree inspection; keep the findings reproducible.
-- Handoff: Preserve pass evidence or the specific repair phase and update acceptance status.
 
 ## HIL-07 — Pilot approved wider distribution
 

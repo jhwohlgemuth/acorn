@@ -6,6 +6,7 @@ use acorn_schema::standard::rads::{
 use acorn_schema::OneOrMany;
 use alloc::collections::BTreeMap;
 
+const ADAPTER: &str = include_str!("../web/webmcp.js");
 const BIG_O_INVALID_REFERENCE: &str = include_str!("../../../tests/fixtures/data/big_o/invalid-reference/index.json");
 const BIG_O_INVALID_SYNTAX: &str = include_str!("../../../tests/fixtures/data/big_o/invalid-syntax/index.json");
 const BIG_O_VALID: &str = include_str!("../../../tests/fixtures/data/big_o/valid/index.json");
@@ -454,6 +455,40 @@ fn test_dublin_core_validation_accepts_turtle() {
 "#;
     let result = validate_metadata(turtle, "dublin-core", "turtle").unwrap();
     assert!(result.valid);
+}
+#[test]
+fn test_export_schema_describes_everything_the_webmcp_tool_offers() {
+    let listed = ADAPTER
+        .split_once("const SCHEMA_SOURCES = Object.freeze([")
+        .and_then(|(_, rest)| rest.split_once("]);"));
+    let names = listed
+        .map(|(list, _)| list.split('"').skip(1).step_by(2).collect::<Vec<_>>())
+        .unwrap_or_default();
+    assert_eq!(names.len(), 16);
+    for name in names {
+        let json = export_portable_schema(name, "json").unwrap();
+        let yaml = export_portable_schema(name, "yaml").unwrap();
+        assert_eq!((json.schema.as_str(), json.format.as_str(), yaml.format.as_str()), (name, "json", "yaml"));
+        let described = serde_json::from_str::<Value>(&json.content).unwrap();
+        assert!(described.get("$schema").is_some(), "{name}");
+        assert_eq!(serde_norway::from_str::<Value>(&yaml.content).unwrap(), described, "{name}");
+        // The tool sends JSON without indentation and refuses results above 256 KiB, counted as JSON around the text.
+        let compact = SchemaExportResult {
+            content: described.to_string(),
+            ..json
+        };
+        for result in [compact, yaml] {
+            let size = serde_json::to_string(&result).unwrap().len();
+            assert!(size < 255 * 1024, "{name} as {} takes {size} bytes", result.format);
+        }
+    }
+}
+#[test]
+fn test_export_schema_names_what_it_cannot_describe() {
+    let refused = |schema: &str, format: &str| export_portable_schema(schema, format).unwrap_err();
+    assert_eq!(refused("unknown", "json"), "Unsupported schema 'unknown'");
+    assert_eq!(refused("oci", "json"), "OCI checking has no single generated schema");
+    assert_eq!(refused("datacite", "toml"), "Schema export supports only JSON or YAML output");
 }
 #[test]
 fn test_format_metadata_keeps_acre_profile_order_and_omits_nulls() {

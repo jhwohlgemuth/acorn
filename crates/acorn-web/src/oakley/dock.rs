@@ -15,6 +15,17 @@ macro_rules! drawings {
         )
     };
 }
+/// How much Oakley notices, which depends on how long ago someone used it.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) enum Alertness {
+    /// Nobody can see Oakley, or nobody did anything with it for a while.
+    #[default]
+    Asleep,
+    /// Someone pointed at Oakley or used the chat not long ago.
+    Awake,
+    /// Nobody did anything with Oakley for a while, and it did not fall asleep.
+    Bored,
+}
 /// Screen edge that holds the dock. The chat slides out from the same edge.
 #[derive(AsRefStr, Clone, Copy, Debug, Default, EnumIter, EnumString, Eq, PartialEq)]
 #[strum(serialize_all = "kebab-case")]
@@ -43,7 +54,9 @@ pub(crate) enum Mood {
     News,
     /// A reply came just now.
     Speaking,
-    /// Nobody did anything with Oakley for a while.
+    /// Nobody did anything with Oakley for a while, and it waits with heavy eyes.
+    Bored,
+    /// Nobody did anything with Oakley for a while, or nobody can see it.
     Sleeping,
     /// Ready for a message.
     Idle,
@@ -68,10 +81,10 @@ pub(crate) enum Reaction {
 /// What decides Oakley's [`Mood`].
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Signs {
+    /// Whether Oakley is awake, asleep or bored.
+    pub(crate) alertness: Alertness,
     /// An action waits for the person's answer.
     pub(crate) asking: bool,
-    /// Someone pointed at Oakley or used the chat not long ago.
-    pub(crate) awake: bool,
     /// A message is on its way or being answered.
     pub(crate) busy: bool,
     /// The last message failed.
@@ -82,6 +95,16 @@ pub(crate) struct Signs {
     pub(crate) speaking: bool,
     /// A reply came while the chat was closed.
     pub(crate) unread: bool,
+}
+impl Alertness {
+    /// What becomes of Oakley once it was left alone: as often bored as asleep, for a `chance` from 0 up to 1.
+    pub(super) fn left_alone(chance: f64) -> Self {
+        if chance < 0.5 {
+            Self::Asleep
+        } else {
+            Self::Bored
+        }
+    }
 }
 impl DockEdge {
     /// The option for this edge: its value, label and tooltip.
@@ -107,8 +130,11 @@ impl From<Signs> for Mood {
             | Signs { failed: true, .. } => Self::Stuck,
             | Signs { unread: true, .. } => Self::News,
             | Signs { speaking: true, .. } => Self::Speaking,
-            | Signs { awake: false, .. } => Self::Sleeping,
-            | _ => Self::Idle,
+            | Signs { alertness, .. } => match alertness {
+                | Alertness::Asleep => Self::Sleeping,
+                | Alertness::Awake => Self::Idle,
+                | Alertness::Bored => Self::Bored,
+            },
         }
     }
 }
@@ -117,6 +143,7 @@ impl Mood {
     pub(super) fn drawings(self) -> (&'static str, &'static str) {
         match self {
             | Self::Asking | Self::Stuck => drawings!("huh"),
+            | Self::Bored => drawings!("bored"),
             | Self::Idle => drawings!("idle"),
             | Self::News => drawings!("news"),
             | Self::Sleeping => drawings!("sleeping"),
@@ -129,6 +156,7 @@ impl Mood {
     pub(super) fn label(self) -> &'static str {
         match self {
             | Self::Asking => "Needs your answer",
+            | Self::Bored => "Bored",
             | Self::Idle => "Ready",
             | Self::News => "New reply",
             | Self::Sleeping => "Asleep",

@@ -29,7 +29,7 @@ fn main() -> color_eyre::Result<()> {
         .manage(commands::bot::BotState::default())
         .manage(commands::transfer::TransferState::default())
         .on_window_event(|window, event| {
-            // Editor popouts are windows too; only closing the main window ends its work and its popouts.
+            // Popouts, such as an editor or Oakley's chat, are windows too; only closing the main window ends its work and its popouts.
             if matches!(event, tauri::WindowEvent::Destroyed) && window.label() == "main" {
                 let _ = commands::cancel_ask(window.state());
                 let _ = window.state::<commands::server::ServerState>().stop();

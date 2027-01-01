@@ -1,9 +1,9 @@
 ---
 type: Plan
 title: "Accept and publish the Windows desktop app"
-description: "Accept and publish the Windows desktop app: daemon service adapter, local bundle, accessibility, signed release, WinGet and Scoop."
+description: "Accept and publish the Windows desktop app: daemon service adapter, local bundle, signed release, WinGet and Scoop."
 created: "2026-12-21"
-updated: "2026-12-21"
+updated: "2026-12-31"
 difficulty: high
 impact: medium
 package: [acorn-desktop, acorn-daemon, workspace]
@@ -15,13 +15,13 @@ phase_budget_hours: 5
 
 # Outcome
 
-Accept and publish the Windows desktop app: daemon service adapter, local bundle, accessibility, signed release, WinGet and Scoop. This plan is a child of the [Browser Workspace](../index.md) Epic (`E-BWS`). Its phases were split from the former single ABW plan on 2026-12-21 and keep their outcomes, write sets and validation.
+Accept and publish the Windows desktop app: daemon service adapter, local bundle, signed release, WinGet and Scoop. This plan is a child of the [Browser Workspace](../index.md) Epic (`E-BWS`). Its phases were split from the former single ABW plan on 2026-12-21 and keep their outcomes, write sets and validation.
 
 # Boundaries
 
 Follow the Epic's [acceptance references and boundaries](../index.md#acceptance-references-and-boundaries). Report worksheet failures with the [check IDs](../acceptance-reference.md) and open a bounded repair phase here for any defect rather than claiming an unchecked pass. Needle work stays [indefinitely deferred](../index.md#indefinitely-deferred-needle-work).
 
-The owner resumed Windows work on 2026-12-21. The order is DWN-01 → DWN-02, then DWN-03 and DWN-04 → DWN-05/DWN-06. SCM hosting, registration and signed `acornd` releases stay in the [Windows acornd service](../../acornd-windows.md) plan.
+The owner resumed Windows work on 2026-12-21. The order is DWN-01 → DWN-02, then DWN-03 and DWN-04 → DWN-05/DWN-06. DWN-03, Windows accessibility, moved to [Accept accessibility](../../../testing/accessibility-acceptance.md) on 2026-12-31 and kept its ID. SCM hosting, registration and signed `acornd` releases stay in the [Windows acornd service](../../acornd-windows.md) plan.
 
 # Execution phases
 
@@ -47,17 +47,6 @@ The owner resumed Windows work on 2026-12-21. The order is DWN-01 → DWN-02, th
 - Consolidated Windows tasks: native open/save/folder and Skill export; Credential Manager create/reopen/replace/delete/unavailable-store behavior and credential application; companion pin/environment isolation; exports, category reports, process cancellation, ACP/endpoint/MCP and inbound server lifecycle; icons and negative window/IPC permissions. These are the Windows acceptance rows transferred from DSH-01/DSH-02/DSH-03/BWA-01/DSH-04/DLW-02/DLW-03/DSH-05/DLW-04/DLW-01/DRI-01/DAS-03/DAS-04/DAS-01/DAS-05/DRP-02/DAS-06/DRI-02/DLW-05/DAS-02. Shared implementation defects open separate bounded repair phases.
 - Focused validation: Native `cargo tauri build`; clean install/launch/uninstall smoke for the selected local bundle type; complete ten-tool, geospatial and DRP-02 host capability matrix; theme toggle/system reset, Driver.js tour, notification, icon, footer, offline Resium/Cesium assets and ROR markers/table, forced WebGL fallback, file/folder open/cancel/partial/error and save flows, nested tree selection, symlink exclusion, offline, console, network, capability-negative, and actual WebMCP-support checks; record hashes and artifact paths without committing generated bundles.
 - Handoff: Remove DWN-02 and retain the dated Windows evidence in `crates/acorn-desktop/acceptance/windows.md`. Defects outside the write set open a bounded repair phase; a missing authorized host keeps this phase blocked.
-
-## DWN-03 — Accept Windows desktop accessibility
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: DWN-02; authorized Windows/WebView2 host and observable Windows screen reader
-- Exact write set: `crates/acorn-desktop/acceptance/windows.md`, `crates/acorn-desktop/README.md`, `.wiki/features/acorn-browser-workspace/windows-desktop/index.md`
-- Primary integration lock: Windows desktop accessibility acceptance
-- Outcome: Execute the Windows portion transferred from BWA-05: keyboard routes/forms/editor/results/folder tree/Portfolio/map/CZML, native dialogs, focus return, semantics, announcements, 200% zoom, reduced motion, contrast and no color-only state.
-- Focused validation: Record exact Windows/WebView2/screen-reader versions, fixtures and observed results against the packaged application; unavailable rows stay unverified. Open bounded repair phases for defects outside this evidence write set.
-- Handoff: Preserve native accessibility evidence, remove DWN-03 after its matrix passes and record it for the [Browser Workspace](../index.md) Epic completion.
 
 ## DWN-04 — Publish signed Windows desktop release artifacts
 

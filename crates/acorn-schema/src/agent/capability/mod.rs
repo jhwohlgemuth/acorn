@@ -32,6 +32,8 @@ pub enum CapabilityName {
     AcornDiffContent,
     /// Find persistent identifiers in a text.
     AcornDiscoverPersistentIdentifiers,
+    /// Describe a metadata standard or browser storage as JSON Schema.
+    AcornExportSchema,
     /// Format a metadata document.
     AcornFormatMetadata,
     /// Check one persistent identifier.

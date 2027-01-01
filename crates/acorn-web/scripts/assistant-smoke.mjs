@@ -90,6 +90,8 @@ try {
             });
             await page.addInitScript(() => {
                 localStorage.setItem('acorn.v1.state.oakley.hidden', 'false');
+                // The open chat covers half of the page. At the bottom, it leaves room to scroll Settings above it.
+                localStorage.setItem('acorn.v1.appearance.oakley-dock', 'bottom');
                 window.nativeCalls = [];
                 window.__TAURI__ = { core: { invoke: (name) => { window.nativeCalls.push(name); throw new Error('Native call from browser'); } } };
                 // A recording WebMCP host, so registrations can be compared before and after chat.
@@ -115,6 +117,11 @@ try {
             const mood = () => page.locator('.oakley-dock').getAttribute('data-oakley-state');
             const settings = page.locator('#assistant-settings');
             const oakley = settings.locator('.oakley-settings');
+            // The open chat covers part of Settings, which the keyboard still reaches.
+            const press = async (control) => {
+                await control.focus();
+                await page.keyboard.press('Enter');
+            };
             const openSettings = async () => {
                 await page.locator('nav a[title="Settings"]').click();
                 await settings.waitFor();
@@ -146,15 +153,15 @@ try {
             await sharing.getByRole('button', { name: 'ON', exact: true }).focus();
             await page.keyboard.press('Space');
             const reviewToggle = oakley.getByText('Review content to share', { exact: true });
-            await reviewToggle.click();
+            await press(reviewToggle);
             const projection = oakley.locator('details pre').filter({ hasText: 'completeness:' });
             await projection.waitFor();
-            await reviewToggle.click();
+            await press(reviewToggle);
             // What Oakley would get about the open file now, read again each time.
             const shared = async () => {
-                await reviewToggle.click();
+                await press(reviewToggle);
                 const text = await projection.textContent();
-                await reviewToggle.click();
+                await press(reviewToggle);
                 await projection.waitFor({ state: 'detached' });
                 return text;
             };
@@ -172,14 +179,14 @@ try {
             const allow = oakley.getByRole('group', { name: 'Allow this agent to receive my messages and what I share' });
             await oakley.getByLabel('Oakley service origin').fill(serviceOrigin + '/');
             await oakley.getByLabel('Oakley access bearer').fill('wrong-access-bearer-0123456789abcdef');
-            await oakley.getByRole('button', { name: 'Connect', exact: true }).click();
+            await press(oakley.getByRole('button', { name: 'Connect', exact: true }));
             await oakley.getByText('The access bearer was refused.').waitFor();
             await oakley.getByLabel('Oakley access bearer').fill(ACCESS);
-            await oakley.getByRole('button', { name: 'Connect', exact: true }).click();
+            await press(oakley.getByRole('button', { name: 'Connect', exact: true }));
             await oakley.getByText(/^Connected · /).waitFor();
             record.connected = await oakley.getByText(/^Connected · /).textContent();
             assert.equal(await send.isDisabled(), true, 'Send waits for consent');
-            await allow.getByRole('button', { name: 'ON', exact: true }).click();
+            await press(allow.getByRole('button', { name: 'ON', exact: true }));
             check('bearer-refused-then-session-and-consent');
 
             // Sends one message and waits for its chat response to be handled.
@@ -346,7 +353,7 @@ try {
 
             await oakley.getByLabel('Oakley service origin').fill('http://127.0.0.1:1');
             assert.equal(await transcript.locator('.oakley-turn').count(), 0, 'Changing the service origin clears the conversation');
-            await oakley.getByRole('button', { name: 'Connect', exact: true }).click();
+            await press(oakley.getByRole('button', { name: 'Connect', exact: true }));
             await oakley.getByText(/The assistant service is unavailable/).waitFor();
             await page.locator('#oakley-state', { hasText: 'Something went wrong' }).waitFor({ state: 'attached' });
             await panel.getByRole('button', { name: 'Close Oakley chat' }).click();

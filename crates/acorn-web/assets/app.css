@@ -1,7 +1,7 @@
 :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color-scheme:dark;background:#1f2229;color:#abb2bf;font-size:14px}
 *{box-sizing:border-box}
 html{overflow-y:auto;scrollbar-gutter:stable}
-html:has(:fullscreen){scrollbar-gutter:auto}
+html:has(:fullscreen,.oakley-window){scrollbar-gutter:auto}
 /* Window-filling fallback where element fullscreen is unavailable (iPhone, older iPadOS); see installFullscreen in effects.js. Ancestors drop containment and stacking so position:fixed covers the viewport. */
 html.pseudo-fullscreen-open{scrollbar-gutter:auto}
 html.pseudo-fullscreen-open,html.pseudo-fullscreen-open body{overflow:hidden}
@@ -2593,7 +2593,7 @@ main:has(.home) .page-toolbar{position:fixed;top:12px;right:80px;margin:0;z-inde
 .details-drawer{position:fixed;inset:0 0 0 auto;width:min(var(--details-width,clamp(560px,45vw,760px)),100vw);height:100dvh;max-width:100vw;max-height:100dvh;margin:0;padding:0;border:0;border-left:1px solid var(--border);background:var(--card);color:var(--text);box-shadow:-16px 0 48px #0004;overflow:visible}
 .details-drawer[open]{display:flex;flex-direction:column;animation:details-enter .2s ease-out}
 .details-drawer::backdrop{background:#10151e55}
-.details-drawer[open]:not(:modal){z-index:999}
+.details-drawer[open]:not(:modal){z-index:998}
 .details-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:24px 22px 20px 30px;flex:none;border-bottom:1px solid var(--border)}
 .details-heading{display:flex;flex:1;flex-direction:column;gap:8px;min-width:0}
 .details-header h2{font-size:20px;line-height:1.35;margin:0;overflow-wrap:anywhere}
@@ -3274,7 +3274,7 @@ main{padding-inline:clamp(32px,3vw,80px)}
 /* The room the tab takes from its edge: the avatar at three times its 26-pixel drawing, the padding and the border. */
 .workspace:has(.oakley-dock){--oakley-depth:115px}
 /* Oakley's dock: a tab at the edge of the window with the chat behind that edge. Opening slides both in, so Oakley moves with the chat. */
-.oakley-dock{--oakley-size:78px;--dock-fillet:20px;--dock-line:1px;--dock-radius:24px;--dock-start:220px;--dock-toward:to right;--tab-fill:var(--card);--tab-tint:0%;position:fixed;z-index:998;display:flex;color:#98c379;pointer-events:none;transition:translate .32s cubic-bezier(.2,.8,.3,1)}
+.oakley-dock{--oakley-size:78px;--dock-fillet:20px;--dock-line:1px;--dock-radius:24px;--dock-start:220px;--dock-toward:to right;--tab-fill:var(--card);--tab-tint:0%;position:fixed;z-index:999;display:flex;color:#98c379;pointer-events:none;transition:translate .32s cubic-bezier(.2,.8,.3,1),right .2s ease-out,width .2s ease-out}
 .compact .oakley-dock{--dock-start:62px}
 .oakley-dock[data-position=right]{top:0;right:0;bottom:0;width:50vw}
 .oakley-dock[data-position=bottom]{--dock-toward:to bottom;right:0;bottom:0;left:var(--dock-start);height:50dvh}
@@ -3327,22 +3327,12 @@ main{padding-inline:clamp(32px,3vw,80px)}
 .oakley-dock[data-position=top] .oakley-chat{border-bottom-width:var(--dock-line)}
 /* The closed chat stays in the page for its slide and its text, but takes no part in it. */
 .oakley-dock[data-open=false] .oakley-chat{box-shadow:none;visibility:hidden;transition:visibility 0s .32s}
-/* The page keeps clear of the tab, and of the chat where there is room for both. */
-@media(min-width:701px) and (min-height:501px){
-.workspace:has(.oakley-dock[data-position=right]) main{padding-right:calc(var(--oakley-depth) + 24px)}
-.workspace:has(.oakley-dock[data-position=bottom]) main{padding-bottom:calc(var(--oakley-depth) + 32px)}
-.workspace:has(.oakley-dock[data-position=top]) main{padding-top:calc(var(--oakley-depth) + 24px)}
-}
-@media(min-width:1024px) and (min-height:501px){
-.workspace:has(.oakley-dock[data-position=right][data-open=true]) main{padding-right:calc(50vw + var(--oakley-depth) + 24px)}
-.workspace:has(.oakley-dock[data-position=bottom][data-open=true]) main{padding-bottom:calc(50dvh + var(--oakley-depth) + 32px)}
-.workspace:has(.oakley-dock[data-position=top][data-open=true]) main{padding-top:calc(50dvh + var(--oakley-depth) + 24px)}
-/* The details drawer and the dock share the right edge: whichever opens second stands beside the first. */
-.workspace:has(.details-drawer[open]) .oakley-dock[data-open=false][data-position=right]{right:var(--details-width,clamp(560px,45vw,760px))}
-.workspace:has(.details-drawer[open]) .oakley-dock[data-open=false][data-position=right] .oakley-chat{display:none}
-.workspace:has(.oakley-dock[data-position=right][data-open=true]) .details-drawer:not(:modal){right:calc(50vw + var(--oakley-depth));max-width:calc(50vw - var(--oakley-depth))}
-.workspace:has(.oakley-dock[data-position=bottom][data-open=true]) .details-drawer:not(:modal){height:50dvh}
-.workspace:has(.oakley-dock[data-position=top][data-open=true]) .details-drawer:not(:modal){top:50dvh;height:50dvh}
+/* The dock floats over the app and moves nothing in it. At the right edge it stands beside the details drawer wherever that leaves the page usable, as details.js decides; the open chat narrows to 360px before it covers any of the drawer. */
+@media(min-width:721px) and (min-height:501px),(min-width:1001px){
+.workspace:has(.details-drawer[open]:not(:modal)) .oakley-dock[data-position=right]{--dock-aside:min(var(--details-width,clamp(560px,45vw,760px)),100% - var(--oakley-depth) - var(--dock-least));--dock-least:0px;right:var(--dock-aside);width:min(50vw,100% - var(--oakley-depth) - var(--dock-aside))}
+.workspace:has(.details-drawer[open]:not(:modal)) .oakley-dock[data-position=right][data-open=true]{--dock-least:360px}
+/* While the drawer's grip is dragged, the dock keeps up with it. */
+.workspace:has(.details-resize:active) .oakley-dock{transition:none}
 }
 /* On phones the open chat takes the whole screen and the tab becomes part of its header. */
 @media(max-width:700px),(max-height:500px) and (max-width:1000px){
@@ -3502,6 +3492,15 @@ main{padding-inline:clamp(32px,3vw,80px)}
 .oakley-chat-actions button{padding:8px 10px;font-size:12px}
 .oakley-chat-actions .nav-icon,.oakley-connection .nav-icon{width:14px;height:14px}
 .oakley-chat-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
+/* The tab or window that holds only the chat. Its text keeps a readable width, and the bars above and below span the window. */
+.oakley-window main{display:flex;height:100dvh;min-height:0;padding:0;overflow:hidden;outline-offset:-2px}
+.oakley-window-chat{display:flex;flex:1;min-width:0;min-height:0}
+.oakley-window .oakley-chat{--chat-gutter:max(20px,(100% - 820px)/2);box-shadow:none}
+.oakley-window :is(.oakley-chat-header,.oakley-chat-body,.oakley-chat-composer){padding-inline:var(--chat-gutter)}
+.oakley-window-note{display:grid;justify-items:center;gap:12px;max-width:420px;margin:auto;padding:24px;color:var(--muted);text-align:center}
+.workspace[data-theme=retro] .oakley-chat button.plan-markdown-link{border:0;box-shadow:none}
+.oakley-window-note p{margin:0}
+.oakley-window-note strong{color:var(--heading)}
 @media(max-width:600px){.oakley-chat-body{padding:16px}.oakley-chat-composer{padding:12px 16px 16px}.oakley-chat-actions button{padding-inline:8px}}
 @media(prefers-reduced-motion:reduce){.oakley-chat-avatar *{animation:none!important;transition:none!important}}
 

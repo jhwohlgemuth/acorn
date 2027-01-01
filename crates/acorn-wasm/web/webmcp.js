@@ -44,6 +44,26 @@ const READABILITY_INPUT_LIMIT = 16 * 1024;
 const READABILITY_METRICS = Object.freeze(["ari", "cli", "fkgl", "fres", "gfi", "lix", "smog"]);
 const READABILITY_TOOL_NAME = "acorn_check_readability";
 const SYMBOL_GROWTH = Object.freeze(["fixed-log-base", "fixed-positive", "growing", "shrinking-positive"]);
+const SCHEMA_FORMATS = Object.freeze(["json", "yaml"]);
+const SCHEMA_SOURCES = Object.freeze([
+    "application-configuration-research-enablement",
+    "browser-storage",
+    "citation-file-format",
+    "ckan",
+    "czml",
+    "datacite",
+    "dcat",
+    "document",
+    "dublin-core",
+    "huwise",
+    "invenio",
+    "kitfile",
+    "modelkit",
+    "raid",
+    "research-activity-data",
+    "text",
+]);
+const SCHEMA_TOOL_NAME = "acorn_export_schema";
 const VALIDATE_METADATA_TOOL_NAME = "acorn_validate_metadata_standard";
 const VALIDATE_WORKSPACE_SETTINGS_TOOL_NAME = "acorn_validate_workspace_settings";
 const VALIDATION_TOOL_NAME = "acorn_validate_research_activity";
@@ -210,6 +230,19 @@ const metadataValidationInputSchema = Object.freeze({
         standard: { description: "Portable metadata standard to validate against.", enum: metadataValidationStandards, type: "string" },
     },
     required: ["content", "format", "standard"],
+    type: "object",
+});
+const schemaExportInputSchema = Object.freeze({
+    additionalProperties: false,
+    properties: {
+        format: { default: "json", description: "Syntax to write the schema in (default: json).", enum: SCHEMA_FORMATS, type: "string" },
+        schema: {
+            description: "Metadata standard to describe, or browser-storage for what the ACORN browser workspace keeps in local storage.",
+            enum: SCHEMA_SOURCES,
+            type: "string",
+        },
+    },
+    required: ["schema"],
     type: "object",
 });
 const parseAcreInputSchema = Object.freeze({
@@ -605,6 +638,26 @@ function acreParseResult(value) {
         valid: normalized.valid,
     };
 }
+function schemaExportArguments(input) {
+    validateKeys(input, ["format", "schema"], ["schema"]);
+    const { format = "json", schema } = input;
+    if (!SCHEMA_SOURCES.includes(schema) || !SCHEMA_FORMATS.includes(format)) {
+        throw new AdapterError("invalid_arguments", "Schema export requires a supported schema name and json or yaml as the format.");
+    }
+    return { format, schema };
+}
+function schemaExportResult(value, format, schema) {
+    const result = normalize(value);
+    if (!isRecord(result)
+        || Object.keys(result).sort().join(",") !== "content,format,schema"
+        || typeof result.content !== "string"
+        || result.format !== format
+        || result.schema !== schema) {
+        throw new AdapterError("execution_failed", "ACORN returned an invalid schema result.");
+    }
+    // Indentation is a third of the largest schema, which would not fit the output limit with it.
+    return format === "json" ? { ...result, content: JSON.stringify(JSON.parse(result.content)) } : result;
+}
 function metadataValidationArguments(input) {
     validateKeys(input, ["content", "format", "standard"]);
     if (typeof input.content !== "string" || !FORMATS.includes(input.format) || !metadataValidationStandards.includes(input.standard)) {
@@ -689,6 +742,7 @@ export function createAcornWebMcpAdapter(bindings, options = {}) {
         || typeof bindings?.crosswalkMetadata !== "function"
         || typeof bindings?.diffContent !== "function"
         || typeof bindings?.discoverPersistentIdentifiers !== "function"
+        || typeof bindings?.exportSchema !== "function"
         || typeof bindings?.formatMetadata !== "function"
         || typeof bindings?.inspectPersistentIdentifier !== "function"
         || typeof bindings?.parseAcreMetadata !== "function"
@@ -760,6 +814,10 @@ export function createAcornWebMcpAdapter(bindings, options = {}) {
     const discoverPersistentIdentifiers = (input, execution = {}) => run(DISCOVERY_TOOL_NAME, execution.signal, () => {
         const { text } = discoveryArguments(input);
         return discoveryResult(bindings.discoverPersistentIdentifiers(text));
+    });
+    const exportSchema = (input, execution = {}) => run(SCHEMA_TOOL_NAME, execution.signal, () => {
+        const { format, schema } = schemaExportArguments(input);
+        return schemaExportResult(bindings.exportSchema(schema, format), format, schema);
     });
     const formatMetadata = (input, execution = {}) => run(FORMAT_TOOL_NAME, execution.signal, () => {
         const { content, format, fuzzy, standard } = formatArguments(input);
@@ -854,6 +912,14 @@ export function createAcornWebMcpAdapter(bindings, options = {}) {
             inputSchema: discoveryInputSchema,
             name: DISCOVERY_TOOL_NAME,
             title: "Discover persistent identifiers",
+        },
+        {
+            annotations,
+            description: "Get the JSON Schema of a metadata standard that ACORN models, or of what its browser workspace keeps in local storage.",
+            execute: (input, execution) => exportSchema(input, execution),
+            inputSchema: schemaExportInputSchema,
+            name: SCHEMA_TOOL_NAME,
+            title: "Export schema",
         },
         {
             annotations,
@@ -955,6 +1021,7 @@ export function createAcornWebMcpAdapter(bindings, options = {}) {
         crosswalkMetadata,
         diffContent,
         discoverPersistentIdentifiers,
+        exportSchema,
         formatMetadata,
         inspectPersistentIdentifier,
         install,

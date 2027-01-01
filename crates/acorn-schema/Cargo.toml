@@ -58,6 +58,7 @@ pomsky = { workspace = true }
 criterion = "0.8.2"
 glob = { workspace = true }
 insta = { workspace = true, features = ["json", "yaml"] }
+jsonschema = { workspace = true }
 pretty_assertions = "1.4.1"
 proptest = "1.9.0"
 tokio = { workspace = true, features = ["macros", "rt"] }

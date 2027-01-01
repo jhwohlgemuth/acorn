@@ -23,6 +23,7 @@ The hosted workspace at https://www.jasonwohlgemuth.com/acorn/ registers WebMCP 
 | `acorn_discover_persistent_identifiers` | Find and normalize identifiers in text without resolving them |
 | `acorn_inspect_persistent_identifier` | Classify and validate one identifier without resolving it |
 | `acorn_compare_big_o` | Compare Big-O expressions |
+| `acorn_export_schema` | Get the JSON Schema of a modeled standard or of the workspace's browser storage |
 | `acorn_validate_workspace_settings` | Check a settings file exported from the workspace without importing it |
 
 1. Confirm the page origin is the hosted workspace and the badge reports the tools as registered.

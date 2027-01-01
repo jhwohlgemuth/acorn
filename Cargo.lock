@@ -487,6 +487,7 @@ dependencies = [
  "itertools 0.14.0",
  "jiff 0.2.35",
  "jsonc-parser 0.33.0",
+ "jsonschema",
  "lazy_static",
  "oxixml-model",
  "oxixml-rdfxml",
@@ -581,6 +582,7 @@ dependencies = [
  "schemars 1.2.1",
  "serde",
  "serde_json",
+ "serde_norway",
  "strum 0.28.0",
 ]
 

@@ -14,6 +14,7 @@ Currency reviewed 2026-12-01; scope, checks and blockers are in the [portfolio r
 
 ## Acceptance and deferred work
 
+- [Accept accessibility across the workspace, themes and sponsor PDF](accessibility-acceptance.md) — Browser, macOS, Linux, Windows, theme and PDF checks collected from four plans; every phase waits for the work it checks.
 - [GitLab shell runner readiness](gitlab-shell-runner-readiness.md) — GSR-02 needs resumed Windows work and a successful tagged job; last retained final-status 403 is historical.
 
 See the [dependency network](../plan-network.md) and [execution locks](../parallel-execution.md) before claiming a phase.
