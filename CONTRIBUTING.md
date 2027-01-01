@@ -52,6 +52,7 @@ If you would like to generously provide a pull request to correct a verified iss
 | Run security audit on dependencies       | `make audit`       |
 | Generate documentation                   | `make doc`         |
 | Build the documentation book              | `make book`        |
+| Build and check the acorn.ornl.gov site  | `make site site-test` |
 | Open the browser design system preview     | `make design-preview` |
 | Regenerate command-line help              | `make help`        |
 | Generate CHANGELOG<sup>[[1]](#1)</sup>   | `make changelog`   |

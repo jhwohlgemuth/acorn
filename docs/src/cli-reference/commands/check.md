@@ -251,17 +251,17 @@ In `--offline` mode, ACORN can use a custom, system, or previously cached instal
 ### Configure readability
 Readability can be configured for desired metric and level by passing options directly to the command line or via a `.env` file. Command line options override `.env` settings.
 - `--readability-metric <METRIC>` : Specify which readability metric to use
-- Set `READABILITY_METRIC` in your `.env` file to choose the readability metric. Default metric is [`fkgl`](https://acorn.ornl.gov/acorn_lib/analyzer/readability/enum.ReadabilityType.html#variant.FKGL) (Flesch-Kincaid Grade Level).
+- Set `READABILITY_METRIC` in your `.env` file to choose the readability metric. Default metric is [`fkgl`](https://docs.rs/acorn-analysis/latest/acorn_analysis/readability/enum.ReadabilityType.html#variant.FKGL) (Flesch-Kincaid Grade Level).
 - Set `MAX_ALLOWED_FKGL` in your `.env` file to define the maximum acceptable FKGL score. Each metric has its own corresponding maximum score variable (e.g., `MAX_ALLOWED_ARI` for Automated Readability Index).
 
 #### Example `.env` file
-Configure ACORN to use the Coleman-Liau Index (CLI) readability metric with a maximum allowed score of 14.0 ([default value](https://acorn.ornl.gov/acorn_lib/util/constants/constant.MAX_ALLOWED_CLI.html) is `12.0`):
+Configure ACORN to use the Coleman-Liau Index (CLI) readability metric with a maximum allowed score of 14.0 ([default value](https://docs.rs/acorn-lib/latest/acorn/util/constants/app/constant.MAX_ALLOWED_CLI.html) is `12.0`):
 ```env
 READABILITY_METRIC=cli
 MAX_ALLOWED_CLI=14.0
 ```
 
-[^metrics]: See the [readability module documentation](https://docs.rs/acorn-lib/latest/acorn_lib/analyzer/readability/enum.ReadabilityType.html) for a full list of available readability metrics.
+[^metrics]: See the [readability module documentation](https://docs.rs/acorn-analysis/latest/acorn_analysis/readability/enum.ReadabilityType.html) for a full list of available readability metrics.
 
 [^warn]: ⚠️ Skipping checksum verification may expose you to security risks. Use this option with caution.
 

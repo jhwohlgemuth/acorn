@@ -1,11 +1,22 @@
 # 🚀 Getting started
 
-> [!IMPORTANT]
-> **Local install is optional.** If you only need automated validation or publishing, configure ACORN in CI with the [example `.gitlab-ci.yml`](https://code.ornl.gov/research-enablement/templates/-/blob/main/bucket.gitlab-ci.yml). The sections below are for running ACORN directly on your workstation or in a container.
+You can use ACORN in a browser, on the command line, or in CI. All three read the same files. For background on the concepts behind them, see [Concepts](concepts/).
 
-## Installation
+## Start in your browser
 
-If you are running ACORN locally, choose one method from the table below. For background on the concepts behind these workflows, see [Concepts](concepts/).
+Nothing to install: **[open the workspace](../)** and select **Try Sample Data**, or [open your own files](browser/open-data.md).
+
+![The Home page of the browser workspace](_assets/browser/home.webp)
+
+The [browser workspace](browser/) checks, formats and converts records, shows how they connect, and makes presentations. Your files stay on your device unless you choose to send something. Use the command line when you want PDF or PowerPoint export, or want to automate the work.
+
+## Run ACORN in CI
+
+If you only need automated validation or publishing, use the [example `.gitlab-ci.yml`](https://code.ornl.gov/research-enablement/templates/-/blob/main/bucket.gitlab-ci.yml). You do not need to install anything on your own computer.
+
+## Install the command line
+
+Choose one method from the table below.
 
 ### Choose an installation method
 
@@ -183,5 +194,7 @@ Debian's unrelated `node-acorn` package installs a command with the same name. T
     ```sh
     acorn help
     ```
+
+<p class="acorn-next"><strong>Next stop:</strong>&nbsp;Check your first record in the <a href="learn/quick-quest.md">Quick Quest</a>.</p>
 
 [^oci]: These instructions will work with any OCI-compliant container runtime, such as [Docker](https://www.docker.com/get-started) or [Podman](https://podman.io/).

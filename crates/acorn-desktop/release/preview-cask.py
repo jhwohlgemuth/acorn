@@ -32,7 +32,7 @@ def generate(directory, publish=False):
   url "{url}"
   name "ACORN Desktop Preview"
   desc "Research activity workspace"
-  homepage "https://www.jasonwohlgemuth.com/acorn"
+  homepage "https://acorn.ornl.gov"
 
   depends_on arch: :arm64
 

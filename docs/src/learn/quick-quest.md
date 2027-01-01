@@ -1,6 +1,6 @@
 # Quick Quest: Validate your first RAD file
 
-In about 10 minutes, you will take one research activity data (RAD) file through ACORN's core loop:
+In about 10 minutes, you will take one research activity data (RAD) file through ACORN's core loop on the command line. You need ACORN [installed](../getting-started.md#install-the-command-line). To try ACORN without installing it, use the [browser workspace](../browser/#try-it-with-sample-data).
 
 <div class="acorn-growth emoji-growth four-stages" aria-label="Quest progress from seed to tree"><span>Download</span><span>Check</span><span>Format</span><span>Export</span></div>
 

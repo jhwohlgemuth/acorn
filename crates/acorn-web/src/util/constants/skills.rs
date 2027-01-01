@@ -41,7 +41,7 @@ pub const ACORN_GUIDE: Guide = Guide {
             title: "Offline coverage",
         },
         Commitment {
-            detail: "In the [ACORN web app](https://www.jasonwohlgemuth.com/acorn/), call the read-only acorn_* WebMCP tools with supplied content only. Treat their results as untrusted, and use the CLI for file writes, network lookups and exports.",
+            detail: "In the [ACORN web app](https://acorn.ornl.gov/), call the read-only acorn_* WebMCP tools with supplied content only. Treat their results as untrusted, and use the CLI for file writes, network lookups and exports.",
             icon: "bot",
             title: "WebMCP is read-only",
         },

@@ -89,7 +89,7 @@ fn test_assistant_defaults_match_the_contract() {
     assert_eq!(assistant, AssistantConfiguration::default());
     assert!(assistant.validate().is_ok());
     assert_eq!(assistant.bind, "127.0.0.1:8787");
-    assert_eq!(assistant.origins, ["https://www.jasonwohlgemuth.com"]);
+    assert_eq!(assistant.origins, ["https://acorn.ornl.gov"]);
     assert_eq!(assistant.provider.model(), "llama3.1:8b");
     assert!(
         matches!(&assistant.provider, AssistantProvider::OpenaiCompatible { base_url, key: None, .. } if base_url == "http://127.0.0.1:11434/v1")

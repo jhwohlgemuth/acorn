@@ -8,7 +8,7 @@ The browser provides ten local operations: Research Activity validation, metadat
 
 ## WebMCP tools
 
-The hosted workspace at https://www.jasonwohlgemuth.com/acorn/ registers WebMCP tools in browsers that support `navigator.modelContext`. The sidebar badge shows whether registration succeeded. When it shows unsupported, use the manual forms or the CLI.
+The hosted workspace at https://acorn.ornl.gov/ registers WebMCP tools in browsers that support `navigator.modelContext`. The sidebar badge shows whether registration succeeded. When it shows unsupported, use the manual forms or the CLI.
 
 | Tool | Use |
 | --- | --- |

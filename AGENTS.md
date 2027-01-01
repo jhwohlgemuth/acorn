@@ -95,5 +95,5 @@ Stop and ask when requirements are ambiguous, a change would restructure command
 Crates live in `crates/`: `acorn-cli`, `acorn-cmd`, `acorn-core`, `acorn-host`, `acorn-lib`, `acorn-analysis`, `acorn-assistant`, `acorn-diff`, `acorn-export`, `acorn-macros`, `acorn-schema`, `acorn-sdk`, `acorn-service`, `acorn-server`, `acorn-daemon`, `acorn-desktop`, `acorn-tui`, `acorn-wasm`, and `acorn-web`. Each crate's `Cargo.toml` `description` states its purpose; [ARCHITECTURE.md](ARCHITECTURE.md) explains boundaries.
 
 - Repository: https://code.ornl.gov/research-enablement/acorn
-- Documentation: https://acorn.ornl.gov
+- Browser workspace: https://acorn.ornl.gov; documentation: https://acorn.ornl.gov/docs/
 - License: MIT; version in `[workspace.package].version` of `Cargo.toml`; Rust edition 2021 (set per crate); minimum Rust in `rust-version`.

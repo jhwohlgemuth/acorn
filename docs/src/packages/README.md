@@ -1,6 +1,6 @@
-# Packages
+# Libraries and integrations
 
-ACORN publishes separate packages for its portable schemas, host services, CLI, and WebAssembly bindings. The Python bindings are maintained in a companion project.
+These pages are for building your own software with ACORN. ACORN publishes separate packages for its portable schemas, host services, CLI, and WebAssembly bindings. The Python bindings are maintained in a companion project. To use ACORN without writing code, start with the [browser workspace](../browser/).
 
 Browse the [Rust Crates](rust-crates.md) section for crate APIs and development guides. The remaining pages cover shared workflows, optional features, external Python bindings, and MCP Bundles.
 

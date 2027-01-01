@@ -3225,7 +3225,7 @@ _arguments "${_arguments_options[@]}" : \
 '--bind=[Address to listen on \[default\: 127.0.0.1\:8787\]]:ADDRESS:_default' \
 '--executable=[Path or command name of the agent'\''s ACP program \[default\: claude-agent-acp, codex-acp, copilot or opencode\]]:PATH:_command_names -e' \
 '--model=[Model name sent to the provider or agent; required with --base-url \[default\: llama3.1\:8b, or the agent'\''s own choice\]]:MODEL:_default' \
-'*--origin=[Exact browser origin allowed to call the service; repeat for more \[default\: https\://www.jasonwohlgemuth.com, the published web app\]]:ORIGIN:_default' \
+'*--origin=[Exact browser origin allowed to call the service; repeat for more \[default\: https\://acorn.ornl.gov, the published web app\]]:ORIGIN:_default' \
 '--privacy-notice=[Replace the notice that Oakley shows before asking for consent. The default says where messages go, which is usually enough]:TEXT:_default' \
 '--provider=[Model provider\: openai-compatible, acp for an installed agent, or fixture for fixed test replies \[default\: openai-compatible with --base-url, acp with --agent, or the configured one\]]:PROVIDER:_default' \
 '--provider-key-file=[File holding the provider key]:PATH:_files' \

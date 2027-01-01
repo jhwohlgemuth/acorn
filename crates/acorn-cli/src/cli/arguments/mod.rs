@@ -1870,7 +1870,7 @@ pub(crate) struct ServeAssistant {
     /// Model name sent to the provider or agent; required with --base-url [default: llama3.1:8b, or the agent's own choice]
     #[arg(long, value_name = "MODEL", help_heading = "OPTIONS")]
     pub(crate) model: Option<String>,
-    /// Exact browser origin allowed to call the service; repeat for more [default: https://www.jasonwohlgemuth.com, the published web app]
+    /// Exact browser origin allowed to call the service; repeat for more [default: https://acorn.ornl.gov, the published web app]
     #[arg(long = "origin", value_name = "ORIGIN", help_heading = "OPTIONS")]
     pub(crate) origins: Vec<String>,
     /// Print the access bearer first when standard output is not a terminal. A terminal always shows it

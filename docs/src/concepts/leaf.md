@@ -2,7 +2,7 @@
 
 **Layouts and Elements for Accessible Frontends** (LEAF) is the design system behind the ACORN browser workspace. Leaves are the part of an oak that people see first, and LEAF is that part of ACORN. Use it to give another website or app the same look and the same accessible behavior.
 
-[Browse the components in Storybook](https://www.jasonwohlgemuth.com/acorn/design/) or [add LEAF to a project](../packages/leaf.md).
+[Browse the components in Storybook](../../design/) or [add LEAF to a project](../packages/leaf.md).
 
 | Part | What it covers | Where to find it |
 | --- | --- | --- |
@@ -106,7 +106,7 @@ Then add one part at a time, such as a page, tabs, a table with details, a form,
 Use $acorn to add a geospatial page to this LEAF app. Show my locations on a map with LEAF layer controls, and list the same locations in a table. Recommend a map library and ask before adding it.
 ```
 
-The [Skills page](https://www.jasonwohlgemuth.com/acorn/skills) of the browser workspace has a prompt for each part.
+The [Skills page](../../skills) of the browser workspace has a prompt for each part.
 
 ## Next step
 

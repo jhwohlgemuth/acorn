@@ -88,7 +88,7 @@ try {
     await waitForServices(page);
     await page.getByRole("heading", { name: "Research Intelligence" }).waitFor();
     const docs = page.locator(".home-docs");
-    assert.deepEqual(await docs.evaluate((link) => [link.href, link.target, link.rel]), ["https://www.jasonwohlgemuth.com/acorn/docs/", "_blank", "noopener"], "The docs open in a new tab");
+    assert.deepEqual(await docs.evaluate((link) => [link.href, link.target, link.rel]), ["https://acorn.ornl.gov/docs/", "_blank", "noopener"], "The docs open in a new tab");
     assert.equal(await page.locator(".workspace").getAttribute("data-theme"), "light", "The first rendered workspace follows the system theme");
     assert.equal(await page.locator("#boot").getAttribute("aria-label"), "Loading ACORN Research Intelligence");
     assert.equal(await page.locator("#boot span").textContent(), "Plant an acorn, grow your science 🌱");

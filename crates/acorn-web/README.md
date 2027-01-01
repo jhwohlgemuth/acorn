@@ -569,6 +569,16 @@ The Dublin Core artifact repair on November 27 enabled `.jsonld`, `.rdf`, and `.
 
 The GitHub repository is configured with Actions enabled, Pages' publishing source set to **GitHub Actions**, and the `github-pages` environment restricted to `main`. GitHub assigns the project site to the account's existing domain at `www.jasonwohlgemuth.com/acorn/`; the hosted browser is live and was used for private GitLab acceptance on November 16, 2026. The site responds over HTTPS. Confirm the Pages HTTPS-enforcement setting separately before claiming that the setting is enabled. The GitLab mirror credential must be allowed to push workflow files (the `workflow` scope for a classic GitHub PAT). Keep workflow changes in GitLab so later mirroring does not overwrite GitHub-only edits. This setup does not change `acorn.ornl.gov` or publish desktop installers.
 
+Both sites stay published. GitHub Pages deploys `www.jasonwohlgemuth.com/acorn/` after each mirrored push to `main`. `acorn.ornl.gov` is published from GitLab by the `publish-site` job, which a maintainer starts by hand on `main`. It runs three steps that also work locally:
+
+1. `make site` builds the browser with `WEB_BASE_PATH=/`, adds the book at `/docs/` and Storybook at `/design/`, and writes the result to `target/site`.
+2. `make site-test` opens every workspace page and a sample of old book addresses in Chromium.
+3. `make publish-site` replaces the `html` folder of the `sites/acorn` repository. It needs `ACCESS_TOKEN`.
+
+That server answers an unknown path with its own 404 page, so `scripts/site.mjs` writes an entry file for each page in `scripts/site-pages.json`. A Rust test fails when a page is missing from that list. The book was published at the root of `acorn.ornl.gov` before the workspace, so `site.mjs` also forwards each old book address to `/docs/` and keeps the ontology files at `/_assets/ontology/`.
+
+Browsers keep saved workspaces per address, so the two sites do not share them. To move work from one to the other, use **Settings → Your data → Download open workspace**, then open the ZIP at the other address. `acorn serve assistant` allows `https://acorn.ornl.gov` by default; for Oakley on the GitHub Pages site, add `--origin https://www.jasonwohlgemuth.com`.
+
 References: [GitHub custom Pages workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages), [Dioxus base-path configuration](https://dioxuslabs.com/learn/0.7/guides/tools/configure/).
 
 Local hosting evidence: release builds and Chromium 158 smoke tests passed for `/acorn/` and an empty root base path. Both loaded assets, ran Research Activity validation, navigated within the configured prefix, and refreshed a direct Readability route through the Pages-style 404 response. The optimizer fallback was subsequently removed by the verified debug-symbol repair; this local hosting evidence does not claim a live GitHub deployment or a full browser matrix.

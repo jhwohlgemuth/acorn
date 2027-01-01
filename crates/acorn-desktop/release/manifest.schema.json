@@ -24,7 +24,7 @@
       "const": "gov.ornl.acorn.desktop"
     },
     "origin": {
-      "const": "https://www.jasonwohlgemuth.com/acorn"
+      "const": "https://acorn.ornl.gov"
     },
     "project": {
       "const": "https://code.ornl.gov/metascience/acorn"
@@ -99,7 +99,7 @@
         },
         "url": {
           "type": "string",
-          "pattern": "^https://www\\.jasonwohlgemuth\\.com/acorn/releases/v[0-9]+\\.[0-9]+\\.[0-9]+/acorn-desktop-[^/?#]+$",
+          "pattern": "^https://acorn\\.ornl\\.gov/releases/v[0-9]+\\.[0-9]+\\.[0-9]+/acorn-desktop-[^/?#]+$",
           "description": "Immutable GitLab generic-package URL in metascience/acorn; manifest.rs enforces exact version and filename."
         },
         "version": {

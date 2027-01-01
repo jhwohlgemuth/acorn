@@ -8,7 +8,7 @@ ACORN makes [RevealJS](https://revealjs.com) presentations from content you alre
 
 ## Create one
 
-In the browser workspace, choose **Present** on Portfolio or in a details drawer:
+In the [browser workspace](../browser/portfolio.md#make-a-presentation), choose **Present** on Portfolio or in a details drawer:
 
 | Place | Presentation |
 | --- | --- |
@@ -84,7 +84,7 @@ Presentations include the RevealJS plugins their slides need; only the topic bar
 | `highlight` | Colors source code in fences that name a language |
 | `markdown` | Shows Markdown slides from your own slide template, with items that appear one by one |
 
-**ASPECT profiles** draw portability, maturity, autonomy and motivity as quarter circles in the colors of the [ASPECT framework](./aspect/README.md). A quarter grows evenly with its level, up to 5, and never reaches the edge of the gray disc, so every chart has the same margin. The names beside a chart are its color key. A quarter is empty at level 0 or when the project states no level; the text beside the chart tells which. Maturity groups technology readiness levels (TRLs) into five steps; the slide of a project also names its TRL and the data it uses. PDF and PowerPoint exports and a project's details in the browser workspace draw the same chart. The averages need two projects or more with levels.
+**ASPECT profiles** draw portability, maturity, autonomy and motivity as quarter circles in the colors of the [ASPECT framework](./aspect/). A quarter grows evenly with its level, up to 5, and never reaches the edge of the gray disc, so every chart has the same margin. The names beside a chart are its color key. A quarter is empty at level 0 or when the project states no level; the text beside the chart tells which. Maturity groups technology readiness levels (TRLs) into five steps; the slide of a project also names its TRL and the data it uses. PDF and PowerPoint exports and a project's details in the browser workspace draw the same chart. The averages need two projects or more with levels.
 
 Without `sequence` or `tablechart`, the same slides show a numbered list or a table with bars.
 

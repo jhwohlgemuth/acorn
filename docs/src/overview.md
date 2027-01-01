@@ -35,11 +35,19 @@
 </div>
 <br/>
 
-🌱 ACORN[^acronym] is a Rust CLI and library for validating research activity data (RAD), adding linked-data context, and exporting records as PDF, PowerPoint, CFF, Markdown, JSON, YAML, or ZON. Its source records are portable files that can be version controlled and processed locally.
+🌱 ACORN[^acronym] helps you describe research projects as data, check those records, and turn them into fact sheets, presentations and citations. The records are portable files called research activity data (RAD). You can keep them in version control and process them on your own computer.
 
-ACORN is context-aware at the data and workflow level. It keeps project descriptions with their identifiers, provenance, and relationships so people and software can interpret records in context. That awareness can unlock a fuller understanding of the work by making documented connections and gaps visible.
+The quickest way to start is the [browser workspace](browser/), which needs no installation. A command-line app and Rust libraries do the same work in scripts, CI and other software.
 
-ACORN's validation, formatting, linking, and export workflows are deterministic. Optional AI tooling can discover and download local GGUF models, configure them for OpenCode, VS Code, Goose, and llama-swap, and provide compatible agents with ACORN-specific operating instructions through [`acorn skill`](cli-reference/commands/skill.md).
+**[Open the workspace](../)** · [Try it with sample data](browser/#try-it-with-sample-data) · [Install the command line](getting-started.md#install-the-command-line)
+
+![The browser workspace, showing a portfolio of sample research activities](_assets/browser/portfolio.webp)
+
+ACORN keeps a project's description together with its identifiers, provenance and relationships, so people and software can read the record in context and see documented connections and gaps.
+
+From one record, ACORN can write PDF, PowerPoint, HTML presentations, CFF, Markdown, JSON, YAML or ZON. The browser workspace makes presentations and converts metadata; PDF and PowerPoint export need the command line or the desktop app.
+
+ACORN's validation, formatting, linking, and export workflows are deterministic. AI is optional. In the workspace, [Oakley](browser/oakley.md) answers questions and makes changes that you then save or discard. On the command line, ACORN can discover and download local GGUF models, configure them for OpenCode, VS Code, Goose, and llama-swap, and provide compatible agents with ACORN-specific operating instructions through [`acorn skill`](cli-reference/commands/skill.md).
 
 > [!NOTE]
 > **AI assistance disclosure, Level 4.** ACORN uses AI in accordance with [`VisidataMachineAssistanceLevel::Significant`](https://code.ornl.gov/research-enablement/acorn/-/blob/main/crates/acorn-schema/src/standard/rads/aspect/mod.rs#L154): humans author most project code, while AI tools may directly create or edit auxiliary files such as documentation and tests. Humans retain review and decision authority. AI-assisted contributions at this level must identify the model and version used and the responsible human operator in the contribution metadata.
@@ -56,7 +64,10 @@ Start with the outcome closest to your work:
 
 | I am a… | Start here | You will learn to… |
 |---|---|---|
-| Researcher | [Validate your first RAD](learn/quick-quest.md) | check, improve, link, and export a project record |
+| New to ACORN | [Try the workspace with sample data](browser/#try-it-with-sample-data) | browse a portfolio, read a record, and check it |
+| Researcher | [Follow the researcher trail](learn/researcher.md) | check, improve, link, and export a project record |
+| Communicator | [Follow the communicator trail](learn/communicator.md) | turn a project record into a fact sheet or presentation |
+| Project manager | [Follow the project manager trail](learn/project-manager.md) | review project updates, plans, and status reports |
 | Developer | [Build with ACORN](learn/developer.md) | use schemas, prompt and model APIs, agent skills, external Python bindings, and WebAssembly |
 | Platform engineer | [Operate ACORN](learn/platform-engineer.md) | operate local models, agent tools, runners, and automation services |
 
@@ -65,6 +76,10 @@ Not sure yet? The [role guide](learn/) shows every trail at a glance.
 ## Explore ACORN
 
 Choose a route to explore its concepts and commands.
+
+### Browser workspace
+
+[Open your data](browser/open-data.md) · [portfolio](browser/portfolio.md) · [metadata tools](browser/metadata.md) · [graph and map](browser/analyze.md) · [plans](browser/planning.md) · [Oakley](browser/oakley.md)
 
 ### Research activity data
 
