@@ -6,6 +6,7 @@ use crate::io::ApiResult;
 use acorn_core::util::to_rfc3339;
 use acorn_schema::discovery::RemoteEntity;
 use acorn_schema::pid;
+#[cfg(feature = "agentic")]
 use acorn_schema::standard::cff::Cff;
 use acorn_schema::standard::crosswalk::ConversionWarning;
 use alloc::collections::BTreeSet;
@@ -51,6 +52,7 @@ pub(crate) enum Provenance {
         schema_version: u8,
         source: Value,
     },
+    #[cfg(feature = "agentic")]
     Cff {
         metadata: Box<Cff>,
     },

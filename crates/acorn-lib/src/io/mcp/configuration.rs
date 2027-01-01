@@ -7,7 +7,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Trusted ACP profiles used for routed registration, parsed from the [`acorn_acre::AcpProfile`] names.
-#[cfg(feature = "acp")]
+#[cfg(all(feature = "acp", feature = "agentic"))]
 #[derive(Clone, Copy, Debug, Eq, PartialEq, strum::Display)]
 #[strum(serialize_all = "lowercase")]
 pub(super) enum AcpProfile {
@@ -72,7 +72,7 @@ pub struct ExecutorBindingConfiguration {
     /// Provider selector; no discovery occurs while parsing this declaration.
     pub executor: ExecutorConfiguration,
 }
-#[cfg(feature = "acp")]
+#[cfg(all(feature = "acp", feature = "agentic"))]
 impl AcpProfile {
     /// Parse a configured profile and retain the list of trusted names on failure.
     pub(super) fn parse(value: &str) -> Result<Self, color_eyre::Report> {
@@ -81,7 +81,7 @@ impl AcpProfile {
             .map_err(|why| color_eyre::eyre::eyre!(why))
     }
 }
-#[cfg(feature = "acp")]
+#[cfg(all(feature = "acp", feature = "agentic"))]
 impl From<acorn_acre::AcpProfile> for AcpProfile {
     fn from(value: acorn_acre::AcpProfile) -> Self {
         match value {
