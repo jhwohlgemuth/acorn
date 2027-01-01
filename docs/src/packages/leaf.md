@@ -2,7 +2,7 @@
 
 This package brings the [LEAF Design System](../concepts/leaf.md) to other apps. Its package ID is `acorn-workspace-design-system`. It holds CSS tokens, five themes, artwork, component recipes, page patterns, HTML and Dioxus examples, guidance for coding agents, and a static Storybook.
 
-LEAF is presentation only. It has no ACORN routing, storage, validation or desktop features, and it is not a component library. Browse the components in the [published Storybook](https://www.jasonwohlgemuth.com/acorn/design/).
+LEAF is presentation only. It has no ACORN routing, storage, validation or desktop features, and it is not a component library. Browse the components in the [published Storybook](../../design/).
 
 ## Get the package
 

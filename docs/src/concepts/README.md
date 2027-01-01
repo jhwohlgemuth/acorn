@@ -11,6 +11,7 @@ The ACORN ecosystem includes:
     - [RADS](acorn.md): the research activity data schema, controlled vocabularies, and ontologies for describing research activities
     - [ASPECT](aspect/): classifications for technology associated with a research activity
 - The [LEAF Design System](leaf.md): the look, component recipes and accessibility rules of the ACORN browser workspace, for use in other apps
+- A [browser workspace](../browser/) for checking, converting, browsing and presenting records
 - A Rust command-line application, [`acorn-cli`](https://crates.io/crates/acorn-cli)
 - Rust libraries for schemas and RAD workflows, [`acorn-schema`](https://crates.io/crates/acorn-schema) and [`acorn-lib`](https://docs.rs/acorn-lib/latest/acorn/)
 - An independently maintained Python package, [`acorn-py`](https://code.ornl.gov/research-enablement/acorn-py)
@@ -19,7 +20,7 @@ The ACORN ecosystem includes:
 ### Buckets
 RAD lives in versioned folder collections called "buckets". Each bucket contains a set of files and media assets that describe research activities. For multiple examples, see [ORNL's buckets](https://code.ornl.gov/research-enablement/buckets).
 
-The ACORN CLI combines buckets through a flat-file[^flat] [configuration file](/cli-reference/configuration.html). This lets users aggregate multiple sources and generate reports from the combined data.
+The ACORN CLI combines buckets through a flat-file[^flat] [configuration file](../cli-reference/configuration.md). This lets users aggregate multiple sources and generate reports from the combined data.
 
 Buckets can be stored in a version-controlled GitLab or GitHub repository or on a local file system. They do not require a cloud provider.
 

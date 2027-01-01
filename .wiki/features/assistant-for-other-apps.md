@@ -37,7 +37,7 @@ Checked by reading the code on the evening of 2026-12-31, at `87abf775` plus the
 - **Several tries at one request.** An OpenAI-compatible endpoint that answers 400 is asked again without JSON mode, then with 4,096 output tokens instead of 8,192, with and without JSON mode. All four tries share one deadline. A reply cut off at the token bound is `provider_failed`. An installed agent gets no token bound. `limits.deadlineMs` is 60 seconds by default and cannot be set higher. Installed agents also have their own 60-second `TIMEOUT` in `crates/acorn-cli/src/commands/serve/assistant/agent/mod.rs`.
 - **Actions fit only Oakley.** A reply can ask the page to run actions, but only from a fixed list of names that the page offered. The service lists any other action in `refused`, with a reason, and never runs one.
 - **One file, no quotes.** `source` holds one file and ACORN's validation findings. Nothing checks that an answer quotes the text it was given.
-- **Version 1 still changes.** `crates/acorn-web/assistant/contract.md` rejects unknown fields. It says a breaking change needs `/v2/` once a released ACORN uses it, and 0.9.0 does not contain the service. Workspace control raised its body limit from 160 KiB to 1 MiB. ACORN Desktop's native request command accepts only the two `/v1/` paths. The [reply format page](../../docs/src/learn/oakley-replies.md) describes version 1 replies for users.
+- **Version 1 still changes.** `crates/acorn-web/assistant/contract.md` rejects unknown fields. It says a breaking change needs `/v2/` once a released ACORN uses it, and 0.9.0 does not contain the service. Workspace control raised its body limit from 160 KiB to 1 MiB. ACORN Desktop's native request command accepts only the two `/v1/` paths. The [reply format page](../../docs/src/browser/oakley-replies.md) describes version 1 replies for users.
 - **Limits have their own folder.** The crate keeps limits and fixed texts in `src/util/constants/`. `BODY_LIMIT` there is version 1's 1 MiB, and the HTTP host applies it to every route, both to the declared length and while it reads a body.
 - **No reusable client.** Oakley's client code is in `acorn-web`, which has `publish = false`.
 - **Some apps need larger requests.** The planned limits suit short chats. In a sample of 60 prompts that carry records and notes on papers, 51 were over 8 KiB and the largest was about 680 KB. Such prompts mix instructions with data, so `documents`, which are data only, cannot carry them.
@@ -70,7 +70,7 @@ These are settled for this plan. Raise a problem with the owner instead of choos
 ```jsonc
 {
   "assistant": {
-    "origins": ["https://www.jasonwohlgemuth.com", "https://app.example.org"],
+    "origins": ["https://acorn.ornl.gov", "https://app.example.org"],
     "profiles": {
       "general": { "use": "general" },
       "papers": {
@@ -300,7 +300,7 @@ AOA-01 and AOA-02 do not depend on each other. The rest follow their prerequisit
 - Primary integration lock: Documentation generation
 - Outcome: A developer can connect a page by following one guide, from starting the service to handling errors.
 - Focused validation: Follow the guide from a clean folder with the fixture provider; build the book; check every command and JSON example against the current binary
-- Handoff: Cover origins, programs that send none, the bearer, a profile's limits, one session for each request at a time, consent, a content security policy's `connect-src`, Chrome's local network prompt, Safari, an HTTPS proxy for a shared server, whose read timeout must be longer than the profile's deadline, quota use, the length of replies, and what a checked quote does and does not prove. Say that `docs/src/learn/oakley-replies.md` describes version 1 only. For an installed agent, repeat that Codex starts the MCP servers in its owner's configuration, and that the service discards a reply when the agent reports using a tool.
+- Handoff: Cover origins, programs that send none, the bearer, a profile's limits, one session for each request at a time, consent, a content security policy's `connect-src`, Chrome's local network prompt, Safari, an HTTPS proxy for a shared server, whose read timeout must be longer than the profile's deadline, quota use, the length of replies, and what a checked quote does and does not prove. Say that `docs/src/browser/oakley-replies.md` describes version 1 only. For an installed agent, repeat that Codex starts the MCP servers in its owner's configuration, and that the service discards a reply when the agent reports using a tool.
 
 ## AOA-11 — Try it with real models
 

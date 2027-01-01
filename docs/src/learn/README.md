@@ -10,6 +10,6 @@ ACORN spans research writing, communication, project coordination, data tooling,
 | [Developer](developer.md) | Use ACORN's schemas and libraries in an application |
 | [Platform engineer](platform-engineer.md) | Run repeatable ACORN workflows across a team |
 
-If you want to see ACORN work before choosing, take the 10-minute [Quick Quest](quick-quest.md).
+If you want to see ACORN work before choosing, [open the browser workspace with sample data](../browser/#try-it-with-sample-data). To learn the command line, take the 10-minute [Quick Quest](quick-quest.md).
 
-<p class="acorn-next"><strong>Next stop:</strong>&nbsp;Plant your first project in the <a href="quick-quest.md">Quick Quest</a>.</p>
+<p class="acorn-next"><strong>Next stop:</strong>&nbsp;Look around the <a href="../browser/">browser workspace</a>.</p>

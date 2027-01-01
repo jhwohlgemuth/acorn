@@ -978,7 +978,7 @@ publish-release:
         - Cargo.toml
   release:
     tag_name: "v${PKG_VERSION}"
-    description: "## ${BINARY_NAME} v${PKG_VERSION}\n> See [CHANGELOG](${CHANGELOG}) and [documentation](https://acorn.ornl.gov) for details"
+    description: "## ${BINARY_NAME} v${PKG_VERSION}\n> See [CHANGELOG](${CHANGELOG}) and [documentation](https://acorn.ornl.gov/docs/) for details"
     ref: "${CI_COMMIT_SHA}"
     assets:
       # Signed acornd bundle links are added by publish-acornd-links on the tag, after the bundles are uploaded.
@@ -1018,10 +1018,36 @@ publish-release:
 
 # ------------------------------------------------------------------ docs ----
 
-publish-book:
+# Replaces everything at acorn.ornl.gov with the workspace, the book at /docs/ and the design system at /design/.
+# It runs by hand, so merging a change to `docs/` leaves the live site alone.
+publish-site:
   extends:
-    - .publish-book
+    - .publish
     - .rust-arm64
+  stage: docs
+  timeout: 90 minutes
+  needs: []
+  resource_group: documentation-site
   variables:
-    GIT_USER_EMAIL: $GITLAB_USER_EMAIL
-    GIT_USER_NAME: ACORN CI
+    NODE_VERSION: "22.23.5"
+  cache:
+    key: dioxus-0.7.3-arm64
+    paths:
+      - target/tools/dioxus/
+    policy: pull
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: true
+  before_script:
+    - !reference [build-web, before_script]
+    - command -v mdbook >/dev/null && command -v mdbook-mermaid >/dev/null && command -v mdbook-pikchr >/dev/null || cargo install --locked mdbook@0.5.2 mdbook-mermaid@0.17.0 mdbook-pikchr@0.2.0
+    - git config --global user.name "ACORN CI"
+    - git config --global user.email "${GITLAB_USER_EMAIL}"
+  script:
+    - make site
+    - (cd crates/acorn-web && npx playwright install --with-deps --only-shell chromium)
+    - make site-test
+    - make publish-site

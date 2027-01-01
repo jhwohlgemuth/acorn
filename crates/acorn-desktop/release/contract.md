@@ -1,11 +1,12 @@
 # Desktop publication contract
 
-The owner confirmed the public download landing page on November 30, 2026:
-`https://www.jasonwohlgemuth.com/acorn`. Publication uses the existing
+The public download landing page is `https://acorn.ornl.gov`. The owner moved it
+there on January 1, 2027 from the address confirmed on November 30, 2026.
+Publication uses the existing
 `metascience/acorn` GitLab project and the existing
 `https://code.ornl.gov/metascience/homebrew-acorn.git` tap.
-The origin responded anonymously with HTTP 200 on November 30; this does not
-establish that any desktop release artifact has been published.
+A response from that page does not establish that any desktop release artifact
+has been published.
 
 The GUI package/cask name is `acorn-desktop`; the native identifier is
 `gov.ornl.acorn.desktop`. Its bundled executable is `acorn-desktop`, the macOS

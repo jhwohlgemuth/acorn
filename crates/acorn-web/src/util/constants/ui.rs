@@ -33,7 +33,7 @@ pub const CODE_PAGE: &str = "code";
 /// Largest file the Desktop shell fetches from a URL; matches `LIMIT` in `acorn_host::command::local::remote`.
 pub const DESKTOP_URL_LIMIT: usize = 2 * 1024 * 1024;
 /// Published documentation; a workspace served without the book has no copy of its own.
-pub const DOCUMENTATION_URL: &str = "https://www.jasonwohlgemuth.com/acorn/docs/";
+pub const DOCUMENTATION_URL: &str = "https://acorn.ornl.gov/docs/";
 /// Folder with the code editor and syntax highlighting scripts.
 pub const EDITOR_ASSETS: Asset = asset!("/assets/generated/editor");
 /// FAIR principles as value, name, icon and short label.

@@ -49,7 +49,7 @@ The reason the transport decision gave for rejecting a Rust route still holds: m
 | Field | Rule | Default |
 | --- | --- | --- |
 | `bind` | Socket address with a literal IP address | `127.0.0.1:8787` |
-| `origins` | At least one exact HTTPS origin, or HTTP on loopback | the published web app, `https://www.jasonwohlgemuth.com` |
+| `origins` | At least one exact HTTPS origin, or HTTP on loopback | the published web app, `https://acorn.ornl.gov` |
 | `provider.type` | `acp`, `fixture` or `openai-compatible` | `openai-compatible` |
 | `provider.agent` | `claude`, `codex`, `copilot` or `opencode`; `acp` only | required |
 | `provider.executable` | Path or command name; `acp` only | the agent's usual command |

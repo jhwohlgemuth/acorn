@@ -25,7 +25,7 @@ ACORN is file-first. Source records are portable, version-controlled files valid
 
 ## Operating Context
 
-- **Surfaces governed by this record:** the browser workspace ("ACORN Research Intelligence"), the Tauri desktop shell, the mdBook documentation at https://acorn.ornl.gov, and the design-system catalog and Storybook (`crates/acorn-web/design-system/`).
+- **Surfaces governed by this record:** the browser workspace ("ACORN Research Intelligence"), the Tauri desktop shell, the mdBook documentation at https://acorn.ornl.gov/docs/, and the design-system catalog and Storybook (`crates/acorn-web/design-system/`).
 - The workspace runs locally without a backend. It works with loaded RAD files, multiple repository buckets with source provenance, and organization locations on a Cesium globe.
 - Typical workflows: author or check a record → format and migrate it → review diffs → analyze relationships (Graph, portfolio) → export fact sheets and reports (PDF/PPTX) → save to the workspace or a version-controlled bucket.
 - Schema changes reach users through `acorn format` migrations and reviewed diffs. CI templates pin an ACORN version, so each bucket adopts updates explicitly.

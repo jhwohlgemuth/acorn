@@ -63,10 +63,10 @@ test("a pending drop cannot replace the session after leaving Home", async () =>
     const file = { name: "late.json", size: 2, arrayBuffer: () => new Promise((done) => { resolve = done; }) };
     context.window.acornWorkspace.connect((batch) => deliveries.push(batch));
     context.window.acornWorkspace.drop({ dataTransfer: { files: [file], items: [] } });
-    context.window.acornWorkspace.disconnect();
+    context.window.acornWorkspace.cancel();
     resolve(new TextEncoder().encode("{}").buffer);
     await setTimeout(0);
-    assert.equal(deliveries.length, 0);
+    assert.deepEqual(deliveries, ["reading"], "Only the start of the read is reported");
 });
 test("a tour import finishing after navigation cannot reopen the tour", async () => {
     const { readFile } = await import("node:fs/promises");
@@ -157,7 +157,7 @@ test("a dropped file without a handle is read from its contents", async () => {
     const file = { name: "notes.txt", size: 5, arrayBuffer: async () => new TextEncoder().encode("hello").buffer };
     for (const handle of [async () => null, async () => { throw new Error("no handle"); }]) {
         const delivered = await new Promise((resolve) => {
-            context.window.acornWorkspace.connect(resolve);
+            context.window.acornWorkspace.connect((message) => { if (message.read) resolve(message.read); });
             context.window.acornWorkspace.drop({ dataTransfer: { files: [file], items: [{ getAsFileSystemHandle: handle, webkitGetAsEntry: () => null }] } });
         });
         assert.deepEqual([...Array.from(delivered.files, ({ path }) => path), delivered.skipped], ["notes.txt", 0]);

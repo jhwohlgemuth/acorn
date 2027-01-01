@@ -20,6 +20,11 @@ mathjax-support = true
 enable = true
 level = 0
 
+# Pages that moved; targets are relative so they work wherever the book is served.
+[output.html.redirect]
+"/learn/oakley.html" = "../browser/oakley.html"
+"/learn/oakley-replies.html" = "../browser/oakley-replies.html"
+
 [output.html.playground]
 editable = false
 copyable = true

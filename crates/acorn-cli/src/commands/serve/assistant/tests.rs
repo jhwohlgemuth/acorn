@@ -145,7 +145,7 @@ fn test_serve_assistant_needs_no_settings() {
     let description = launch.config.description();
     assert_eq!(description.provenance.model, "llama3.1:8b");
     assert!(description.data_handling.contains("127.0.0.1:11434"));
-    assert!(launch.config.origins().contains("https://www.jasonwohlgemuth.com"));
+    assert!(launch.config.origins().contains("https://acorn.ornl.gov"));
     let unnamed = [config, "--base-url", "http://127.0.0.1:1234/v1"];
     let why = prepare(&unnamed, directory.path(), false).err();
     assert!(why.unwrap().to_string().contains("assistant.provider.model"));

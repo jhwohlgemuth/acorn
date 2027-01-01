@@ -2,7 +2,7 @@
   "schema_version": 1,
   "package": "acorn-desktop",
   "identifier": "gov.ornl.acorn.desktop",
-  "origin": "https://www.jasonwohlgemuth.com/acorn",
+  "origin": "https://acorn.ornl.gov",
   "project": "https://code.ornl.gov/metascience/acorn",
   "homebrew_tap": "https://code.ornl.gov/metascience/homebrew-acorn.git",
   "channels": [

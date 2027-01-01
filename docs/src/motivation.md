@@ -46,7 +46,7 @@ The file-based design limits the effect of a discontinued service. Records remai
 
 ## Using ACORN
 
-Researchers can submit project metadata through a form and generate fact sheets in PDF, web, or PowerPoint form. The resulting JSON file becomes the maintained source for each project.
+Researchers can submit project metadata through a form and generate fact sheets in PDF, web, or PowerPoint form. The resulting JSON file becomes the maintained source for each project. Anyone can open that file in the [browser workspace](browser/) to read it, check it or present it.
 
 When the schema changes, run `acorn format` to apply formatting and controlled-vocabulary migrations, then review the diff. `acorn check` reports incompatible data. Existing JSON remains readable as a flat file, and CI templates can pin an ACORN version so each bucket adopts updates explicitly. See [ACORN schemas](concepts/acorn.md) and [`CHANGELOG.md`](https://code.ornl.gov/research-enablement/acorn/-/blob/main/CHANGELOG.md).
 

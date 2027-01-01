@@ -4,7 +4,7 @@ use serde::Deserialize;
 /// Tauri application identity.
 pub const IDENTIFIER: &str = "gov.ornl.acorn.desktop";
 /// Maintainer-confirmed public download landing page.
-pub const ORIGIN: &str = "https://www.jasonwohlgemuth.com/acorn";
+pub const ORIGIN: &str = "https://acorn.ornl.gov";
 /// GUI package identity; never replaces the CLI package or command.
 pub const PACKAGE: &str = "acorn-desktop";
 /// Existing ACORN publication project.

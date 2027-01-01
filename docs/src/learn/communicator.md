@@ -6,9 +6,9 @@ Goal: turn a project story into clear, researcher-reviewed material for differen
 
 1. Read [why ACORN describes projects as research objects](../motivation.md) to see how one record connects a project's purpose, people, and outputs.
 2. Explore the [research activity data schema (RADS)](../concepts/acorn.md) to find where the title, narrative, contact, media, and related work belong. Draft the story with the researcher who can verify its claims.
-3. Use the [`check` guide](../cli-reference/commands/check.md) to understand feedback on prose, links, and missing information. Review the findings with the researcher and revise the source record.
-4. Choose a shareable format in the [`export` guide](../cli-reference/commands/export.md), such as a PDF fact sheet or PowerPoint presentation. Review the generated artifact for audience, accuracy, and presentation.
+3. Open the record in the [browser workspace](../browser/open-data.md) and [review it](../browser/metadata.md#review). The findings cover missing information, vocabulary and readability. Go through them with the researcher and revise the source record. The command line's [`check`](../cli-reference/commands/check.md) also tests links and prose style.
+4. [Make a presentation](../browser/portfolio.md#make-a-presentation) in the workspace, or choose another shareable format in the [`export` guide](../cli-reference/commands/export.md), such as a PDF fact sheet or PowerPoint presentation. Review the generated artifact for audience, accuracy, and presentation.
 
-Your finish line is one reviewed project record and a shareable artifact made from it. A teammate can run the commands while you shape the content and review the result.
+Your finish line is one reviewed project record and a shareable artifact made from it. You can do all of this in the browser except PDF and PowerPoint export, which a teammate can run on the command line.
 
 <p class="acorn-next"><strong>Next stop:</strong>&nbsp;Start with <a href="../motivation.md">why ACORN describes projects</a>.</p>

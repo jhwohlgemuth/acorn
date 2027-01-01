@@ -10,7 +10,7 @@ pub(crate) const DEFAULT_BIND: &str = "127.0.0.1:8787";
 /// Model requested at the default base URL when `assistant.provider.model` is omitted.
 pub const DEFAULT_MODEL: &str = "llama3.1:8b";
 /// Origin allowed when `assistant.origins` is omitted: the published ACORN web app.
-pub const DEFAULT_ORIGIN: &str = "https://www.jasonwohlgemuth.com";
+pub const DEFAULT_ORIGIN: &str = "https://acorn.ornl.gov";
 /// Per-call timeout applied when an allowlisted MCP tool does not set one.
 pub(crate) const DEFAULT_TIMEOUT_SECONDS: u64 = 30;
 /// JSON Schema pattern accepted for an [`EnvironmentReference`](crate::EnvironmentReference).

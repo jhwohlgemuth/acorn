@@ -58,7 +58,7 @@ The child plans own the shared shell, host authority, acceptance and publication
 
 # Release contract
 
-Release identity, GitLab generic-package destination, existing Homebrew tap, immutable filenames/digests, shared manifest validation, review/publish tooling and native CI candidate jobs are implemented and documented in the [desktop publication contract](../../../crates/acorn-desktop/release/contract.md). Their implementation phase is pruned. DRP-01 retains Install fixture/runtime acceptance; DRP-05/DRP-06/DRP-07/DRP-08 retain actual trusted artifact/channel and lifecycle evidence. The landing page is `https://www.jasonwohlgemuth.com/acorn`; binary hosting is the existing ACORN GitLab project. Preview publication does not activate trusted Install rows.
+Release identity, GitLab generic-package destination, existing Homebrew tap, immutable filenames/digests, shared manifest validation, review/publish tooling and native CI candidate jobs are implemented and documented in the [desktop publication contract](../../../crates/acorn-desktop/release/contract.md). Their implementation phase is pruned. DRP-01 retains Install fixture/runtime acceptance; DRP-05/DRP-06/DRP-07/DRP-08 retain actual trusted artifact/channel and lifecycle evidence. The landing page is `https://acorn.ornl.gov`; binary hosting is the existing ACORN GitLab project. Preview publication does not activate trusted Install rows.
 
 # Acceptance references and boundaries
 

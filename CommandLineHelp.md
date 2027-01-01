@@ -2284,7 +2284,7 @@ On a terminal, it shows what to enter in Oakley's settings. Otherwise it writes 
 * `--bind <ADDRESS>` — Address to listen on [default: 127.0.0.1:8787]
 * `--executable <PATH>` — Path or command name of the agent's ACP program [default: claude-agent-acp, codex-acp, copilot or opencode]
 * `--model <MODEL>` — Model name sent to the provider or agent; required with --base-url [default: llama3.1:8b, or the agent's own choice]
-* `--origin <ORIGIN>` — Exact browser origin allowed to call the service; repeat for more [default: https://www.jasonwohlgemuth.com, the published web app]
+* `--origin <ORIGIN>` — Exact browser origin allowed to call the service; repeat for more [default: https://acorn.ornl.gov, the published web app]
 * `--print-access` — Print the access bearer first when standard output is not a terminal. A terminal always shows it
 * `--privacy-notice <TEXT>` — Replace the notice that Oakley shows before asking for consent. The default says where messages go, which is usually enough
 * `--provider <PROVIDER>` — Model provider: openai-compatible, acp for an installed agent, or fixture for fixed test replies [default: openai-compatible with --base-url, acp with --agent, or the configured one]

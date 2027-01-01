@@ -7,6 +7,7 @@ use super::{
 };
 use crate::assistant::display::EditView;
 use acorn_schema::standard::rads::graph::{GraphEdge, GraphEdgeKind, GraphNode, GraphNodeKind, ResearchGraph};
+use acorn_web::operations::Tool;
 use alloc::collections::BTreeSet;
 use serde_json::{json, Map, Value};
 use strum::IntoEnumIterator;
@@ -57,7 +58,7 @@ fn test_capability_names_are_all_actions_or_webmcp_tools() {
 }
 #[test]
 fn test_capability_names_are_in_the_documentation() {
-    let page = include_str!("../../../../../docs/src/learn/oakley-replies.md");
+    let page = include_str!("../../../../../docs/src/browser/oakley-replies.md");
     listings().for_each(|listing| assert!(page.contains(&format!("`{}`", listing.name)), "{}", listing.name));
 }
 #[test]
@@ -229,6 +230,26 @@ fn test_refused_actions_become_failed_steps_that_say_why() {
     assert_eq!(refused(RefusalReason::NotOffered).output, "The action write_file is not available.");
     assert!(refused(RefusalReason::Malformed).output.contains("input object"));
     assert!(refused(RefusalReason::TooMany).output.contains("8 actions"));
+}
+#[test]
+fn test_site_publishes_every_page() {
+    let published = serde_json::from_str::<BTreeSet<String>>(include_str!("../../../scripts/site-pages.json")).expect("page list");
+    let input = Offer::from(listings().find(|listing| listing.name == CapabilityName::OpenPage).expect("listing")).input;
+    let choices = input.pointer("/properties/page/oneOf").and_then(Value::as_array).expect("pages");
+    let named = choices
+        .iter()
+        .flat_map(|choice| {
+            choice
+                .get("enum")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_else(|| choice.get("const").cloned().into_iter().collect())
+        })
+        .filter_map(|page| page.as_str().map(str::to_owned))
+        .collect::<BTreeSet<_>>();
+    assert!(named.len() > 20 && named.contains("settings"), "{named:?}");
+    let pages = named.into_iter().chain(Tool::iter().map(|tool| tool.slug().to_owned()));
+    pages.for_each(|page| assert!(published.contains(&page), "add {page} to site-pages.json"));
 }
 #[test]
 fn test_step_cuts_a_long_output_and_says_so() {

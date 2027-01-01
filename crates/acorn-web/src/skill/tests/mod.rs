@@ -46,7 +46,7 @@ fn test_contract_link_replaces_bare_address() {
         .filter_map(|commitment| commitment.linked_detail())
         .map(|(before, label, url, _)| (before, label, url))
         .collect::<Vec<_>>();
-    assert_eq!(linked, [("In the ", "ACORN web app", "https://www.jasonwohlgemuth.com/acorn/")]);
+    assert_eq!(linked, [("In the ", "ACORN web app", "https://acorn.ornl.gov/")]);
 }
 #[test]
 fn test_copilot_moves_slash_command_to_start() {

@@ -2,6 +2,8 @@
 
 Oakley is the assistant in the ACORN web app and ACORN Desktop. It knows what you have open and loaded, and it can work in the workspace for you: open pages, find connections, run tools, edit files, assess a project with ASPECT and draw diagrams. Its edits stay unsaved until they are saved, like your own. It answers through a model or an agent that you choose. By default, that is a model on your own computer.
 
+![Oakley's chat open beside Portfolio, before it is connected, with four starter questions](../_assets/browser/oakley.webp)
+
 You need ACORN's command line, in a release later than 0.9.0, and [Ollama](https://ollama.com).
 
 ## Start
@@ -20,7 +22,7 @@ You need ACORN's command line, in a release later than 0.9.0, and [Ollama](https
 
    It shows a service origin and an access bearer.
 
-3. Open the [ACORN web app](https://www.jasonwohlgemuth.com/acorn/settings) in Chrome or Edge, or open ACORN Desktop. In **Settings → Oakley assistant**:
+3. Open the [ACORN web app](../../settings) in Chrome or Edge, or open ACORN Desktop. In **Settings → Oakley assistant**:
 
    1. Turn on **Show Oakley**.
    2. In Desktop only, select **Service** as the connection.

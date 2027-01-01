@@ -51,9 +51,9 @@ Paths are repository-relative globs. Repository content cannot add workflows or 
 
 ## Oakley's assistant service
 
-`acorn serve assistant` lets Oakley, the chat assistant in ACORN's browser workspace and desktop app, answer through a model or an installed agent you choose. The model's key and the agent's sign-in stay with the service and never reach Oakley. The service cannot read files, run commands or change your research activity data. A reply can name actions, such as opening a page or editing a loaded file, that Oakley then runs in the workspace. [Oakley's reply format](../../learn/oakley-replies.md) describes the JSON that the model returns.
+`acorn serve assistant` lets Oakley, the chat assistant in ACORN's browser workspace and desktop app, answer through a model or an installed agent you choose. The model's key and the agent's sign-in stay with the service and never reach Oakley. The service cannot read files, run commands or change your research activity data. A reply can name actions, such as opening a page or editing a loaded file, that Oakley then runs in the workspace. [Oakley's reply format](../../browser/oakley-replies.md) describes the JSON that the model returns.
 
-Without flags, it uses the `llama3.1:8b` model in [Ollama](https://ollama.com) on the same computer. [Chat with Oakley](../../learn/oakley.md) has the whole setup:
+Without flags, it uses the `llama3.1:8b` model in [Ollama](https://ollama.com) on the same computer. [Chat with Oakley](../../browser/oakley.md) has the whole setup:
 
 ```sh
 ollama pull llama3.1:8b
@@ -71,7 +71,7 @@ Any provider with an OpenAI-compatible Chat Completions API works. Each default 
 | `--agent` | `provider.agent` | none; `claude`, `codex`, `copilot` or `opencode` |
 | `--executable` | `provider.executable` | `claude-agent-acp`, `codex-acp`, `copilot` or `opencode` |
 | `--provider-key-file` | `provider.key` | none |
-| `--origin` | `origins` | `https://www.jasonwohlgemuth.com`, the published web app |
+| `--origin` | `origins` | `https://acorn.ornl.gov`, the published web app |
 | `--access-file` | `access` | a bearer that the service makes |
 | `--bind` | `bind` | `127.0.0.1:8787` |
 
@@ -83,7 +83,7 @@ Before a user allows messages, Oakley shows a notice that names the provider's h
 
 `--agent` answers through Claude Code, Codex, GitHub Copilot or OpenCode over the [Agent Client Protocol](https://agentclientprotocol.com). The service starts the agent for each request, in a private empty directory, and stops it when the answer arrives, the browser cancels or the deadline passes. At most four run at once. The agent must be installed and signed in for the account that runs the service.
 
-Claude and Codex also need an extra npm package, their ACP adapter: `@agentclientprotocol/claude-agent-acp` or `@agentclientprotocol/codex-acp`. The service does not start without it. GitHub Copilot and OpenCode need none. [Chat with Oakley](../../learn/oakley.md#use-claude-codex-github-copilot-or-opencode) has the commands.
+Claude and Codex also need an extra npm package, their ACP adapter: `@agentclientprotocol/claude-agent-acp` or `@agentclientprotocol/codex-acp`. The service does not start without it. GitHub Copilot and OpenCode need none. [Chat with Oakley](../../browser/oakley.md#use-claude-codex-github-copilot-or-opencode) has the commands.
 
 An agent that answers for Oakley has its tools turned off, because a shared file could otherwise steer it into reading other files:
 

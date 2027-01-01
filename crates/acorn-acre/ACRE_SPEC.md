@@ -229,7 +229,7 @@ Settings of the service that lets Oakley answer in the browser workspace. `acorn
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `origins` | No | Exact browser origins that may call the service: HTTPS, or HTTP on this computer. No path. The default is the published web app, `https://www.jasonwohlgemuth.com`. |
+| `origins` | No | Exact browser origins that may call the service: HTTPS, or HTTP on this computer. No path. The default is the published web app, `https://acorn.ornl.gov`. |
 | `bind` | No | Address to listen on, with a literal IP address. The default is `127.0.0.1:8787`. |
 | `provider` | No | `openai-compatible` accepts `baseUrl` (HTTPS, or HTTP on this computer), `model` and `key`. The default is `llama3.1:8b` in Ollama at `http://127.0.0.1:11434/v1`; another `baseUrl` requires `model`. `{ "type": "acp", "agent": "claude" }` answers through an agent installed beside the service: `claude`, `codex`, `copilot` or `opencode`, with an optional `executable` and `model`. `{ "type": "fixture" }` gives fixed test replies. |
 | `privacyNotice` | No | Up to 512 characters that replace the notice users see before they allow messages. The default says where messages go, naming the provider's host or the agent. |

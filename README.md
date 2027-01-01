@@ -14,20 +14,21 @@
 
 :seedling: ACORN is a collection of tools, libraries, and apps for validating research activity data (RAD), adding linked-data context, exporting records as PDF, PowerPoint, RevealJS presentations, CFF, Markdown, JSON, YAML, or ZON, and other research intelligence tasks. Records are portable files you can keep in version control and process locally. ACORN can also [fill gaps in a record](docs/src/concepts/enrichment.md) from public research services, and shows you what it found.
 
-A browser workspace and a desktop app share the same tools, and they can also browse `.wiki` planning portfolios. The WebMCP page lists the tools that an AI agent in your browser can run. Oakley, the chat assistant in both, can work in the workspace for you: it knows what you have open, runs the tools, edits files that you then save or discard, and assesses projects with ASPECT. It answers through a model or an installed Claude, Codex, GitHub Copilot or OpenCode agent (Claude and Codex each need [an extra npm package](docs/src/learn/oakley.md#use-claude-codex-github-copilot-or-opencode)), which you choose when you run [`acorn serve assistant`](docs/src/cli-reference/commands/serve.md#oakleys-assistant-service).
+A browser workspace and a desktop app share the same tools, and they can also browse `.wiki` planning portfolios. The WebMCP page lists the tools that an AI agent in your browser can run. Oakley, the chat assistant in both, can work in the workspace for you: it knows what you have open, runs the tools, edits files that you then save or discard, and assesses projects with ASPECT. It answers through a model or an installed Claude, Codex, GitHub Copilot or OpenCode agent (Claude and Codex each need [an extra npm package](docs/src/browser/oakley.md#use-claude-codex-github-copilot-or-opencode)), which you choose when you run [`acorn serve assistant`](docs/src/cli-reference/commands/serve.md#oakleys-assistant-service).
 
 > [!NOTE]
 > **AI assistance disclosure, Level 4.** ACORN uses AI in accordance with [`VisidataMachineAssistanceLevel::Significant`](./crates/acorn-schema/src/standard/rads/aspect/mod.rs): humans author most project code, while AI tools may directly create or edit auxiliary files such as documentation and tests. Humans retain review and decision authority. AI-assisted contributions at this level must identify the model and version used and the responsible human operator in the contribution metadata.
 
 ## Documentation
 
-[The ACORN book](https://acorn.ornl.gov) is the main reference. Start with [Getting started](https://acorn.ornl.gov/getting-started.html), or [choose a path](https://acorn.ornl.gov/learn/) for your role. The book also covers concepts, every CLI command, configuration, local inference, and the Rust packages.
+[The ACORN book](https://acorn.ornl.gov/docs/) is the main reference. Start with [Getting started](https://acorn.ornl.gov/docs/getting-started.html), or [choose a path](https://acorn.ornl.gov/docs/learn/) for your role. The book also covers concepts, every CLI command, configuration, the browser workspace, local inference, and libraries and integrations.
 
 These guides live in the repository:
 
 | Guide | Covers |
 | --- | --- |
-| [Browser workspace](crates/acorn-web/README.md) | Workspace tools, Planning, templates, themes, Storybook, the [LEAF design system](docs/src/concepts/leaf.md), and browser development |
+| [Using the browser workspace](docs/src/browser/README.md) | Opening data, checking and converting records, graphs, plans, and Oakley, with screenshots |
+| [Developing the browser workspace](crates/acorn-web/README.md) | Workspace tools, Planning, templates, themes, Storybook, the [LEAF design system](docs/src/concepts/leaf.md), and browser development |
 | [App and image SDK](docs/src/packages/acorn-sdk.md) | Starting a command-line app like `acorn`, and using the ACORN images |
 | [Desktop app](crates/acorn-desktop/README.md) | Native export, credentials, intake, bot, daemon, and model setup |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Crate boundaries and design |

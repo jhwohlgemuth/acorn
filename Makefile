@@ -618,11 +618,13 @@ pslint: ## Lint PowerShell scripts and check their formatting with PSScriptAnaly
 		pwsh -NoLogo -NoProfile -NonInteractive -File scripts/lint-powershell.ps1; \
 	else echo "pwsh not found, skipping"; fi
 
-publish-book: book ## Publish the built docs site to the configured destination.
-	@git clone "https://user:${ACCESS_TOKEN}@code-int.ornl.gov/sites/acorn.git" site
-	@rm -rf ./site/html
-	@mv docs/book ./site/html
-	@cd ./site && git add html && (git diff --cached --quiet || (git commit -m "Publish ACORN Book" && git push))
+publish-site: ## Publish the site that `make site` built to acorn.ornl.gov.
+	@test -f $(SITE)/index.html || { echo "Build the site first with make site" >&2; exit 1; }
+	@rm -rf target/site-repository
+	@git clone --depth 1 "https://user:${ACCESS_TOKEN}@code-int.ornl.gov/sites/acorn.git" target/site-repository
+	@rm -rf target/site-repository/html
+	@cp -R $(SITE) target/site-repository/html
+	@cd target/site-repository && git add html && (git diff --cached --quiet || (git commit -m "Publish ACORN site" && git push))
 
 release-checksums: ## Generate SHA256 checksums for release artifacts.
 	@$(call WRITE_SHA256,./bin/acorn-v$(VERSION))
@@ -728,6 +730,13 @@ skills-dev: ## Open the interactive Waza loop for SKILL.
 
 skills-test: ## Run offline graders, mock harness and rule suite for every skill.
 	@python3 scripts/skills-eval.py test --waza $(WAZA)
+
+site: ## Build acorn.ornl.gov: the workspace at the root, the book in docs and the design system in design.
+	@MSYS2_ARG_CONV_EXCL="WEB_BASE_PATH=" $(MAKE) web-pages WEB_BASE_PATH=/
+	@node crates/acorn-web/scripts/site.mjs $(WEB_PUBLIC) $(SITE)
+
+site-test: ## Smoke-test the built site with Chromium behind a server without an application fallback (run site first).
+	@node crates/acorn-web/scripts/site-smoke.mjs $(SITE)
 
 sqlcheck: ## Run SQL linting and formatting for migrations.
 	@if command -v sqruff >/dev/null 2>&1; then \
@@ -1063,10 +1072,10 @@ TASKS = abw-checklist abw-checklist-render abw-plan-check acorn-build-in-image a
 	doc formal fuzz fuzz-repro help help-cli \
 	homebrew-formula lint linux-package-amd64 linux-package-arm64 linux-packages mcpb \
 	oakley-preview ontology ontology-check ontology-evaluate ontology-migrate ontology-projection \
-	ontology-test ontology-validate ontology-view pslint publish-book release-checksums release-download \
+	ontology-test ontology-validate ontology-view pslint publish-site release-checksums release-download \
 	release-list release-retry release-version release-view release-watch rust-image \
 	rust-image-amd64 rust-image-arm64 rust-publish-ghcr rust-push rust-push-ghcr rust-push-savannah \
-	setup shellcheck sqlcheck storybook storybook-build storybook-test \
+	setup shellcheck site site-test sqlcheck storybook storybook-build storybook-test \
 	test test-acp test-ci test-ollama test-openai test-quick \
 	test-slow test-webmcp test-webmcp-package version web-build web-check \
 	web-cli web-deps web-dev web-doctor web-editor-bundle web-fix \
@@ -1081,6 +1090,7 @@ WEB_BASE_PATH ?= /
 WEB_PORT ?= 8080
 WEB_DEV_HOST ?= $(if $(filter 1,$(WEB_DESKTOP)),127.0.0.1,0.0.0.0)
 WEB_PUBLIC = target/dx/acorn-web/release/web/public
+SITE = target/site
 
 ifeq ($(OS),Windows_NT)
 CLEAN_BIN_CMD = pwsh -NoProfile -Command "if (Test-Path ./bin) { Remove-Item -Recurse -Force ./bin }"
