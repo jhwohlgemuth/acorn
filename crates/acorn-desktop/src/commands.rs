@@ -25,6 +25,7 @@ pub(crate) mod gather;
 pub(crate) mod intake;
 pub(crate) mod mcp;
 pub(crate) mod model;
+pub(crate) mod notice;
 pub(crate) mod provision;
 pub(crate) mod report;
 pub(crate) mod repository;

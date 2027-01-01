@@ -38,9 +38,10 @@ export async function checkEveryAbbreviation(page, address) {
         await page.evaluate((name) => { document.querySelector(".workspace").dataset.theme = name; document.documentElement.dataset.theme = name; }, theme);
         await checkBannerAbbreviation(page);
     }
-    for (const route of ["crosswalk", "install", "skills", "settings", "about", "host", "bot", "export"]) {
+    for (const route of ["crosswalk", "install", "webmcp", "skills", "settings", "about", "host", "bot", "export"]) {
         await page.goto(`${address}${route}`);
         await page.locator("main h1").first().waitFor();
+        if (route === "webmcp") await page.locator(".webmcp-tool").first().waitFor();
         if (route === "skills") await page.locator(".skill-match-status").first().waitFor({ state: "attached" });
         await page.locator("main").evaluate((main) => main.querySelectorAll("details").forEach((section) => { section.open = true; }));
         assert.ok(await checkAbbreviations(page, route) > 0, `The app's name shows on ${route}`);

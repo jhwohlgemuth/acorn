@@ -1,5 +1,8 @@
 //! Fix proposals, checked against the exact source text that was sent. Nothing here applies a change to a file.
-use crate::contract::{is_text, Answer, Card, ChatRequest, Edit, Proposal};
+use crate::{
+    contract::{Answer, Card, ChatRequest, Edit, Proposal},
+    util::constants::contract::{MAX_EDITS, MAX_EDIT_TEXT, MAX_PROPOSALS, MAX_SUMMARY},
+};
 use alloc::{
     format,
     string::{String, ToString},
@@ -7,14 +10,6 @@ use alloc::{
 };
 use serde_json::Value;
 
-/// Longest text on either side of an edit, in characters.
-const MAX_EDIT_TEXT: usize = 4096;
-/// Most edits in one proposal.
-const MAX_EDITS: usize = 8;
-/// Most model proposals considered in one reply.
-const MAX_PROPOSALS: usize = 4;
-/// Longest proposal summary, in characters.
-const MAX_SUMMARY: usize = 512;
 impl Answer {
     /// Drop the proposals that do not apply to the sent source.
     #[must_use]
@@ -95,7 +90,7 @@ fn text(value: &Value, name: &str, min: usize, max: usize) -> Option<String> {
     value
         .get(name)
         .and_then(Value::as_str)
-        .filter(|text| is_text(text, min, max))
+        .filter(|text| (min..=max).contains(&text.chars().count()))
         .map(ToString::to_string)
 }
 

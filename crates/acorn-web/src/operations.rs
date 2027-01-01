@@ -1,4 +1,9 @@
 //! Bounded presentation requests dispatched to the existing WASM bindings.
+#[cfg(any(target_arch = "wasm32", test))]
+use crate::util::constants::operations::BIG_O_PAIR_LIMIT;
+use crate::util::constants::operations::BIG_O_TEXT_LIMIT;
+#[cfg(target_arch = "wasm32")]
+use crate::util::constants::operations::RESULT_LIMIT;
 #[cfg(target_arch = "wasm32")]
 use acorn_analysis::{CheckCategory, FairPrinciple};
 use acorn_core::big_o::MAX_INPUT_BYTES as BIG_O_EXPRESSION_LIMIT;
@@ -16,11 +21,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use strum::EnumIter;
 
-#[cfg(any(target_arch = "wasm32", test))]
-const BIG_O_PAIR_LIMIT: usize = 64;
-const BIG_O_TEXT_LIMIT: usize = 16384;
-/// Largest serialized result, in bytes, the browser renders.
-pub const RESULT_LIMIT: usize = 262144;
 #[cfg(any(target_arch = "wasm32", test))]
 #[derive(Debug, Eq, PartialEq, thiserror::Error)]
 enum BigODiscoveryError {

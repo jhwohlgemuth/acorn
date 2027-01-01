@@ -4,6 +4,11 @@ description = "Run or cancel the bounded, consented metadata chat, with an agent
 commands.allow = ["ask", "ask_service", "cancel_ask"]
 
 [[permission]]
+identifier = "allow-oakley-notifications"
+description = "Show one short plain-text system notification under Oakley's name and picture, and bring the main window to the front when it is clicked."
+commands.allow = ["notify_person"]
+
+[[permission]]
 identifier = "allow-selected-files"
 description = "Open and save text or the bundled Skill archive through native user-owned dialogs."
 commands.allow = ["open_extension", "open_folder", "open_text", "prepare_model_config", "review_model_config", "save_draft", "save_mcp_bundle", "save_skill_archive", "save_snapshot", "save_text"]

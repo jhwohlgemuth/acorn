@@ -2,6 +2,7 @@
 //!
 //! The configuration is parsed and validated by [`acorn_acre`], the same code the CLI uses, so a file is valid in the browser exactly when it is valid for `acorn download`.
 //! Every configured bucket is then either a loadable GitHub or GitLab request or an unsupported entry with a reason. Nothing here touches the network.
+use crate::util::constants::acre_buckets::{CONFIGURATION_LIMIT, DIAGNOSTIC_LIMIT, GITHUB_HOSTS, REPOSITORY_ROUTES, SUPPORTED_FORMATS};
 use acorn_acre::{AcreConfiguration, Bucket};
 use acorn_core::util::{MimeType, StringConversion};
 use acorn_core::{Location, Repository, Scheme};
@@ -14,16 +15,6 @@ use alloc::{
 use core::fmt;
 use fluent_uri::Uri;
 
-/// Largest ACRE configuration the workspace reads, in bytes.
-pub const CONFIGURATION_LIMIT: usize = 1024 * 1024;
-/// Most diagnostics reported for one invalid configuration, matching the Review page.
-pub const DIAGNOSTIC_LIMIT: usize = 100;
-/// Host names the browser loader treats as GitHub.
-const GITHUB_HOSTS: [&str; 2] = ["github.com", "www.github.com"];
-/// Repository routes the browser loader accepts after the project path.
-const REPOSITORY_ROUTES: [&str; 3] = ["blob", "raw", "tree"];
-/// File formats the workspace reads as ACRE configuration, chosen by [`MimeType::from`] on the file name.
-pub const SUPPORTED_FORMATS: [MimeType; 5] = [MimeType::Json, MimeType::Jsonc, MimeType::Ron, MimeType::Toml, MimeType::Yaml];
 /// One configured bucket, in configuration order.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ConfiguredBucket {

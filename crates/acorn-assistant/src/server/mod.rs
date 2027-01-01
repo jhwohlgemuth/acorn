@@ -5,9 +5,13 @@
 //! A connection that sends no complete request headers in time is closed, and only so many may be open at once, because anyone who can reach the port can open one.
 use crate::{
     config::ServiceConfig,
-    contract::{ChatReply, ChatRequest, ErrorCode, ErrorReply, SessionReply, SessionRequest, BODY_LIMIT},
+    contract::{ChatReply, ChatRequest, ErrorCode, ErrorReply, SessionReply, SessionRequest},
     provider::{Provider, ProviderError},
     readiness::Readiness,
+    util::constants::{
+        contract::BODY_LIMIT,
+        server::{ACCEPT_PAUSE, DISCARD_LIMIT, DISCARD_TIME, GRACE, HEADER_TIME, MAX_BEARER, MAX_CONNECTIONS},
+    },
 };
 use alloc::sync::Arc;
 use axum::{
@@ -52,20 +56,6 @@ use tokio::{
 use tracing::{debug, info, warn};
 pub(crate) mod session;
 
-/// Pause after the listener fails, for example because the process has no file descriptor left.
-const ACCEPT_PAUSE: Duration = Duration::from_secs(1);
-/// Most bytes read and dropped from a refused body.
-const DISCARD_LIMIT: usize = 1024 * 1024;
-/// Longest time spent on a refused body.
-const DISCARD_TIME: Duration = Duration::from_secs(5);
-/// Time that running requests get to finish after a shutdown signal.
-const GRACE: Duration = Duration::from_secs(5);
-/// Longest wait for complete request headers, also between two requests on one connection.
-const HEADER_TIME: Duration = Duration::from_secs(10);
-/// Longest bearer accepted, in characters.
-const MAX_BEARER: usize = 4096;
-/// Most connections open at once. macOS lets a process open 256 files by default. Later connections wait for a free place.
-const MAX_CONNECTIONS: usize = 200;
 #[derive(Clone, Copy, Debug, Display, Eq, PartialEq)]
 enum Route {
     #[strum(serialize = "/v1/chat")]
@@ -184,7 +174,8 @@ impl Assistant {
         }
     }
     async fn reply(&self, body: Body) -> Response {
-        match read(body).await.and_then(|body| ChatRequest::parse(&body)) {
+        let sent = read(body).await;
+        match sent.and_then(|body| ChatRequest::parse(&body)) {
             | Some(request) => match self.0.provider.answer(&request).await {
                 | Ok(answer) => {
                     let answer = answer.with_applicable_proposals(&request);

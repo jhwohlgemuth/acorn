@@ -8,10 +8,9 @@ use crate::view_memory;
 use acorn_schema::browser_storage::{SettingsFile, StoredValue};
 use acorn_schema::util::constants::workspace::storage::SETTINGS_FILE_LIMIT;
 use acorn_schema::validation::Validate;
+use acorn_web::util::constants::ui::SETTINGS_FILE_NAME;
 use alloc::collections::BTreeMap;
 use dioxus::prelude::*;
-
-const FILE_NAME: &str = "acorn-settings.json";
 
 /// Buttons that save the settings of this browser to a file and replace them with those in one.
 #[component]
@@ -40,7 +39,7 @@ pub(crate) fn SettingsTransfer() -> Element {
             }
             div { class: "actions",
                 button { r#type: "button", "aria-describedby": "settings-transfer-note", onclick: move |_| {
-                    script::download_result(&saved_settings().to_text(), FILE_NAME, "application/json;charset=utf-8");
+                    script::download_result(&saved_settings().to_text(), SETTINGS_FILE_NAME, "application/json;charset=utf-8");
                 }, "Export settings" }
                 button { r#type: "button", "aria-describedby": "settings-transfer-note", onclick: move |_| script::choose_settings_file(), "Import settings" }
             }

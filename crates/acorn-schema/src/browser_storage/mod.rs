@@ -5,8 +5,8 @@
 //! `crates/acorn-web/STORAGE.md` describes every value.
 use crate::util::constants::workspace::keys;
 use crate::util::constants::workspace::storage::{
-    BOOKMARKS_LIMIT, DASHBOARD_LIMIT, GRAPH_EXTENT, GRAPH_LIMIT, GRAPH_SIZE, LOADER_LIMIT, PORTFOLIO_CHOICES, SEARCH_VALUES, SECTIONS_LIMIT,
-    SETTINGS_FILE_FORMAT, SETTINGS_FILE_LIMIT, SETTINGS_FILE_VERSION, TEXT_LIMIT, VALUE_LIMIT,
+    BOOKMARKS_LIMIT, DASHBOARD_LIMIT, GRAPH_EXTENT, GRAPH_LIMIT, GRAPH_SIZE, LOADER_LIMIT, NOTES_LIMIT, NOTE_COUNT, NOTE_LIMIT, PORTFOLIO_CHOICES,
+    SEARCH_VALUES, SECTIONS_LIMIT, SETTINGS_FILE_FORMAT, SETTINGS_FILE_LIMIT, SETTINGS_FILE_VERSION, TEXT_LIMIT, VALUE_LIMIT,
 };
 use crate::validation::{IntoValidationReport, Validate, ValidationReport};
 use acorn_core::validation::ValidationError;
@@ -21,9 +21,10 @@ use serde_json::{Map, Value};
 use thiserror::Error;
 
 /// Every local storage key, in the order of `STORAGE.md`.
-pub static STORED_VALUES: [StoredValue; 23] = [
+pub static STORED_VALUES: [StoredValue; 26] = [
     StoredValue::new(keys::APPEARANCE_GRID_ACCENT, Shape::Choice(&["clu", "neon", "quorra", "rinzler", "tron"])),
     StoredValue::new(keys::APPEARANCE_OAKLEY, Shape::Choice(&["retro", "smooth", "theme"])),
+    StoredValue::new(keys::APPEARANCE_OAKLEY_DOCK, Shape::Choice(&["bottom", "right", "top"])),
     StoredValue::new(
         keys::APPEARANCE_SYNTAX_THEME,
         Shape::Choice(&[
@@ -52,6 +53,7 @@ pub static STORED_VALUES: [StoredValue; 23] = [
     StoredValue::new(keys::SETTINGS_PORTFOLIO, Shape::Texts(TEXT_LIMIT, PORTFOLIO_CHOICES)),
     StoredValue::new(keys::STATE_DEBUG_LOG_OPEN, Shape::Flag),
     StoredValue::new(keys::STATE_OAKLEY_HIDDEN, Shape::Flag),
+    StoredValue::new(keys::STATE_OAKLEY_NOTICES, Shape::Flag),
     StoredValue::new(keys::STATE_SAVED_NOTE_HIDDEN, Shape::Flag),
     StoredValue::new(keys::STATE_SETTINGS_SECTIONS_OPEN, Shape::Flags),
     StoredValue::new(keys::STATE_SIDEBAR_CLOSED, Shape::Flag),
@@ -62,6 +64,7 @@ pub static STORED_VALUES: [StoredValue; 23] = [
     StoredValue::new(keys::BOOKMARKS_PLANNING, Shape::PlanningBookmarks),
     StoredValue::new(keys::BOOKMARKS_PORTFOLIO, Shape::PortfolioBookmarks),
     StoredValue::new(keys::HISTORY_BUCKET, Shape::History),
+    StoredValue::new(keys::NOTES_OAKLEY, Shape::Notes),
     StoredValue::new(keys::WORKSPACE_CHANGED, Shape::Unchecked),
     StoredValue::new(keys::WORKSPACE_FALLBACK, Shape::Unchecked),
 ];
@@ -74,38 +77,54 @@ struct ActivityBookmark {
     activity: String,
 }
 /// Part of a graph in view.
-#[derive(Deserialize)]
+#[derive(Deserialize, Validate)]
 struct Camera {
+    #[validate(range(within = "GRAPH_SIZE"))]
     size: f64,
+    #[validate(range(within = "GRAPH_EXTENT"))]
     x: f64,
+    #[validate(range(within = "GRAPH_EXTENT"))]
     y: f64,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, Validate)]
 struct Globe {
     layer: Option<String>,
+    #[validate(nested)]
     view: Option<GlobeView>,
 }
 /// Where the camera of the globe is and how it is turned, in degrees and metres.
-#[derive(Deserialize)]
+#[derive(Deserialize, Validate)]
 struct GlobeView {
+    #[validate(angle)]
     heading: f64,
+    #[validate(range(min = 1.0, max = 1e9))]
     height: f64,
+    #[validate(latitude)]
     latitude: f64,
+    #[validate(longitude)]
     longitude: f64,
+    #[validate(custom(function = "is_globe_mode"))]
     mode: String,
+    #[validate(angle)]
     pitch: f64,
+    #[validate(angle)]
     roll: f64,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, Validate)]
 struct Graph {
+    #[validate(nested)]
     camera: Camera,
+    #[validate(nested)]
     nodes: Vec<GraphNode>,
+    #[validate(range(min = 1, max = 3))]
     version: u8,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, Validate)]
 struct GraphNode {
     id: String,
+    #[validate(range(within = "GRAPH_EXTENT"))]
     x: f64,
+    #[validate(range(within = "GRAPH_EXTENT"))]
     y: f64,
 }
 #[derive(Default, Deserialize)]
@@ -113,6 +132,18 @@ struct GraphNode {
 struct History {
     refs: Vec<String>,
     repositories: Vec<String>,
+}
+/// Something that Oakley noted for later chats.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, Validate)]
+#[serde(deny_unknown_fields)]
+pub struct Note {
+    /// Number that names the note.
+    pub id: u32,
+    /// Local date of saving, as `YYYY-MM-DD`.
+    pub saved: String,
+    /// What it says, which is neither blank nor longer than a note may be.
+    #[validate(nonempty, length(max = "NOTE_LIMIT"))]
+    pub text: String,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -153,6 +184,8 @@ enum Shape {
     Graph,
     /// Recent bucket inputs.
     History,
+    /// Notes for later chats.
+    Notes,
     /// Bookmarked plans and phases.
     PlanningBookmarks,
     /// Bookmarked research activities.
@@ -185,26 +218,6 @@ pub struct StoredValue {
     /// Local storage key.
     pub key: &'static str,
     shape: Shape,
-}
-impl Globe {
-    fn is_valid(&self) -> bool {
-        self.view.as_ref().is_none_or(GlobeView::is_valid)
-    }
-}
-impl GlobeView {
-    fn is_valid(&self) -> bool {
-        let is_mode = matches!(self.mode.as_str(), "2d" | "3d" | "columbus");
-        let is_placed = (-180.0..=180.0).contains(&self.longitude) && (-90.0..=90.0).contains(&self.latitude);
-        let is_turned = [self.heading, self.pitch, self.roll].iter().all(|angle| (-360.0..=360.0).contains(angle));
-        is_mode && is_placed && is_turned && (1.0..=1e9).contains(&self.height)
-    }
-}
-impl Graph {
-    fn is_valid(&self) -> bool {
-        let is_near = |x: f64, y: f64| GRAPH_EXTENT.contains(&x) && GRAPH_EXTENT.contains(&y);
-        let is_shown = is_near(self.camera.x, self.camera.y) && GRAPH_SIZE.contains(&self.camera.size);
-        (1..=3).contains(&self.version) && is_shown && self.nodes.iter().all(|node| is_near(node.x, node.y))
-    }
 }
 impl SettingsFile {
     /// Every value in the file by namespace and name, with its storage rules when this version knows it. There are none in a
@@ -313,9 +326,10 @@ impl Shape {
             }
             | Self::Flag => value.is_boolean(),
             | Self::Flags => all(value, |_, flag| flag.is_boolean()),
-            | Self::Globe => parsed::<Globe>(value).is_some_and(|globe| globe.is_valid()),
-            | Self::Graph => parsed::<Graph>(value).is_some_and(|graph| graph.is_valid()),
+            | Self::Globe => parsed::<Globe>(value).is_some_and(|globe| globe.validate().is_ok()),
+            | Self::Graph => parsed::<Graph>(value).is_some_and(|graph| graph.validate().is_ok()),
             | Self::History => parsed::<History>(value).is_some(),
+            | Self::Notes => parsed::<Vec<Note>>(value).is_some_and(|notes| notes.len() <= NOTE_COUNT && notes.validate().is_ok()),
             | Self::PlanningBookmarks => parsed::<Vec<PlanningBookmark>>(value).is_some(),
             | Self::PortfolioBookmarks => parsed::<Vec<ActivityBookmark>>(value).is_some(),
             | Self::Sections => sections(value).is_some(),
@@ -330,6 +344,7 @@ impl Shape {
             | Self::Dashboard => is_over(DASHBOARD_LIMIT),
             | Self::Flags => is_over(TEXT_LIMIT),
             | Self::Graph => is_over(GRAPH_LIMIT),
+            | Self::Notes => text.len() > NOTES_LIMIT,
             | Self::PlanningBookmarks | Self::PortfolioBookmarks => text.len() > BOOKMARKS_LIMIT,
             | Self::Sections => text.len() > SECTIONS_LIMIT,
             | Self::Texts(limit, _) => text.len() > *limit,
@@ -391,6 +406,11 @@ fn all(value: &Value, test: impl Fn(&str, &Value) -> bool) -> bool {
     value
         .as_object()
         .is_some_and(|values| values.iter().all(|(name, value)| test(name, value)))
+}
+fn is_globe_mode(value: &str) -> Result<(), ValidationError> {
+    matches!(value, "2d" | "3d" | "columbus")
+        .then_some(())
+        .ok_or_else(|| ValidationError::new("mode").with_message("Provide 2d, 3d or columbus"))
 }
 fn parsed<T: DeserializeOwned>(value: &Value) -> Option<T> {
     serde_json::from_value(value.clone()).ok()

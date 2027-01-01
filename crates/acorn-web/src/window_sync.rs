@@ -1,6 +1,6 @@
 //! Browser messaging and cross-window state synchronization.
 use crate::script;
-use acorn_schema::util::constants::workspace::keys::MESSAGE_TOOL;
+use acorn_schema::util::constants::workspace::keys::{MESSAGE_DRAFTS, MESSAGE_TOOL};
 use acorn_web::operations::{Request, Tool};
 use acorn_web::session::SuppliedFile;
 use alloc::boxed::Box;
@@ -9,6 +9,25 @@ use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+/// What windows tell each other about unsaved Review text, whatever page each of them shows.
+#[derive(Deserialize, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub(crate) enum DraftMessage {
+    /// The file at `path` holds `content` and has the unsaved `text`, or none.
+    Changed {
+        content: String,
+        path: String,
+        text: Option<String>,
+        /// Review tool that the sending window shows. Windows with the same tool already share all of its state.
+        tool: Option<Tool>,
+    },
+    /// All unsaved text of a window, each after the text it was made from.
+    Held { drafts: BTreeMap<String, (String, String)> },
+    /// The file at `from` has a new path, or was deleted.
+    Moved { from: String, to: Option<String> },
+    /// A new window asks for the unsaved text of the others.
+    Request,
+}
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum ToolMessage {
@@ -38,6 +57,14 @@ struct ToolSnapshot {
     format_source: Option<String>,
     request: Request,
     result: Option<Result<Value, String>>,
+}
+impl DraftMessage {
+    /// Send the message to every other window.
+    pub(crate) fn publish(&self) {
+        if let Ok(payload) = serde_json::to_string(self) {
+            publish_json(MESSAGE_DRAFTS, &payload);
+        }
+    }
 }
 impl ToolSignals {
     pub(crate) fn new(

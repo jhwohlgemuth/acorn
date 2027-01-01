@@ -13,7 +13,7 @@ use acorn_schema::planning::{Impact, Kind, Plan, Portfolio, PrioritySource, Rank
 use acorn_web::search::ui::SearchField;
 use acorn_web::search::{SearchOptions, SearchPattern};
 use acorn_web::session::{self, FileSet, Workspace};
-use acorn_web::util::constants::planning::WIKI_COLORS;
+use acorn_web::util::constants::planning::{AGE_FADE, HIGHLIGHTED_PLANS, TOP_PLANS, WIKI_COLORS};
 use alloc::borrow::Cow;
 use alloc::collections::{BTreeMap, BTreeSet};
 use core::cmp::{Ordering, Reverse};
@@ -21,12 +21,6 @@ use core::str::FromStr;
 use dioxus::prelude::*;
 use strum::{EnumIter, IntoEnumIterator};
 
-/// Opacity, in percent, that the least recently updated plan or its phases lose while older items fade.
-const AGE_FADE: i64 = 50;
-/// Highlighted priorities per wiki root: medal colour and impact emphasis.
-pub(crate) const HIGHLIGHTED_PLANS: usize = 3;
-/// Ranked priorities per wiki root that show their priority number.
-pub(crate) const TOP_PLANS: usize = 10;
 /// Plan list order chosen in Overview Settings; [`PlanSort::Priority`] is the authoritative queue.
 #[derive(Clone, Copy, Debug, Default, EnumIter, Eq, PartialEq)]
 pub(crate) enum PlanSort {

@@ -1,6 +1,7 @@
 //! Presentations of loaded projects, plans and Epics: their content, images and saved diagram drawings.
 use crate::presentation::label;
 use crate::session::{SuppliedFile, Workspace};
+use crate::util::constants::presentation::MAX_STEM_CHARACTERS;
 use acorn_core::util::MimeType;
 use acorn_core::Diagnostic;
 use acorn_export::deck::{ActivitySource, Content, Drawing, ImageData, Owner, Part, PlanSource, ProjectionOptions, Request, SavedFile};
@@ -10,8 +11,6 @@ use alloc::collections::{BTreeMap, BTreeSet};
 use case::CaseExt;
 use data_encoding::BASE64;
 
-/// Longest file name without its extension; `acornDownload` cuts a name at 100 characters.
-const MAX_STEM_CHARACTERS: usize = 95;
 /// Lead images as `data:` URLs, by record path.
 pub type DeckImages = BTreeMap<String, String>;
 /// What a presentation is made from.

@@ -20,6 +20,8 @@ pub trait DocumentTarget {
 #[derive(Clone, Debug, Display)]
 #[display(rename_all = "lowercase")]
 pub enum ErrorCode {
+    /// Invalid angle
+    Angle,
     /// Invalid ARK identifier
     Ark,
     /// Invalid arXiv identifier
@@ -92,6 +94,8 @@ pub enum ErrorCode {
     State,
     /// Invalid RFC 3339 timestamp
     Timestamp,
+    /// Repeated item in a collection of unique items
+    Unique,
     /// Invalid URL
     Url,
     /// Invalid semantic version
@@ -125,6 +129,7 @@ pub struct ValidatorIssues(Vec<ValidatorIssue>);
 impl From<&str> for ErrorCode {
     fn from(code: &str) -> Self {
         match code.to_lowercase().as_str() {
+            | "angle" => Self::Angle,
             | "ark" => Self::Ark,
             | "arxiv" => Self::Arxiv,
             | "camelcase" => Self::CamelCase,
@@ -160,6 +165,7 @@ impl From<&str> for ErrorCode {
             | "snake_case" => Self::SnakeCase,
             | "state" => Self::State,
             | "timestamp" => Self::Timestamp,
+            | "unique" => Self::Unique,
             | "url" | "urls" => Self::Url,
             | "version" => Self::Version,
             | "year" => Self::Year,

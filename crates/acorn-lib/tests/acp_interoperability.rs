@@ -56,7 +56,8 @@ fn fix_reference() -> CheckReference {
     CheckReference {
         category: "schema".to_string(),
         context: Some(r#"{"title":"TBD"}"#.to_string()),
-        fingerprint: "a".repeat(64),
+        // The SHA-256 digest of the synthetic input. Models miscount a made-up run of one character.
+        fingerprint: "eedb22f0b14991201ca91defe300b10f9837f26c59aaa4dcd12e69fee2b378a0".to_string(),
         id: "check-0001".to_string(),
         locator: None,
         message: "Replace the placeholder title \"TBD\" in activity.json with \"Interoperability Activity\".".to_string(),

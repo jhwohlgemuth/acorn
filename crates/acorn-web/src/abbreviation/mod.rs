@@ -1,12 +1,7 @@
 //! Project names that the interface shows as abbreviations, with what they stand for.
+use acorn_web::util::constants::abbreviation::ABBREVIATIONS;
 use dioxus::prelude::*;
 
-/// What ACORN stands for.
-pub(crate) const ACORN: &str = "Accessible Content Optimization for Research Needs";
-/// What ASPECT stands for.
-const ASPECT: &str = "A Scientific Paradigm for the Efficient Classification of Technology";
-/// Each abbreviation and what it stands for.
-const NAMES: [(&str, &str); 2] = [("ACORN", ACORN), ("ASPECT", ASPECT)];
 /// Interface text whose project names say what they stand for when people point at them.
 ///
 /// Use it for text on the page.
@@ -28,7 +23,7 @@ pub(crate) fn Abbreviated(text: String) -> Element {
 /// Splits text around its project names, each with what it stands for. A name inside a longer word, such as a variable, is text.
 fn parts(text: &str) -> Vec<(&str, Option<&'static str>)> {
     let joins = |character: char| character.is_alphanumeric() || character == '_';
-    let mut names = NAMES
+    let mut names = ABBREVIATIONS
         .iter()
         .flat_map(|(name, meaning)| {
             text.match_indices(name)

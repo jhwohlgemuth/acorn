@@ -8,6 +8,7 @@ use serde_json::json;
 
 mod acre_buckets;
 mod buckets;
+mod navigation;
 mod tool_examples;
 
 /// Organizations that are known only by their ROR.
@@ -23,6 +24,7 @@ mod geospatial_tests {
     use acorn_web::research_index::ResearchIndex;
     use acorn_web::search::SearchPattern;
     use acorn_web::session::{Selection, SuppliedFile, Workspace};
+    use acorn_web::util::constants::geospatial::SITE_LIMIT;
     use alloc::collections::{BTreeMap, BTreeSet};
     use serde_json::json;
     use std::fs::read_to_string;
@@ -860,14 +862,34 @@ mod media_tests {
         let fallback = Workspace::default().slides("project/index.json", &value);
         assert_eq!(fallback.first().map(|slide| slide.caption()), Some("No image available"));
     }
+    #[test]
+    fn test_with_field_sets_one_field_and_keeps_the_rest_of_the_text() {
+        let edited = |path: &str, content: &str| {
+            let file = SuppliedFile {
+                path: path.into(),
+                content: content.into(),
+            };
+            file.with_field("aspect", &json!({"maturity": 4}))
+        };
+        let added = edited("a.jsonc", "{\n  // Kept\n  \"title\": \"One\"\n}\n").expect("edited record");
+        assert!(added.contains("// Kept") && added.contains("\"title\": \"One\""), "{added}");
+        assert_eq!(added.matches("aspect").count(), 1);
+        let replaced = edited("a.json", r#"{"aspect": {"maturity": 1}, "title": "One"}"#).expect("edited record");
+        assert_eq!(
+            serde_json::from_str::<Value>(&replaced).expect("record JSON"),
+            json!({"aspect": {"maturity": 4}, "title": "One"})
+        );
+        assert_eq!(edited("a.json", "[1]"), None);
+        assert_eq!(edited("a.md", "{}"), None);
+    }
 }
 mod research_graph_tests {
     use crate::research_graph::{
-        analysis_request, analysis_view, diagram, entity_href, keywords, metric_spectrum, pid_href, points, project, visible, DIAGRAM_EDGE_LIMIT,
-        DIAGRAM_NODE_LIMIT,
+        analysis_request, analysis_view, diagram, entity_href, keywords, metric_spectrum, pid_href, points, project, visible,
     };
     use acorn_core::graph_analysis::GraphMetrics;
     use acorn_schema::standard::rads::graph::{GraphEdge, GraphEdgeKind, GraphNode, GraphNodeKind, ResearchGraph};
+    use acorn_web::util::constants::graph::{DIAGRAM_EDGE_LIMIT, DIAGRAM_NODE_LIMIT};
     use acorn_web::{
         search::SearchPattern,
         session::{SuppliedFile, Workspace},

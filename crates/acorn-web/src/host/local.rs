@@ -7,6 +7,7 @@ use crate::{
 use acorn_analysis::{CheckCategory, StandardCheckCapabilities};
 use acorn_schema::standard::Standard;
 use acorn_web::session::{SuppliedFile, Workspace};
+use acorn_web::util::constants::desktop::CHECK_CATEGORIES;
 use dioxus::prelude::*;
 use serde_json::{json, Value};
 
@@ -94,16 +95,6 @@ pub(super) fn LocalArtifacts() -> Element {
 }
 #[component]
 pub(super) fn LocalChecks() -> Element {
-    const CATEGORIES: [(&str, &str, &str); 8] = [
-        ("schema", "Schema", "filecheck"),
-        ("link", "Links", "link"),
-        ("prose", "Prose", "book"),
-        ("quality", "Quality", "check"),
-        ("compute", "Compute", "code"),
-        ("fair", "FAIR", "shield"),
-        ("readability", "Readability", "chart"),
-        ("crosswalk", "Crosswalk", "shuffle"),
-    ];
     let workspace = use_context::<Signal<Workspace>>();
     let selected = workspace
         .read()
@@ -137,7 +128,7 @@ pub(super) fn LocalChecks() -> Element {
         .map(str::to_string)
         .collect::<Vec<_>>();
     let report_options = json!({"standard":standard(),"format":format(),"skip":effective_skip,"offline":offline(),"websites":websites()}).to_string();
-    let all_selected = CATEGORIES.iter().all(|(category, _, _)| {
+    let all_selected = CHECK_CATEGORIES.iter().all(|(category, _, _)| {
         !selected_standard.is_some_and(|value| value.supports_check(&CheckCategory::from(*category))) || !skip().iter().any(|value| value == category)
     });
     let consent_key = json!({"source":selected,"options":report_options}).to_string();
@@ -158,13 +149,13 @@ pub(super) fn LocalChecks() -> Element {
             div { class: "skip-check-choices", role: "group", "aria-label": "Categories to run",
                 button { r#type: "button", "aria-pressed": all_selected, title: if all_selected { "Deselect all categories" } else { "Select all supported categories" },
                     onclick: move |_| {
-                        let values = CATEGORIES.iter().filter(|(category, _, _)| {
+                        let values = CHECK_CATEGORIES.iter().filter(|(category, _, _)| {
                             if selected_standard.is_some_and(|value| value.supports_check(&CheckCategory::from(*category))) { all_selected }
                             else { skip().iter().any(|value| value == category) }
                         }).map(|(category, _, _)| (*category).to_string()).collect();
                         skip.set(values);
                     }, Icon { name: "check" } span { "All" } }
-                for (category, label, icon) in CATEGORIES {
+                for (category, label, icon) in CHECK_CATEGORIES {
                     button { r#type: "button", "aria-label": label, disabled: !selected_standard.is_some_and(|value| value.supports_check(&CheckCategory::from(category))),
                         "aria-pressed": !effective_skip.iter().any(|value| value == category),
                         title: if effective_skip.iter().any(|value| value == category) { format!("Run {label} checks") } else { format!("Skip {label} checks") },

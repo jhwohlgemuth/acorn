@@ -25,20 +25,20 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 | Host authentication capability | `acorn-host/src/auth/`, ACRE auth profile translation | SPD establishes the reusable interface first; headless HCI-02/03/04 extend it after accepted SPD-26. Shared files serialize with API/configuration and intake owners. |
 | HTTP transport | shared request, redirect, retry, response-bound, and redaction code | Provider work consumes policy and does not fork it. |
 | Schema roots | PID/research-activity/standards module indexes, validation and shared fixtures | One schema integration owner; codec leaves use dedicated fixtures. |
-| research-activity schema | `crates/acorn-schema/src/standard/rads/` (`mod.rs`, `common.rs`), `crosswalk/rads/` and their tests | Field shapes are final. Serialize AID-02/04, DPID-04, HIL, CAP-03 and RDO-26, which edit the same files. |
+| research-activity schema | `crates/acorn-schema/src/standard/rads/` (`mod.rs`, `common.rs`), `crosswalk/rads/` and their tests | Field shapes are final. Serialize VAL-01/02/05, AID-02/04, DPID-04, HIL, CAP-03 and RDO-26, which edit the same files. |
 | Planning contract | `acorn_schema::planning` values, parser/projections, `.wiki` source semantics, Plan Network edge vocabulary | Values and projections are implemented and frozen; changes to `crates/acorn-schema/src/planning/` must update WASM and UI consumers together. |
 | CLI interactive controls | `acorn-cli/src/io/interactive/`, OAuth presentation and shared renderer tests | SharePoint SPD-13 serializes renderer changes; preserve current callers and machine-readable stdout. |
 | CLI contract | `src/cli/`, `main.rs`, dispatch roots and generated help | Command leaves avoid syntax registration until the CLI owner integrates once. |
 | Export dispatch | export command root, templates, shared snapshots and assets | PowerPoint leaves may prepare; context/renderer integration is serialized. |
 | ACRE crate | `crates/acorn-acre/`, `acorn-lib/src/io/config/` data types, and their conversions | Extraction has landed. Plans that change those conversions still coordinate on the shared files. |
-| browser Review and Format controls | `crates/acorn-web/src/ui.rs` Review/Format standard controls, `operations.rs` format pairs, and `pages-smoke.mjs` standard-bar assertions | ACRE is offered beside RADS. This is not the browser workspace loader lock. |
+| browser Review and Format controls | `crates/acorn-web/src/ui.rs` Review/Format standard controls, `operations.rs` format pairs, and `pages-smoke.mjs` standard-bar assertions | ACRE is offered beside RADS. VAL-08 adds problem navigation in `src/results/` under this lock. This is not the browser workspace loader lock. |
 | Transfer/archive | archive, OCI, GGUF, bucket source/transfer and shared fixtures | Claim exact leaf files; one owner changes shared staging or safe-path policy. |
 | Ask capability routing | `io/mcp/tools/`, Needle startup/catalog, inference dispatch | Caller-owned registry injection has landed; RTR owns binding/context contracts next. Serialize native registration and adapter integration; do not edit these roots concurrently with Needle or CLI inference work. |
 | Sidecar artifacts | sidecar roots, manifests, OCI materialization and inference CLI | Needle and SLM jobs do not edit these concurrently. |
 | CI/build | `Makefile`, `.gitlab-ci.yml`, reusable job templates | One owner wires targets/jobs after tool-specific leaves are ready. |
 | Skill bundle and evaluation | skill catalogs/manifests, package scripts, release hashes, `.waza.yaml`, `tests/skills/`, skill CI | The skill catalog (`scripts/package-skills.py`) is frozen; Waza consumes its skill declaration, and browser, Desktop and release integration share one catalog owner. |
-| assistant service boundary | `crates/acorn-web/assistant/` contract, schema, decision records and conformance suite | Implemented and accepted on 2026-12-26; CPL-04 extends the agent list. |
-| assistant service crate | `crates/acorn-assistant/` config, server and provider modules | Implemented 2026-12-25; no open phase holds it. |
+| assistant service boundary | `crates/acorn-web/assistant/` contract, schema, decision records and conformance suite; `crates/acorn-assistant/contract/` for version 2 | Version 1 was accepted on 2026-12-26 and extended with actions on 2026-12-30 and refused actions on 2026-12-31. AOA-01 and AOA-11 own version 2 and leave version 1 unchanged. |
+| assistant service crate | `crates/acorn-assistant/` config, server and provider modules | Implemented 2026-12-25. Serialize AOA-02 and AOA-04 to AOA-07, which edit the same files. AOA-03 and AOA-08 also edit its `config` module. |
 | browser dashboard | `crates/acorn-web/src/dashboard/`, dashboard rules in `assets/app.css`, `assets/dashboard-layout.js`, `assets/edit-dashboard-tiles.js`, and `scripts/dashboard-checks.mjs` | Accepted on 2026-12-26. Further dashboard work landed in `730bf783` (2026-12-27). Serialize `app.css` edits with MTH, and `workspace.rs` and `pages-smoke.mjs` edits with other browser work. Edits to `app.css` also own the files that `design-system/build.mjs` writes. |
 | browser sample data | `crates/acorn-web/assets/examples/` and `crates/acorn-web/src/sample.rs` | The dashboard, portfolio and browser smoke tests show these records, so coordinate changes with dashboard work. |
 | map model staging | `crates/acorn-web/geospatial/vite.config.ts` model copying and `Assets/Models/runtime.json` | Stages 35 drone GLBs and their renders (accepted 2026-12-22); serialize `vite.config.ts` edits with BWP-08 and FBQ build work. |
@@ -50,12 +50,17 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 
 ## Ready phase inventory
 
-SDK has first priority; its last phase, SDK-09, waits for the owner's release tag and holds no code lock. DCK is second; DCK-18 holds the OCI artifact contract and can run beside it. RDO is third. The CLI contract and enrichment capability locks are free. The [offline experiment](features/rads-ontology-reasoning.md#offline-discovery-evaluation) adds no runtime or CI dependency. Its reference suite runs in GitLab CI. ORN-02 has landed the shared types that RDO-03 and RDO-06 consume. Coordinate secondary shared files and check each plan's prerequisites, exact files and focused validation. Eligibility grants no assignment or permission for external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
+SDK has first priority; its last phase, SDK-09, waits for the owner's release tag and holds no code lock. VAL is second; VAL-01, VAL-08 and VAL-10 hold different locks and can run together. AOA is third; AOA-01 and AOA-02 can run together and beside VAL. DCK is fourth; DCK-18 holds the OCI artifact contract and can run beside all of them. RDO is fifth. The CLI contract and enrichment capability locks are free. The [offline experiment](features/rads-ontology-reasoning.md#offline-discovery-evaluation) adds no runtime or CI dependency. Its reference suite runs in GitLab CI. ORN-02 has landed the shared types that RDO-03 and RDO-06 consume. Coordinate secondary shared files and check each plan's prerequisites, exact files and focused validation. Eligibility grants no assignment or permission for external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
 
 The December 14 inventory had 45 ready phases and no active implementation locks. MUD-01 must serialize dependency/lockfile writes with PR 5 (AUD).
 
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
+| VAL-01 | [Make validation messages readable and forgiving](features/validation-message-clarity.md) | research-activity schema |
+| VAL-10 | [Make validation messages readable and forgiving](features/validation-message-clarity.md) | CLI format command |
+| VAL-08 | [Make validation messages readable and forgiving](features/validation-message-clarity.md) | browser Review and Format controls |
+| AOA-01 | [Offer general and research assistants to other apps](features/assistant-for-other-apps.md) | assistant service boundary |
+| AOA-02 | [Offer general and research assistants to other apps](features/assistant-for-other-apps.md) | assistant service crate |
 | DCK-18 | [Create RevealJS presentations from projects, plans and Epics](features/revealjs-presentations.md) | OCI artifact contract |
 | BWP-05 | [Browser workspace runtime performance](refactors/browser-performance.md) | CI/build |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |
@@ -118,7 +123,6 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Accept desktop local checks, edits, exports and report publication](features/acorn-browser-workspace/local-workflows/index.md) | DLW-01 (planned) | reviewed local write contract |
 | [Accept consented repository intake and integration provisioning](features/acorn-browser-workspace/repository-intake/index.md) | DRI-01 (planned) | desktop source and network authority |
 | [Accept desktop agents, models and local services](features/acorn-browser-workspace/agents-services/index.md) | DAS-01 (planned) | desktop agent transport and consent |
-| [Support GitHub Copilot CLI as an agent](features/copilot-cli-agent.md) | CPL-05 (planned) | Desktop agent selection |
 | [Accept the Research Activity Index and multiple buckets](features/acorn-browser-workspace/research-index/index.md) | RIX-01 (planned) | loaded Research Activity Index state and Portfolio route |
 | [Accept browser, Skill and hosted workspace behavior](features/acorn-browser-workspace/browser-acceptance/index.md) | BWA-01 (planned) | shared Skill route and application chrome |
 | [Accept and publish macOS and Linux desktop releases](features/acorn-browser-workspace/desktop-release/index.md) | DRP-01 (planned) | shared Install route and release presentation |

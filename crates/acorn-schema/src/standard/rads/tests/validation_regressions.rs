@@ -387,6 +387,10 @@ fn test_prose_limits_count_characters() {
         assert!(replace(pointer, json!(["É".repeat(limit)])).validate().is_ok(), "{pointer}");
         assert!(replace(pointer, json!(["É".repeat(limit + 1)])).validate().is_err(), "{pointer}");
     }
+    for (pointer, limit) in [("/title", 45), ("/subtitle", 75)] {
+        assert!(replace(pointer, json!("É".repeat(limit))).validate().is_ok(), "{pointer}");
+        assert!(replace(pointer, json!("É".repeat(limit + 1))).validate().is_err(), "{pointer}");
+    }
 }
 #[test]
 fn test_replaced_metadata_fields_are_unknown() {

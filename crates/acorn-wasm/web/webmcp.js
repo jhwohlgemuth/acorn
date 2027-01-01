@@ -806,6 +806,104 @@ export function createAcornWebMcpAdapter(bindings, options = {}) {
         const { json } = settingsValidationArguments(input);
         return validationResult(bindings.validateWorkspaceSettings(json));
     });
+    const tools = [
+        {
+            annotations,
+            description: "Assess supplied JSON metadata against ACORN's 41 portable RDA FAIR indicators.",
+            execute: (input, execution) => assessFairMetadata(input, execution),
+            inputSchema: fairInputSchema,
+            name: FAIR_TOOL_NAME,
+            title: "Assess FAIR metadata",
+        },
+        {
+            annotations,
+            description: "Assess supplied prose with an ACORN readability metric.",
+            execute: (input, execution) => checkReadability(input, execution),
+            inputSchema: readabilityInputSchema,
+            name: READABILITY_TOOL_NAME,
+            title: "Check readability",
+        },
+        {
+            annotations,
+            description: "Compare two supplied Big-O expressions under optional symbol-growth assumptions.",
+            execute: (input, execution) => compareBigO(input, execution),
+            inputSchema: bigOInputSchema,
+            name: BIG_O_TOOL_NAME,
+            title: "Compare Big-O expressions",
+        },
+        {
+            annotations,
+            description: "Convert supplied metadata through an existing typed, loss-aware ACORN crosswalk.",
+            execute: (input, execution) => crosswalkMetadata(input, execution),
+            inputSchema: crosswalkInputSchema,
+            name: CROSSWALK_TOOL_NAME,
+            title: "Crosswalk metadata",
+        },
+        {
+            annotations,
+            description: "Compare supplied content as a unified text diff or RFC 6902 JSON Patch.",
+            execute: (input, execution) => diffContent(input, execution),
+            inputSchema: diffInputSchema,
+            name: DIFF_TOOL_NAME,
+            title: "Diff content",
+        },
+        {
+            annotations,
+            description: "Discover and normalize persistent identifiers in supplied text without resolving them.",
+            execute: (input, execution) => discoverPersistentIdentifiers(input, execution),
+            inputSchema: discoveryInputSchema,
+            name: DISCOVERY_TOOL_NAME,
+            title: "Discover persistent identifiers",
+        },
+        {
+            annotations,
+            description: "Normalize supplied CFF, DataCite, Dublin Core, Invenio, ACRE, or Research Activity metadata in memory. JSONC comments are removed. Valid ACRE TOML is kept.",
+            execute: (input, execution) => formatMetadata(input, execution),
+            inputSchema: formatInputSchema,
+            name: FORMAT_TOOL_NAME,
+            title: "Format metadata",
+        },
+        {
+            annotations,
+            description: "Classify, validate, and normalize one supplied research identifier without resolving it.",
+            execute: (input, execution) => inspectPersistentIdentifier(input, execution),
+            inputSchema: identifierInputSchema,
+            name: IDENTIFIER_TOOL_NAME,
+            title: "Inspect persistent identifier",
+        },
+        {
+            annotations,
+            description: "Parse and validate a supplied ACRE document, returning canonical JSON only when it is valid.",
+            execute: (input, execution) => parseAcreMetadata(input, execution),
+            inputSchema: parseAcreInputSchema,
+            name: PARSE_ACRE_TOOL_NAME,
+            title: "Parse ACRE metadata",
+        },
+        {
+            annotations,
+            description: "Parse and validate supplied content against a portable metadata standard.",
+            execute: (input, execution) => validateMetadataStandard(input, execution),
+            inputSchema: metadataValidationInputSchema,
+            name: VALIDATE_METADATA_TOOL_NAME,
+            title: "Validate metadata standard",
+        },
+        {
+            annotations,
+            description: "Parse and validate supplied ACORN Research Activity JSON.",
+            execute: (input, execution) => validateResearchActivity(input, execution),
+            inputSchema: validationInputSchema,
+            name: VALIDATION_TOOL_NAME,
+            title: "Validate research activity",
+        },
+        {
+            annotations,
+            description: "Check a supplied ACORN settings file and name each value that cannot be imported. Nothing is imported or changed.",
+            execute: (input, execution) => validateWorkspaceSettings(input, execution),
+            inputSchema: settingsValidationInputSchema,
+            name: VALIDATE_WORKSPACE_SETTINGS_TOOL_NAME,
+            title: "Validate workspace settings",
+        },
+    ];
     const install = (modelContext = defaultModelContext()) => {
         if (installation !== undefined) {
             throw new Error("This ACORN WebMCP adapter is already installed.");
@@ -826,104 +924,6 @@ export function createAcornWebMcpAdapter(bindings, options = {}) {
             if (typeof modelContext?.registerTool !== "function") {
                 return disposed ? "disposed" : "unsupported";
             }
-            const tools = [
-                {
-                    annotations,
-                    description: "Assess supplied JSON metadata against ACORN's 41 portable RDA FAIR indicators.",
-                    execute: (input, execution) => assessFairMetadata(input, execution),
-                    inputSchema: fairInputSchema,
-                    name: FAIR_TOOL_NAME,
-                    title: "Assess FAIR metadata",
-                },
-                {
-                    annotations,
-                    description: "Assess supplied prose with an ACORN readability metric.",
-                    execute: (input, execution) => checkReadability(input, execution),
-                    inputSchema: readabilityInputSchema,
-                    name: READABILITY_TOOL_NAME,
-                    title: "Check readability",
-                },
-                {
-                    annotations,
-                    description: "Compare two supplied Big-O expressions under optional symbol-growth assumptions.",
-                    execute: (input, execution) => compareBigO(input, execution),
-                    inputSchema: bigOInputSchema,
-                    name: BIG_O_TOOL_NAME,
-                    title: "Compare Big-O expressions",
-                },
-                {
-                    annotations,
-                    description: "Convert supplied metadata through an existing typed, loss-aware ACORN crosswalk.",
-                    execute: (input, execution) => crosswalkMetadata(input, execution),
-                    inputSchema: crosswalkInputSchema,
-                    name: CROSSWALK_TOOL_NAME,
-                    title: "Crosswalk metadata",
-                },
-                {
-                    annotations,
-                    description: "Compare supplied content as a unified text diff or RFC 6902 JSON Patch.",
-                    execute: (input, execution) => diffContent(input, execution),
-                    inputSchema: diffInputSchema,
-                    name: DIFF_TOOL_NAME,
-                    title: "Diff content",
-                },
-                {
-                    annotations,
-                    description: "Discover and normalize persistent identifiers in supplied text without resolving them.",
-                    execute: (input, execution) => discoverPersistentIdentifiers(input, execution),
-                    inputSchema: discoveryInputSchema,
-                    name: DISCOVERY_TOOL_NAME,
-                    title: "Discover persistent identifiers",
-                },
-                {
-                    annotations,
-                    description: "Normalize supplied CFF, DataCite, Dublin Core, Invenio, ACRE, or Research Activity metadata in memory. JSONC comments are removed. Valid ACRE TOML is kept.",
-                    execute: (input, execution) => formatMetadata(input, execution),
-                    inputSchema: formatInputSchema,
-                    name: FORMAT_TOOL_NAME,
-                    title: "Format metadata",
-                },
-                {
-                    annotations,
-                    description: "Classify, validate, and normalize one supplied research identifier without resolving it.",
-                    execute: (input, execution) => inspectPersistentIdentifier(input, execution),
-                    inputSchema: identifierInputSchema,
-                    name: IDENTIFIER_TOOL_NAME,
-                    title: "Inspect persistent identifier",
-                },
-                {
-                    annotations,
-                    description: "Parse and validate a supplied ACRE document, returning canonical JSON only when it is valid.",
-                    execute: (input, execution) => parseAcreMetadata(input, execution),
-                    inputSchema: parseAcreInputSchema,
-                    name: PARSE_ACRE_TOOL_NAME,
-                    title: "Parse ACRE metadata",
-                },
-                {
-                    annotations,
-                    description: "Parse and validate supplied content against a portable metadata standard.",
-                    execute: (input, execution) => validateMetadataStandard(input, execution),
-                    inputSchema: metadataValidationInputSchema,
-                    name: VALIDATE_METADATA_TOOL_NAME,
-                    title: "Validate metadata standard",
-                },
-                {
-                    annotations,
-                    description: "Parse and validate supplied ACORN Research Activity JSON.",
-                    execute: (input, execution) => validateResearchActivity(input, execution),
-                    inputSchema: validationInputSchema,
-                    name: VALIDATION_TOOL_NAME,
-                    title: "Validate research activity",
-                },
-                {
-                    annotations,
-                    description: "Check a supplied ACORN settings file and name each value that cannot be imported. Nothing is imported or changed.",
-                    execute: (input, execution) => validateWorkspaceSettings(input, execution),
-                    inputSchema: settingsValidationInputSchema,
-                    name: VALIDATE_WORKSPACE_SETTINGS_TOOL_NAME,
-                    title: "Validate workspace settings",
-                },
-            ];
             try {
                 for (const tool of tools) {
                     await modelContext.registerTool(
@@ -959,6 +959,7 @@ export function createAcornWebMcpAdapter(bindings, options = {}) {
         inspectPersistentIdentifier,
         install,
         parseAcreMetadata,
+        tools: Object.freeze(tools.map(Object.freeze)),
         validateMetadataStandard,
         validateResearchActivity,
         validateWorkspaceSettings,

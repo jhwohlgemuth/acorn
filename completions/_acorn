@@ -122,6 +122,7 @@ poll\:"Poll local and network sources"))' \
 '-t[Use compact output format instead of detailed output]' \
 '--terse[Use compact output format instead of detailed output]' \
 '--suggest-fixes[Ask the configured inference backend for bounded, non-executable fix proposals]' \
+'(--working-directory)--no-tools[Run the ACP agent without its own tools, in an empty temporary folder]' \
 '*-v[Increase logging verbosity]' \
 '*--verbose[Increase logging verbosity]' \
 '(-v --verbose)*-q[Decrease logging verbosity]' \
@@ -194,6 +195,7 @@ poll\:"Poll local and network sources"))' \
 '-t[Use compact output format instead of detailed output]' \
 '--terse[Use compact output format instead of detailed output]' \
 '--suggest-fixes[Ask the configured inference backend for bounded, non-executable fix proposals]' \
+'(--working-directory)--no-tools[Run the ACP agent without its own tools, in an empty temporary folder]' \
 '*-v[Increase logging verbosity]' \
 '*--verbose[Increase logging verbosity]' \
 '(-v --verbose)*-q[Decrease logging verbosity]' \
@@ -1836,6 +1838,7 @@ poll\:"Poll local and network sources"))' \
 '--dry-run[Preview the fully hydrated prompt without starting an inference backend]' \
 '--what-if[Preview the fully hydrated prompt without starting an inference backend]' \
 '--paste[Read bare \`--data\` from the system clipboard]' \
+'(--working-directory)--no-tools[Run the ACP agent without its own tools, in an empty temporary folder]' \
 '*-v[Increase logging verbosity]' \
 '*--verbose[Increase logging verbosity]' \
 '(-v --verbose)*-q[Decrease logging verbosity]' \
@@ -1978,6 +1981,7 @@ poll\:"Poll local and network sources"))' \
 '--dry-run[Preview the fully hydrated prompt without starting an inference backend]' \
 '--what-if[Preview the fully hydrated prompt without starting an inference backend]' \
 '--paste[Read bare \`--data\` from the system clipboard]' \
+'(--working-directory)--no-tools[Run the ACP agent without its own tools, in an empty temporary folder]' \
 '*-v[Increase logging verbosity]' \
 '*--verbose[Increase logging verbosity]' \
 '(-v --verbose)*-q[Decrease logging verbosity]' \

@@ -2,7 +2,7 @@
 //!
 //! A browser presents the deck in a new tab: the HTML is kept in browser storage and `presentation.html` shows it, so the
 //! tab can be reloaded and its speaker view works, which a `blob:` address does not allow. The desktop app saves a file.
-use crate::desktop_chat;
+use crate::oakley;
 use crate::script;
 use crate::ui::{read_local_file, Icon};
 use acorn_export::deck::{
@@ -11,12 +11,11 @@ use acorn_export::deck::{
 use acorn_export::util::constants::{MAX_PLUGIN_BYTES, MAX_TEMPLATE_BYTES};
 use acorn_web::deck::{with_files, DeckImages, DeckSelection, SourceOrder};
 use acorn_web::session::Workspace;
+use acorn_web::util::constants::presentation::PREVIEW_DIAGRAM;
 use alloc::collections::BTreeSet;
 use dioxus::prelude::*;
 use strum::{EnumIs, IntoEnumIterator};
 
-/// Stands for a diagram that is not drawn yet in a slide preview.
-const PREVIEW_DIAGRAM: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300"><g fill="#e3ece6" stroke="#4b6355" stroke-width="6"><path d="M210 150h220" /><rect x="30" y="90" width="180" height="120" rx="12"/><rect x="430" y="90" width="180" height="120" rx="12"/></g></svg>"##;
 /// Presentation being created, if the dialog is open.
 static PROMPT: GlobalSignal<Option<Prompt>> = Signal::global(|| None);
 /// What happens to a presentation once it is written.
@@ -478,7 +477,7 @@ fn PresentationDialog(prompt: Prompt) -> Element {
             }
         }
     };
-    let preferred = if desktop_chat::available() { Delivery::Download } else { Delivery::Open };
+    let preferred = if oakley::available() { Delivery::Download } else { Delivery::Open };
     let mut create = move |delivery: Delivery| {
         if !*busy.peek() {
             busy.set(true);
@@ -609,6 +608,14 @@ fn PreviewPicker(name: String, legend: String, previews: Vec<Preview>, chosen: S
             }
         }
     }
+}
+/// Open the presentation dialog for `selection`, described by `label`. Oakley's dock gets the focus back when it closes.
+pub(crate) fn prompt(label: &str, selection: DeckSelection) {
+    *PROMPT.write() = Some(Prompt {
+        label: label.to_owned(),
+        selection,
+        trigger: "oakley-launcher".to_owned(),
+    });
 }
 /// Add drawings to the latest workspace, keeping the projects they join validated.
 async fn save(workspace: &Signal<Workspace>, selection: &DeckSelection, added: &[(Request, Drawing)]) -> Result<(Workspace, Vec<String>), String> {

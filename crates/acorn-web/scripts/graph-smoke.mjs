@@ -328,14 +328,17 @@ try {
     const touchY = touchBox.y + touchBox.height / 2;
     const touchPoint = (id, x, y) => ({ id, x, y, radiusX: 1, radiusY: 1, force: 1 });
     const touchView = async () => (await diagram.getAttribute('viewBox')).split(' ').map(Number);
+    // Each finger's move is an event of its own, so wait for the size that both fingers give.
+    const touchSize = size => page.waitForFunction(size => Math.abs(Number(document.querySelector('.graph-svg').getAttribute('viewBox').split(' ')[2]) / size - 1) < 0.005, size);
     const beforePinch = await touchView();
     await touchSession.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [touchPoint(1, touchX - 40, touchY), touchPoint(2, touchX + 40, touchY)] });
     await touchSession.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [touchPoint(1, touchX - 65, touchY), touchPoint(2, touchX + 65, touchY)] });
-    await page.waitForFunction(size => Number(document.querySelector('.graph-svg').getAttribute('viewBox').split(' ')[2]) < size, beforePinch[2]);
+    await touchSize(Math.max(160, beforePinch[2] * 80 / 130));
     const afterPinch = await touchView();
     assert.ok(afterPinch[2] < beforePinch[2], 'pinching outward zooms in');
     await touchSession.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [touchPoint(1, touchX - 35, touchY + 20), touchPoint(2, touchX + 95, touchY + 20)] });
     await page.waitForFunction(previous => document.querySelector('.graph-svg').getAttribute('viewBox') !== previous, afterPinch.join(' '));
+    await touchSize(afterPinch[2]);
     const afterTouchPan = await touchView();
     assert.ok(afterTouchPan[0] < afterPinch[0] && afterTouchPan[1] < afterPinch[1], 'moving two fingers pans the graph');
     await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [touchPoint(1, touchX - 35, touchY + 20)] });

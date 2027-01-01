@@ -1,7 +1,7 @@
 //! Drawer components: the plan detail tabs and the button that opens them.
 use super::markdown::{anchors, markdown};
 use super::phase::{phase_facts, phase_links, phases_section, prose, segments, status_icon, PhaseLinks, Segment};
-use super::render::{asset_view, view, AssetDownload};
+use super::render::{asset_view, view, AssetDownload, PlanLinks};
 use super::slideshow::AssetSlide;
 use super::{commands, file, kind_name};
 use crate::details::{self, Detail, DetailTab};
@@ -154,6 +154,7 @@ pub(crate) fn PlanDetail(id: String, tab: DetailTab) -> Element {
                         let origin = file(&snapshot, plan, &plan.path).and_then(|entry| snapshot.source_for(&entry.path)).filter(|_| plan.bucket.is_some()).map(|(source, _)| format!("{}/{} at {}", source.host, source.project, source.revision.chars().take(12).collect::<String>())).unwrap_or_default();
                         let nodes = entry.map(|entry| markdown(&entry.content, &current, plan, portfolio)).unwrap_or_default();
                         let headings = anchors(&nodes);
+                        let links = PlanLinks { document, headings: &headings, open_plan, plan, workspace: &snapshot };
                         let front = plan.frontmatter.clone();
                         let badges = [
                             status(plan).map(|value| (format!("{value}"), status_label(value).to_owned())),
@@ -257,7 +258,7 @@ pub(crate) fn PlanDetail(id: String, tab: DetailTab) -> Element {
                                     Some(_) => rsx! { div { class: "plan-markdown",
                                         {segments(&nodes, &phase_links).into_iter().map(|segment| match segment {
                                             | Segment::Node(index) => rsx! {
-                                                {nodes.get(index).map(|node| view(node, &headings, plan, &snapshot, open_plan, document))}
+                                                {nodes.get(index).map(|node| view(node, &links))}
                                                 if after == Some(index) { PhaseLinks { links: phase_links.clone(), plan: plan.id.to_string() } }
                                             },
                                             | Segment::Phase { link, start, end } => {
@@ -269,7 +270,7 @@ pub(crate) fn PlanDetail(id: String, tab: DetailTab) -> Element {
                                                     if after == Some(start) && start == 0 { PhaseLinks { links: phase_links.clone(), plan: plan.id.to_string() } }
                                                     section { class: "plan-phase-section", "data-status": "{status}", "data-phase": phase.as_ref().map(|link| link.id.clone()).unwrap_or_default(), "data-line": phase.as_ref().and_then(|link| plan.phases.iter().find(|item| item.id.as_str() == link.id)).map(|item| item.line.to_string()).unwrap_or_default(),
                                                         div { class: "plan-phase-head",
-                                                            {nodes.get(start).map(|node| view(node, &headings, plan, &snapshot, open_plan, document))}
+                                                            {nodes.get(start).map(|node| view(node, &links))}
                                                             span { class: "catalog-activity-status plan-phase-status", "data-status": "{status}", "{label}" }
                                                         }
                                                         div { class: "plan-phase-body",
@@ -286,7 +287,7 @@ pub(crate) fn PlanDetail(id: String, tab: DetailTab) -> Element {
                                                                     }
                                                                 }
                                                             }
-                                                            for node in prose(nodes.get(start.saturating_add(1)..end).unwrap_or_default()) { {view(&node, &headings, plan, &snapshot, open_plan, document)} }
+                                                            for node in prose(nodes.get(start.saturating_add(1)..end).unwrap_or_default()) { {view(&node, &links)} }
                                                         }
                                                     }
                                                 }

@@ -1,13 +1,8 @@
 //! Search, filter and find input with the code editor Find toggles inside the field.
 use super::SearchOptions;
+use crate::util::constants::ui::SEARCH_OPTIONS;
 use dioxus::prelude::*;
 
-/// Toggles inside every search input, in the code editor's Find order: name, glyph, title and option key.
-const OPTIONS: [(&str, &str, &str, &str); 3] = [
-    ("Match case", "Aa", "Match uppercase and lowercase exactly", "case"),
-    ("Regular expression", ".*", "Use a regular expression", "re"),
-    ("Whole word", "ab", "Match whole words only", "word"),
-];
 /// Whether `options` has the toggle named by `key` turned on.
 fn enabled(options: SearchOptions, key: &str) -> bool {
     match key {
@@ -50,7 +45,7 @@ pub fn SearchField(
             div { class: "search-input",
                 input { r#type: "search", value: query(), placeholder, "aria-label": label, oninput: move |event| query.set(event.value()) }
                 div { class: "search-options", role: "group", "aria-label": "{label} options",
-                    for (name, glyph, title, key) in OPTIONS {
+                    for (name, glyph, title, key) in SEARCH_OPTIONS {
                         button { key: "{key}", r#type: "button", class: "search-option", "data-option": key, "aria-label": name, title, "aria-pressed": enabled(options(), key), onclick: move |_| options.set(toggled(options(), key)),
                             span { class: "search-option-glyph", "aria-hidden": "true", "{glyph}" }
                         }

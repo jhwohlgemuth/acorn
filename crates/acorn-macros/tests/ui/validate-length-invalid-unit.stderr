@@ -1,0 +1,5 @@
+error: unit must be "bytes" or "json"
+ --> tests/ui/validate-length-invalid-unit.rs:5:32
+  |
+5 |     #[validate(length(max = 8, unit = "words"))]
+  |                                ^^^^^^^^^^^^^^

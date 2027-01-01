@@ -31,6 +31,7 @@ jsonc-parser.workspace = true
 pulldown-cmark = { version = "0.13.4", default-features = false }
 regex.workspace = true
 rust-embed = { workspace = true, features = ["debug-embed"] }
+schemars = { version = "1.0.4", features = ["derive"], default-features = false }
 serde = { workspace = true, features = ["rc"] }
 serde_json.workspace = true
 serde_norway.workspace = true

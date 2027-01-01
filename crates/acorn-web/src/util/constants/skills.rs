@@ -212,6 +212,8 @@ pub const ACORN_GUIDE: Guide = Guide {
         },
     ],
 };
+/// Height of a workflow card without its prompt, as the length of a prompt that is that tall.
+pub const CARD_SIZE: usize = 300;
 /// Workflows and operating contract of the Diagrams skill.
 pub const DIAGRAMS_GUIDE: Guide = Guide {
     categories: &["Draw", "Revise", "Review"],

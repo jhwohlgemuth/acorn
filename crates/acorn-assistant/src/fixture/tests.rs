@@ -1,9 +1,9 @@
 use super::*;
 use crate::{
     contract::{ChatReply, Provenance, ProviderKind},
-    tests::{example, examples, matches_schema, request},
+    tests::{example, examples, matches_schema, request, workspace},
 };
-use serde_json::{to_value, Value};
+use serde_json::{json, to_value, Value};
 
 fn answer(request: &ChatRequest) -> Option<Answer> {
     match Outcome::from(request) {
@@ -38,7 +38,7 @@ fn test_replies_match_the_contract_examples() {
         source: None,
         ..request(message)
     };
-    let expected = examples("ChatReply");
+    let expected = examples("ChatReply").into_iter().take(4).collect::<Vec<_>>();
     let replies = [
         reply(&unshared("fixture:general What is RAD?")),
         reply(&request("  fixture:finding Why is this file invalid?")),
@@ -85,4 +85,33 @@ fn test_waits_and_failures_are_returned_as_data() {
     assert_eq!(delay("fixture:general"), Some(Duration::ZERO));
     assert_eq!(Outcome::from(&request("fixture:provider-error")), Outcome::Fail);
     assert_eq!(Outcome::from(&request("fixture:timeout")), Outcome::Hang);
+}
+#[test]
+fn test_workspace_commands_act_echo_and_format() {
+    let text = |request: &ChatRequest| answer(request).map(|answer| answer.text).unwrap_or_default();
+    let actions = r#"fixture:actions [{"name":"open_page","input":{"page":"graph"}}]"#;
+    assert_eq!(reply(&workspace(actions, json!([]))), example("ChatReply", 4));
+    let step = |name: &str, ok: bool| json!({"name": name, "input": {}, "ok": ok, "output": "x"});
+    let ran = json!([step("open_page", true), step("read_file", false)]);
+    assert_eq!(reply(&workspace(actions, ran)), example("ChatReply", 5));
+    let context = workspace("fixture:context", json!([])).context.expect("context");
+    let echoed = text(&workspace("fixture:context", json!([])));
+    assert_eq!(echoed, format!("Fixture context of {} bytes: {context}", context.len()));
+    let formatted = text(&workspace("fixture:markdown", json!([])));
+    ["## ", "- ", "```json\n", "```mermaid\n", "```pikchr\n"]
+        .into_iter()
+        .for_each(|mark| assert!(formatted.contains(mark), "{mark}"));
+    examples("ChatReply")
+        .iter()
+        .for_each(|reply| assert!(matches_schema("ChatReply", reply), "{reply}"));
+}
+#[test]
+fn test_workspace_commands_need_what_they_use() {
+    let unsupported = example("ChatReply", 3);
+    ["fixture:actions", "fixture:actions {"]
+        .into_iter()
+        .for_each(|message| assert_eq!(reply(&workspace(message, json!([]))), unsupported, "{message}"));
+    assert_eq!(reply(&request("fixture:context")), unsupported);
+    let unoffered = "fixture:actions [{\"name\":\"open_page\",\"input\":{}}]";
+    assert_eq!(reply(&request(unoffered)), example("ChatReply", 6));
 }

@@ -6,7 +6,8 @@ use crate::syntax::{CodeBlock, CopyButton};
 use crate::tabs::{active_name, tab_id, TabItem, TabPanels, Tabs};
 use crate::ui::{ChoiceField, Icon, Route};
 use acorn_schema::agent::Harness;
-use acorn_web::util::constants::skills::{Guide, ELAN_URL, SKILLS, SKILL_AGENTS, SOURCE_TREE_URL};
+use acorn_web::util::constants::skills::{Guide, CARD_SIZE, ELAN_URL, SKILLS, SKILL_AGENTS, SOURCE_TREE_URL};
+use acorn_web::util::constants::ui::VERSION;
 use alloc::collections::BTreeSet;
 use dioxus::prelude::*;
 use guide::{SkillAgent, SkillRelease};
@@ -14,7 +15,6 @@ use serde_json::Value;
 
 mod guide;
 
-const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// The one agent choice for the Skills page. Every tab's install prompt, topic commands and workflow prompts are written
 /// for the agent picked here.
 #[component]
@@ -35,6 +35,15 @@ fn AgentPicker() -> Element {
             p { class: "small muted", "Install prompts, topic commands and workflow prompts on every tab are written for {agent()}." }
         }
     }
+}
+/// How many of the cards with these `sizes` go into the first of two columns, in order, so that both end at about the same height.
+fn balanced_split(sizes: &[usize]) -> usize {
+    let total = sizes.iter().sum::<usize>();
+    let difference = |count: &usize| {
+        let first = sizes.iter().take(*count).sum::<usize>();
+        first.abs_diff(total.saturating_sub(first))
+    };
+    (0..=sizes.len()).rev().min_by_key(difference).unwrap_or_default()
 }
 #[component]
 fn FormalProofs(id: String) -> Element {
@@ -265,7 +274,7 @@ pub(crate) fn SkillPanel(id: String, compact: bool) -> Element {
                     version: VERSION,
                 };
                 let install = release.install_prompt(&agent());
-                let desktop = if crate::desktop_chat::available() { "Desktop Save verifies the archive against the bundled catalog before opening a save dialog." } else { "The browser downloads the verified archive; the desktop app saves it through a native dialog instead." };
+                let desktop = if crate::oakley::available() { "Desktop Save verifies the archive against the bundled catalog before opening a save dialog." } else { "The browser downloads the verified archive; the desktop app saves it through a native dialog instead." };
                 rsx! {
                     p { class: "status skill-match-status", Abbreviated { text: "App and bundled {label} skill match · v{VERSION}" } }
                     if !compact {
@@ -398,6 +407,12 @@ fn WorkflowExamples(id: String) -> Element {
         .iter()
         .filter(|workflow| !hidden.read().contains(workflow.category))
         .collect::<Vec<_>>();
+    let sizes = visible
+        .iter()
+        .map(|workflow| CARD_SIZE.saturating_add(workflow.prompt.len()))
+        .collect::<Vec<_>>();
+    // Each column holds its own cards, so that a card is only as tall as its prompt. One column reads in the same order.
+    let (first, second) = visible.split_at(balanced_split(&sizes));
     rsx! {
         section { class: "workflow-examples", id: "{id}-workflows", "aria-labelledby": "workflow-heading-{id}",
             h2 { id: "workflow-heading-{id}", "Workflow examples" SectionLink { target: "{id}-workflows", label: "Workflow examples" } }
@@ -424,28 +439,32 @@ fn WorkflowExamples(id: String) -> Element {
             }
             if visible.is_empty() { p { class: "small muted workflow-empty", "No workflows shown. Choose a category to show its workflows." } }
             div { class: "workflow-grid",
-                for workflow in visible {
-                    {
-                        let filename = format!("{id}-{}-{}-prompt.txt", workflow.slug, agent().id());
-                        let prompt = agent().prompt(workflow.prompt, &id);
-                        let download = prompt.clone();
-                        rsx! {
-                            article { key: "{workflow.slug}", class: "card workflow-example", "data-category": workflow.category, "data-tone": guide.tone(workflow.category), "aria-label": workflow.title,
-                                div { class: "workflow-header",
-                                    span { class: "workflow-icon", Icon { name: workflow.icon } }
-                                    div { class: "workflow-intro", span { class: "workflow-category", "{workflow.category}" } h3 { Abbreviated { text: workflow.title } } }
-                                    details { class: "workflow-menu", "name": "workflow-actions",
-                                        summary { "aria-label": "Actions for {workflow.title}", title: "Workflow actions", "⋯" }
-                                        div { class: "workflow-menu-items",
-                                            if let Some(tool) = workflow.tool { Link { to: Route::Page { page: tool.into() }, Icon { name: "play" } "Open related tool" } }
-                                            button { r#type: "button", onclick: move |_| {
-                                                script::download_workflow_prompt(&download, &filename);
-                                            }, Icon { name: "download" } "Download prompt" }
+                for (column, workflows) in [first, second].into_iter().enumerate() {
+                    div { key: "{column}", class: "card-column",
+                        for workflow in workflows.iter().copied() {
+                            {
+                                let filename = format!("{id}-{}-{}-prompt.txt", workflow.slug, agent().id());
+                                let prompt = agent().prompt(workflow.prompt, &id);
+                                let download = prompt.clone();
+                                rsx! {
+                                    article { key: "{workflow.slug}", class: "card workflow-example", "data-category": workflow.category, "data-tone": guide.tone(workflow.category), "aria-label": workflow.title,
+                                        div { class: "workflow-header",
+                                            span { class: "workflow-icon", Icon { name: workflow.icon } }
+                                            div { class: "workflow-intro", span { class: "workflow-category", "{workflow.category}" } h3 { Abbreviated { text: workflow.title } } }
+                                            details { class: "workflow-menu", "name": "workflow-actions",
+                                                summary { "aria-label": "Actions for {workflow.title}", title: "Workflow actions", "⋯" }
+                                                div { class: "workflow-menu-items",
+                                                    if let Some(tool) = workflow.tool { Link { to: Route::Page { page: tool.into() }, Icon { name: "play" } "Open related tool" } }
+                                                    button { r#type: "button", onclick: move |_| {
+                                                        script::download_workflow_prompt(&download, &filename);
+                                                    }, Icon { name: "download" } "Download prompt" }
+                                                }
+                                            }
                                         }
+                                        p { class: "workflow-description muted", Abbreviated { text: workflow.description } }
+                                        CodeBlock { text: prompt, language: "prompt", label: "Copy workflow" }
                                     }
                                 }
-                                p { class: "workflow-description muted", Abbreviated { text: workflow.description } }
-                                CodeBlock { text: prompt, language: "prompt", label: "Copy workflow" }
                             }
                         }
                     }

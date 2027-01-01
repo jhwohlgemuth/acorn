@@ -77,6 +77,7 @@ fn main() -> color_eyre::Result<()> {
             commands::model::model_metadata,
             commands::model::prepare_model_config,
             commands::model::setup::review_model_config,
+            commands::notice::notify_person,
             commands::open_extension,
             commands::open_folder,
             commands::open_text,

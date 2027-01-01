@@ -38,7 +38,8 @@
     function resize(panel, requested, remember = true) {
         if (remember) width = Math.round(Math.max(narrowest, Math.min(requested, widest())));
         const size = Math.min(width ?? preferredWidth(), innerWidth);
-        panel.style.setProperty("--details-width", `${size}px`);
+        // On the root, so that Oakley's dock can stand beside the drawer.
+        document.documentElement.style.setProperty("--details-width", `${size}px`);
         const grip = panel.querySelector(".details-resize");
         grip.setAttribute("aria-valuenow", String(size));
         grip.setAttribute("aria-valuemax", String(Math.min(widest(), innerWidth)));

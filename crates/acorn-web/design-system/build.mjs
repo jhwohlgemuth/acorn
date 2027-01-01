@@ -306,7 +306,7 @@ const DESCRIPTIONS = {
 };
 
 /** Theme-level custom properties that only ACORN's own component rules use; they are not public tokens. */
-const PRIVATE_PROPERTIES = new Set(["grid-glow", "grid-glow-soft", "planning-plain-accent"]);
+const PRIVATE_PROPERTIES = new Set(["grid-glow", "grid-glow-soft", "oakley-depth", "planning-plain-accent"]);
 
 const describe = (id) =>
   DESCRIPTIONS[id] ??

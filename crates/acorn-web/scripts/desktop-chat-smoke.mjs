@@ -4,9 +4,11 @@ import { mkdir, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
 import { chromium, webkit } from "playwright";
+import { renderDesktopAsk } from "./assistant-service.mjs";
 
 const root = resolve(process.argv[2]);
 const engine = process.argv[3] ?? "chromium";
+const prefix = `/${(process.argv[4] ?? "").replace(/^\/+|\/+$/g, "")}`.replace(/\/$/, "");
 const formatFixture = JSON.stringify(JSON.parse(await readFile(new URL("../assets/examples/publications.json", import.meta.url), "utf8")));
 const runPortableFormat = async (page) => {
   const editor = page.locator("#content-editor");
@@ -37,7 +39,8 @@ const scriptHashes = [...initialHtml.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/
   .join(" ");
 const csp = configuration.app.security.csp.replace("script-src ", `script-src ${scriptHashes} `);
 const server = createServer(async (request, response) => {
-  const file = resolve(root, `.${new URL(request.url, "http://localhost").pathname}`);
+  const path = new URL(request.url, "http://localhost").pathname;
+  const file = resolve(root, `.${path.startsWith(`${prefix}/`) ? path.slice(prefix.length) : path}`);
   if (file === root || file.startsWith(`${root}${sep}`)) {
     const bytes = await readFile(file).catch(() => null);
     response.writeHead(200, {
@@ -53,7 +56,7 @@ await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
 const browser = await ({ chromium, webkit })[engine].launch();
 try {
   const webPage = await browser.newPage();
-  await webPage.goto(`http://127.0.0.1:${server.address().port}/home`);
+  await webPage.goto(`http://127.0.0.1:${server.address().port}${prefix}/home`);
   await webPage.locator(".sidebar").getByRole("link", {name: "Install", exact: true}).waitFor();
   assert.equal(await webPage.locator(".sidebar").getByRole("link", {name: "Desktop", exact: true}).count(), 0);
   assert.equal(await webPage.locator(".sidebar").getByRole("link", {name:"Bot",exact:true}).count(), 0);
@@ -161,7 +164,8 @@ try {
             if (window.cancelFormat) {
               window.cancelFormat();
               window.cancelFormat = null;
-            } else window.rejectDesktop?.(new Error("Cancelled by user"));
+            } else if (window.slowCompanion) setTimeout(window.rejectDesktop, 600, "Cancelled by user");
+            else window.rejectDesktop?.(new Error("Cancelled by user"));
             result = Promise.resolve();
           }
           else result = new Promise((resolveReply, rejectReply) => {
@@ -173,7 +177,7 @@ try {
       },
     };
   });
-  await page.goto(`http://127.0.0.1:${server.address().port}/home`);
+  await page.goto(`http://127.0.0.1:${server.address().port}${prefix}/home`);
   const launcher = page.getByRole("button", { name: "Chat with Oakley" });
   await launcher.waitFor();
   const version = await page.locator("#app-version .version-value").textContent();
@@ -185,7 +189,7 @@ try {
   await page.getByRole("button", {name: "Files", exact: true}).click();
   await (await picker).setFiles({name: "example.json", mimeType: "application/json", buffer: Buffer.from("{}")});
   const defaultViewport = page.viewportSize();
-  // The open chat panel covers part of the centered Settings column on narrower windows.
+  // Wide enough for the Settings column beside the open chat.
   await page.setViewportSize({ width: 1920, height: 1080 });
   const oakleySettings = page.locator("#assistant-settings");
   const openOakleySettings = async () => {
@@ -195,13 +199,19 @@ try {
     await oakleySettings.locator(".oakley-settings").waitFor();
   };
   await openOakleySettings();
-  assert.equal(await page.locator("#oakley-chat").count(), 0, "Opening Settings leaves the chat closed");
+  assert.equal(await page.locator("#oakley-chat").isVisible(), false, "Opening Settings leaves the chat closed");
   await launcher.click();
+  await page.waitForFunction(() => document.activeElement?.id === "oakley-message");
   assert.equal(await page.locator("#oakley-chat .oakley-settings, #oakley-settings").count(), 0, "The chat panel has no settings of its own");
-  await page.getByRole("group", {name: "Share selected file and its validation findings", exact: true}).getByRole("button", {name: "ON", exact: true}).click();
+  await page.getByRole("group", {name: "Share what is loaded in the workspace", exact: true}).getByRole("button", {name: "ON", exact: true}).click();
   await page.getByText("Review content to share", { exact: true }).click();
   await oakleySettings.locator("pre").filter({ hasText: "example.json" }).waitFor();
-  await page.getByRole("group", {name: "Share selected file and its validation findings", exact: true}).getByRole("button", {name: "OFF", exact: true}).click();
+  // Sharing that is turned off and on again starts with a closed preview, which opens as before.
+  for (const name of ["OFF", "ON"]) await page.getByRole("group", {name: "Share what is loaded in the workspace", exact: true}).getByRole("button", {name, exact: true}).click();
+  assert.equal(await oakleySettings.locator("pre").filter({ hasText: "example.json" }).count(), 0);
+  await page.getByText("Review content to share", { exact: true }).click();
+  await oakleySettings.locator("pre").filter({ hasText: "example.json" }).waitFor();
+  await page.getByRole("group", {name: "Share what is loaded in the workspace", exact: true}).getByRole("button", {name: "OFF", exact: true}).click();
   await page.locator("#oakley-message").fill("Explain my metadata");
   const send = page.getByRole("button", { name: "Send", exact: true });
   assert.equal(await send.isDisabled(), true);
@@ -210,27 +220,45 @@ try {
     0,
   );
   await page
-    .getByRole("group", {name: "Allow this agent to receive my messages and the displayed context", exact: true}).getByRole("button", {name: "ON", exact: true}).click();
+    .getByRole("group", {name: "Allow this agent to receive my messages and what I share", exact: true}).getByRole("button", {name: "ON", exact: true}).click();
   await send.click();
   await page.getByText("Oakley is thinking…", { exact: true }).waitFor();
   const request = await page.evaluate(() =>
     window.desktopCalls.find((call) => call.name === "ask"),
   );
   assert.equal(request.name, "ask");
-  assert.equal(request.payload.request.context, "");
+  const sent = JSON.parse(request.payload.request.context);
+  assert.equal(sent.context, "", "Nothing loaded is sent while sharing is off");
+  assert.deepEqual(sent.steps, []);
+  assert.ok(sent.capabilities.some(({ name }) => name === "open_page") && !sent.capabilities.some(({ name }) => name === "read_file"), "Without sharing, no offered action returns loaded content");
   assert.equal(request.payload.request.message, "Explain my metadata");
   assert.equal(request.payload.request.consent, true);
+  // The native side is simulated here, so check that the real command accepts what the page sends to each agent.
+  for (const agent of ["claude", "codex", "copilot", "opencode"]) {
+    const rendered = await renderDesktopAsk({ ...request.payload.request, agent });
+    assert.ok(rendered.includes("Explain my metadata") && rendered.includes("open_page"), `acorn renders the request for ${agent}`);
+  }
   await page.getByRole("button", { name: "Close Oakley chat" }).click();
   await page.evaluate(() =>
-    window.resolveDesktop({ text: "Fixture grounded response", provenance: { agent: "opencode" } }),
+    window.resolveDesktop({ text: JSON.stringify({ text: "On my way.", grounding: "general", references: [], actions: [{ name: "open_page", input: { page: "graph" } }] }), provenance: { agent: "opencode" } }),
   );
-  await launcher.getByText("New reply").waitFor();
+  // The agent's answer names an action. The page runs it and asks again with the result.
+  await page.waitForFunction(() => window.desktopCalls.filter((call) => call.name === "ask").length === 2);
+  await page.getByRole("heading", { name: "Research Graph" }).or(page.getByRole("heading", { name: "Graph", exact: true })).first().waitFor();
+  const followUp = JSON.parse(await page.evaluate(() => window.desktopCalls.filter((call) => call.name === "ask").at(-1).payload.request.context));
+  assert.deepEqual(followUp.steps.map(({ name, ok }) => [name, ok]), [["open_page", true]]);
+  await page.evaluate(() => window.resolveDesktop({ text: "Fixture grounded response", provenance: { agent: "opencode" } }));
+  await page.locator(".oakley-dock[data-oakley-state=news]").waitFor();
+  assert.equal(await page.locator("#oakley-state").textContent(), "New reply");
+  await openOakleySettings();
   await launcher.click();
+  await page.waitForFunction(() => document.activeElement?.id === "oakley-message");
   await page.getByText("Fixture grounded response", { exact: false }).waitFor();
   const chatViewport = page.viewportSize();
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 500 }]) {
     await page.setViewportSize(viewport);
-    const conversation = page.locator(".oakley-conversation");
+    await page.locator(".oakley-dock").evaluate(dock => Promise.all(dock.getAnimations({ subtree: true }).filter(({ effect }) => Number.isFinite(effect.getComputedTiming().endTime)).map(slide => slide.finished.catch(() => null))));
+    const conversation = page.locator("#oakley-conversation");
     assert.ok((await conversation.boundingBox()).height >= 70, "The reply area keeps usable scrolling space on short screens");
     assert.equal(await conversation.evaluate(element => {
       const bounds = element.getBoundingClientRect();
@@ -238,25 +266,59 @@ try {
     }), true, "Conversation with replies stays visible");
   }
   await page.setViewportSize(chatViewport);
-  await page.getByRole("group", {name: "Allow this agent to receive my messages and the displayed context", exact: true}).getByRole("button", {name: "ON", exact: true}).click();
+  await page.getByRole("group", {name: "Allow this agent to receive my messages and what I share", exact: true}).getByRole("button", {name: "ON", exact: true}).click();
   await page.getByRole("group", {name: "Oakley connection", exact: true}).getByRole("button", {name: "Agent", exact: true}).click();
   assert.ok((await page.locator('[role="log"]').textContent()).includes("Fixture grounded response"), "Selecting the active slider option preserves the conversation");
   await page.locator("#oakley-message").fill("Cancel this request");
   await send.click();
   await page.waitForFunction(
-    () => window.desktopCalls.filter((call) => call.name === "ask").length === 2,
+    () => window.desktopCalls.filter((call) => call.name === "ask").length === 3,
   );
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByRole("alert").filter({ hasText: "Cancelled" }).waitFor();
+  // The companion takes one request at a time and needs a moment to end a cancelled one.
+  await page.evaluate(() => {
+    const { core } = window.__TAURI__;
+    const { invoke } = core;
+    window.slowCompanion = true;
+    window.overlaps = 0;
+    let running = false;
+    core.invoke = (name, payload) => {
+      if (name !== "ask") return invoke(name, payload);
+      if (running) {
+        window.overlaps += 1;
+        return Promise.reject("A chat request is already running");
+      }
+      running = true;
+      const reply = invoke(name, payload);
+      reply.catch(() => {}).finally(() => { running = false; });
+      return reply;
+    };
+    window.restoreInvoke = () => { core.invoke = invoke; window.slowCompanion = false; };
+  });
+  const asked = () => page.evaluate(() => window.desktopCalls.filter((call) => call.name === "ask").length);
+  await page.locator("#oakley-message").fill("Cancel and send again");
+  await send.click();
+  await page.waitForFunction(() => window.desktopCalls.filter((call) => call.name === "ask").length === 4);
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  assert.equal(await page.locator("#oakley-message").inputValue(), "Cancel and send again");
+  await page.locator("#oakley-message").press("Control+Enter");
+  assert.equal(await asked(), 4, "The next request waits until the cancelled one has ended");
+  await page.waitForFunction(() => window.desktopCalls.filter((call) => call.name === "ask").length === 5);
+  assert.equal(await page.evaluate(() => window.overlaps), 0);
+  await page.evaluate(() => window.resolveDesktop({ text: "Answered after a cancel", provenance: { agent: "opencode" } }));
+  await page.locator('[role="log"]').getByText("Answered after a cancel").waitFor();
+  await page.evaluate(() => window.restoreInvoke());
   await choice("Agent", "copilot").click();
   await page.locator(".oakley-agent-setup pre").filter({ hasText: "npm install -g @github/copilot" }).waitFor();
+  await page.locator(".oakley-agent-setup").filter({ hasText: "The agent answers without its tools" }).waitFor();
   await choice("Agent", "codex").click();
   await page.locator(".oakley-agent-setup pre").filter({ hasText: "npm install -g @agentclientprotocol/codex-acp" }).waitFor();
   assert.equal(await send.isDisabled(), true, "Changing agent resets consent");
   await page.locator("#oakley-chat").getByRole("group", {name: "Allow Oakley to receive messages", exact: true}).getByRole("button", {name: "Allow", exact: true}).click();
-  assert.equal(await page.getByRole("group", {name: "Allow this agent to receive my messages and the displayed context", exact: true}).getByRole("button", {name: "ON", exact: true}).getAttribute("aria-pressed"), "true", "Allowing in the chat grants the same consent as Settings");
+  assert.equal(await page.getByRole("group", {name: "Allow this agent to receive my messages and what I share", exact: true}).getByRole("button", {name: "ON", exact: true}).getAttribute("aria-pressed"), "true", "Allowing in the chat grants the same consent as Settings");
   assert.equal(await page.locator("#oakley-chat").getByRole("group", {name: "Allow Oakley to receive messages", exact: true}).count(), 0, "The chat stops asking once allowed");
-  await page.getByRole("button", { name: "Clear conversation" }).click();
+  await page.getByRole("button", { name: "New conversation" }).click();
   assert.equal(await page.locator('[role="log"]').textContent(), "");
   await page.getByRole("group", {name: "Oakley connection", exact: true}).getByRole("button", {name: "Endpoint", exact: true}).click();
   await page.getByLabel("Oakley endpoint origin", {exact: true}).fill("http://localhost:11434");
@@ -265,30 +327,30 @@ try {
   await page.getByRole("group", {name: "Offline (local endpoints only)", exact: true}).getByRole("button", {name: "ON", exact: true}).click();
   await page.locator("#oakley-message").fill("Explain the endpoint fixture");
   assert.equal(await send.isDisabled(), true);
-  await page.getByRole("group", {name: "Allow this agent to receive my messages and the displayed context", exact: true}).getByRole("button", {name: "ON", exact: true}).click();
+  await page.getByRole("group", {name: "Allow this agent to receive my messages and what I share", exact: true}).getByRole("button", {name: "ON", exact: true}).click();
   await send.click();
-  await page.waitForFunction(() => window.desktopCalls.filter((call) => call.name === "ask").length === 3);
+  await page.waitForFunction(() => window.desktopCalls.filter((call) => call.name === "ask").length === 6);
   const endpointRequest = await page.evaluate(() => window.desktopCalls.filter((call) => call.name === "ask").at(-1).payload.request);
   assert.deepEqual(endpointRequest.endpoint, {origin:"http://localhost:11434", model:"fixture-model", mode:"chat-completions", profile:"local", use_saved_credential:false});
   assert.equal(endpointRequest.offline, true);
-  assert.equal(endpointRequest.context, "");
+  assert.equal(JSON.parse(endpointRequest.context).context, "");
   await page.evaluate(() => window.resolveDesktop({text:"Local endpoint reply", provenance:{backend:"openai"}, finish_reason:"stop"}));
   await page.getByText("Local endpoint reply", {exact:false}).waitFor();
   await page.getByLabel("Oakley endpoint profile", {exact:true}).fill("other");
-  assert.equal(await page.getByRole("group", {name: "Allow this agent to receive my messages and the displayed context", exact: true}).getByRole("button", {name: "ON", exact: true}).getAttribute("aria-pressed"), "false");
+  assert.equal(await page.getByRole("group", {name: "Allow this agent to receive my messages and what I share", exact: true}).getByRole("button", {name: "ON", exact: true}).getAttribute("aria-pressed"), "false");
   assert.equal(await page.locator('[role="log"]').textContent(), "");
   await page.getByRole("group", {name: "Use saved endpoint credential", exact: true}).getByRole("button", {name: "ON", exact: true}).click();
-  assert.equal(await page.getByRole("group", {name: "Allow this agent to receive my messages and the displayed context", exact: true}).getByRole("button", {name: "ON", exact: true}).getAttribute("aria-pressed"), "false");
+  assert.equal(await page.getByRole("group", {name: "Allow this agent to receive my messages and what I share", exact: true}).getByRole("button", {name: "ON", exact: true}).getAttribute("aria-pressed"), "false");
   await page.getByRole("group", {name: "Oakley connection", exact: true}).getByRole("button", {name: "Agent", exact: true}).click();
   await page.locator("#oakley-message").fill("Must remain local");
-  await page.getByRole("group", {name: "Allow this agent to receive my messages and the displayed context", exact: true}).getByRole("button", {name: "ON", exact: true}).click();
+  await page.getByRole("group", {name: "Allow this agent to receive my messages and what I share", exact: true}).getByRole("button", {name: "ON", exact: true}).click();
   assert.equal(await send.isDisabled(), true, "Offline policy prevents starting an installed ACP agent");
   await page.getByRole("group", {name: "Offline (local endpoints only)", exact: true}).getByRole("button", {name: "OFF", exact: true}).click();
   if (process.env.ACORN_ACCEPT_DEFERRED_NEEDLE === "1") {
   await page.getByRole("group", {name: "Oakley connection", exact: true}).getByRole("button", {name: "Needle", exact: true}).click();
   assert.equal(await send.isDisabled(), true);
   await page.locator("#oakley-message").fill("Preview a local validation route");
-  await page.getByRole("group", {name: "Allow this agent to receive my messages and the displayed context", exact: true}).getByRole("button", {name: "ON", exact: true}).click();
+  await page.getByRole("group", {name: "Allow this agent to receive my messages and what I share", exact: true}).getByRole("button", {name: "ON", exact: true}).click();
   await send.click();
   await page.waitForFunction(() => window.desktopCalls.filter(call => call.name === "ask").at(-1).payload.request.needle === true);
   const needleRequest = await page.evaluate(() => window.desktopCalls.filter(call => call.name === "ask").at(-1).payload.request);
@@ -298,7 +360,7 @@ try {
   assert.deepEqual(needleRequest.turns, []);
   await page.evaluate(() => window.resolveDesktop({text:"Route preview only", provenance:{backend:"needle", preview:true}, finish_reason:"preview"}));
   await page.getByText("Route preview only", {exact:false}).waitFor();
-  await page.getByRole("button", { name: "Clear conversation" }).click();
+  await page.getByRole("button", { name: "New conversation" }).click();
   }
   await page.locator("#oakley-message").press("Escape");
   assert.equal(await launcher.getAttribute("aria-expanded"), "false");
@@ -726,7 +788,7 @@ try {
   await page.getByRole("alert").filter({hasText: "Credential save failed"}).waitFor();
   assert.equal((await page.locator("body").textContent()).includes("synthetic-secret-must-not-echo"), false);
   assert.equal(await credential.inputValue(), "");
-  await page.goto(`http://127.0.0.1:${server.address().port}/skill`);
+  await page.goto(`http://127.0.0.1:${server.address().port}${prefix}/skill`);
   const openInstall = async () => {
     const card = page.getByRole("tabpanel").locator(".skill-install");
     if (!(await card.evaluate((details) => details.open))) await card.locator(":scope > summary").click();
@@ -793,14 +855,14 @@ try {
     skill: "praxis", version: praxisManifest.appVersion, sha256: praxisManifest.archive.sha256,
   });
   const web = await browser.newPage();
-  await web.goto(`http://127.0.0.1:${server.address().port}/host`);
+  await web.goto(`http://127.0.0.1:${server.address().port}${prefix}/host`);
   await web.getByRole("heading", { name: "Desktop features unavailable in this browser" }).waitFor();
   assert.equal(await web.getByRole("button", { name: "Verify companion" }).count(), 0);
-  await web.goto(`http://127.0.0.1:${server.address().port}/bot`);
+  await web.goto(`http://127.0.0.1:${server.address().port}${prefix}/bot`);
   await web.getByText("Bot controls require the ACORN desktop application.", {exact:true}).waitFor();
   assert.equal(await web.getByRole("heading", {name:"Bot status",exact:true}).count(), 0);
   assert.equal(await web.locator(".sidebar").getByRole("link", {name:"Bot",exact:true}).count(), 0);
-  await web.goto(`http://127.0.0.1:${server.address().port}/format`);
+  await web.goto(`http://127.0.0.1:${server.address().port}${prefix}/format`);
   const portable = await runPortableFormat(web);
   assert.equal(await web.getByRole("region", { name: "Desktop formatting" }).count(), 0);
   await web.close();
@@ -809,11 +871,14 @@ try {
   await desktopTab("Files").click();
   assert.equal(await page.getByRole("heading", { name: "Format configuration", exact: true }).count(), 0);
   await page.getByRole("link", { name: "Format configuration or enrich metadata" }).click();
-  assert.equal(new URL(page.url()).pathname, "/format");
+  assert.equal(new URL(page.url()).pathname, `${prefix}/format`);
   const desktopFormat = page.getByRole("region", { name: "Desktop formatting" });
   const configurationCard = desktopFormat.locator("details").filter({ has: page.getByRole("heading", { name: "Format configuration", exact: true }) });
   const enrichmentCard = desktopFormat.locator("details").filter({ has: page.getByRole("heading", { name: "Enrich metadata", exact: true }) });
+  // The editor finishes loading first, so that the key reaches the section.
+  await page.locator(".code-editor.cm-ready").first().waitFor();
   await configurationCard.locator(":scope > summary").press("Enter");
+  await configurationCard.getByRole("button", { name: "Use selected content" }).waitFor();
   await enrichmentCard.locator(":scope > summary").click();
   assert.equal(await runPortableFormat(page), portable);
   await page.waitForFunction(() => window.formatTools.has("acorn_format_metadata"));

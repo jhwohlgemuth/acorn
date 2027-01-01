@@ -14,7 +14,7 @@ use std::{fs, path::Path};
 #[serde(deny_unknown_fields)]
 pub struct Request {
     /// Immutable configuration text; never an active application configuration.
-    #[validate(length(min = 1, max = 262144))]
+    #[validate(length(min = 1, max = 262144, unit = "bytes"))]
     pub content: String,
     /// JSON, JSONC, YAML or RON source syntax.
     pub format: MimeType,

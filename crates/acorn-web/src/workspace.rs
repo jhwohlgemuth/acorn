@@ -1,5 +1,6 @@
 use crate::dashboard::Dashboard;
 use crate::details::{self, Detail};
+use crate::file_picker::FilePicker;
 use crate::label::{Label, TagLabel};
 use crate::local_file::{use_created_sources, FileButtons, FilePlace};
 use crate::page_settings::{PageSection, SectionSettings, SettingsSection};
@@ -8,7 +9,7 @@ use crate::presentations::PresentationButton;
 use crate::results::DiscoveredFiles;
 use crate::saved_data::{SavedNote, StorageStatus};
 use crate::script;
-use crate::source_naming::{added_folder, name_new_sources, rename_id, rename_source, SourceNaming};
+use crate::source_naming::{rename_id, rename_source, SourceNaming};
 use crate::ui::{execute, validate_files, ChoiceField, EmptyPage, FileInput, Icon, Route, SegmentedChoice, TemplatePicker, UrlFileInput};
 use crate::view_memory;
 use acorn_core::util::MimeType;
@@ -19,7 +20,9 @@ use acorn_web::date_folder::is_date_folder;
 use acorn_web::deck::DeckSelection;
 use acorn_web::search::ui::SearchField;
 use acorn_web::source_name::source_key;
+use acorn_web::util::constants::acre_buckets::{BUCKET_RESULT_KEYS, DOWNLOAD_LIMIT_REASONS};
 use acorn_web::util::constants::session::{FILE_COUNT, FILE_LIMIT, LIMITS_LABEL, TOTAL_LIMIT};
+use acorn_web::util::constants::ui::{FILE_KIND_FILTERS, TAG_COLOR_COUNT};
 use acorn_web::util::constants::SKIPPED_FOLDER_LIMIT;
 use acorn_web::{
     operations::{Request, Tool},
@@ -36,25 +39,11 @@ use dioxus::prelude::*;
 use serde_json::{json, Value};
 use strum::IntoEnumIterator;
 
-/// Keys of a remote-loader result that describe the download rather than its [`Selection`].
-const BUCKET_RESULT_KEYS: [&str; 6] = ["file", "reasons", "reference", "rejected", "source", "unavailable"];
-/// Download reasons that mark a bucket result as incomplete or over a limit.
-const DOWNLOAD_LIMIT_REASONS: [&str; 3] = ["fileLimit", "invalidContent", "totalLimit"];
-const FILE_KIND_FILTERS: [(Option<MimeType>, &str, &str, &str); 7] = [
-    (Some(MimeType::Json), "json", "JSON", "JSON files"),
-    (Some(MimeType::Yaml), "yaml", "YAML", "YAML files"),
-    (Some(MimeType::Toml), "toml", "TOML", "TOML files"),
-    (Some(MimeType::Markdown), "markdown", "Markdown", "Markdown files"),
-    (Some(MimeType::Text), "text", "Text", "Text files"),
-    (None, "image", "Images", "Image files"),
-    (None, "other", "Other", "Other files"),
-];
 /// Storage mode the load dialog offers first: the default until a person chooses another, then that choice for the rest of the session.
 static LOAD_STORAGE: GlobalSignal<BucketStorage> = Signal::global(BucketStorage::default);
-pub(crate) const TAG_COLOR_COUNT: usize = 8;
 /// Outcome shown by the home loader status banner.
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum LoadTone {
+pub(crate) enum LoadTone {
     Error,
     Loading,
     Success,
@@ -107,7 +96,7 @@ impl LoadTone {
             | Self::Success => "check",
         }
     }
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             | Self::Error => "error",
             | Self::Loading => "loading",
@@ -739,8 +728,13 @@ pub(crate) fn LoadedFiles(
 pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
     let mut workspace = use_context::<Signal<Workspace>>();
     let mut input = use_context::<Signal<String>>();
-    let mut message = use_signal(String::new);
-    let message_tone = use_signal(|| LoadTone::Loading);
+    let picker = use_context::<FilePicker>();
+    let FilePicker {
+        mut configuration,
+        mut message,
+        tone: message_tone,
+        ..
+    } = picker;
     let mut choose = use_signal(|| false);
     let mut templates_open = use_signal(|| false);
     let mut url_open = use_signal(|| false);
@@ -796,34 +790,22 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
             }
         });
     });
-    use_future(move || async move {
-        let mut channel = script::workspace_picker_channel();
-        while let Ok(picked) = channel.recv::<PickedSelection>().await {
-            let (recognized, batch) = picked.split();
-            if let Some((name, buckets)) = recognized {
-                let text = format!(
-                    "{name} is an ACRE configuration, so it was not loaded as a file. Review its buckets under Open a GitHub or GitLab bucket."
-                );
-                acre_file.set(name);
-                acre_preview.set(Some(Ok(buckets)));
-                remote_scope.set("acre");
-                remote_error.set(String::new());
-                remote_open.set(true);
-                report_load(message, message_tone, text, LoadTone::Success);
-            } else if batch.files.is_empty() {
-                let text = format!(
-                    "No files loaded; {} entries skipped or unreadable. Your previous session is unchanged.",
-                    batch.skipped
-                );
-                report_load(message, message_tone, text, LoadTone::Error);
-            } else {
-                // Leaving Home drops this page's own tasks, and the files still have to load and get their results.
-                spawn_forever(load_selection(batch, workspace, input, message, message_tone));
-            }
+    use_effect(move || {
+        let opened = configuration();
+        if let Some((name, buckets)) = opened {
+            acre_file.set(name);
+            acre_preview.set(Some(Ok(buckets)));
+            remote_scope.set("acre");
+            remote_error.set(String::new());
+            remote_open.set(true);
+            configuration.set(None);
         }
     });
+    use_effect(move || picker.show_home());
     use_drop(move || {
-        script::disconnect_workspace_picker();
+        // Opened files keep loading; a bucket download belongs to this page.
+        picker.leave_home();
+        script::cancel_remote_load();
     });
     let diagnostic = remote_diagnostic();
     let diagnostic_classification = diagnostic.get("classification").and_then(Value::as_str).unwrap_or_default().to_owned();
@@ -871,7 +853,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
             }
             UrlFileInput { limit: FILE_LIMIT, workspace_file: true, onload: move |file: SuppliedFile| {
                 // Closing the loader drops its own tasks, and the file still has to load.
-                spawn_forever(load_selection(Selection { files: vec![file], skipped: 0 }, workspace, input, message, message_tone));
+                spawn_forever(picker.load(Selection { files: vec![file], skipped: 0 }, picker.work_now()));
                 close_url();
             } }
         } }
@@ -1163,6 +1145,7 @@ pub(crate) fn Portfolio(
     let content = use_context::<crate::WorkspaceContent>().0;
     let research = use_context::<crate::SharedResearchIndex>();
     let drawer = use_context::<Signal<Option<Detail>>>();
+    let oakley = use_context::<crate::oakley::OakleyState>();
     let mut search = use_signal(String::new);
     let search_options = use_signal(SearchOptions::default);
     let mut status = use_signal(String::new);
@@ -1311,6 +1294,10 @@ pub(crate) fn Portfolio(
             let files = workspace.peek().files.clone();
             let checked = workspace.peek().activity_files();
             let validations = validate_files(checked).await;
+            let is_all_valid = !validations.is_empty()
+                && validations
+                    .iter()
+                    .all(|(_, result)| result.as_ref().is_ok_and(|value| value["valid"] == true));
             batch.set(None);
             // A newer selection replaces the session while validation runs; its files are not these results' source.
             if workspace.peek().files == files {
@@ -1318,6 +1305,9 @@ pub(crate) fn Portfolio(
                     .into_iter()
                     .map(|(path, result)| (path, result.unwrap_or_else(|message| json!({"valid":false,"error":message}))))
                     .collect();
+                if is_all_valid {
+                    oakley.cheer();
+                }
             }
         });
     });
@@ -1575,50 +1565,6 @@ fn rejected_summary(rejected: Option<&Value>) -> String {
         | (true, _) => "no file details were reported.".into(),
         | (false, 0) => format!("{shown}."),
         | (false, count) => format!("{shown}; and {count} more."),
-    }
-}
-/// Replace the session with `selection`, then validate its activities and report how the load ended.
-///
-/// Runs outside the page that starts it, so that leaving Home keeps the load.
-async fn load_selection(
-    selection: Selection,
-    mut workspace: Signal<Workspace>,
-    mut input: Signal<String>,
-    mut message: Signal<String>,
-    mut tone: Signal<LoadTone>,
-) {
-    if message.try_peek().is_ok() {
-        tone.set(LoadTone::Loading);
-        message.set("Loading and validating research activities…".into());
-    }
-    let folder = added_folder().await;
-    let next = name_new_sources(workspace.peek().replace(selection.dated(&folder)));
-    let files = next.files.clone();
-    input.set(next.content());
-    workspace.set(next);
-    let selected = files.iter().filter(|file| file.is_checked_on_load()).cloned().collect();
-    let validations = validate_files(selected)
-        .await
-        .into_iter()
-        .map(|(path, result)| (path, result.unwrap_or_else(|message| json!({"valid":false,"error":message}))))
-        .collect();
-    if workspace.peek().files == files {
-        workspace.write().validations = validations;
-        let skipped = workspace.peek().skipped;
-        let outcome = if skipped > 0 { LoadTone::Warning } else { LoadTone::Success };
-        let text = format!(
-            "{} files loaded; {skipped} entries skipped. Explore activities in Portfolio.",
-            files.len()
-        );
-        report_load(message, tone, text, outcome);
-    }
-}
-fn report_load(mut message: Signal<String>, mut tone: Signal<LoadTone>, text: String, outcome: LoadTone) {
-    script::notify_dashboard(&text, outcome.name());
-    // The status line on Home is gone once that page is left; the notification still says how the load ended.
-    if message.try_peek().is_ok() {
-        tone.set(outcome);
-        message.set(text);
     }
 }
 fn route_tool(route: &Route) -> Option<Tool> {

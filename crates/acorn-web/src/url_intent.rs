@@ -1,7 +1,7 @@
 //! Bounded URL entry intent, independent of browser location access.
+use crate::util::constants::ui::LINK_LIMIT;
 use serde::Deserialize;
 
-const URL_LIMIT: usize = 8 * 1024;
 /// One validated URL entry action.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Intent {
@@ -43,7 +43,7 @@ impl UrlEntry {
         let selected = values.iter().filter(|values| !values.is_empty()).count();
         if selected == 0 {
             Intent::None
-        } else if self.href.len() > URL_LIMIT {
+        } else if self.href.len() > LINK_LIMIT {
             Intent::Invalid("This link is too long. Current content is unchanged.")
         } else if self.malformed {
             Intent::Invalid("This link has malformed encoding. Current content is unchanged.")

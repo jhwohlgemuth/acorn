@@ -28,6 +28,12 @@ serde_json.workspace = true
 color-eyre.workspace = true
 tauri = { version = "=2.13.0", features = [] }
 
+[target.'cfg(target_os = "windows")'.dependencies]
+tauri-winrt-notification = "0.8.1"
+
+[target.'cfg(not(target_os = "windows"))'.dependencies]
+notify-rust = "4.19.1"
+
 [build-dependencies]
 tauri-build = { version = "=2.8.0", features = [] }
 

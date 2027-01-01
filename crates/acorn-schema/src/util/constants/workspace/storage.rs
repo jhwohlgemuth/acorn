@@ -14,6 +14,12 @@ pub const GRAPH_LIMIT: usize = 500_000;
 pub const GRAPH_SIZE: RangeInclusive<f64> = 160.0..=100_000.0;
 /// Largest folder loader settings that the workspace reads, in bytes; `effects.js` has the same limit.
 pub const LOADER_LIMIT: usize = 16_384;
+/// Most notes that Oakley keeps.
+pub const NOTE_COUNT: usize = 50;
+/// Longest note, in characters.
+pub const NOTE_LIMIT: usize = 2_000;
+/// Largest list of notes that the workspace reads, in bytes; every note at its own limit fits, also when each character takes four bytes.
+pub const NOTES_LIMIT: usize = 524_288;
 /// Choices of a setting that is on or off, as text.
 pub const ON_OFF: &[&str] = &["false", "true"];
 /// Portfolio view settings with the values that the workspace reads back.

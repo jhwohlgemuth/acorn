@@ -514,6 +514,28 @@ fn test_dcat_standard_inference_precedes_dublin_core_for_linked_data_syntaxes() 
     });
 }
 #[test]
+fn test_desktop_runs_agents_without_tools() {
+    // ACORN Desktop appends these to its fixed commands; see `AskAgent::arguments` in `acorn-host`.
+    let selection = |agent: &'static str| ["--backend", "acp", "--agent", agent, "--no-tools"];
+    let chat = ["acorn", "ask", "run", "oakley", "context.json", "--output", "json", "--timeout", "60s"];
+    let fixes = ["acorn", "check", "input.json", "--suggest-fixes", "--timeout", "30s"];
+    for agent in ["claude", "codex", "copilot", "opencode"] {
+        for command in [&chat[..], &fixes[..]] {
+            let parsed = Arguments::try_parse_from(command.iter().copied().chain(selection(agent))).expect("Desktop command");
+            let is_toolless = match parsed.command {
+                | Some(Commands::Infer(arguments)) => {
+                    matches!(arguments.command, Some(InferCommands::Run(run)) if run.inference.no_tools)
+                }
+                | Some(Commands::Check(arguments)) => arguments.inference.no_tools,
+                | _ => false,
+            };
+            assert!(is_toolless, "{agent}: {command:?}");
+        }
+    }
+    let elsewhere = ["--no-tools", "--working-directory", "."];
+    assert!(Arguments::try_parse_from(chat.iter().copied().chain(elsewhere)).is_err());
+}
+#[test]
 fn test_diff_arguments() {
     let arguments = Arguments::try_parse_from(["acorn", "diff", "before.json", "after.yaml", "--format", "unified", "--standard", "rads"])
         .expect("parse diff arguments");

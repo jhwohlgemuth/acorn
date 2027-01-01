@@ -1,6 +1,6 @@
 use crate::workspace::{
     activity_keywords, batch_files, file_loadable, folder_modes, planning_folder, planning_summary, skipped_folder_names, tag_colors, tree_children,
-    visible_file_paths, ModeLabel, TAG_COLOR_COUNT,
+    visible_file_paths, ModeLabel,
 };
 use acorn_core::util::MimeType;
 use acorn_schema::planning::SourceMode;
@@ -12,6 +12,7 @@ use acorn_web::session::{
     BodyState, BucketStorage, FileSet, ManifestEntry, RefreshConflict, Resolution, Selection, StorageBaseline, StoredChanges, SuppliedFile,
     Workspace, WorkspaceBucket, WorkspaceSource,
 };
+use acorn_web::util::constants::ui::TAG_COLOR_COUNT;
 use acorn_web::util::constants::DEFAULT_SKIPPED_FOLDERS;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::sync::Arc;

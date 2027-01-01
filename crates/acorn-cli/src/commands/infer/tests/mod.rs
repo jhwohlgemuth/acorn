@@ -109,8 +109,8 @@ fn test_field_agents_are_named_and_refuse_endpoint_options() {
 #[test]
 fn test_field_agents_answer_without_a_model_or_tools() {
     let ask = |agent: AcpAgentKind, body: &str| {
-        let arguments = InferenceArgs::init().agent(agent).agent_executable(FAKE.1.clone()).build();
-        let configured = ConfiguredInference::content_only(&arguments, false).expect("configure agent");
+        let arguments = InferenceArgs::init().agent(agent).agent_executable(FAKE.1.clone()).no_tools(true).build();
+        let configured = ConfiguredInference::from_args(&arguments, false).expect("configure agent");
         let request = InferenceRequest {
             agent: None,
             // The stand-in refuses a model that it does not list.
@@ -167,6 +167,9 @@ fn test_ollama_selector_uses_local_chat_defaults_and_explicit_overrides() {
         .agent(AcpAgentKind::Codex)
         .build();
     assert!(ConfiguredInference::from_args(&invalid, false).is_err());
+    let toolless = InferenceArgs { no_tools: true, ..defaults };
+    let why = ConfiguredInference::from_args(&toolless, false).expect_err("Ollama runs no agent");
+    assert!(why.to_string().contains("--no-tools is only valid with --backend acp"));
 }
 #[test]
 fn test_openai_requires_a_model_and_rejects_acp_flags() {

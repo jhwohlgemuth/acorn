@@ -59,7 +59,7 @@ export const InteractivePreview = {
         });
         await step("Load the complete state, action and size inventories", async () => {
             await expect(body.querySelectorAll("#states .card").length).toBe(4);
-            await expect(body.querySelectorAll("#actions .card").length).toBe(9);
+            await expect(body.querySelectorAll("#actions .card").length).toBe(12);
             await expect(body.querySelectorAll("#sizesGrid figure").length).toBe(6);
         });
         await step("Drive the original state and action controls", async () => {

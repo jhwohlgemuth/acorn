@@ -1,5 +1,15 @@
-//! Oakley chat constants: connections, sample conversation and starter questions.
+//! Oakley chat constants: connections and starter questions.
 
+/// Largest context for an agent or endpoint that ACORN Desktop asks directly, with the actions and their results, in bytes.
+pub const AGENT_LIMIT: usize = 126 * 1024;
+/// Most that ACORN Desktop takes for one question to an agent or endpoint, in bytes.
+pub const AGENT_REQUEST_LIMIT: usize = 256 * 1024;
+/// Most results of actions that go to a directly asked agent, in bytes.
+pub const AGENT_STEPS_LIMIT: usize = 64 * 1024;
+/// How long Oakley stays awake after the last thing someone did with it, in milliseconds.
+pub const AWAKE_MS: u32 = 45_000;
+/// Shown after the person cancelled a message, which is not a failure.
+pub const CANCELLED: &str = "Cancelled";
 /// How Oakley can be connected, in the order shown: value, label, then title. A browser offers the first, and the rest name what Desktop adds.
 pub const CONNECTIONS: [(&str, &str, &str); 5] = [
     ("browser", "Local", "Browser local tools"),
@@ -8,21 +18,21 @@ pub const CONNECTIONS: [(&str, &str, &str); 5] = [
     ("needle", "Needle", "Offline one-shot route preview (Desktop)"),
     ("service", "Service", "ACORN assistant service with reviewed changes"),
 ];
-/// Shown in place of a reply about a file that is no longer selected.
-pub const LATE_REPLY: &str = "The selected file changed before Oakley answered, so the reply was discarded. Ask again.";
+/// Why a review draft could not be kept.
+pub const DRAFT_NOT_KEPT: &str = "The file changed after the draft was made, so the draft was not kept.";
 /// Where the ACORN assistant service listens by default.
 pub const LOCAL_SERVICE: &str = "http://127.0.0.1:8787";
-/// The example exchange an empty chat shows: speaker, then text.
-pub const SAMPLE_CONVERSATION: [(&str, &str); 3] = [
-    (
-        "Oakley",
-        "Hi, I'm Oakley. I explain research metadata and validation findings. My replies never change your files.",
-    ),
-    ("user", "Why is my selected file flagged?"),
-    (
-        "Oakley",
-        "Share the file in Settings, then ask. I'll go through each finding and suggest fixes you can review before keeping any.",
-    ),
-];
+/// Most of the reason why an action failed that a later question carries, in bytes.
+pub const REASON_LIMIT: usize = 200;
+/// How often Oakley can ask for actions before it has to answer.
+pub const ROUND_LIMIT: usize = 8;
+/// How often to look whether an earlier request has ended, in milliseconds.
+pub const SLOT_MS: u32 = 50;
+/// How long the avatar shows that Oakley answered, in milliseconds.
+pub const SPEAKING_MS: u32 = 3_000;
 /// Questions an empty chat offers to put in the message box.
-pub const STARTER_QUESTIONS: [&str; 3] = ["Explain the selected file", "Why is this file flagged?", "What metadata is missing?"];
+pub const STARTER_QUESTIONS: [&str; 4] = ["Explain this", "Find connections", "Assess with ASPECT", "Draw a diagram"];
+/// Most actions for one question.
+pub const STEP_LIMIT: usize = 40;
+/// Most results of actions that go to the assistant service, in bytes.
+pub const STEPS_LIMIT: usize = 240 * 1024;

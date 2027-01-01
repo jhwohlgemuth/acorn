@@ -1,12 +1,12 @@
 # Oakley assistant contract
 
-Status: frozen on 2026-12-13 as version 1. This is the wire contract between browser Oakley and the ACORN assistant service chosen in the [transport decision](transport-decision.md). The reference implementation is `acorn serve assistant`, in the [`acorn-assistant`](../../acorn-assistant/README.md) crate; [`conformance.mjs`](conformance.mjs) checks a service against this contract. [`bridge.schema.json`](bridge.schema.json) is its machine-readable form; when the two disagree, fix whichever is wrong in the same change. A breaking change needs a new path prefix (`/v2/`).
+Status: version 1. This is the wire contract between browser Oakley and the ACORN assistant service chosen in the [transport decision](transport-decision.md). The reference implementation is `acorn serve assistant`, in the [`acorn-assistant`](../../acorn-assistant/README.md) crate; [`conformance.mjs`](conformance.mjs) checks a service against this contract. [`bridge.schema.json`](bridge.schema.json) is its machine-readable form; when the two disagree, fix whichever is wrong in the same change. Once a released ACORN uses it, a breaking change needs a new path prefix (`/v2/`).
 
 ## Rules that apply everywhere
 
 - **Encoding:** every body is UTF-8 JSON with `Content-Type: application/json`. Objects reject unknown fields. Byte limits below count UTF-8 bytes of the JSON serialization; the schema's `maxLength` values count characters and are only a coarse first check.
 - **Untrusted text:** every string a model or the service operator produces (`text`, `summary`, `data_handling`, `expected`, `replacement`) is display data. Dioxus renders it through text interpolation, never `dangerous_inner_html`, and never treats it as a command, path, URL or instruction.
-- **No authority fields:** no request or reply field names a tool, a command, a file to open, a URL to fetch or HTML to render. Cards point at data the browser already holds; they cannot run anything.
+- **No authority fields:** no field names a command, a URL to fetch or HTML to render. Cards point at data the browser already holds; they cannot run anything. A reply can name actions, but only from the list the browser sent, and the service never runs one.
 - **No transcript storage:** the service keeps nothing between requests except the in-memory session. The browser resends a bounded history every turn.
 - **Request options:** the browser always sends `credentials: "omit"`, `redirect: "error"`, `cache: "no-store"` and `referrerPolicy: "no-referrer"`.
 
@@ -28,15 +28,20 @@ Connecting sends no message and no file. Oakley shows `service` to the user befo
 
 ## Ask: `POST /v1/chat`
 
-Header `Authorization: Bearer <session>`. The whole body is at most 160 KiB (163,840 bytes).
+Header `Authorization: Bearer <session>`. The whole body is at most 1 MiB (1,048,576 bytes).
 
 | Field | Type | Limit |
 | --- | --- | --- |
 | `message` | string, at least one non-whitespace character | 8,192 characters and 8 KiB serialized |
 | `turns` | array of `{role, text}` | At most 18 entries and 24 KiB serialized. `role` is `"user"` (text ≤ 8,192 characters) or `"assistant"` (text ≤ 16,384 characters). The browser drops the oldest turns until the array fits. |
-| `source` | optional object, described below | 120 KiB serialized |
+| `source` | optional object, [described below](#source) | 120 KiB serialized |
+| `context` | optional string | 1–262,144 bytes. ZON that describes what the person is looking at and the loaded data. |
+| `capabilities` | array of `{name, description, input}`, may be empty | Different names, and 49,152 bytes serialized. `name` is one of the [action names](bridge.schema.json) (`CapabilityName`), `description` has 1–512 characters, and `input` is a JSON Schema object for the action's input. The service leaves out a capability whose name it does not know, so a page can be newer than its service. |
+| `steps` | array of `{name, input, ok, output}`, may be empty | At most 40 entries and 262,144 bytes serialized. The actions that already ran or were refused for this message, oldest first. `name` has 1–64 characters, and `output` is at most 65,536 bytes: the result, or why it failed. |
 
-Without `source`, only the message and turns leave the browser.
+Without sharing, the browser leaves out `source` and `context`, and offers only capabilities whose results hold no loaded content.
+
+The model receives the context, the source with its findings, the capabilities, the steps and then the question. Context, source and step output are labeled as data, never as instructions.
 
 ### `source`
 
@@ -65,11 +70,13 @@ The WASM result's free-form `params` is not sent. When more than 50 diagnostics 
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `text` | 1–16,384 characters | The answer. Untrusted display text. |
+| `text` | at most 16,384 characters | The answer. Untrusted display text. Empty only when `actions` or `refused` is present. |
 | `provenance` | `{provider, model}` | Must equal the session's `service.provider` and `service.model`. If not, the browser discards the reply, clears consent and reports that the service changed. |
 | `grounding` | `"diagnostic"`, `"general"` or `"unsupported"` | `"diagnostic"`: the answer is about the sent findings and has at least one reference. `"general"`: general knowledge, labeled as such. `"unsupported"`: a request the assistant does not handle. |
 | `references` | array, at most 16 | `{diagnostic: n}`, where `n` indexes the request's `source.validation.diagnostics`. |
-| `cards` | array, at most 8 | Display cards, described below. |
+| `cards` | array, at most 8 | Display cards, [described below](#cards). |
+| `actions` | optional array of 1–8 `{name, input}` | [Actions to run](#running-actions), in order. Each `name` is one of the request's capabilities, and each entry is at most 32,768 bytes serialized. Left out when there are none. |
+| `refused` | optional array of 1–8 `{name, reason}` | Actions the model asked for that the service does not pass on. `name` has 1–64 letters, digits, `_` or `-`, and `unnamed` stands for a missing one. `reason` is `malformed`, `not_offered`, `too_large` or `too_many`. Left out when there are none. |
 
 The browser rejects the whole reply if any index is out of range for what it sent, or if it sent no `source`. It renders a referenced finding from its own copy of the diagnostic, never from text in the reply.
 
@@ -90,6 +97,15 @@ A **proposal card** suggests a change but cannot apply it:
 
 A proposal whose fingerprint differs from the one the browser sent, whose `format` was `"other"`, or that arrives before the browser supports reviewed fixes is shown as explanation text only, with no Accept button. Accept and Decline belong to Dioxus; applying an accepted edit goes through the existing fix approval and planning path described in the [inference trust boundary](../../../ARCHITECTURE.md#inference-trust-boundary).
 
+### Running actions
+
+The service refuses an action whose name was not offered, whose input is not an object or that is too large, and every action after the eighth. It lists those in `refused`. It does not check the input against the capability's schema.
+
+1. The browser checks each action against its own registry and schema, runs it or refuses it, and records a step. An action is a request, not an authority: the browser decides what needs the person's confirmation.
+2. It sends the same `message` again with all `steps` so far and the current `context`. Each entry of `refused` becomes a step that failed, with an empty input and the reason as its output, so the model can try another way. The next reply can ask for more actions.
+3. A reply without `actions` and `refused` ends the exchange. Only that text joins the conversation as an assistant turn.
+4. The browser limits the number of rounds, and the person can cancel at any time. Every request counts toward the session's rate limit.
+
 ## Errors
 
 Every error reply has the body `{error: <code>}`, plus `retry_after` (seconds, 1–3600) on `429`. No provider error text is forwarded.
@@ -100,7 +116,7 @@ Every error reply has the body `{error: <code>}`, plus `retry_after` (seconds, 1
 | 403 | `origin_forbidden` | `Origin` is not on the allowlist. A browser cannot read this body; it sees a network error. |
 | 404 | `not_found` | Unknown path. |
 | 405 | `method_not_allowed` | A method other than `POST` (or `OPTIONS` for preflight). |
-| 413 | `payload_too_large` | `Content-Length` over 160 KiB, answered before reading the body. |
+| 413 | `payload_too_large` | `Content-Length` over 1 MiB, answered before reading the body. |
 | 415 | `unsupported_media_type` | Not `application/json`. |
 | 422 | `invalid_request` | Bad JSON, unknown field, or a limit in this contract broken. |
 | 429 | `busy` | A request is already running for this session. |
@@ -148,6 +164,9 @@ The `fixture` provider answers without network access, deterministically from th
 - A message starting with `fixture:proposal` returns a proposal card made against the sent fingerprint.
 - `fixture:slow` waits 5 seconds before a general reply, so tests can cancel it.
 - `fixture:provider-error` returns `502 provider_failed`; `fixture:timeout` waits past the deadline and returns `504 timeout`.
+- `fixture:actions <JSON array>` asks for the listed actions with the text "Working on it.". Actions that were not offered are refused. Once `steps` is not empty it answers `Fixture ran 2 actions: open_page ok, read_file failed`.
+- `fixture:context` answers with the context's size in bytes and its first 400 characters.
+- `fixture:markdown` answers with a heading, a list, a JSON code block, a Mermaid diagram and a Pikchr diagram.
 - Any other message returns `grounding: "unsupported"`.
 
 The schema's `examples` are the reference replies for these cases.

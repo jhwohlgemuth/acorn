@@ -1518,6 +1518,10 @@ pub(crate) struct InferenceArgs {
     /// ACP session working directory
     #[arg(long, value_name = "PATH", value_hint = ValueHint::DirPath, help_heading = "INFERENCE")]
     pub(crate) working_directory: Option<PathBuf>,
+    /// Run the ACP agent without its own tools, in an empty temporary folder
+    #[arg(long, conflicts_with = "working_directory", help_heading = "INFERENCE")]
+    #[builder(default)]
+    pub(crate) no_tools: bool,
     /// Model selector; required for OpenAI-compatible inference
     #[arg(long, value_name = "MODEL", help_heading = "INFERENCE")]
     pub(crate) model: Option<String>,
@@ -2170,6 +2174,7 @@ impl Validate for InferenceArgs {
                 [
                     ("agent", "--agent", self.agent.is_some()),
                     ("agentExecutable", "--agent-executable", self.agent_executable.is_some()),
+                    ("noTools", "--no-tools", self.no_tools),
                     ("workingDirectory", "--working-directory", self.working_directory.is_some()),
                 ]
                 .into_iter()
@@ -2204,6 +2209,7 @@ impl InferInferenceArgs {
             agent: self.agent,
             agent_executable: self.agent_executable.clone(),
             working_directory: self.working_directory.clone(),
+            no_tools: false,
             model: self.model.clone(),
             base_url: self.base_url.clone(),
             endpoint_mode: self.endpoint_mode,

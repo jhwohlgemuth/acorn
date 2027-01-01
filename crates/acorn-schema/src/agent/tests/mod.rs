@@ -275,6 +275,17 @@ fn test_prompt_template_configuration_rejects_invalid_minimum_confidence() {
     });
 }
 #[test]
+fn test_prompt_template_leaves_oakley_inputs_to_the_data_block() {
+    let source = PromptFileAsset::Oakley.load().expect("prompt asset");
+    let workspace = r#"{"context":".{ .title = \"A & {{ b }}\" }","capabilities":[],"steps":[]}"#;
+    let turns = serde_json::json!([{"role": "user", "text": "Hi"}]);
+    let data = serde_json::json!({"findings": workspace, "message": "Open the graph", "omitted": false, "target": null, "turns": turns});
+    let rendered = PromptTemplate::render_content(&source, &PromptTemplateConfiguration::default(), data).expect("prompt renders");
+    assert!(rendered.contains(r#""actions": [{"name": string, "input": object}]}"#), "{rendered}");
+    assert!(!rendered.contains("{{"), "the instructions hold no template variables");
+    assert!(!rendered.contains("Open the graph"), "the message stands in the data block only");
+}
+#[test]
 fn test_quantization_compact_aliases_from_str_map_to_canonical_values() {
     [
         ("Q2K", Quantization::Q2k),

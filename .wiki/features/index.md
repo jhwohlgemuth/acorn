@@ -1,12 +1,14 @@
 # Feature plans
 
-SDK is the highest-priority plan, followed by DCK and RDO. See the [portfolio review](../index.md#portfolio-review) for scope, checks and blockers.
+SDK is the highest-priority plan, followed by VAL, AOA, DCK and RDO. See the [portfolio review](../index.md#portfolio-review) for scope, checks and blockers.
 
 > Retained external acceptance assets are sanitized; see [privacy and reuse limits](../privacy.md).
 
 ## Implementation and design
 
 - [Create an SDK with one copy of each ACORN image](acorn-sdk.md) — **High priority.** `acorn-sdk` holds the shared images and the parts of a new command-line app, and the ACORN skill builds on it. SDK-09, the first release, waits for the owner's tag.
+- [Make validation messages readable and forgiving](validation-message-clarity.md) — **High priority.** Each validation problem says where it is, what is wrong and the likely fix, and `acorn format` lists what it changed. VAL-01, VAL-08 and VAL-10 are ready, and VAL-10 fixes lost `media` entries; VAL-09 waits for owner approval.
+- [Offer general and research assistants to other apps](assistant-for-other-apps.md) — **High priority.** Other web apps and local programs can use the assistant service, and the ACP agents behind it, for general chat, output that fits their schema and research tasks with checked quotes. AOA-01 and AOA-02 are ready. Oakley stays on version 1.
 - [Create RevealJS presentations from projects, plans and Epics](revealjs-presentations.md) — **High priority.** Implemented in the browser and CLI (2026-12-23). DCK-11 waits for one observed Desktop save; DCK-18 is ready: publish RevealJS as an OCI artifact on GitLab that ACORN can load, then DCK-19 for Savannah.
 - [RADS v1 reasoning across docs, CLI and the workspace graph](rads-ontology-reasoning.md) — The [v1 guide](../../docs/src/concepts/rads-ontology.md) is published and GitLab CI runs the reference suite. RDO-03 vocabulary and RDO-06 evaluator are ready. The [discovery evaluation](rads-ontology-reasoning.md#offline-discovery-evaluation) informs the planned shared evaluator for default local reasoning with `--skip ontology`, reviewed enrichment and evidence in Graph. The [assertion lifecycle](rads-ontology-reasoning.md#assertion-lifecycle) separates evidence from authority to save a reviewed field.
 - [Authenticated GitHub and GitLab bucket downloads](repository-bucket-credentials.md) — RBC-01 is ready: freeze GitHub/GitLab credential forms from primary docs, then a GitHub token, repository-bucket netrc, CLI wiring and docs follow.
@@ -16,7 +18,6 @@ SDK is the highest-priority plan, followed by DCK and RDO. See the [portfolio re
 - [Automated image caption enrichment](automated-caption-enrichment.md) — CAP-01 freezes separate caption and accessibility text semantics before runtime qualification, bounded image loading, reviewed proposals, and native Save.
 - [Visual media similarity and duplicate evidence](visual-media-similarity.md) — VMS-01 freezes a licensed image-pair corpus; exact/perceptual baselines precede optional FastEmbed ranking and a read-only Desktop report.
 - [ACORN Terminal page in Desktop](desktop-terminal.md) — TER-01 defines a fixed ACORN command catalog before bounded process streaming, cancellation, and an in-app Terminal page.
-- [Support GitHub Copilot CLI as an agent](copilot-cli-agent.md) — Copilot works wherever Claude, Codex and OpenCode do (2026-12-30). CPL-05 remains: observe it in the Desktop app.
 - [Ontology-aligned knowledge concepts and nanopublications](knowledge-graph-concepts.md) — Portable concept, statement, evidence and rule values have landed; ORN-03 bounded non-RAD RDF import is next, then reasoning and nanopublication evidence.
 - [Add full-page group separators to a combined activity report](grouped-report-separators.md) — Ordered report groups and full-page PDF dividers remain distinct from existing combined reports.
 - [Make monthly sponsor highlights easier to interpret and reuse](sponsor-highlights-clarity.md) — Editorial pilot, typed ASPECT graduation and target-specific integration remain.

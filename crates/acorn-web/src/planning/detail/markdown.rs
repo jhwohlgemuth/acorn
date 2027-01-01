@@ -4,6 +4,14 @@ use acorn_web::util::constants::SAFE_SCHEMES;
 use alloc::collections::{BTreeMap, BTreeSet};
 use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 
+/// What to do with a block between `---` lines, which holds metadata in a plan document and ordinary text in a message.
+#[derive(Clone, Copy)]
+pub(crate) enum FrontMatter {
+    /// Draw it as Markdown.
+    Shown,
+    /// Leave it out.
+    Skipped,
+}
 /// Where a Markdown link or image points once resolved against its document.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum Href {
@@ -89,6 +97,21 @@ struct Open {
     children: Vec<Node>,
     tag: Pending,
 }
+/// Where a destination that needs no document to resolve points, or `None` for a relative path.
+pub(crate) fn absolute(href: &str) -> Option<Href> {
+    let trimmed = href.trim();
+    let scheme = trimmed.split_once(':').map(|(name, _)| name).filter(|name| {
+        !name.is_empty() && !name.contains('/') && name.chars().all(|letter| letter.is_ascii_alphanumeric() || "+.-".contains(letter))
+    });
+    let unsafe_text = trimmed.is_empty() || trimmed.starts_with("//") || trimmed.chars().any(char::is_control);
+    match (unsafe_text, scheme, trimmed.strip_prefix('#')) {
+        | (true, _, _) => Some(Href::Unsafe(trimmed.to_owned())),
+        | (_, Some(scheme), _) if SAFE_SCHEMES.contains(&scheme.to_ascii_lowercase().as_str()) => Some(Href::External(trimmed.to_owned())),
+        | (_, Some(_), _) => Some(Href::Unsafe(trimmed.to_owned())),
+        | (_, _, Some(anchor)) => Some(Href::Anchor(anchor.to_owned())),
+        | _ => None,
+    }
+}
 /// Anchors of every heading in rendered Markdown.
 pub(crate) fn anchors(nodes: &[Node]) -> BTreeSet<String> {
     nodes
@@ -165,9 +188,17 @@ fn join(base: &str, relative: &str) -> Option<String> {
         })
         .map(|components| components.join("/"))
 }
-/// Render Markdown into typed nodes, skipping front matter; links and images resolve against `document`.
+/// Render a plan document into typed nodes, skipping front matter; links and images resolve against `document`.
 pub(crate) fn markdown(text: &str, document: &str, plan: &Plan, portfolio: &Portfolio) -> Vec<Node> {
-    let options = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS | Options::ENABLE_YAML_STYLE_METADATA_BLOCKS;
+    parse(text, FrontMatter::Skipped, |href| resolve(href, document, plan, portfolio))
+}
+/// Render Markdown into typed nodes; `resolve` says where each link and image points.
+pub(crate) fn parse(text: &str, front_matter: FrontMatter, resolve: impl Fn(&str) -> Href) -> Vec<Node> {
+    let common = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
+    let options = match front_matter {
+        | FrontMatter::Shown => common,
+        | FrontMatter::Skipped => common | Options::ENABLE_YAML_STYLE_METADATA_BLOCKS,
+    };
     let mut stack = vec![Open {
         children: Vec::new(),
         tag: Pending::Root,
@@ -187,9 +218,9 @@ pub(crate) fn markdown(text: &str, document: &str, plan: &Plan, portfolio: &Port
                     | Tag::CodeBlock(CodeBlockKind::Indented) => Pending::CodeBlock(String::new()),
                     | Tag::Emphasis => Pending::Emphasis,
                     | Tag::Heading { level, .. } => Pending::Heading(heading_level(level)),
-                    | Tag::Image { dest_url, .. } => Pending::Image(resolve(&dest_url, document, plan, portfolio)),
+                    | Tag::Image { dest_url, .. } => Pending::Image(resolve(&dest_url)),
                     | Tag::Item => Pending::Item,
-                    | Tag::Link { dest_url, .. } => Pending::Link(resolve(&dest_url, document, plan, portfolio)),
+                    | Tag::Link { dest_url, .. } => Pending::Link(resolve(&dest_url)),
                     | Tag::List(start) => Pending::List(start),
                     | Tag::Paragraph => Pending::Paragraph,
                     | Tag::Strikethrough => Pending::Strike,
@@ -259,22 +290,13 @@ fn relative(href: &str, document: &str, plan: &Plan, portfolio: &Portfolio) -> H
 }
 /// Resolve a Markdown destination written in `document`, a wiki-relative path of `plan`'s wiki.
 pub(crate) fn resolve(href: &str, document: &str, plan: &Plan, portfolio: &Portfolio) -> Href {
-    let trimmed = href.trim();
-    let scheme = trimmed.split_once(':').map(|(scheme, _)| scheme).filter(|scheme| {
-        !scheme.is_empty() && !scheme.contains('/') && scheme.chars().all(|letter| letter.is_ascii_alphanumeric() || "+.-".contains(letter))
-    });
-    let unsafe_text = trimmed.is_empty() || trimmed.starts_with("//") || trimmed.chars().any(char::is_control);
     let entry = (document == plan.path)
         .then(|| plan.links.iter().find(|link| link.href == href))
         .flatten();
-    match (unsafe_text, scheme, trimmed.strip_prefix('#'), entry) {
-        | (true, _, _, _) => Href::Unsafe(trimmed.to_owned()),
-        | (_, Some(scheme), _, _) if SAFE_SCHEMES.contains(&scheme.to_ascii_lowercase().as_str()) => Href::External(trimmed.to_owned()),
-        | (_, Some(_), _, _) => Href::Unsafe(trimmed.to_owned()),
-        | (_, _, Some(anchor), _) => Href::Anchor(anchor.to_owned()),
-        | (_, _, _, Some(link)) => target(&link.target, trimmed),
-        | _ => relative(trimmed, document, plan, portfolio),
-    }
+    absolute(href).unwrap_or_else(|| {
+        let trimmed = href.trim();
+        entry.map_or_else(|| relative(trimmed, document, plan, portfolio), |link| target(&link.target, trimmed))
+    })
 }
 /// Unique heading anchor in the GitHub style: lowercase letters, digits, `-` and `_`, spaces as `-`.
 pub(crate) fn slug(text: &str, seen: &mut BTreeMap<String, usize>) -> String {

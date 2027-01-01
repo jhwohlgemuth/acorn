@@ -1,5 +1,5 @@
 #[cfg(feature = "template")]
-use super::prompt::{Prompt, PromptFileAssetExt, Rendered};
+use super::prompt::{Prompt, PromptFileAssetExt, Raw, Rendered};
 use super::*;
 #[cfg(feature = "template")]
 use acorn_core::Noul;
@@ -95,6 +95,19 @@ fn test_hydrate_accepts_camel_case_and_legacy_input_names() {
 }
 #[cfg(feature = "template")]
 #[test]
+fn test_hydrate_accepts_template_syntax_in_the_data() {
+    let text = "Fill each {{ placeholder }}, {% block %} and {# note #}";
+    let chat = json!({"target": null, "findings": text, "turns": [], "omitted": false, "message": text});
+    let fixes = json!({"version": "1", "findings": [{"source": text}]});
+    for (asset, data) in [(PromptFileAsset::Oakley, chat), (PromptFileAsset::SuggestFixes, fixes)] {
+        for format in [PromptDataFormat::Json, PromptDataFormat::Zon] {
+            let prompt = PromptHydrator::hydrate_with_format(asset.clone(), &context(data.clone()), format).expect("data is not a template");
+            assert!(prompt.body.contains(text));
+        }
+    }
+}
+#[cfg(feature = "template")]
+#[test]
 fn test_hydrate_accepts_toml_front_matter_equal_to_yaml_twin() {
     let yaml = Prompt::<Rendered>::new(
         "---\nname: summarize\ndescription: Summarize text\nconfig:\n  temperature: 0.2\n  stop: [\"END\"]\n---\nbody".to_string(),
@@ -121,6 +134,16 @@ fn test_hydrate_expands_fence_around_backticks() {
     let prompt = PromptHydrator::hydrate(PromptFileAsset::Summarize, &context(json!({"text": "literal ``` marker"}))).unwrap();
     assert!(prompt.body.contains("# Input Data (ZON)\n\n````zon\n"));
     assert!(prompt.body.ends_with("\n````"));
+}
+#[cfg(feature = "template")]
+#[test]
+fn test_hydrate_gives_oakley_its_data_once() {
+    let turns = json!([{"role": "user", "text": "earlier-marker"}]);
+    let data = json!({"target": null, "findings": "context-marker", "turns": turns, "omitted": false, "message": "message-marker"});
+    let prompt = PromptHydrator::hydrate(PromptFileAsset::Oakley, &context(data)).expect("prompt");
+    ["context-marker", "earlier-marker", "message-marker"]
+        .into_iter()
+        .for_each(|marker| assert_eq!(prompt.body.matches(marker).count(), 1, "{marker}"));
 }
 #[cfg(feature = "template")]
 #[test]
@@ -164,9 +187,14 @@ fn test_hydrate_rejects_unknown_assets() {
 #[cfg(feature = "template")]
 #[test]
 fn test_hydrate_rejects_unresolved_template_syntax() {
-    let prompt = Prompt::<Rendered>::new("---\nname: summarize\n---\n{{ missing }}".to_string());
-    let error = PromptFileAsset::Summarize.hydrate(prompt).unwrap_err().into_error();
-    assert!(error.to_string().contains("unresolved template syntax"));
+    for leftover in ["\\{{ missing }}", "{% if missing %}", "{# missing #}"] {
+        let prompt = Prompt::<Raw>::new(format!("---\nname: summarize\n---\n{leftover} {{{{ text }}}}"));
+        let error = prompt
+            .render(&context(json!({"text": "source"})), PromptDataFormat::Json)
+            .unwrap_err()
+            .into_error();
+        assert!(error.to_string().contains("unresolved template syntax"), "{leftover}");
+    }
 }
 #[cfg(feature = "template")]
 #[test]

@@ -39,6 +39,10 @@ pub enum AskAgent {
     Opencode,
 }
 impl AskAgent {
+    /// Arguments that select this agent and turn its tools off, because shared content could steer it into using them.
+    fn arguments(self) -> [&'static str; 5] {
+        ["--backend", "acp", "--agent", self.name(), "--no-tools"]
+    }
     fn name(self) -> &'static str {
         match self {
             | Self::Claude => "claude",
@@ -55,7 +59,7 @@ impl AskAgent {
 /// No caller path, argument vector, executable choice or mutation grant is accepted.
 pub fn ask(companion: &Path, digest: &str, agent: AskAgent, context: &Value, cancellation: CancellationToken) -> Result<Value, String> {
     ask_with(companion, digest, Some(agent), context, cancellation, false, |command| {
-        command.args(["--backend", "acp", "--agent", agent.name()])
+        command.args(agent.arguments())
     })
 }
 fn ask_with(
@@ -85,7 +89,7 @@ fn ask_with(
                                 let base = command(companion, agent);
                                 let base = if offline { base.arg("--offline") } else { base };
                                 configure(base
-                                    .args(["ask", "run", "metadata-chat"])
+                                    .args(["ask", "run", "oakley"])
                                     .arg(data)
                                     .args(["--format", "json", "--output", "json", "--timeout", "60s"]))
                                     .current_dir(directory.path())
@@ -125,6 +129,8 @@ fn environment(values: impl Iterator<Item = (OsString, OsString)>, agent: Option
                     "LC_ALL",
                     "LOCALAPPDATA",
                     "PATH",
+                    // Windows finds programs by these extensions. Copilot needs it to run `gh`, which can hold its sign-in.
+                    "PATHEXT",
                     "SSL_CERT_DIR",
                     "SSL_CERT_FILE",
                     "SystemRoot",
@@ -225,6 +231,12 @@ mod tests {
         (guard, directory, executable, digest)
     }
 
+    #[test]
+    fn test_agents_run_without_their_tools() {
+        for agent in [AskAgent::Claude, AskAgent::Codex, AskAgent::Copilot, AskAgent::Opencode] {
+            assert_eq!(agent.arguments(), ["--backend", "acp", "--agent", agent.name(), "--no-tools"]);
+        }
+    }
     #[cfg(unix)]
     #[test]
     fn test_cancelled_version_probe() {
@@ -253,6 +265,7 @@ mod tests {
         let vars = || {
             [
                 "PATH",
+                "PATHEXT",
                 "HOME",
                 "UNRELATED_SECRET",
                 "LD_PRELOAD",
@@ -265,10 +278,10 @@ mod tests {
             .map(|key| (OsString::from(key), OsString::from("fixture")))
         };
         let keys = |agent| environment(vars(), agent).into_iter().map(|(key, _)| key).collect::<Vec<_>>();
-        assert_eq!(keys(None), ["PATH", "HOME"]);
-        assert_eq!(keys(Some(AskAgent::Codex)), ["PATH", "HOME", "OPENAI_API_KEY"]);
-        assert_eq!(keys(Some(AskAgent::Claude)), ["PATH", "HOME", "ANTHROPIC_API_KEY"]);
-        assert_eq!(keys(Some(AskAgent::Copilot)), ["PATH", "HOME", "COPILOT_GITHUB_TOKEN"]);
+        assert_eq!(keys(None), ["PATH", "PATHEXT", "HOME"]);
+        assert_eq!(keys(Some(AskAgent::Codex)), ["PATH", "PATHEXT", "HOME", "OPENAI_API_KEY"]);
+        assert_eq!(keys(Some(AskAgent::Claude)), ["PATH", "PATHEXT", "HOME", "ANTHROPIC_API_KEY"]);
+        assert_eq!(keys(Some(AskAgent::Copilot)), ["PATH", "PATHEXT", "HOME", "COPILOT_GITHUB_TOKEN"]);
     }
     #[test]
     fn test_environment_names_follow_platform_case() {
@@ -355,7 +368,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn test_verified_companion_returns_only_chat_result() {
-        let (_guard, _directory, executable, digest) = fixture(concat!("#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo \"acorn-cli ", env!("CARGO_PKG_VERSION"), "\"; exit; fi\n[ \"$1 $2 $3\" = \"ask run metadata-chat\" ] || exit 9\n[ -f .env ] && [ ! -s .env ] || exit 8\nprintf '%s' '{\"type\":\"result\",\"result\":{\"text\":\"grounded reply\",\"provenance\":{\"agent\":\"fixture\"},\"finish_reason\":\"stop\"}}'\n"));
+        let (_guard, _directory, executable, digest) = fixture(concat!("#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo \"acorn-cli ", env!("CARGO_PKG_VERSION"), "\"; exit; fi\n[ \"$1 $2 $3\" = \"ask run oakley\" ] || exit 9\n[ -f .env ] && [ ! -s .env ] || exit 8\nprintf '%s' '{\"type\":\"result\",\"result\":{\"text\":\"grounded reply\",\"provenance\":{\"agent\":\"fixture\"},\"finish_reason\":\"stop\"}}'\n"));
         let result = ask(
             &executable,
             &digest,

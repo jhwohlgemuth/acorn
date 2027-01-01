@@ -503,11 +503,12 @@ desktop-signing-status: ## List available macOS code-signing identities without 
 
 desktop-ui-test: ## Check Desktop/Bot tabs and export workflows in Chromium and WebKit against WEB_PUBLIC.
 	@python3 scripts/package-skills.py --output "$(WEB_PUBLIC)/skills"
+	@cargo build --bin acorn
 	@node crates/acorn-web/scripts/desktop-chat-smoke.mjs "$(WEB_PUBLIC)" chromium
 	@node crates/acorn-web/scripts/desktop-chat-smoke.mjs "$(WEB_PUBLIC)" webkit
-	@cargo build --bin acorn
 	@node crates/acorn-web/scripts/desktop-assistant-smoke.mjs "$(WEB_PUBLIC)" chromium
 	@node crates/acorn-web/scripts/desktop-assistant-smoke.mjs "$(WEB_PUBLIC)" webkit
+	@node crates/acorn-web/scripts/oakley-actions-smoke.mjs "$(WEB_PUBLIC)"
 
 doc: ## Build the Rust documentation for the workspace.
 	@cargo clean --doc
@@ -535,7 +536,7 @@ fuzz-smoke: ## Run lightweight fuzz smoke checks for the project.
 	@sh -c 'if command -v timeout >/dev/null 2>&1; then timeout --foreground --kill-after=30 180 cargo +nightly fuzz run --fuzz-dir fuzz toml_value fuzz/corpus/toml_value -- -max_total_time=5 -rss_limit_mb=2048 -timeout=5 -print_final_stats=1; else cargo +nightly fuzz run --fuzz-dir fuzz toml_value fuzz/corpus/toml_value -- -max_total_time=5 -rss_limit_mb=2048 -timeout=5 -print_final_stats=1; fi'
 
 help: ## Show the available development tasks.
-	@awk 'BEGIN {FS = ":.*## "; printf "Usage: make <target> [VERSION=x.y.z] [ACP_AGENT=opencode|codex|claude|copilot] [BENCH_ARGS=\"...\"] [BENCH_BASELINE=x.y.z] [BENCH_HISTORY=...] [CI_JOB=<id|name>] [CI_PIPELINE=<id>] [CI_REF=<branch|tag>] [RELEASE_REF=<branch|tag>] [TAG=vX.Y.Z] [WASM_PACK_BUILD_ARGS=\"...\"] [FUZZ_CRASH=path]\n\nTargets:\n"} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-22s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@awk 'BEGIN {FS = ":.*## "; printf "Usage: make <target> [VERSION=x.y.z] [AGENT=opencode|codex|claude|copilot] [BENCH_ARGS=\"...\"] [BENCH_BASELINE=x.y.z] [BENCH_HISTORY=...] [CI_JOB=<id|name>] [CI_PIPELINE=<id>] [CI_REF=<branch|tag>] [REF=<branch|tag>] [TAG=vX.Y.Z] [WASM_PACK_BUILD_ARGS=\"...\"] [FUZZ_CRASH=path]\n\nTargets:\n"} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-22s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 help-cli: ## Regenerate the ACORN CLI markdown help reference.
 	@cargo run --bin acorn -- --markdown-help | awk 'length($$0) > 0 { while (blank > 0) { print ""; blank-- } print; next } { blank++ }' > CommandLineHelp.md
@@ -632,8 +633,8 @@ release-download: ## Download TAG release assets into the release-artifacts dire
 release-list: ## List recent GitLab releases.
 	@glab release list --per-page 10
 
-release-retry: ## Retry a job in the latest RELEASE_REF pipeline.
-	@$(MAKE) ci-retry CI_JOB="$(CI_JOB)" CI_PIPELINE="$(CI_PIPELINE)" CI_REF="$(RELEASE_REF)"
+release-retry: ## Retry a job in the latest REF pipeline.
+	@$(MAKE) ci-retry CI_JOB="$(CI_JOB)" CI_PIPELINE="$(CI_PIPELINE)" CI_REF="$(REF)"
 
 release-version: check-release-apps ## Check application coverage, bump the shared release version and verify it.
 	@cargo xtask release-version $(VERSION)
@@ -643,8 +644,8 @@ release-version: check-release-apps ## Check application coverage, bump the shar
 release-view: ## Show the GitLab release and assets for TAG.
 	@glab release view "$(TAG)"
 
-release-watch: ## Watch the latest RELEASE_REF pipeline used to publish a release.
-	@$(MAKE) ci-watch CI_REF="$(RELEASE_REF)"
+release-watch: ## Watch the latest REF pipeline used to publish a release.
+	@$(MAKE) ci-watch CI_REF="$(REF)"
 
 rubric-baseline: ## Compare Praxis ast-grep findings in crates/ with the per-rule legacy baseline.
 	@python3 .agents/skills/praxis/scripts/rubric.py baseline
@@ -745,22 +746,22 @@ storybook-test: ## Test the published Storybook at WEB_BASE_PATH/design with Chr
 test: ## Run the main test suite with nextest.
 	@CARGO_BIN_EXE_acorn="$(CLI_TEST_BIN)" cargo nextest run
 
-test-acp: ## Run interoperability tests for ACP_AGENT=opencode|codex|claude|copilot.
-	@case "$(ACP_AGENT)" in claude|codex|copilot|opencode) ;; *) echo "Unsupported ACP_AGENT '$(ACP_AGENT)'; expected claude, codex, copilot, or opencode"; exit 2;; esac
-	@if [ "$(ACP_AGENT)" = codex ] && ! command -v codex-acp >/dev/null 2>&1; then \
-		echo "codex-acp is required for ACP_AGENT=codex but was not found on PATH."; \
+test-acp: ## Run interoperability tests for AGENT=opencode|codex|claude|copilot.
+	@case "$(AGENT)" in claude|codex|copilot|opencode) ;; *) echo "Unsupported AGENT '$(AGENT)'; expected claude, codex, copilot, or opencode"; exit 2;; esac
+	@if [ "$(AGENT)" = codex ] && ! command -v codex-acp >/dev/null 2>&1; then \
+		echo "codex-acp is required for AGENT=codex but was not found on PATH."; \
 		echo "Install it with: npm install -g @agentclientprotocol/codex-acp"; \
 		echo "The global install does not require npx. If npm is unavailable, install Node.js/npm or download a standalone binary:"; \
 		echo "https://github.com/agentclientprotocol/codex-acp/releases"; \
 		exit 2; \
 	fi
-	@if [ "$(ACP_AGENT)" = claude ] && ! command -v claude-agent-acp >/dev/null 2>&1; then \
-		echo "claude-agent-acp is required for ACP_AGENT=claude but was not found on PATH."; \
+	@if [ "$(AGENT)" = claude ] && ! command -v claude-agent-acp >/dev/null 2>&1; then \
+		echo "claude-agent-acp is required for AGENT=claude but was not found on PATH."; \
 		echo "Install it with: npm install -g @agentclientprotocol/claude-agent-acp"; \
 		echo "Authenticate with: claude auth login"; \
 		exit 2; \
 	fi
-	@ACORN_TEST_ACP_AGENT="$(ACP_AGENT)" cargo nextest run -p acorn-lib --test acp_interoperability --no-default-features --features acp,analysis --run-ignored only --success-output final
+	@ACORN_TEST_ACP_AGENT="$(AGENT)" cargo nextest run -p acorn-lib --test acp_interoperability --no-default-features --features acp,analysis --run-ignored only --success-output final
 
 test-all: ## Run the full suite including ignored tests.
 	@CARGO_BIN_EXE_acorn="$(CLI_TEST_BIN)" cargo nextest run --run-ignored all
@@ -910,13 +911,14 @@ web-test: web-prepare ## Test browser bounds, ten real WASM operations and WebMC
 	@npm --prefix crates/acorn-web/geospatial test
 	@$(MAKE) web-test-wasm
 
-web-test-engines: ## Smoke-test browser effects and page settings in Firefox and WebKit, and repository feedback and image storage in WebKit (install their Playwright browsers first).
+web-test-engines: ## Smoke-test browser effects and page settings in Firefox and WebKit, Oakley's drawings in Firefox, and repository feedback and image storage in WebKit (install their Playwright browsers first).
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/cross-engine-smoke.mjs firefox "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/cross-engine-smoke.mjs webkit "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" ACORN_BROWSER_ENGINE=firefox node crates/acorn-web/scripts/page-settings-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" ACORN_BROWSER_ENGINE=webkit node crates/acorn-web/scripts/page-settings-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" ACORN_BROWSER_ENGINE=webkit node crates/acorn-web/scripts/repository-feedback-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/local-files-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)" webkit
+	@ACORN_WEB_ENGINE=firefox node --test crates/acorn-web/scripts/design-system-oakley.test.mjs
 	@ACORN_BROWSER_ENGINE=webkit node --test --test-name-pattern 'IndexedDB rejects Blobs' crates/acorn-web/scripts/workspace-storage-browser.test.mjs
 
 web-test-pages: ## Smoke-test the built Pages site with Chromium (npm ci and playwright install first).
@@ -954,7 +956,7 @@ ACORN_GHCR_AMD64 = ghcr.io/jhwohlgemuth/acorn:$(VERSION)-amd64
 ACORN_GHCR_ARM64 = ghcr.io/jhwohlgemuth/acorn:$(VERSION)-arm64
 ACORN_IMAGE_AMD64 = $(REGISTRY)/acorn/runner:$(VERSION)-amd64
 ACORN_IMAGE_ARM64 = $(REGISTRY)/acorn/runner:$(VERSION)-arm64
-ACP_AGENT ?= opencode
+AGENT ?= opencode
 ARTIFACT_TARGET_DIR = $(if $(CARGO_TARGET_DIR),$(CARGO_TARGET_DIR),target)
 BENCH_BASELINE = $(VERSION)
 BENCH_HISTORY =
@@ -1012,8 +1014,8 @@ IMAGE_BUILD_CACHE ?= --no-cache
 MUSL_BUILD ?= cargo build
 ORNL_HUB_PROXY = regproxy.ornl.gov/hub_proxy
 PLATFORM = linux/amd64
+REF ?= main
 REGISTRY = savannah.ornl.gov/research-enablement
-RELEASE_REF ?= main
 RUST_AMD64_CONTEXT ?= $(IMAGE_AMD64_CONTEXT)
 RUST_ARM64_CONTEXT ?= $(IMAGE_ARM64_CONTEXT)
 RUST_IMAGE_AMD64 = $(REGISTRY)/acorn/rust:$(VERSION)-amd64

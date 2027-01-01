@@ -1,5 +1,6 @@
 //! Images associated with loaded research activities.
 use crate::session::{self, SuppliedFile, Workspace};
+use crate::util::constants::media::{CAPTION_LIMIT, RENDER_PREFIX, RENDER_VIEWS};
 use acorn_core::util::MimeType;
 use acorn_schema::standard::rads::ResearchActivity;
 use core::iter::once;
@@ -9,13 +10,6 @@ use jsonc_parser::cst::{CstInputValue, CstRootNode};
 use jsonc_parser::ParseOptions;
 use serde::Deserialize;
 use serde_json::{json, Value};
-
-/// Longest `meta.media` caption RAD accepts.
-const CAPTION_LIMIT: usize = 100;
-/// File name prefix of a chosen drone render, so choosing again replaces it instead of adding another.
-pub const RENDER_PREFIX: &str = "acorn-render-";
-/// Render views a project can use, in the order the picker offers them.
-pub const RENDER_VIEWS: [&str; 2] = ["front", "top"];
 
 /// One staged catalog drone and its renders, as the map's `runtime.json` lists it.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -158,6 +152,21 @@ impl SuppliedFile {
         };
         let media = |record: Value| record.pointer("/meta/media").cloned().unwrap_or(Value::Null);
         record.filter(Value::is_object).map(media)
+    }
+    /// Content of this JSON or JSONC record with the field `name` set to `value` and the rest of its text kept.
+    pub fn with_field(&self, name: &str, value: &Value) -> Option<String> {
+        let kind = MimeType::from(self.path.as_str());
+        let root = matches!(kind, MimeType::Json | MimeType::Jsonc)
+            .then(|| CstRootNode::parse(&self.content, &ParseOptions::default()).ok())
+            .flatten();
+        let object = root.as_ref().and_then(CstRootNode::object_value);
+        let is_set = object.map(|object| match object.get(name) {
+            | Some(field) => field.set_value(cst_input(value)),
+            | None => {
+                object.append(name, cst_input(value));
+            }
+        });
+        root.zip(is_set).map(|(root, ())| root.to_string())
     }
     /// Content of this JSON, JSONC or YAML record with `meta.media` replaced and the rest of its text kept.
     fn with_media(&self, media: &[Value]) -> Option<String> {

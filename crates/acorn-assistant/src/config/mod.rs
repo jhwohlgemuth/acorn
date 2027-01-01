@@ -4,6 +4,7 @@
 use crate::{
     contract::{Provenance, ProviderKind, ServiceDescription},
     provider::Agent,
+    util::constants::server::{MAX_SECRET, MIN_ACCESS},
 };
 use acorn_acre::{util::constants::DEFAULT_BASE_URL, AssistantAgent, AssistantConfiguration, AssistantLimits, AssistantProvider, SecretSource};
 use acorn_core::{validation::ValidationError, Location};
@@ -19,10 +20,6 @@ use std::{
 };
 use thiserror::Error;
 
-/// Longest secret, in characters.
-const MAX_SECRET: usize = 4096;
-/// Shortest access bearer, in characters.
-const MIN_ACCESS: usize = 32;
 /// Reason the service cannot start with the given settings.
 #[derive(Debug, Error)]
 pub enum ConfigError {

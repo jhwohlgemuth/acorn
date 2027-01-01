@@ -1,27 +1,19 @@
-//! Oakley browser assistant: the selected-source projection and consent record of the version 1 contract (`assistant/contract.md`).
+//! Oakley browser assistant: the selected-source projection and consent record of the contract with the assistant service (`assistant/contract.md`).
 use acorn_analysis::CheckDiagnostic;
 use acorn_core::util::MimeType;
-use acorn_web::session::SuppliedFile;
+use acorn_web::session::{SuppliedFile, Workspace};
+use acorn_web::util::constants::assistant::{DIAGNOSTIC_LIMIT, LABEL_LIMIT, LOOPBACK, REPLY_LIMIT, SOURCE_LIMIT, TURNS_LIMIT, TURN_COUNT};
 use display::ReplyView;
 use serde::Serialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
+pub(crate) mod capability;
 pub(crate) mod context;
 pub(crate) mod display;
+pub(crate) mod notes;
 pub(crate) mod review;
 
-/// Most diagnostics one request may carry.
-pub(crate) const DIAGNOSTIC_LIMIT: usize = 50;
-pub(crate) const LABEL_LIMIT: usize = 256;
-const LOOPBACK: [&str; 3] = ["127.0.0.1", "localhost", "[::1]"];
-/// Largest message, in UTF-8 bytes.
-pub(crate) const MESSAGE_LIMIT: usize = 8 * 1024;
-const REPLY_LIMIT: usize = 16_384;
-/// Largest serialized `source` object, in bytes.
-pub(crate) const SOURCE_LIMIT: usize = 120 * 1024;
-const TURN_COUNT: usize = 18;
-const TURNS_LIMIT: usize = 24 * 1024;
 /// What one chat reply means for the panel.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum ChatOutcome {
@@ -29,6 +21,8 @@ pub(crate) enum ChatOutcome {
     Expired,
     /// A user-facing failure; the conversation stays.
     Failed(String),
+    /// Too many requests: how many seconds to wait before the next one.
+    Limited(u64),
     /// A checked reply to add as an assistant turn.
     Reply(ReplyView),
     /// The reply names another provider or model: discard it and clear consent.
@@ -43,8 +37,8 @@ pub(crate) struct Consent {
     pub model: String,
     /// The connected service's provider kind.
     pub provider: String,
-    /// The shared file, if sharing is on.
-    pub source: Option<SourceRef>,
+    /// Whether the loaded content goes along with the messages.
+    pub shares: bool,
 }
 /// A connected assistant service session, held in page memory only.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -87,14 +81,6 @@ pub(crate) struct SharedValidation {
     /// Whether the file validated.
     pub valid: bool,
 }
-/// Identity of a shared file for consent: its name and content fingerprint.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct SourceRef {
-    /// Content fingerprint.
-    pub fingerprint: String,
-    /// Workspace path.
-    pub label: String,
-}
 impl ChatOutcome {
     /// Maps a `/v1/chat` status and body, checking a reply against the source that was sent.
     pub(crate) fn from_reply(status: u16, body: &Value, sent: Option<&SharedSource>, service: &Service) -> Self {
@@ -102,9 +88,9 @@ impl ChatOutcome {
         match (status, body.get("error").and_then(Value::as_str)) {
             | (200, _) => Self::checked(body, sent, service),
             | (401, _) => Self::Expired,
-            | (413, _) => Self::Failed("The message and shared file are too large for the assistant service.".into()),
+            | (413, _) => Self::Failed("The message and the shared content are too large for the assistant service.".into()),
             | (429, Some("busy")) => Self::Failed(format!("Oakley is still answering. Try again in {retry} seconds.")),
-            | (429, _) => Self::Failed(format!("Too many messages. Try again in {retry} seconds.")),
+            | (429, _) => Self::Limited(retry.max(1)),
             | (502, _) => Self::Failed("The model provider failed. Try again later.".into()),
             | (504, _) => Self::Failed("The assistant service timed out.".into()),
             | (status, _) => Self::Failed(format!("The assistant service answered with status {status}.")),
@@ -169,13 +155,6 @@ impl SharedSource {
             | (false, _) => Err(too_large),
         }
     }
-    /// Consent identity of this source.
-    pub(crate) fn reference(&self) -> SourceRef {
-        SourceRef {
-            fingerprint: self.fingerprint.clone(),
-            label: self.label.clone(),
-        }
-    }
     /// Serialized size in bytes.
     pub(crate) fn size(&self) -> usize {
         serde_json::to_vec(self).map_or(usize::MAX, |bytes| bytes.len())
@@ -212,8 +191,32 @@ impl SharedSource {
         Self { validation, ..empty }
     }
 }
-/// Builds a `/v1/chat` body: the message, the newest turns that fit 18 entries and 24 KiB, and the shared source.
+/// Builds the start of a `/v1/chat` body: the message, the newest turns that fit, and the shared source.
 pub(crate) fn chat_body(message: &str, turns: &[Value], source: Option<&SharedSource>) -> Value {
+    let recent = recent_turns(turns);
+    match source {
+        | Some(source) => json!({"message": message, "turns": recent, "source": source}),
+        | None => json!({"message": message, "turns": recent}),
+    }
+}
+fn clip(value: &str, limit: usize) -> String {
+    value.chars().take(limit).collect()
+}
+/// `sha256:` followed by the lowercase hex SHA-256 of the UTF-8 bytes.
+pub(crate) fn fingerprint(content: &str) -> String {
+    format!("sha256:{:x}", Sha256::digest(content.as_bytes()))
+}
+/// Contract document format for a workspace path.
+pub(crate) fn format_of(path: &str) -> &'static str {
+    MimeType::from(path).document_format().unwrap_or("other")
+}
+/// The path, keeping its last 256 characters when it is longer.
+fn label_of(path: &str) -> String {
+    let count = path.chars().count();
+    path.chars().skip(count.saturating_sub(LABEL_LIMIT)).collect()
+}
+/// The newest of `turns` that fit 18 entries and 24 KiB, oldest first.
+pub(crate) fn recent_turns(turns: &[Value]) -> Vec<Value> {
     let history = turns
         .iter()
         .filter_map(|turn| {
@@ -238,27 +241,17 @@ pub(crate) fn chat_body(message: &str, turns: &[Value], source: Option<&SharedSo
         })
         .take_while(|total| *total <= TURNS_LIMIT)
         .count();
-    let turns = newest.into_iter().take(kept).rev().collect::<Vec<_>>();
-    match source {
-        | Some(source) => json!({"message": message, "turns": turns, "source": source}),
-        | None => json!({"message": message, "turns": turns}),
-    }
+    newest.into_iter().take(kept).rev().collect()
 }
-fn clip(value: &str, limit: usize) -> String {
-    value.chars().take(limit).collect()
-}
-/// `sha256:` followed by the lowercase hex SHA-256 of the UTF-8 bytes.
-pub(crate) fn fingerprint(content: &str) -> String {
-    format!("sha256:{:x}", Sha256::digest(content.as_bytes()))
-}
-/// Contract document format for a workspace path.
-pub(crate) fn format_of(path: &str) -> &'static str {
-    MimeType::from(path).document_format().unwrap_or("other")
-}
-/// The path, keeping its last 256 characters when it is longer.
-fn label_of(path: &str) -> String {
-    let count = path.chars().count();
-    path.chars().skip(count.saturating_sub(LABEL_LIMIT)).collect()
+/// The loaded file that a request named `label`, while it still holds the text with this fingerprint.
+pub(crate) fn reviewed_file<'a>(workspace: &'a Workspace, label: &str, original: &str) -> Option<&'a SuppliedFile> {
+    let is_shortened = label.chars().count() == LABEL_LIMIT;
+    let is_reviewed = |file: &&SuppliedFile| fingerprint(&file.content) == original;
+    let is_named = |file: &&SuppliedFile| is_shortened && file.path.ends_with(label);
+    let exact = workspace.files.iter().find(|file| file.path == label);
+    exact
+        .or_else(|| workspace.files.iter().filter(is_named).find(is_reviewed))
+        .filter(is_reviewed)
 }
 /// The exact service origin the user typed, or `None` when it is not HTTPS (or HTTP on loopback) without a path.
 pub(crate) fn service_origin(value: &str) -> Option<String> {

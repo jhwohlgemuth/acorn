@@ -7,13 +7,13 @@
 //! other folders and repository buckets stay loaded. **Remove** unloads only that folder's files and forgets it; nothing
 //! on the device changes. It asks first when ACORN holds the only copy. Success and failure are notifications, not text on the page.
 use crate::abbreviation::Abbreviated;
-use crate::sample;
 use crate::script;
 use crate::source_naming::{rename_id, rename_source};
 use crate::ui::{storage_size, validate_files, Icon};
 use acorn_web::date_folder::is_date_folder;
 use acorn_web::session::{Selection, Workspace};
 use acorn_web::source_name::source_key;
+use acorn_web::util::constants::sample::SAMPLE_FOLDER;
 use alloc::collections::BTreeSet;
 use dioxus::prelude::*;
 use serde::Deserialize;
@@ -129,7 +129,7 @@ pub(crate) fn loaded(workspace: &Workspace, remembered: &[LocalSource]) -> Vec<L
         .map(|key| {
             let kind = match key {
                 | "" => LocalKind::Loose,
-                | sample::FOLDER => LocalKind::Sample,
+                | SAMPLE_FOLDER => LocalKind::Sample,
                 | folder if is_date_folder(folder) => LocalKind::Dated,
                 | _ => LocalKind::Project,
             };

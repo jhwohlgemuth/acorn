@@ -1,6 +1,7 @@
 use super::Draft;
 use crate::assistant::display::{EditView, ProposalView};
 use crate::assistant::SharedSource;
+use acorn_core::Untrusted;
 use acorn_web::session::{SuppliedFile, Workspace};
 
 fn proposal(source: &SharedSource, expected: &str, replacement: &str, current: bool) -> ProposalView {
@@ -13,7 +14,8 @@ fn proposal(source: &SharedSource, expected: &str, replacement: &str, current: b
         }],
         fingerprint: source.fingerprint.clone(),
         id: "p".into(),
-        summary: "s".into(),
+        label: source.label.clone(),
+        summary: Untrusted::new("s"),
     }
 }
 fn source(content: &str) -> SharedSource {
@@ -33,6 +35,40 @@ fn test_review_accepted_proposals_build_one_draft() {
     assert_eq!(second.accepted, ["1:p", "2:p"]);
     assert_eq!(second.file_name(), "a.json");
     assert_eq!(shared.content, "{\"title\": \"A\", \"status\": \"x\"}", "the shared source is unchanged");
+}
+#[test]
+fn test_review_draft_finds_its_file_among_others_with_the_same_ending_or_text() {
+    let shared = source("{\"title\": \"A\"}");
+    let draft = Draft::accept(None, &shared, "1:p", &proposal(&shared, "\"A\"", "\"B\"", true)).unwrap();
+    let loaded = |files: &[(&str, &str)]| Workspace {
+        files: files
+            .iter()
+            .map(|(path, content)| SuppliedFile {
+                path: (*path).into(),
+                content: (*content).into(),
+            })
+            .collect(),
+        ..Workspace::default()
+    };
+    let found = |files: &[(&str, &str)]| draft.original_in(&loaded(files)).map(|file| file.path.clone());
+    let own = ("projects/a.json", shared.content.as_str());
+    assert_eq!(found(&[("other/projects/a.json", "{}"), own]).as_deref(), Some(own.0));
+    assert_eq!(found(&[("projects/b.json", own.1), own]).as_deref(), Some(own.0));
+    assert_eq!(found(&[("projects/a.json", "{\"title\": \"Z\"}"), ("projects/b.json", own.1)]), None);
+    assert_eq!(found(&[("projects/b.json", own.1)]), None, "another file with the same text");
+    assert_eq!(found(&[("other/projects/a.json", own.1)]), None, "another file with the same ending");
+}
+#[test]
+fn test_review_draft_of_another_file_with_the_same_text_is_not_continued() {
+    let shared = source("{\"title\": \"A\", \"status\": \"x\"}");
+    let twin = SharedSource {
+        label: "projects/b.json".into(),
+        ..shared.clone()
+    };
+    let first = Draft::accept(None, &shared, "1:p", &proposal(&shared, "\"A\"", "\"B\"", true)).unwrap();
+    let next = Draft::accept(Some(&first), &twin, "2:p", &proposal(&twin, "\"x\"", "\"y\"", true)).unwrap();
+    assert_eq!((next.label.as_str(), next.accepted.len()), ("projects/b.json", 1));
+    assert_eq!(next.content, "{\"title\": \"A\", \"status\": \"y\"}");
 }
 #[test]
 fn test_review_draft_outlives_its_conversation() {
@@ -64,9 +100,6 @@ fn test_review_rejects_repeated_stale_and_unapplicable_proposals() {
         Draft::accept(Some(&draft), &shared, "2:p", &proposal(&shared, "\"A\"", "\"C\"", true)).is_err(),
         "no longer in the draft"
     );
-    assert!(draft.is_stale(Some(&source("{\"title\": \"Z\"}").fingerprint)));
-    assert!(draft.is_stale(None));
-    assert!(!draft.is_stale(Some(&shared.fingerprint)));
     let edited = source("{\"title\": \"A\", \"x\": 1}");
     assert!(
         Draft::accept(None, &edited, "3:p", &proposal(&shared, "\"A\"", "\"Q\"", true)).is_err(),

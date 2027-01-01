@@ -100,6 +100,7 @@ fn test_settings_file_names_values_it_does_not_know() {
         "appearance": { "theme": "dark", "later": 1 },
         "bookmarks": { "planning": [], "portfolio": [] },
         "later": true,
+        "notes": { "oakley": [] },
         "state": { "debug-log.open": true },
     })));
     let expected = [
@@ -107,6 +108,7 @@ fn test_settings_file_names_values_it_does_not_know() {
         "bookmarks.planning",
         "bookmarks.portfolio",
         "later",
+        "notes.oakley",
         "state.debug-log.open",
     ];
     assert_eq!(read.validate(), Ok(()));
@@ -177,6 +179,10 @@ fn test_stored_values_accept_what_the_workspace_saves() {
         ),
         ("acorn.v1.layout.tabs", "{\"planning\":\"graph\"}".to_owned()),
         (
+            "acorn.v1.notes.oakley",
+            "[{\"id\":1,\"saved\":\"2026-12-30\",\"text\":\"Prefers short answers\"}]".to_owned(),
+        ),
+        (
             "acorn.v1.settings.pages",
             "{\"planning.search\":{\"values\":{\"query\":\"carbon\"}}}".to_owned(),
         ),
@@ -211,7 +217,7 @@ fn test_stored_values_match_the_browser_scripts() {
         | _ => None,
     });
     choices
-        .filter(|(key, _)| !key.ends_with(".oakley"))
+        .filter(|(key, _)| !key.contains(".oakley"))
         .for_each(|(key, choices)| assert!(effects.contains(&format!("{choices:?}")), "{key}"));
     assert!(effects.contains(&format!("raw.length <= {TEXT_LIMIT}")));
     let dashboard = include_str!("../../../acorn-web/assets/dashboard-layout.js");
@@ -233,6 +239,12 @@ fn test_stored_values_reject_what_the_workspace_cannot_use() {
         ("acorn.v1.history.bucket", "{\"refs\":[1]}".to_owned(), StorageProblem::Unreadable),
         ("acorn.v1.layout.dashboard", "{\"schema\":2}".to_owned(), StorageProblem::Unreadable),
         ("acorn.v1.layout.tabs", "[]".to_owned(), StorageProblem::Unreadable),
+        (
+            "acorn.v1.notes.oakley",
+            "[{\"id\":1,\"saved\":\"2026-12-30\",\"text\":\" \"}]".to_owned(),
+            StorageProblem::Unreadable,
+        ),
+        ("acorn.v1.notes.oakley", " ".repeat(NOTES_LIMIT + 1), StorageProblem::TooLong),
         ("acorn.v1.settings.pages", "{\"graph.diagram\":1}".to_owned(), StorageProblem::Unreadable),
         (
             "acorn.v1.settings.portfolio",

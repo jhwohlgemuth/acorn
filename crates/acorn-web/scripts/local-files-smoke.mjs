@@ -1,6 +1,7 @@
 // Rename and delete files kept in the workspace: with taps on a phone-sized touch screen, upright and sideways, then with
 // a keyboard. Checks target sizes, name errors, focus, unsaved changes, images and what is left after a reload, that a
-// renamed file's bookmark can be removed, and that refreshing a device folder named for today keeps new files.
+// renamed file's bookmark can be removed, that refreshing a device folder named for today keeps new files, and that
+// files keep loading when Home is left without replacing newer work.
 //   node crates/acorn-web/scripts/local-files-smoke.mjs <public-dir> [base-path] [chromium|webkit]
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -215,6 +216,75 @@ try {
     await leaving.locator(".sidebar-session").filter({ hasText: "1 file" }).waitFor({ state: "attached" });
     assert.match(leaving.url(), /settings/, "The page was left before the files loaded");
     await hurried.close();
+
+    // Files still being read when Home is left load as well. Reads wait until the test lets them go on.
+    const reading = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
+    await reading.addInitScript(() => {
+        const read = File.prototype.arrayBuffer;
+        let gate = Promise.withResolvers();
+        let held = 0;
+        window.heldReads = () => held;
+        window.holdReads = () => { gate = Promise.withResolvers(); held = 0; };
+        window.releaseReads = () => gate.resolve();
+        File.prototype.arrayBuffer = async function () { held += 1; await gate.promise; return read.call(this); };
+    });
+    const slow = await openPage(reading);
+    const visit = (title) => slow.locator(`nav a[title="${title}"]`).click();
+    const openSlowly = async (name, mimeType, content) => {
+        await visit("Home");
+        await slow.evaluate(() => window.holdReads());
+        await slow.getByRole("button", { name: "Open file or folder" }).click();
+        const chosen = slow.waitForEvent("filechooser").then((chooser) => chooser.setFiles({ name, mimeType, buffer: Buffer.from(content) }));
+        await Promise.all([slow.getByRole("button", { name: "Files", exact: true }).click(), chosen]);
+        await slow.waitForFunction(() => window.heldReads() > 0);
+    };
+    // An ACRE configuration waits for Home, which then shows its buckets.
+    await openSlowly("buckets.acorn.yaml", "application/yaml", await readFile(new URL("fixtures/acre-buckets.acorn.yaml", import.meta.url), "utf8"));
+    await visit("Settings");
+    await slow.evaluate(() => window.releaseReads());
+    await slow.getByText("Review its buckets on Home").first().waitFor();
+    await visit("Home");
+    await slow.getByRole("region", { name: "Configured buckets" }).waitFor();
+    // Only looking at other pages is no reason to leave the files out.
+    await openSlowly("first.md", "text/markdown", "# First\n");
+    const pages = await slow.locator('nav[aria-label="Primary"] a[title]').evaluateAll((links) => links.map((link) => link.title).filter((title) => title !== "Settings"));
+    assert.ok(pages.length > 8, `Pages in the sidebar: ${pages}`);
+    for (const title of [...pages, "Settings"]) await visit(title);
+    await slow.evaluate(() => window.releaseReads());
+    await slow.locator(".sidebar-session").filter({ hasText: "1 file" }).waitFor({ state: "attached" });
+    assert.match(slow.url(), /settings/, "The page was left before the file was read");
+    await slow.getByText("1 files loaded").first().waitFor();
+    // Home shows how the load ends for someone who comes back to it.
+    await openSlowly("second.md", "text/markdown", "# Second\n");
+    await visit("Settings");
+    await visit("Home");
+    await slow.evaluate(() => window.releaseReads());
+    await slow.locator(".load-status").getByText("1 files loaded").waitFor();
+    await openTree(slow, click);
+    await tree(slow).getByRole("button", { name: "second.md", exact: true }).waitFor();
+    // Text written while the files were being read stays.
+    await openSlowly("third.md", "text/markdown", "# Third\n");
+    await visit("Review");
+    await slow.locator(".cm-content").filter({ hasText: "# Second" }).click();
+    await slow.keyboard.press("ControlOrMeta+End");
+    await slow.keyboard.insertText("Written meanwhile");
+    await slow.evaluate(() => window.releaseReads());
+    await slow.getByText("The opened files were not loaded").first().waitFor();
+    assert.match(await slow.locator(".cm-content").textContent(), /# Second.*Written meanwhile/, "New text is kept");
+    await openTree(slow, click);
+    assert.equal(await row(slow, "third.md").count(), 0);
+    // So does text pasted on another tool's page, which belongs to no file.
+    await slow.getByText("The opened files were not loaded").first().waitFor({ state: "hidden" });
+    await openSlowly("fourth.md", "text/markdown", "# Fourth\n");
+    await visit("Convert");
+    await slow.locator("#content-editor").click();
+    await slow.keyboard.press("ControlOrMeta+a");
+    await slow.keyboard.insertText('{"name": "Pasted"}');
+    await slow.evaluate(() => window.releaseReads());
+    await slow.getByText("The opened files were not loaded").first().waitFor();
+    assert.match(await slow.locator("#content-editor").textContent(), /Pasted/);
+    assert.equal(await row(slow, "fourth.md").count(), 0);
+    await reading.close();
 
     // A bookmark follows a renamed index file out of Portfolio, and the drawer can still remove it.
     const kept = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });

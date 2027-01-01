@@ -8,7 +8,16 @@ import { yamlScalarHighlights } from "../editor/yaml.js";
 const context = { window: {} };
 runInNewContext(await readFile(new URL("vendor/prism.js", import.meta.url), "utf8"), context);
 runInNewContext(await readFile(new URL("syntax.js", import.meta.url), "utf8"), context);
+context.nameShellCommands(context.Prism);
 const highlight = (text, language) => context.highlightCode(context.Prism, text, language);
+test("the word that starts a shell command is highlighted, and no other plain word", () => {
+    const named = (text, language = "bash") => Array.from(highlight(text, language).matchAll(/<span class="token (?:command-name )?function">([^<]*)<\/span>/g), (match) => match[1]);
+    assert.deepEqual(named("ollama pull gemma3\nacorn serve assistant --agent codex\n  claude auth login"), ["ollama", "acorn", "claude"]);
+    assert.deepEqual(named("acorn check a.json && opencode auth login | tidy"), ["acorn", "opencode", "tidy"]);
+    assert.deepEqual(named("echo 'acorn\nplain words' done.txt\n--flag value"), []);
+    assert.deepEqual(named('Get-Content "$env:LOCALAPPDATA\\acorn"', "powershell"), ["Get-Content"]);
+    assert.deepEqual(named("NAME=value\nif true; then acorn check; fi"), []);
+});
 test("bounded highlighting still tokenizes Markdown blocks at the size limits", () => {
     let calls = 0;
     const prism = { languages: { markdown: {} }, highlight: (input) => { calls += 1; return input; } };

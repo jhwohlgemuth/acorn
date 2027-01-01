@@ -19,8 +19,8 @@ mod abbreviation;
 mod assistant;
 mod bot;
 mod dashboard;
-mod desktop_chat;
 mod details;
+mod file_picker;
 mod geospatial_page;
 mod graph_view;
 mod host;
@@ -30,6 +30,7 @@ mod label;
 mod local_file;
 mod local_source;
 mod location;
+mod oakley;
 mod page_settings;
 mod planning;
 mod presentations;
@@ -49,6 +50,7 @@ mod syntax;
 mod tabs;
 mod ui;
 mod view_memory;
+mod webmcp;
 mod window_sync;
 mod workspace;
 
@@ -94,7 +96,7 @@ fn app() -> Element {
     let mut url_entry = use_context_provider(|| Signal::new(None::<url_intent::UrlEntry>));
     use_hook(view_memory::report_problems);
     use_context_provider(page_settings::PageSettings::load);
-    use_context_provider(ui::ToolSessions::new);
+    use_context_provider(ui::ToolSessions::new).use_shared_drafts();
     let initially_collapsed = js_sys::Reflect::get(&js_sys::global(), &"acornInitialSidebarCollapsed".into())
         .ok()
         .and_then(|value| value.as_bool())
@@ -103,13 +105,30 @@ fn app() -> Element {
     let saved_oakley_hidden = js_sys::Reflect::get(&js_sys::global(), &"acornInitialOakleyHidden".into())
         .ok()
         .and_then(|value| value.as_bool());
-    let initially_oakley_hidden = desktop_chat::initially_hidden(saved_oakley_hidden, desktop_chat::available());
-    use_context_provider(|| desktop_chat::OakleyHidden(Signal::new(initially_oakley_hidden)));
+    let initially_oakley_hidden = oakley::initially_hidden(saved_oakley_hidden, oakley::available());
+    use_context_provider(|| oakley::OakleyHidden(Signal::new(initially_oakley_hidden)));
+    let saved_oakley_notices = js_sys::Reflect::get(&js_sys::global(), &"acornInitialOakleyNotices".into())
+        .ok()
+        .and_then(|value| value.as_bool());
+    let initially_oakley_notified = saved_oakley_notices.unwrap_or(oakley::available());
+    use_context_provider(|| oakley::OakleyNotices(Signal::new(initially_oakley_notified)));
     let saved_oakley_avatar = js_sys::Reflect::get(&js_sys::global(), &"acornInitialOakleyAvatar".into())
         .ok()
         .and_then(|value| value.as_string());
-    let initial_oakley_avatar = desktop_chat::AvatarStyle::saved(saved_oakley_avatar.as_deref());
-    use_context_provider(|| desktop_chat::OakleyAvatar(Signal::new(initial_oakley_avatar)));
+    let initial_oakley_avatar = oakley::AvatarStyle::saved(saved_oakley_avatar.as_deref());
+    use_context_provider(|| oakley::OakleyAvatar(Signal::new(initial_oakley_avatar)));
+    let saved_oakley_dock = js_sys::Reflect::get(&js_sys::global(), &"acornInitialOakleyDock".into())
+        .ok()
+        .and_then(|value| value.as_string());
+    let initial_oakley_dock = oakley::DockEdge::saved(saved_oakley_dock.as_deref());
+    use_context_provider(|| oakley::OakleyDock(Signal::new(initial_oakley_dock)));
+    let mut oakley_notes = use_context_provider(|| assistant::notes::OakleyNotes(Signal::new(assistant::notes::Notes::load()))).0;
+    use_future(move || async move {
+        let mut changes = window_sync::subscribe_storage(keys::NOTES_OAKLEY);
+        while changes.recv::<serde_json::Value>().await.is_ok() {
+            oakley_notes.set(assistant::notes::Notes::load());
+        }
+    });
     let saved_note_hidden = js_sys::Reflect::get(&js_sys::global(), &"acornInitialSavedNoteHidden".into())
         .ok()
         .and_then(|value| value.as_bool())
@@ -261,6 +280,10 @@ fn app() -> Element {
     });
     use_context_provider(|| Signal::new(geospatial_page::MapPins::default()));
     use_context_provider(|| Signal::new(geospatial_page::LocationIndexCache::default()));
+    // Here rather than in the frame, so that Oakley's timers and answers under way never outlive what they write to.
+    oakley::OakleyState::provide();
+    // Here too, so that files opened on Home keep loading on every page.
+    file_picker::FilePicker::provide(session, workspace);
     rsx! {
         document::Link {
             id: "app-favicon",
@@ -293,6 +316,7 @@ fn app() -> Element {
         document::Script { src: asset!("/assets/details.js") }
         document::Script { src: asset!("/assets/carousel.js") }
         document::Script { src: asset!("/assets/remote.js") }
+        document::Script { src: asset!("/assets/oakley-gaze.js") }
         document::Script { src: asset!("/assets/scroll-top.js") }
         document::Script { src: asset!("/assets/workspace-storage.js") }
         document::Script { src: asset!("/assets/dashboard-layout.js") }
@@ -308,7 +332,7 @@ fn app() -> Element {
                     p { "Browser storage did not finish loading. Your saved data was left untouched, and this session cannot save changes. See Browser storage in Settings." }
                 }
             }
-            Router::<ui::Route> {}
+            Router::<ui::FramedRoute> {}
         } else {
             main { class: "page", role: "status", "Restoring saved workspace…" }
         }

@@ -14,10 +14,11 @@ use acorn_core::util::MimeType;
 use acorn_schema::planning::Plan;
 use acorn_schema::standard::rads::aspect::{AspectAttribute, AspectFramework, Data};
 use acorn_web::research_index::Project;
+use acorn_web::util::constants::media::{EXPAND_ID, IMAGES_ID, RENDER_VIEWS, SLIDESHOW_ID};
 use acorn_web::{
     deck::DeckSelection,
     geospatial::Marker,
-    media::{DroneRenders, Slide, RENDER_VIEWS},
+    media::{DroneRenders, Slide},
     operations::Tool,
     presentation::text,
     session::{self, SuppliedFile, Workspace},
@@ -31,12 +32,6 @@ use dioxus::prelude::*;
 use serde_json::Value;
 use strum::IntoEnumIterator;
 
-/// Element ID of the full-screen button over the drawer's images, refocused when the slideshow closes.
-const EXPAND_ID: &str = "details-images-expand";
-/// Element ID wrapping the drawer's inline image carousel, read for the image to open full screen.
-const IMAGES_ID: &str = "details-images";
-/// Element ID of the full-screen image overlay, focused when it opens so keyboard controls work at once.
-const SLIDESHOW_ID: &str = "image-slideshow";
 /// One details drawer tab; [`DetailTab::name`] is the stable element ID suffix.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) enum DetailTab {
@@ -135,6 +130,15 @@ impl Detail {
     /// Workspace path of the file this entry shows, when it shows one.
     pub(crate) fn path(&self) -> Option<&str> {
         self.path.as_deref()
+    }
+    /// Workspace paths of a project's activities, or of the one file shown.
+    pub(crate) fn paths(&self) -> Vec<String> {
+        let project = self.project.iter().flat_map(|group| group.paths.iter().cloned());
+        project.chain(self.path.clone()).collect()
+    }
+    /// Title of the entry.
+    pub(crate) fn title(&self) -> &str {
+        &self.title
     }
     /// Plan or Epic identifier when this entry shows one.
     pub(crate) fn plan_id(&self) -> Option<&str> {
@@ -311,7 +315,7 @@ fn ActivityOverview(value: Value) -> Element {
 /// Pointing at a quarter, tapping it or moving the focus to it explains its level and marks its row in the legend; pointing at a row marks
 /// its quarter.
 #[component]
-fn AspectProfile(aspect: Value) -> Element {
+pub(crate) fn AspectProfile(aspect: Value) -> Element {
     // The marked attribute, and whether its popup is open.
     let mut marked = use_signal(|| None::<(AspectAttribute, bool)>);
     let aspect = serde_json::from_value::<AspectFramework>(aspect).unwrap_or_default();

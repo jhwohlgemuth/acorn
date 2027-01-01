@@ -1,13 +1,12 @@
 //! The line that tells a supervising process the service is listening.
-use crate::contract::ProviderKind;
+use crate::{
+    contract::ProviderKind,
+    util::constants::contract::{READY_EVENT, READY_SERVICE},
+};
 use alloc::string::{String, ToString};
 use core::net::SocketAddr;
 use serde::{Deserialize, Serialize};
 
-/// Event name of the readiness line.
-const EVENT: &str = "ready";
-/// Service name of the readiness line.
-const SERVICE: &str = "acorn-assistant";
 /// Readiness line, written to standard output as one JSON object.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -24,8 +23,8 @@ impl Readiness {
     #[must_use]
     pub fn new(address: SocketAddr, provider: ProviderKind) -> Self {
         Self {
-            event: EVENT.to_string(),
-            service: SERVICE.to_string(),
+            event: READY_EVENT.to_string(),
+            service: READY_SERVICE.to_string(),
             address,
             provider,
         }
@@ -44,6 +43,6 @@ impl Readiness {
     pub fn parse(line: &str) -> Option<Self> {
         serde_json::from_str::<Self>(line)
             .ok()
-            .filter(|ready| ready.event == EVENT && ready.service == SERVICE)
+            .filter(|ready| ready.event == READY_EVENT && ready.service == READY_SERVICE)
     }
 }

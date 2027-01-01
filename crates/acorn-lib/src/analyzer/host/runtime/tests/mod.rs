@@ -579,6 +579,7 @@ fn test_parse_vale_output() {
 }
 #[test]
 fn test_portable_validation_codes_map_to_dedicated_analyzer_kinds() {
+    assert!(matches!(ErrorCode::from("angle"), ErrorCode::Angle));
     assert!(matches!(ErrorCode::from("country"), ErrorCode::Country));
     assert!(matches!(ErrorCode::from("digest"), ErrorCode::Digest));
     assert!(matches!(ErrorCode::from("epoch"), ErrorCode::Epoch));
@@ -586,6 +587,7 @@ fn test_portable_validation_codes_map_to_dedicated_analyzer_kinds() {
     assert!(matches!(ErrorCode::from("not"), ErrorCode::Not));
     assert!(matches!(ErrorCode::from("or"), ErrorCode::Or));
     assert!(matches!(ErrorCode::from("timestamp"), ErrorCode::Timestamp));
+    assert!(matches!(ErrorCode::from("unique"), ErrorCode::Unique));
 }
 #[test]
 #[cfg(any(unix, target_os = "wasi", target_os = "redox"))]

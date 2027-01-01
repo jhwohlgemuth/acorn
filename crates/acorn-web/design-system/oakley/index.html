@@ -31,7 +31,7 @@
   --font-body:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   color-scheme:light}
 :root[data-theme="uswds"] *{border-radius:0!important}
-:root[data-theme="uswds"] :is(.fab,.badge,.sw i,.app-dots i){border-radius:50%!important}
+:root[data-theme="uswds"] :is(.badge,.sw i,.app-dots i){border-radius:50%!important}
 :root[data-theme="uswds"] :is(button,select,input):focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 :root[data-theme="uswds"] .app-side{background:#f0f0f0}
 :root[data-theme="grid"]{
@@ -54,7 +54,7 @@
   --font-body:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   color-scheme:light}
 :root[data-theme="retro"] *{border-radius:0!important}
-:root[data-theme="retro"] :is(.card,.stage,.diagram,.app,.bubble,.panel,button,select){border:2px solid var(--line);box-shadow:3px 3px 0 var(--line)}
+:root[data-theme="retro"] :is(.card,.stage,.diagram,.app,.bubble,button:not(.fab),select){border:2px solid var(--line);box-shadow:3px 3px 0 var(--line)}
 :root[data-theme="retro"] button[aria-pressed="true"]{background:var(--line);color:var(--bg)}
 :root[data-theme="retro"] h1{letter-spacing:0;text-transform:uppercase}
 [hidden]{display:none!important}
@@ -83,6 +83,8 @@ label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--
 .hero-copy{display:flex;flex-direction:column;gap:18px;min-width:0}
 .ctrl-group{display:flex;flex-direction:column;gap:8px}
 .ctrl-row{display:flex;flex-wrap:wrap;gap:8px}
+.look-pad{display:grid;grid-template-columns:repeat(3,40px);gap:6px}
+.look-pad button{padding:6px 0}
 .stage{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px 20px 16px;display:flex;flex-direction:column;align-items:center;gap:14px}
 .stage-av{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:1.3;max-width:100%}
 .stage-av svg{width:min(240px,60vw);height:auto}
@@ -124,12 +126,15 @@ label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--
 .app-status{font-family:var(--font-mono);font-size:12px;color:var(--muted)}
 .code{font-family:var(--font-mono);font-size:12px;line-height:1.7;color:var(--fg);white-space:pre;overflow:hidden}
 .code .k{color:var(--blue)}.code .s{color:var(--accent)}
-.fab{position:absolute;right:16px;bottom:16px;width:58px;height:58px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;background:var(--panel);border:1.5px solid var(--accent)}
+.fab{position:absolute;z-index:1;right:0;top:50%;width:78px;height:78px;border-radius:18px 0 0 18px;padding:0;display:flex;align-items:center;justify-content:center;background:var(--panel);border:1px solid var(--line);border-right:0;translate:0 -50%;transition:right .32s cubic-bezier(.2,.8,.3,1)}
+.app:has(.panel:not([hidden])) .fab{right:calc(50% - 1px)}
 .fab:hover{background:var(--raise)}
-.badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:10px;background:var(--danger);color:var(--on-danger);font-size:11px;font-weight:600;line-height:20px;text-align:center;font-family:var(--font-body)}
-.bubble{position:absolute;right:86px;bottom:22px;max-width:min(250px,calc(100% - 120px));background:var(--panel);border:1px solid var(--line);border-radius:12px 12px 4px 12px;padding:10px 12px;font-size:13px;line-height:1.45;color:var(--fg)}
+@media(max-width:600px){.app:has(.panel:not([hidden])) .fab{right:auto;left:8px;top:4px;width:44px;height:44px;border:0;background:none;translate:none}.app .panel{width:100%}.app .panel-head{padding-left:60px;min-height:52px}}
+@media(prefers-reduced-motion:reduce){.fab{transition:none}}
+.badge{position:absolute;top:6px;left:8px;min-width:20px;height:20px;border-radius:10px;background:var(--danger);color:var(--on-danger);font-size:11px;font-weight:600;line-height:20px;text-align:center;font-family:var(--font-body)}
+.bubble{position:absolute;right:92px;top:50%;translate:0 -50%;max-width:min(250px,calc(100% - 120px));background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45;color:var(--fg)}
 .bubble b{display:block;color:var(--head);font-weight:500}
-.panel{position:absolute;right:16px;bottom:86px;width:min(310px,calc(100% - 32px));height:260px;background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;font-size:13px}
+.panel{position:absolute;right:0;top:0;bottom:0;width:50%;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;font-size:13px}
 .panel-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
 .panel-head b{color:var(--head);font-weight:500}
 .online{margin-left:auto;font-size:12px;color:var(--accent)}
@@ -147,8 +152,23 @@ label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--
 .sw i{width:18px;height:18px;border-radius:50%;display:block;border:1px solid var(--line)}
 .oakley{color:var(--ink,var(--accent));display:block;overflow:visible}
 .ok-led{fill:var(--led,currentColor)}
-.ok-wink,.ok-bar{transform-box:fill-box;transform-origin:center}
+.ok-wink{transform-origin:0 44px}.ok-bar{transform-origin:0 45px}
 .ok-body{transform-origin:32px 60px}
+[data-oakley-look^=top]{--oakley-look-y:-1}[data-oakley-look^=bottom]{--oakley-look-y:1}[data-oakley-look$=left]{--oakley-look-x:-1}[data-oakley-look$=right]{--oakley-look-x:1}
+.ok-look{transform:translate(calc(var(--oakley-look-x,0)*3.6px),max(calc(var(--oakley-look-y,0)*2.4px),-1.4px));transition:transform .18s ease-out}
+[data-oakley-curious] .ok-look{transform:translate(calc(var(--oakley-look-x,0)*3.6px),max(calc(var(--oakley-look-y,0)*2.4px),0px)) scale(1.12,1.15);transform-origin:32px 48px}
+.ok-nod{animation:ok-nod 1.2s 1 ease-in-out}
+.ok-nod-eyes{animation:ok-nod-eyes 1.2s 1 ease-in-out}
+@keyframes ok-nod{0%,45%,70%,100%{transform:translateY(0) scaleY(1)}20%{transform:translateY(1px) scaleY(.9)}57%{transform:translateY(.5px) scaleY(.95)}}
+@keyframes ok-nod-eyes{0%,45%,70%,100%{transform:translateY(0)}20%{transform:translateY(3px)}57%{transform:translateY(1.6px)}}
+.ok-stretch{animation:ok-stretch 1.8s 1 ease-in-out}
+.ok-stretch-open{animation:ok-stretch-open 1.8s 1}
+.ok-stretch-shut{opacity:0;animation:ok-stretch-shut 1.8s 1}
+@keyframes ok-stretch{0%,8%,66%,100%{transform:scale(1,1)}18%{transform:scale(1.04,.93)}34%,48%{transform:scale(.94,1.12)}58%{transform:scale(1.03,.95)}}
+@keyframes ok-stretch-open{0%,50%{opacity:0;y:43.5px;height:1px}52%{opacity:1;y:43.5px;height:1px}58%,70%{opacity:1;y:42.5px;height:3px}75%{opacity:1;y:43.5px;height:1px}84%,100%{opacity:1;y:40px;height:8px}}
+@keyframes ok-stretch-shut{0%,50%{opacity:1}52%,100%{opacity:0}}
+.ok-look-around{animation:ok-look-around 8s 1 ease-in-out}
+@keyframes ok-look-around{0%,2%,98%,100%{transform:translate(0,0)}6%,14%{transform:translate(-3.6px,-1.4px)}17%,25%{transform:translate(0px,-1.4px)}28%,36%{transform:translate(3.6px,-1.4px)}39%,47%{transform:translate(3.6px,0px)}50%,58%{transform:translate(3.6px,2.4px)}61%,69%{transform:translate(0px,2.4px)}72%,80%{transform:translate(-3.6px,2.4px)}83%,91%{transform:translate(-3.6px,0px)}}
 .ok-blink{animation:ok-blink 5s infinite}
 .ok-bar{animation:ok-wave .9s infinite ease-in-out}
 .ok-bob{animation:ok-bob .45s infinite ease-in-out alternate}
@@ -160,7 +180,9 @@ label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--
 .ok-hop{animation:ok-hop 1.8s 1}
 .ok-huh{opacity:0;animation:ok-huh 1.8s 1}
 .ok-bored{animation:ok-bored 2.4s 1}
-.ok-sleep{opacity:0;animation:ok-sleep 2.6s 1}
+.ok-sleep path{opacity:0;animation:ok-z1 12s 1}
+.ok-sleep path:nth-child(2){animation-name:ok-z2}
+.ok-sleep path:nth-child(3){animation-name:ok-z3}
 .ok-wig{animation:ok-wig 2s 1}
 .ok-wink-tilt{animation:ok-wink-tilt 1.6s ease-in-out 1}
 .ok-wink{animation:ok-wink 1.6s 1}
@@ -175,12 +197,14 @@ label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--
 @keyframes ok-hop{0%,45%,100%{transform:translateY(0) scaleY(1)}10%{transform:scaleY(.9)}22%{transform:translateY(-5px) scaleY(1.04)}34%{transform:translateY(0) scaleY(.94)}}
 @keyframes ok-huh{0%,15%,80%,100%{opacity:0;transform:translateY(2px)}25%,70%{opacity:1;transform:translateY(0)}}
 @keyframes ok-bored{0%,100%{transform:translateY(0)}25%,75%{transform:translateY(2px)}}
-@keyframes ok-sleep{0%,15%,90%,100%{opacity:0;transform:translateY(2px)}25%,70%{opacity:1;transform:translateY(-2px)}}
+@keyframes ok-z1{0%,4%,52%,100%{opacity:0;transform:translateY(2px)}8%,46.7%{opacity:1;transform:translateY(-2px)}}
+@keyframes ok-z2{0%,13.3%,52%,100%{opacity:0;transform:translateY(2px)}17.3%,46.7%{opacity:1;transform:translateY(-2px)}}
+@keyframes ok-z3{0%,22.7%,52%,100%{opacity:0;transform:translateY(2px)}26.7%,46.7%{opacity:1;transform:translateY(-2px)}}
 @keyframes ok-wig{0%,55%,100%{transform:rotate(0)}10%{transform:rotate(-7deg)}20%{transform:rotate(7deg)}30%{transform:rotate(-5deg)}40%{transform:rotate(3deg)}}
 @keyframes ok-wink-tilt{0%,20%,75%,100%{transform:rotate(0)}30%,60%{transform:rotate(4deg)}}
 @keyframes ok-wink{0%,20%,70%,100%{transform:scaleY(1)}26%,64%{transform:scaleY(0)}}
 @keyframes ok-caret{0%,22%,68%,100%{opacity:0}28%,62%{opacity:1}}
-@media (prefers-reduced-motion:reduce){.oakley *{animation:none!important}.ok-arc,.ok-huh,.ok-sleep{opacity:1}}
+@media (prefers-reduced-motion:reduce){.oakley *{animation:none!important;transition:none!important}.ok-arc,.ok-huh,.ok-sleep path{opacity:1}}
 @media (max-width:860px){
   .hero{grid-template-columns:minmax(0,1fr)}
   .grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -201,7 +225,7 @@ label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--
     <a class="mono" href="../index.html#agent-avatar" data-catalog-link>← ACORN component catalog</a>
     <span class="eyebrow">ACORN agent avatar</span>
     <h1>Oakley</h1>
-    <p class="lede">Oakley lives in a corner of the ACORN browser. Click it to open a chat with the ACORN agent, and watch it for news about your research activity data. It's a single-color acorn with ridge waves on its cap, two pill eyes, and an antenna light. It has no mouth; the eyes and the antenna do all the talking.</p>
+    <p class="lede">Oakley lives in a dock at the edge of the ACORN browser. Click it to open a chat with the ACORN agent, and watch it for news about your research activity data. It's a single-color acorn with ridge waves on its cap, two pill eyes, and an antenna light. It has no mouth; the eyes and the antenna do all the talking.</p>
     <div class="ctrl-group">
       <span class="eyebrow" style="color:var(--muted)">State</span>
       <div class="ctrl-row" id="stateBtns" role="group" aria-label="State"></div>
@@ -209,6 +233,11 @@ label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--
     <div class="ctrl-group">
       <span class="eyebrow" style="color:var(--muted)">Play an action</span>
       <div class="ctrl-row" id="actionBtns" role="group" aria-label="Actions"></div>
+    </div>
+    <div class="ctrl-group">
+      <span class="eyebrow" style="color:var(--muted)">Look</span>
+      <div class="look-pad" id="lookBtns" role="group" aria-label="Look"></div>
+      <label for="curious"><input type="checkbox" id="curious"> Curious, with wider eyes</label>
     </div>
     <div class="ctrl-group">
       <span class="eyebrow" style="color:var(--muted)">Theme</span>
@@ -256,7 +285,7 @@ label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--
 </section>
 <section>
   <div class="sec-head">
-    <span class="eyebrow">Corner launcher</span>
+    <span class="eyebrow">Dock</span>
     <h2>Try it in the browser</h2>
     <p class="muted">A mock ACORN workspace. Run a validation, hover over Oakley, open the chat, then close it.</p>
   </div>
@@ -337,7 +366,7 @@ label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--
 <script src="pixel.js"></script>
 <script>
 (() => {
-  document.head.append(Object.assign(document.createElement('style'), { textContent: globalThis.OakleyPixel.CSS + globalThis.OakleyPixel.WINK_CSS }));
+  document.head.append(Object.assign(document.createElement('style'), { textContent: globalThis.OakleyPixel.CSS + globalThis.OakleyPixel.LOOK_AROUND_CSS + globalThis.OakleyPixel.NOD_CSS + globalThis.OakleyPixel.STRETCH_CSS + globalThis.OakleyPixel.WINK_CSS }));
   const NUT = 'M12 33 C12 50 22 58.5 32 60 C42 58.5 52 50 52 33 Z';
   const CAP = 'M8 32 C8 19.5 19 13 32 13 C45 13 56 19.5 56 32 C56 34.6 54.2 36 51.5 36 L12.5 36 C9.8 36 8 34.6 8 32 Z';
   const STEM = 'M32 13.5 C32 10 31 8 28.5 6.8';
@@ -353,20 +382,23 @@ label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--
   const arcs = (an) => [6, 9.5].map((r, i) => arc(r, i, an)).join('');
   const STATES = {
     idle: { label: 'Idle', desc: 'Pill eyes, blinks every five seconds.', features: () => pills('ok-blink') },
-    thinking: { label: 'Thinking', desc: 'Five bars rise and fall like a synth level meter.', features: bars, led: 'ok-pulse', status: '--amber' },
+    thinking: { label: 'Thinking', desc: 'Five bars rise and fall like a synth level meter.', features: bars, fixed: true, led: 'ok-pulse', status: '--amber' },
     speaking: { label: 'Speaking', desc: 'Happy eyes bob while a reply streams in.', features: () => happy('ok-bob') },
     news: { label: 'Has news', desc: 'Glances at the bubble while radio arcs leave the antenna. Plays twice, then settles.', features: () => `<g class="ok-glance" style="--n:2">${pills('')}</g>`, overlay: () => arcs(4), status: '--blue' },
   };
   const ACTIONS = {
     glance: { label: 'Glance', desc: 'Eyes look up toward the speech bubble, hold, and return.', ms: 3300, when: 'Hover', features: () => `<g class="ok-glance">${pills('')}</g>` },
+    'look-around': { label: 'Look around', desc: 'Eyes go clockwise through all eight directions, from the top left, and return.', ms: 8100, when: 'Manual', fixed: true, features: () => `<g class="ok-look-around">${pills('')}</g>` },
     'double-blink': { label: 'Double blink', desc: 'Two quick blinks. A quiet "done".', ms: 2500, when: 'Reply finished', features: () => pills('ok-dbl') },
-    broadcast: { label: 'Broadcast', desc: 'Two radio arcs ripple off the antenna light.', ms: 3200, when: 'Message sent', features: () => pills(''), overlay: () => arcs(2) },
+    broadcast: { label: 'Broadcast', desc: 'Two radio arcs ripple off the antenna light.', ms: 3200, when: 'Action running', features: () => pills(''), overlay: () => arcs(2) },
     hop: { label: 'Hop', desc: 'A small squash, hop, and land.', ms: 1900, when: 'Chat opens', features: () => pills(''), body: 'ok-hop' },
+    nod: { label: 'Nod', desc: 'Two dips of the head, the second one smaller. "Got it."', ms: 1300, when: 'Message sent', features: () => `<g class="ok-nod-eyes">${pills('')}</g>`, body: 'ok-nod' },
+    stretch: { label: 'Stretch', desc: 'Still asleep, Oakley stretches tall, squints, blinks, and is awake.', ms: 1900, when: 'Wakes up', features: () => `<path class="ok-stretch-shut" d="M22.5 43.5 Q25.5 47 28.5 43.5 M35.5 43.5 Q38.5 47 41.5 43.5" ${STROKE}/>${pills('ok-stretch-open')}`, body: 'ok-stretch' },
     huh: { label: 'Huh?', desc: 'One eye squints as a question mark pops up beside Oakley.', ms: 1900, when: 'Needs clarification', features: () => '<rect x="23.2" y="41" width="4.6" height="5" rx="2.3" fill="#000"/>' + pill(36.2), overlay: () => '<g class="ok-huh" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M55 41.5 C55 39.5 60 39.5 60 42 C60 43.4 57.6 44 57.6 45.5"/><circle cx="57.6" cy="48.3" r="1.4" fill="currentColor" stroke="none"/></g>' },
     wiggle: { label: 'Wiggle', desc: 'An excited side-to-side rock with happy eyes.', ms: 2100, when: 'All checks pass', features: () => happy(''), body: 'ok-wig' },
     wink: { label: 'Wink', desc: 'The right eye closes into a thick caret as Oakley tilts toward it, then opens.', ms: 1700, when: 'Chat closes', features: () => pills('', 'ok-wink') + '<path class="ok-caret" d="M35.2 45.6 L38.5 42.2 L41.8 45.6" fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>', body: 'ok-wink-tilt' },
     bored: { label: 'Bored', desc: 'Heavy-lidded eyes, a slow slump, and a trailing ellipsis.', ms: 2500, when: 'Manual', features: () => '<rect x="22.5" y="42" width="7" height="3" rx="1.5" fill="#000"/><rect x="35.5" y="42" width="7" height="3" rx="1.5" fill="#000"/>', overlay: () => '<g class="ok-bored-dots" fill="currentColor"><circle cx="51" cy="53" r="1.5"/><circle cx="56" cy="53" r="1.5"/><circle cx="61" cy="53" r="1.5"/></g>', body: 'ok-bored' },
-    sleeping: { label: 'Sleeping', desc: 'Closed eyes and three drifting Zs, shrinking from left to right.', ms: 2700, when: 'Manual', features: () => `<path d="M22.5 43.5 Q25.5 47 28.5 43.5 M35.5 43.5 Q38.5 47 41.5 43.5" ${STROKE}/>`, overlay: () => '<g class="ok-sleep" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M36 2 H45 L36 10 H45" stroke-width="2.2"/><path d="M48 3 H54 L48 8 H54" stroke-width="1.8"/><path d="M57 4 H61 L57 7 H61" stroke-width="1.4"/></g>' },
+    sleeping: { fixed: true, label: 'Sleeping', desc: 'Closed eyes and three Zs that appear one at a time, shrinking along a curve to the right and down.', ms: 12100, when: 'Manual', features: () => `<path d="M22.5 43.5 Q25.5 47 28.5 43.5 M35.5 43.5 Q38.5 47 41.5 43.5" ${STROKE}/>`, overlay: () => '<g class="ok-sleep" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M37.5 1.5 H44 L37.5 7.5 H44" stroke-width="2"/><path d="M49 6 H54 L49 10.5 H54" stroke-width="1.7"/><path d="M57 14 H61 L57 17.5 H61" stroke-width="1.4"/></g>' },
   };
   const opts = { status: false, pixel: false, uid: 0 };
   const pixelSize = (size) => (size >= 52 ? Math.round(size / 26) * 26 : size);
@@ -377,7 +409,7 @@ label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--
     const ledCls = action ? '' : (st.led || '');
     const ledStyle = opts.status && !action && st.status ? ` style="--led:var(${st.status})"` : '';
     const label = (action ? ACTIONS[action].label : st.label).toLowerCase();
-    return pixel ? globalThis.OakleyPixel.svg(action || state, { id, size: pixelSize(size), label, ledStyle }) : `<svg class="oakley" width="${size}" height="${size}" viewBox="0 0 64 64" overflow="visible" role="img" aria-label="Oakley, ${label}"><defs><mask id="${id}"><rect x="-8" y="-8" width="80" height="80" fill="#fff"/><path d="M10 37 H54" stroke="#000" stroke-width="2.4"/><path d="${WAVES}" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round"/>${pose.features()}</mask></defs><g class="ok-body ${pose.body || ''}"><g mask="url(#${id})" fill="currentColor"><path d="${NUT}"/><path d="${CAP}"/></g><path d="${STEM}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle class="ok-led ${ledCls}"${ledStyle} cx="${LED[0]}" cy="${LED[1]}" r="3"/>${pose.overlay ? pose.overlay() : ''}</g></svg>`;
+    return pixel ? globalThis.OakleyPixel.svg(action || state, { id, size: pixelSize(size), label, ledStyle }) : `<svg class="oakley" width="${size}" height="${size}" viewBox="0 0 64 64" overflow="visible" role="img" aria-label="Oakley, ${label}"><defs><mask id="${id}"><rect x="-8" y="-8" width="80" height="80" fill="#fff"/><path d="M10 37 H54" stroke="#000" stroke-width="2.4"/><path d="${WAVES}" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round"/>${pose.fixed ? pose.features() : `<g class="ok-look">${pose.features()}</g>`}</mask></defs><g class="ok-body ${pose.body || ''}"><g mask="url(#${id})" fill="currentColor"><path d="${NUT}"/><path d="${CAP}"/></g><path d="${STEM}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle class="ok-led ${ledCls}"${ledStyle} cx="${LED[0]}" cy="${LED[1]}" r="3"/>${pose.overlay ? pose.overlay() : ''}</g></svg>`;
   };
   const avatar = (el, size, onChange = () => {}) => {
     const self = { state: 'idle', timer: null };
@@ -393,6 +425,13 @@ label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--
   const hero = avatar($('heroAv'), 240, (s, a) => { $('roState').textContent = STATES[s].label.toLowerCase(); $('roAction').textContent = a ? ACTIONS[a].label.toLowerCase() : 'none'; });
   $('stateBtns').innerHTML = Object.entries(STATES).map(([k, v]) => `<button type="button" data-state="${k}" aria-pressed="${k === 'idle'}">${v.label}</button>`).join('');
   $('actionBtns').innerHTML = Object.entries(ACTIONS).map(([k, v]) => `<button type="button" data-action="${k}">${v.label}</button>`).join('');
+  const LOOKS = [['top-left', '↖'], ['top', '↑'], ['top-right', '↗'], ['left', '←'], ['', '·'], ['right', '→'], ['bottom-left', '↙'], ['bottom', '↓'], ['bottom-right', '↘']];
+  $('lookBtns').innerHTML = LOOKS.map(([look, arrow]) => `<button type="button" data-look="${look}" aria-label="${look ? `Look ${look.replace('-', ' ')}` : 'Look ahead'}" aria-pressed="${!look}">${arrow}</button>`).join('');
+  $('lookBtns').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b) { $('lookBtns').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); $('heroAv').dataset.oakleyLook = b.dataset.look; }
+  });
+  $('curious').addEventListener('change', (e) => $('heroAv').toggleAttribute('data-oakley-curious', e.target.checked));
   $('stateBtns').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (b) { $('stateBtns').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); hero.set(b.dataset.state); }

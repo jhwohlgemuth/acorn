@@ -1,9 +1,18 @@
+use super::balanced_split;
 use super::guide::{SkillAgent, SkillRelease};
 use crate::icon::IconName;
 use acorn_schema::agent::Harness;
 use acorn_web::util::constants::skills::{Guide, SKILLS, SKILL_AGENTS};
 use alloc::collections::BTreeSet;
 
+#[test]
+fn test_balanced_split_gives_both_columns_about_the_same_height() {
+    assert_eq!(balanced_split(&[]), 0);
+    assert_eq!(balanced_split(&[5]), 1, "A single card is in the first column");
+    assert_eq!(balanced_split(&[1, 1, 1]), 2);
+    assert_eq!(balanced_split(&[1, 1, 1, 1, 1, 5]), 5);
+    assert_eq!(balanced_split(&[9, 1, 1]), 1);
+}
 #[test]
 fn test_claude_falls_back_to_token_replacement() {
     assert_eq!(Harness::ClaudeCode.prompt("Ask $acorn about this.", "acorn"), "Ask /acorn about this.");

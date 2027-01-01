@@ -162,6 +162,8 @@ Cancellation is checked before and after each operation. The current WASM bindin
 
 WebMCP is experimental and browser support is limited. In Chrome, enable the WebMCP testing flag before opening the demo. Unsupported browsers can still use all nine tabbed manual controls.
 
+The browser workspace registers the same tools. Its **WebMCP** page shows whether your browser supports them and links each tool to the page where you can do the same yourself.
+
 | Browser | Configuration | Verified behavior |
 |---|---|---|
 | Chrome 154.0.8037.98 on macOS | `chrome://flags/#enable-webmcp-testing` enabled | Passed native registration, discovery, schema and annotation inspection, execution, cancellation, manual parity, Permissions Policy denial, bounds, timing, and cleanup |

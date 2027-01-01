@@ -37,8 +37,10 @@ use strum::{EnumIs, EnumIter, IntoEnumIterator};
 #[cfg(feature = "std")]
 use tracing::warn;
 
+mod capability;
 pub mod opencode;
 pub mod tools;
+pub use capability::CapabilityName;
 /// Suffixes removed when deriving fallback model search names.
 pub const FALLBACK_MODEL_SUFFIXES: &[&str] = &["-fp8", "-maas"];
 /// Authentication schemes declared by a model provider.

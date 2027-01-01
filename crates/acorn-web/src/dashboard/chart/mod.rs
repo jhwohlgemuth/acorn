@@ -1,19 +1,14 @@
 //! Dashboard charts drawn with HTML, SVG and CSS, whose every value is also text.
 //!
 //! Pointing at a mark highlights it and opens a [`Popup`], which `place-tile-popups.js` puts beside the mark and closes by clicking it when people press Escape or tap elsewhere.
-use super::data::{percent, Category, Coverage, Figure, Tally, Trend, OTHER};
+use super::data::{percent, Category, Coverage, Figure, Tally, Trend};
 use super::TileId;
 use crate::ui::Icon;
+use acorn_web::util::constants::dashboard::{MOST_SLICES, OTHER_CATEGORIES, RING_RADIUS, SLICE_GAP};
 use core::cmp::Ordering;
 use core::f64::consts::TAU;
 use dioxus::prelude::*;
 
-/// Slices before the rest are added up.
-const MOST_SLICES: usize = 5;
-/// Radius of the middle of the ring, in a square of 100 units.
-const RING_RADIUS: f64 = 40.0;
-/// Space between slices, in percent of the ring.
-const SLICE_GAP: f64 = 0.6;
 /// What a popup says about one mark.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Insight {
@@ -104,7 +99,7 @@ pub(super) fn Bars(tally: Tally, limit: usize) -> Element {
 /// Color of a category, which is the same wherever and whenever the category appears.
 fn color(id: TileId, category: &str) -> &'static str {
     match id {
-        | _ if category == OTHER => "var(--muted)",
+        | _ if category == OTHER_CATEGORIES => "var(--muted)",
         | TileId::Health => match category {
             | "Ahead of plan" => "var(--category-5)",
             | "At risk" => "var(--status-paused)",

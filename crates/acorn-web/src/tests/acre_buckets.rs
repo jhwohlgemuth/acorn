@@ -1,4 +1,5 @@
-use acorn_web::acre_buckets::{BucketRequest, ConfiguredBucket, Provider, UnsupportedBucket, CONFIGURATION_LIMIT, DIAGNOSTIC_LIMIT};
+use acorn_web::acre_buckets::{BucketRequest, ConfiguredBucket, Provider, UnsupportedBucket};
+use acorn_web::util::constants::acre_buckets::{CONFIGURATION_LIMIT, DIAGNOSTIC_LIMIT};
 use serde_json::{json, Value};
 use std::fs::read_to_string;
 use std::path::Path;

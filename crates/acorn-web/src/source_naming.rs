@@ -4,13 +4,12 @@
 use crate::script;
 use acorn_web::date_folder::free_date_folder;
 use acorn_web::session::Workspace;
-use acorn_web::source_name::{random_name, NAME_LIMIT};
+use acorn_web::source_name::random_name;
+use acorn_web::util::constants::source_name::{LOADER_TRIGGER, NAME_LIMIT};
 use dioxus::prelude::*;
 
 /// Sources waiting for a name, in the order they are asked.
 static NAME_PROMPTS: GlobalSignal<Vec<NamePrompt>> = Signal::global(Vec::new);
-/// Element that receives focus when a new source has been named.
-const LOADER_TRIGGER: &str = "home-source-trigger";
 /// One source to name.
 #[derive(Clone, Debug, PartialEq)]
 struct NamePrompt {
@@ -49,7 +48,7 @@ pub(crate) async fn added_folder() -> String {
     free_date_folder(&today(), |name| remembered.iter().any(|source| source.root == name))
 }
 /// Today's local date as `YYYY-MM-DD`.
-fn today() -> String {
+pub(crate) fn today() -> String {
     let now = js_sys::Date::new_0();
     format!(
         "{:04}-{:02}-{:02}",

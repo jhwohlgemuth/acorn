@@ -1,6 +1,6 @@
 //! Review the exact loaded repository files before explicitly saving a local copy.
 use crate::abbreviation::Abbreviated;
-use crate::{desktop_chat, script, ui::ToggleField};
+use crate::{oakley, script, ui::ToggleField};
 use acorn_web::session::{SuppliedFile, Workspace, WorkspaceSource};
 use dioxus::prelude::*;
 use serde_json::{json, Value};
@@ -41,7 +41,7 @@ pub(crate) fn SnapshotSave(source: Option<WorkspaceSource>, disabled: bool) -> E
             else { p { "All loaded workspace files, preserving repository bucket folders." } }
             p { "Includes only the files loaded into this workspace. Unloaded or filtered repository files and Git history are excluded. Local workspace edits are included; the revision records the original load." }
             ul { for file in &files { li { "{file.path}" } } }
-            if desktop_chat::available() {
+            if oakley::available() {
                 p { "Choose a parent directory to create a new acorn-snapshot-* folder. Existing files stay unchanged. Raster images are saved as their original bytes. No network request or repository write occurs." }
                 ToggleField { label: "Save these reviewed files as a new local snapshot", checked: confirmed, disabled: disabled || busy(), onchange: move |allow: bool| consent.set(allow.then(|| reviewed.clone())) }
                 button { disabled: disabled || busy() || !confirmed || files.is_empty(), onclick: move |_| {

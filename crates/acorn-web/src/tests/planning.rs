@@ -1,16 +1,13 @@
-use crate::planning::bookmarks::{ActivityBookmark, ActivityBookmarks, Bookmark, Bookmarks, BOOKMARK_LIMIT};
-use crate::planning::detail::markdown::{anchors, markdown, resolve, Href, Node};
+use crate::planning::bookmarks::{ActivityBookmark, ActivityBookmarks, Bookmark, Bookmarks};
+use crate::planning::detail::markdown::{anchors, markdown, parse, resolve, FrontMatter, Href, Node};
 use crate::planning::detail::phase::{phase_facts, phase_links, phases_section, prose, segments, status_icon, Segment};
 use crate::planning::detail::render::{asset_language, download_type, fence_language};
 use crate::planning::detail::{commands, file as plan_file};
 use crate::planning::network::{analysis, blocked, cycles, describe, kind_label, network, short_label, Filters, Network};
 use crate::planning::overview::{arrange, groups, provenance, queue, source_mode, Arrangement, Diagnostics, PlanSort, Recency, Row, Section};
 use crate::planning::phases::{self, cards, columns, epics, gaps, mismatch, Card, Details, Filter, Gap, PhaseSort};
-use crate::planning::search::{
-    file_types, search, snippet, toggled, Corpus, Field, Filters as SearchFilters, Hit, Problem, MATCH_LIMIT, QUERY_LIMIT,
-};
+use crate::planning::search::{file_types, search, snippet, toggled, Corpus, Field, Filters as SearchFilters, Hit, Problem};
 use crate::planning::{sample, PlanningQuery, TabType};
-use crate::research_graph::{DIAGRAM_EDGE_LIMIT, DIAGRAM_NODE_LIMIT};
 use crate::tabs::active_name;
 use crate::ui::Route;
 use acorn_core::util::MimeType;
@@ -19,7 +16,9 @@ use acorn_schema::planning::{Impact, Kind, LinkKind, LinkTarget, Plan, Portfolio
 use acorn_schema::util::constants::workspace::keys::{BOOKMARKS_PLANNING, BOOKMARKS_PORTFOLIO};
 use acorn_web::search::SearchOptions;
 use acorn_web::session::{valid_path, FileMode, Selection, SuppliedFile, Workspace, WorkspaceBucket, WorkspacePath, WorkspaceSource};
-use acorn_web::util::constants::planning::WIKI_COLORS;
+use acorn_web::util::constants::graph::{DIAGRAM_EDGE_LIMIT, DIAGRAM_NODE_LIMIT};
+use acorn_web::util::constants::planning::{BOOKMARK_LIMIT, MATCH_LIMIT, QUERY_LIMIT, WIKI_COLORS};
+use acorn_web::util::constants::sample::PLANNING_FOLDER;
 use acorn_web::util::constants::session::{FILE_COUNT, FILE_LIMIT, TOTAL_LIMIT};
 use alloc::collections::{BTreeMap, BTreeSet};
 use core::str::FromStr;
@@ -446,7 +445,7 @@ fn test_overview_groups_keep_arranged_order_within_each_wiki() {
     let roots = grouped.iter().map(|(key, _)| key.root.clone()).collect::<BTreeSet<_>>();
     assert_eq!(
         roots,
-        BTreeSet::from(["acorn-sample/.wiki".to_string(), format!("acorn-sample/{}/.wiki", sample::FOLDER)])
+        BTreeSet::from(["acorn-sample/.wiki".to_string(), format!("acorn-sample/{}/.wiki", PLANNING_FOLDER)])
     );
     assert_eq!(grouped.iter().map(|(_, members)| members.len()).sum::<usize>(), rows.len());
     for (key, members) in &grouped {
@@ -662,7 +661,7 @@ fn test_phase_tracker_epics_list_their_child_plans() {
 #[test]
 fn test_phase_tracker_follows_source_changes() {
     let loaded = sampled();
-    let path = format!("{}/.wiki/field-notebook.md", sample::FOLDER);
+    let path = format!("{}/.wiki/field-notebook.md", PLANNING_FOLDER);
     let original = loaded.files.iter().find(|file| file.path == path).unwrap().content.to_string();
     let edited = loaded
         .with_file(file(&path, &original.replace("- Status: blocked", "- Status: ready")))
@@ -879,6 +878,13 @@ fn test_plan_detail_markdown_keeps_html_as_text_and_skips_front_matter() {
     assert!(matches!(nodes.first(), Some(Node::Heading(1, anchor, _)) if anchor == "goal"));
     assert!(nodes.iter().any(|node| matches!(node, Node::Html(html) if html.contains("<script>"))));
     assert!(!format!("{nodes:?}").contains("Hidden"));
+}
+#[test]
+fn test_plan_detail_markdown_of_a_message_keeps_text_between_rules() {
+    let text = "Start\n\n---\n**Option A** is short.\n\n---\nEnd\n";
+    let drawn = |front_matter: FrontMatter| format!("{:?}", parse(text, front_matter, |href| Href::Unsafe(href.to_owned())));
+    assert!(drawn(FrontMatter::Shown).contains("Option A"));
+    assert!(!drawn(FrontMatter::Skipped).contains("Option A"), "the library takes it for metadata");
 }
 #[test]
 fn test_plan_detail_markdown_renders_tables_tasks_and_unique_anchors() {
@@ -1821,7 +1827,7 @@ fn test_repository_wiki_loads_every_plan_and_epic() {
 #[test]
 fn test_sample_is_synthetic_bounded_wiki_data() {
     let files = sample::files();
-    let prefix = format!("{}/.wiki/", sample::FOLDER);
+    let prefix = format!("{}/.wiki/", PLANNING_FOLDER);
     // The SVG namespace is a name, not a link; data URLs carry no `://`.
     let linkless = |content: &str| !content.replace("http://www.w3.org/2000/svg", "").contains("://");
     assert!(files.iter().all(|file| file.path.starts_with(&prefix) && linkless(&file.content)));
@@ -1887,7 +1893,7 @@ fn test_wiki_colors_follow_queue_order_and_stay_neutral_for_one_wiki() {
         only,
         [WikiKey {
             bucket: None,
-            root: format!("{}/.wiki", sample::FOLDER)
+            root: format!("{}/.wiki", PLANNING_FOLDER)
         }]
     );
     assert!(single.portfolio.plans.iter().all(|plan| plan.wiki_color(&only, WIKI_COLORS).is_none()));
@@ -1896,7 +1902,7 @@ fn test_wiki_colors_follow_queue_order_and_stay_neutral_for_one_wiki() {
     let names = roots.iter().map(|key| key.root.clone()).collect::<BTreeSet<_>>();
     assert_eq!(
         names,
-        BTreeSet::from(["acorn-sample/.wiki".to_string(), format!("acorn-sample/{}/.wiki", sample::FOLDER)])
+        BTreeSet::from(["acorn-sample/.wiki".to_string(), format!("acorn-sample/{}/.wiki", PLANNING_FOLDER)])
     );
     let first = queue(&both.portfolio).first().map(|row| row.plan.root.clone());
     assert_eq!(roots.first().map(|key| key.root.clone()), first);

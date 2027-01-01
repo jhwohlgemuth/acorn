@@ -35,6 +35,14 @@ pub(crate) fn request(message: &str) -> ChatRequest {
     request.message = message.to_string();
     request
 }
-fn schema() -> Value {
+/// Return the whole schema.
+pub(crate) fn schema() -> Value {
     serde_json::from_str(SCHEMA).expect("schema is JSON")
+}
+/// Return the schema's workspace example request with another message and action results.
+pub(crate) fn workspace(message: &str, steps: Value) -> ChatRequest {
+    let mut value = example("ChatRequest", 2);
+    replace(&mut value, "/message", json!(message));
+    replace(&mut value, "/steps", steps);
+    parse(&value).expect("workspace request")
 }

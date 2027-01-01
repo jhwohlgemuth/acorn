@@ -2,11 +2,10 @@
 //!
 //! Repository files and folders remembered from this device have an original elsewhere that a refresh reads again, so they get no buttons here.
 use crate::abbreviation::Abbreviated;
-use crate::details::Detail;
+use crate::assistant::capability::Workbench;
 use crate::local_source::loaded;
-use crate::planning::bookmarks::{ActivityBookmark, ActivityBookmarks};
 use crate::script;
-use crate::ui::{Icon, ToolSessions};
+use crate::ui::Icon;
 use acorn_web::file_changes::name_parts;
 use acorn_web::session::Workspace;
 use acorn_web::util::constants::session::FILE_NAME_LIMIT;
@@ -108,30 +107,14 @@ pub(crate) fn FileDialogs() -> Element {
 /// Ask before deleting a file, since ACORN may hold its only copy.
 #[component]
 fn DeleteFileDialog(prompt: FilePrompt) -> Element {
-    let mut workspace = use_context::<Signal<Workspace>>();
-    let mut input = use_context::<Signal<String>>();
-    let mut drawer = use_context::<Signal<Option<Detail>>>();
-    let mut bookmarks = use_context::<Signal<ActivityBookmarks>>();
-    let sessions = use_context::<ToolSessions>();
+    let bench = Workbench::use_current();
     let trigger = prompt.trigger();
     let path = prompt.path;
     let name = file_name(&path).to_owned();
     let close = use_callback(move |()| close_prompt(&trigger));
     let deleted = name.clone();
     let delete = move |_| {
-        let selected = workspace.peek().selected.as_deref() == Some(path.as_str());
-        let next = workspace.peek().without_file(&path);
-        sessions.move_file(&path, None);
-        save_bookmarks(&mut bookmarks, &path, None);
-        let shown = drawer.peek().as_ref().is_some_and(|detail| detail.path() == Some(path.as_str()));
-        if shown {
-            script::close_details(false);
-            drawer.set(None);
-        }
-        if selected {
-            input.set(next.content());
-        }
-        workspace.set(next);
+        bench.delete_file(&path);
         close_prompt("");
         script::notify_dashboard(&format!("Deleted {deleted}."), "success");
     };
@@ -150,10 +133,7 @@ fn DeleteFileDialog(prompt: FilePrompt) -> Element {
 }
 #[component]
 fn RenameFileDialog(prompt: FilePrompt) -> Element {
-    let mut workspace = use_context::<Signal<Workspace>>();
-    let mut drawer = use_context::<Signal<Option<Detail>>>();
-    let mut bookmarks = use_context::<Signal<ActivityBookmarks>>();
-    let sessions = use_context::<ToolSessions>();
+    let bench = Workbench::use_current();
     let mut error = use_signal(String::new);
     let extension = name_parts(&prompt.path).1.to_owned();
     let mut draft = use_signal(|| name_parts(&prompt.path).0.to_owned());
@@ -161,18 +141,9 @@ fn RenameFileDialog(prompt: FilePrompt) -> Element {
     let close = use_callback(move |()| close_prompt(&trigger));
     let rename = move |event: FormEvent| {
         event.prevent_default();
-        let renamed = workspace.peek().with_renamed_file(&prompt.path, &draft.peek());
-        match renamed {
-            | Ok((_, path)) if path == prompt.path => close.call(()),
-            | Ok((next, path)) => {
-                sessions.move_file(&prompt.path, Some(&path));
-                save_bookmarks(&mut bookmarks, &prompt.path, Some(&path));
-                let shown = drawer.peek().as_ref().is_some_and(|detail| detail.path() == Some(prompt.path.as_str()));
-                let detail = next.files.iter().find(|file| file.path == path).map(|file| Detail::file(file, &next));
-                if shown {
-                    drawer.set(detail);
-                }
-                workspace.set(next);
+        match bench.rename_file(&prompt.path, &draft.peek()) {
+            | Ok(path) if path == prompt.path => close.call(()),
+            | Ok(path) => {
                 close_prompt(
                     &FilePrompt {
                         path: path.clone(),
@@ -219,15 +190,4 @@ fn close_prompt(focus: &str) {
 /// Last part of a workspace path.
 fn file_name(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
-}
-/// Point the bookmark of the activity at `from` to `to`, or drop it.
-fn save_bookmarks(bookmarks: &mut Signal<ActivityBookmarks>, from: &str, to: Option<&str>) {
-    let next = bookmarks
-        .peek()
-        .replaced(&ActivityBookmark::new(from), to.map(ActivityBookmark::new).as_ref());
-    let changed = *bookmarks.peek() != next;
-    if changed {
-        next.save();
-        bookmarks.set(next);
-    }
 }

@@ -15,19 +15,15 @@ use crate::window_sync;
 use crate::WorkspaceContent;
 use acorn_schema::util::constants::workspace::keys::LAYOUT_DASHBOARD;
 use acorn_web::session::Workspace;
+use acorn_web::util::constants::dashboard::{
+    FORM_NOT_SAVED, ORDER_NOT_SAVED, PLACEMENT_NOT_SAVED, SIZE_NOT_SAVED, SOURCE_SETTING, VISIBILITY_NOT_SAVED,
+};
 use core::str::FromStr;
 use dioxus::core::spawn_forever;
 use dioxus::html::geometry::ClientPoint;
 use dioxus::prelude::*;
 use strum::IntoEnumIterator;
 
-const FORM_NOT_SAVED: &str = "Chart form changed, but could not be saved on this device.";
-const ORDER_NOT_SAVED: &str = "Tile order changed, but could not be saved on this device.";
-const PLACEMENT_NOT_SAVED: &str = "Tile placement changed, but could not be saved on this device.";
-const SIZE_NOT_SAVED: &str = "Tile size changed, but could not be saved on this device.";
-/// Portfolio setting that remembers the last source chosen.
-const SOURCE_SETTING: &str = "dashboardSource";
-const VISIBILITY_NOT_SAVED: &str = "Tile visibility changed, but could not be saved on this device.";
 /// Tile layout with the state of an edit in progress.
 #[derive(Clone, Copy, PartialEq)]
 struct Arrangement {

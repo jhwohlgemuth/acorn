@@ -1,4 +1,5 @@
-use super::{parts, ACORN, ASPECT};
+use super::parts;
+use acorn_web::util::constants::abbreviation::{ACORN, ASPECT};
 
 #[test]
 fn test_parts_keep_the_whole_text() {

@@ -2,7 +2,7 @@
 //! records.
 use super::bookmarks::{Bookmark, BookmarkToggle};
 use super::detail::OpenPlanDetail;
-use super::overview::{haystack, impact_choices, parse_choice, queue, status, status_label, Recency, HIGHLIGHTED_PLANS};
+use super::overview::{haystack, impact_choices, parse_choice, queue, status, status_label, Recency};
 use super::{noun, use_shown_planning, TabType, WikiScope};
 use crate::details::{self, Detail};
 use crate::page_settings::{PageSection, SettingsSection};
@@ -15,7 +15,7 @@ use acorn_schema::planning::{Impact, Kind, Level, Phase, Plan, Portfolio, Status
 use acorn_web::search::ui::SearchField;
 use acorn_web::search::{SearchOptions, SearchPattern};
 use acorn_web::session;
-use acorn_web::util::constants::planning::WIKI_COLORS;
+use acorn_web::util::constants::planning::{HIGHLIGHTED_PLANS, WIKI_COLORS};
 use alloc::collections::BTreeSet;
 use core::cmp::Ordering;
 use dioxus::prelude::*;

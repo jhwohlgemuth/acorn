@@ -5,7 +5,7 @@
 // Serves a release bundle under its base path (`/` or `/acorn`), starts the assistant service on
 // loopback and drives Oakley in Chromium and WebKit (`ACORN_BROWSER_ENGINE` picks one;
 // `ACORN_CHROMIUM_PATH` and `ACORN_WEBKIT_PATH` override the browser executables). The fixture
-// run checks consent, selected-file chat, grounding, decline/accept/download with an unchanged source,
+// run checks consent, chat about the loaded data, grounding, decline/accept/download with an unchanged source,
 // rejection of tampered proposals, cancellation, errors, outage, privacy, keyboard use, an accessibility
 // snapshot, and unchanged WebMCP registrations. Evidence goes to target/assistant-acceptance/.
 //
@@ -112,6 +112,7 @@ try {
 
             const launch = page.getByRole('button', { name: 'Chat with Oakley', exact: true });
             const panel = page.getByRole('region', { name: 'Oakley metadata chat' });
+            const mood = () => page.locator('.oakley-dock').getAttribute('data-oakley-state');
             const settings = page.locator('#assistant-settings');
             const oakley = settings.locator('.oakley-settings');
             const openSettings = async () => {
@@ -137,27 +138,38 @@ try {
             await page.getByRole('heading', { name: 'Portfolio', exact: true }).waitFor();
             await openSettings();
             await launch.click();
+            // Typing elsewhere before the message box takes the focus would land in that box.
+            await page.waitForFunction(() => document.activeElement?.id === 'oakley-message');
             assert.deepEqual(serviceRequests, [], 'No service request before Connect');
             check('no-request-before-connect');
-            const sharing = oakley.getByRole('group', { name: 'Share selected file and its validation findings' });
+            const sharing = oakley.getByRole('group', { name: 'Share what is loaded in the workspace' });
             await sharing.getByRole('button', { name: 'ON', exact: true }).focus();
             await page.keyboard.press('Space');
             const reviewToggle = oakley.getByText('Review content to share', { exact: true });
             await reviewToggle.click();
-            const projection = oakley.locator('details pre').filter({ hasText: '"content"' });
+            const projection = oakley.locator('details pre').filter({ hasText: 'completeness:' });
             await projection.waitFor();
-            const sourceBefore = await projection.textContent();
             await reviewToggle.click();
-            const summary = oakley.locator('.oakley-shared-summary');
-            await summary.filter({ hasText: /^json · sha256:[0-9a-f]{64} · \d+ bytes · \d+ of \d+ findings$/ }).waitFor();
-            const fingerprintBefore = await summary.textContent();
-            record.sharedSummary = fingerprintBefore;
-            check('consent-preview-shows-exact-projection');
+            // What Oakley would get about the open file now, read again each time.
+            const shared = async () => {
+                await reviewToggle.click();
+                const text = await projection.textContent();
+                await reviewToggle.click();
+                await projection.waitFor({ state: 'detached' });
+                return text;
+            };
+            const sourceBefore = await shared();
+            assert.match(sourceBefore, /^focus\{"?[^{]+index\.json/m, 'The context starts with the selected file');
+            assert.match(sourceBefore, /^loaded\{files:70,/m, 'The context counts the loaded files');
+            const summary = oakley.locator('.oakley-shared-summary').first();
+            record.sharedSummary = await summary.textContent();
+            assert.equal(record.sharedSummary, '70 loaded files can be shared.');
+            check('consent-preview-shows-the-context');
 
             const transcript = panel.getByRole('log');
             const send = panel.getByRole('button', { name: 'Send', exact: true });
             const message = page.locator('#oakley-message');
-            const allow = oakley.getByRole('group', { name: 'Allow this agent to receive my messages and the displayed context' });
+            const allow = oakley.getByRole('group', { name: 'Allow this agent to receive my messages and what I share' });
             await oakley.getByLabel('Oakley service origin').fill(serviceOrigin + '/');
             await oakley.getByLabel('Oakley access bearer').fill('wrong-access-bearer-0123456789abcdef');
             await oakley.getByRole('button', { name: 'Connect', exact: true }).click();
@@ -175,7 +187,7 @@ try {
                 await message.fill(text);
                 const chat = response => response.url() === `${serviceOrigin}/v1/chat` && response.request().method() === 'POST';
                 await Promise.all([page.waitForResponse(chat, { timeout }), send.click()]);
-                await page.waitForFunction(() => document.querySelector('#oakley-launcher')?.dataset.oakleyState !== 'thinking', null, { timeout });
+                await page.waitForFunction(() => document.querySelector('.oakley-dock')?.dataset.oakleyState !== 'thinking', null, { timeout });
             };
 
             if (live) {
@@ -210,7 +222,7 @@ try {
                 await proposal.getByRole('button', { name: DECLINE }).click();
                 await proposal.getByText('Declined. Nothing changed.').waitFor();
                 assert.equal(await panel.getByRole('region', { name: 'Review draft' }).count(), 0, 'Declining creates no draft');
-                assert.equal(await summary.textContent(), fingerprintBefore, 'Declining leaves the source fingerprint unchanged');
+                assert.equal(await shared(), sourceBefore, 'Declining leaves what is loaded unchanged');
                 check('decline-zero-mutation');
 
                 await ask('fixture:proposal Suggest it again');
@@ -230,10 +242,7 @@ try {
                 assert.equal(downloaded, draftText, 'The download is the reviewed draft');
                 assert.match(download.suggestedFilename(), /\.json$/);
                 await writeFile(resolve(output, `${engine}-draft.json`), downloaded);
-                assert.equal(await summary.textContent(), fingerprintBefore, 'Accepting and downloading leave the source fingerprint unchanged');
-                await reviewToggle.click();
-                assert.equal(await projection.textContent(), sourceBefore, 'The shared projection of the loaded file is byte-identical after accept and download');
-                await reviewToggle.click();
+                assert.equal(await shared(), sourceBefore, 'What is loaded is byte-identical after accept and download');
                 await ask('fixture:proposal Against the unchanged source');
                 await transcript.getByRole('article', { name: PROPOSAL }).nth(2).getByText(/^Applies cleanly/).waitFor();
                 check('accept-revalidate-download-source-unchanged');
@@ -272,17 +281,18 @@ try {
                     record.tampered[name] = expected;
                 }
                 await page.unroute(`${serviceOrigin}/v1/chat`);
-                assert.equal(await summary.textContent(), fingerprintBefore, 'Tampered replies leave the source unchanged');
+                assert.equal(await shared(), sourceBefore, 'Tampered replies leave what is loaded unchanged');
                 check('malformed-oversized-out-of-scope-proposals-refused');
 
                 await message.fill('fixture:slow Please wait');
                 await send.click();
                 await panel.getByRole('status').filter({ hasText: 'Oakley is thinking' }).waitFor();
-                assert.equal(await launch.getAttribute('data-oakley-state'), 'thinking');
+                assert.equal(await mood(), 'thinking');
                 await page.waitForTimeout(300);
                 await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
                 await panel.getByText('Cancelled', { exact: true }).waitFor();
-                assert.equal(await launch.getAttribute('data-oakley-state'), 'idle', 'Cancel returns Oakley to idle');
+                assert.equal(await mood(), 'idle', 'Cancel returns Oakley to idle');
+                assert.equal(await message.inputValue(), 'fixture:slow Please wait', 'Cancel gives the message back');
                 await message.fill('fixture:provider-error');
                 await send.click();
                 await panel.getByText('The model provider failed. Try again later.').waitFor();
@@ -314,7 +324,9 @@ try {
             check('accessibility-tree-and-tab-order-recorded');
 
             if (!live) {
-                // Select another file while a reply about this one is on its way.
+                // Select another file while a reply about this one is on its way: the conversation goes on, and the proposal still
+                // belongs to the file it was made for.
+                const proposals = await transcript.getByRole('article', { name: PROPOSAL }).count();
                 let release;
                 const held = new Promise(done => { release = done; });
                 await page.route(`${serviceOrigin}/v1/chat`, async route => { await held; await route.continue(); });
@@ -325,20 +337,18 @@ try {
                 await page.getByRole('heading', { name: 'Review', exact: true }).waitFor();
                 await page.locator('.loaded-tree').evaluate(tree => [tree, ...tree.querySelectorAll('details')].forEach(node => { node.open = true; }));
                 await page.locator('.loaded-tree .file-leaf').filter({ hasText: 'index.md' }).first().evaluate(leaf => leaf.click());
-                await panel.getByRole('group', { name: 'Example conversation' }).waitFor();
                 release();
-                await panel.getByRole('alert').filter({ hasText: 'The selected file changed before Oakley answered' }).waitFor();
-                assert.equal(await transcript.locator('p').count(), 0, 'A late reply does not join the new conversation');
+                await transcript.getByRole('article', { name: PROPOSAL }).nth(proposals).getByText(/^Applies cleanly/).waitFor();
                 await page.unroute(`${serviceOrigin}/v1/chat`);
                 await openSettings();
-                check('late-reply-discarded-after-file-change');
+                check('conversation-survives-a-file-change');
             }
 
             await oakley.getByLabel('Oakley service origin').fill('http://127.0.0.1:1');
-            assert.equal(await transcript.locator('p').count(), 0, 'Changing the service origin clears the conversation');
+            assert.equal(await transcript.locator('.oakley-turn').count(), 0, 'Changing the service origin clears the conversation');
             await oakley.getByRole('button', { name: 'Connect', exact: true }).click();
             await oakley.getByText(/The assistant service is unavailable/).waitFor();
-            assert.equal(await launch.getAttribute('data-oakley-state'), 'idle', 'An outage leaves Oakley idle');
+            await page.locator('#oakley-state', { hasText: 'Something went wrong' }).waitFor({ state: 'attached' });
             await panel.getByRole('button', { name: 'Close Oakley chat' }).click();
             await page.locator('nav a[title="Graph"]').click();
             await page.locator('.graph-svg[data-layout-settled="true"]').waitFor({ timeout: 20000 });

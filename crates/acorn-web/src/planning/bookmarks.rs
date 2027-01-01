@@ -7,12 +7,11 @@ use crate::view_memory;
 use acorn_schema::planning::{Phase, Plan};
 use acorn_schema::util::constants::workspace::keys::{BOOKMARKS_PLANNING, BOOKMARKS_PORTFOLIO};
 use acorn_schema::util::constants::workspace::storage::BOOKMARKS_LIMIT;
+use acorn_web::util::constants::planning::BOOKMARK_LIMIT;
 use dioxus::prelude::*;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-/// Most bookmarks kept; saving more drops the oldest.
-pub(crate) const BOOKMARK_LIMIT: usize = 200;
 /// Saved Portfolio activity bookmarks.
 pub(crate) type ActivityBookmarks = BookmarkList<ActivityBookmark>;
 /// Saved Planning bookmarks.

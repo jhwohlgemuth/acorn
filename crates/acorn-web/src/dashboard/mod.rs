@@ -1,6 +1,7 @@
 //! Portfolio dashboard: which tiles it shows, how large each one is and where it sits.
 use crate::planning::bookmarks::ActivityBookmarks;
 use acorn_web::session::{SuppliedFile, Workspace};
+use acorn_web::util::constants::dashboard::{GRID_COLUMNS, GRID_ROWS, LAYOUT_SCHEMA, SPARE_ROWS};
 use alloc::collections::BTreeSet;
 use core::cmp::Reverse;
 use core::fmt;
@@ -15,17 +16,10 @@ mod view;
 
 pub(crate) use view::Dashboard;
 
-const GRID_COLUMNS: u8 = 12;
-/// Rows that free positions can use, enough for every tile at its largest size.
-const GRID_ROWS: u8 = 136;
 /// Largest size of a tile, which is also the grid that people choose a size from.
 const LARGEST: TileSize = TileSize::new(GRID_COLUMNS, 8);
-/// Version of the saved layout this app writes.
-const SCHEMA: u64 = 2;
 /// Smallest size of a tile, with room for a title and a number.
 const SMALLEST: TileSize = TileSize::new(2, 2);
-/// Empty rows offered below the last tile while arranging.
-const SPARE_ROWS: u8 = 2;
 /// How a tile draws its category counts.
 #[derive(AsRefStr, Clone, Copy, Debug, EnumIter, EnumString, Eq, PartialEq)]
 #[strum(serialize_all = "kebab-case")]
@@ -516,7 +510,7 @@ impl TileLayout {
         let schema = saved.get("schema").and_then(Value::as_u64);
         saved.pointer("/pages/portfolio").and_then(|page| match schema {
             | Some(1) => Some(Self::from_version_1(page)),
-            | Some(SCHEMA) => {
+            | Some(LAYOUT_SCHEMA) => {
                 let tiles = page.get("tiles").and_then(Value::as_array).into_iter().flatten();
                 Some(Self::with_every_tile(tiles.filter_map(Tile::from_saved)))
             }
@@ -820,7 +814,7 @@ impl TileLayout {
     /// The text to save in the browser.
     pub(crate) fn to_saved(&self) -> String {
         let tiles = self.tiles.iter().map(Tile::saved).collect::<Vec<_>>();
-        json!({ "schema": SCHEMA, "pages": { "portfolio": { "tiles": tiles } } }).to_string()
+        json!({ "schema": LAYOUT_SCHEMA, "pages": { "portfolio": { "tiles": tiles } } }).to_string()
     }
     /// The first of each tile in `tiles`, then the ones it lacks at their defaults.
     fn with_every_tile(tiles: impl Iterator<Item = Tile>) -> Self {

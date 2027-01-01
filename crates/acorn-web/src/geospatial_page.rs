@@ -3,8 +3,9 @@ use crate::script;
 use crate::ui::{Icon, Route};
 use acorn_core::util::suffix;
 use acorn_web::search::ui::SearchField;
+use acorn_web::util::constants::geospatial::{MARKER_LIMIT, ROW_CHUNK};
 use acorn_web::{
-    geospatial::{self, CampaignSites, LocationIndex, Marker, Site, MARKER_LIMIT},
+    geospatial::{self, CampaignSites, LocationIndex, Marker, Site},
     research_index::ResearchIndex,
     search::{SearchOptions, SearchPattern},
     session::Workspace,
@@ -14,8 +15,6 @@ use dioxus::core::Task;
 use dioxus::prelude::*;
 use serde_json::Value;
 
-/// Organization table rows added per frame after a page change, so no single task styles and lays out a whole 1,000-row page.
-const ROW_CHUNK: usize = 100;
 /// Retained ROR subset and the identifiers used to load it.
 #[derive(Default)]
 pub(crate) struct LocationIndexCache {

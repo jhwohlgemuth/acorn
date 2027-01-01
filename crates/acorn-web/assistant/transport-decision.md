@@ -56,7 +56,7 @@ A throwaway sketch, not committed, was run on 2026-12-13 at `0492bffc` with the 
 
 ## Contract
 
-The [assistant contract](contract.md) and its [JSON Schema](bridge.schema.json) replace the draft requirements this record first listed. The draft's free-form `context` became a typed `source` object with a SHA-256 fingerprint, the 160 KiB body is split into fixed budgets, and replies gained grounding labels, diagnostic references and display cards.
+The [assistant contract](contract.md) and its [JSON Schema](bridge.schema.json) replace the draft requirements this record first listed. The draft's free-form `context` became a typed `source` object with a SHA-256 fingerprint, the body is split into fixed budgets, and replies gained grounding labels, diagnostic references and display cards.
 
 ## Not supported in this release
 

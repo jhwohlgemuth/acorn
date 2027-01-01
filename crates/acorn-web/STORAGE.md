@@ -8,7 +8,7 @@ Browsers keep storage per site address, not per path. Two copies of ACORN on one
 
 | Storage | Lasts | Holds |
 | --- | --- | --- |
-| Local storage | Until it is cleared | Choices, bookmarks, history and view positions |
+| Local storage | Until it is cleared | Choices, bookmarks, history, Oakley's notes and view positions |
 | IndexedDB | Until it is cleared, or the browser needs space | Workspace files, opened folders and presentations |
 | Session storage | Until the tab closes | Repository tokens, and the state handed to a new editor window |
 
@@ -27,6 +27,7 @@ Local and session storage keys are `acorn.v1.<namespace>.<name>`. The version co
 | `history` | Recent inputs | Delete all data |
 | `layout` | How pages are arranged, and which tab each one shows | Clear saved settings |
 | `message` | Nothing: these name messages between open windows | Never stored |
+| `notes` | What Oakley noted for later chats | Delete notes, Delete all data |
 | `settings` | Choices made in a Settings section | Clear saved settings |
 | `state` | Values that are only on or off, or a set of them. Each is named for the state that is not the default, so a missing value means the default: `closed` for something that starts open, `open` for something that starts closed | Clear saved settings |
 | `view` | Where someone left a graph or the globe | Clear saved settings |
@@ -50,6 +51,7 @@ IndexedDB databases have their own version number and cannot be renamed without 
 | --- | --- | --- | --- |
 | `acorn.v1.appearance.grid-accent` | `clu`, `neon`, `quorra`, `rinzler` or `tron` | Listed values only | Clear saved settings |
 | `acorn.v1.appearance.oakley` | `theme`, `smooth` or `retro` | Listed values only | Clear saved settings |
+| `acorn.v1.appearance.oakley-dock` | `bottom`, `right` or `top`: the screen edge that holds Oakley | Listed values only | Clear saved settings |
 | `acorn.v1.appearance.syntax-theme` | Name of a code color theme, or `auto` | Listed values only | Clear saved settings |
 | `acorn.v1.appearance.theme` | `dark`, `grid`, `light`, `retro`, `system` or `uswds` | Listed values only | Clear saved settings |
 | `acorn.v1.layout.dashboard` | `{ "schema": 2, "pages": { "portfolio": { "tiles": [ … ] } } }`; each tile has `id` and `size`, and `form`, `cell` or `hidden` when they differ from the defaults | 4,096 characters | Clear saved settings |
@@ -59,6 +61,7 @@ IndexedDB databases have their own version number and cannot be renamed without 
 | `acorn.v1.settings.portfolio` | Portfolio's `sort`, `descending`, `layout`, `tagSort`, `tagDescending`, `tagMatchAll` and `dashboardSource`, all as text | 2,048 bytes | Clear saved settings |
 | `acorn.v1.state.debug-log.open` | `true` or `false`: whether the debug log panel shows | None | Nothing; turn it off in Settings |
 | `acorn.v1.state.oakley.hidden` | `true` or `false`; when absent, hidden in a browser and shown in the desktop app | None | Clear saved settings |
+| `acorn.v1.state.oakley.notices` | `true` or `false`: whether Oakley sends system notifications; when absent, off in a browser and on in the desktop app. A browser that does not allow them leaves them off | None | Clear saved settings |
 | `acorn.v1.state.saved-note.hidden` | `true` or `false` | None | Clear saved settings |
 | `acorn.v1.state.settings-sections.open` | `{ "<section id>": true }`: which sections of the Settings page are open | 2,048 characters | Clear saved settings |
 | `acorn.v1.state.sidebar.closed` | `true` or `false` | None | Clear saved settings |
@@ -81,6 +84,14 @@ IndexedDB databases have their own version number and cannot be renamed without 
 | `acorn.v1.bookmarks.planning` | `[{ "plan": "<id>", "phase": "<id>" }]`, newest first; `phase` is absent for a whole plan | 200 entries, 64 KiB | Clear bookmarks, Delete all data |
 | `acorn.v1.bookmarks.portfolio` | `[{ "activity": "<workspace path>" }]`, newest first | 200 entries, 64 KiB | Clear bookmarks, Delete all data |
 | `acorn.v1.history.bucket` | `{ "repositories": [ … ], "refs": [ … ] }`, newest first | 20 of each, 2,048 characters an entry | Clear recent bucket inputs, Delete all data |
+
+### Notes
+
+| Key | Value | Limit | Removed by |
+| --- | --- | --- | --- |
+| `acorn.v1.notes.oakley` | `[{ "id": 1, "saved": "<YYYY-MM-DD>", "text": "<note>" }]`, oldest first | 50 notes, 2,000 characters each | The delete button of each note and Delete all notes, both under Settings → Oakley assistant; Delete all data |
+
+Oakley writes these through its `save_note` action and gets them back in each chat that shares content. A note can quote the reader's files, so notes are not in the [settings file](#settings-file). When 50 are saved, another one is refused and no old one is dropped.
 
 ### Workspace
 
@@ -158,7 +169,7 @@ The code is in `src/page_settings/mod.rs`, and `scripts/page-settings-smoke.mjs`
 ```
 
 - **In the file:** every key under [Choices](#choices) that has a saved value, except the debug log choice.
-- **Not in the file:** loaded files, bookmarks, recent inputs, graph and globe views, repository tokens, and the searches in page settings.
+- **Not in the file:** loaded files, bookmarks, Oakley's notes, recent inputs, graph and globe views, repository tokens, and the searches in page settings.
 - **Import replaces** all of those choices, so one that the file leaves out goes back to its default. The page uses them after a reload.
 - **Checks:** a file over 256 KiB, another kind of file, one from a newer version, or one known value that ACORN cannot use changes nothing. Names that this version does not know are left out and counted.
 
@@ -204,6 +215,7 @@ These names store nothing. Open windows use them to tell each other what changed
 
 | Name | Says |
 | --- | --- |
+| `acorn.v1.message.drafts` | The unsaved Review text of a file changed, also by Oakley |
 | `acorn.v1.message.review` | Which review tool a window shows |
 | `acorn.v1.message.theme` | The theme or code colors changed |
 | `acorn.v1.message.tool.<tool>` | A tool's input or result changed |

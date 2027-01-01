@@ -6,7 +6,7 @@ function frontMatter(text) {
     return /^---[ \t]*\r?\n(?:[^]*?\n)?---[ \t]*(?=\r?\n|$)/.exec(text)?.[0] || "";
 }
 function highlightCode(Prism, text, language) {
-    const aliases = { "json-ld": "json", jsonc: "javascript", cff: "yaml", "rdf-xml": "markup", xml: "markup", zon: "zig", text: "markdown" };
+    const aliases = { "json-ld": "json", jsonc: "javascript", cff: "yaml", powershell: "bash", "rdf-xml": "markup", xml: "markup", zon: "zig", text: "markdown" };
     const selected = aliases[language] || language;
     // Structured grammars tokenize long string lines linearly, so formatted metadata with long prose fields stays highlighted.
     const structured = ["diff", "javascript", "json", "turtle", "yaml", "zig"].includes(selected);
@@ -187,6 +187,10 @@ const diagramGrammars = {
         punctuation: /[()[\]{};,:.]/,
     },
 };
+// Prism's Bash grammar colors only the commands it lists, so also color any other word that starts a command.
+function nameShellCommands(Prism) {
+    Prism.languages.bash["command-name"] = { pattern: /(^[ \t]*|[;|&][ \t]*)[a-z][\w.-]*(?=[ \t]|$)/im, lookbehind: true, greedy: true, alias: "function" };
+}
 if (typeof document !== "undefined") observeLineNumbers();
 if (typeof document !== "undefined" && document.currentScript?.dataset.prism) {
     import(document.currentScript.dataset.prism).then(() => {
@@ -194,6 +198,7 @@ if (typeof document !== "undefined" && document.currentScript?.dataset.prism) {
         Prism.languages.identifier = { keyword: /\b(?:https?|doi|orcid|ror|ark|urn)(?=:)/i, number: /\d+/, punctuation: /[:/.#-]/ };
         Prism.languages.prompt = { variable: [/\$[\w-]+/, { pattern: /(^|\s)[/@][\w-]+/, lookbehind: true }], string: /`[^`]+`/ };
         Object.assign(Prism.languages, diagramGrammars);
+        nameShellCommands(Prism);
         window.acornSyntax = { highlight: (text, language) => highlightCode(Prism, text, language) };
     }).catch(() => {
         window.acornSyntax = { highlight: escapeCode };

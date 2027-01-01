@@ -7,21 +7,13 @@ use crate::{
 };
 use acorn_core::util::MimeType;
 use acorn_web::session::{SuppliedFile, Workspace};
+use acorn_web::util::constants::desktop::FIX_CATEGORIES;
 use dioxus::core::spawn_forever;
 use dioxus::prelude::*;
 use serde_json::{json, Value};
 
 #[component]
 pub(super) fn Fixes() -> Element {
-    const CATEGORIES: [(&str, &str, &str); 7] = [
-        ("schema", "Schema", "shield"),
-        ("link", "Links", "link"),
-        ("prose", "Prose", "book"),
-        ("quality", "Quality", "check"),
-        ("compute", "Compute", "code"),
-        ("fair", "FAIR", "shield"),
-        ("readability", "Readability", "chart"),
-    ];
     let mut session = use_context::<Signal<String>>();
     let mut workspace = use_context::<Signal<Workspace>>();
     let selected = workspace
@@ -55,7 +47,7 @@ pub(super) fn Fixes() -> Element {
     let local_only = backend() == "endpoint" && offline();
     let links = !skip().iter().any(|category| category == "link");
     let needs_network_consent = links && !local_only;
-    let no_categories = CATEGORIES.iter().all(|(category, _, _)| skip().iter().any(|value| value == category));
+    let no_categories = FIX_CATEGORIES.iter().all(|(category, _, _)| skip().iter().any(|value| value == category));
     let identity = json!({"source":selected,"backend":backend(),"endpoint":endpoint,"offline":offline(),"checks":checks}).to_string();
     let current = review().filter(|(key, _)| key == &identity);
     let proposal = current
@@ -77,11 +69,11 @@ pub(super) fn Fixes() -> Element {
             ToggleField {label:"Local endpoint only",checked:offline(),disabled:busy(),onchange:move|v:bool|{offline.set(v);websites.set(false);consent.set(String::new());accept.set(String::new());}}
             ToggleField {label:"Use saved Endpoint credential",checked:credential(),disabled:busy(),onchange:move|v:bool|{credential.set(v);consent.set(String::new());accept.set(String::new());}}
             if credential(){label {"Credential profile" input {value:profile(),disabled:busy(),maxlength:"64",oninput:move|e|{profile.set(e.value());consent.set(String::new());accept.set(String::new());}}}}
-            }else{p {"The selected installed ACP agent uses its existing native authentication and may contact its provider. It runs against a private temporary source snapshot with mutation denied."}}
+            }else{p {"The selected installed ACP agent uses its existing native authentication and may contact its provider. It runs without its tools, so it sees only the findings and source excerpts that ACORN sends."}}
             p {"Remote endpoints require a saved credential for the exact origin and profile. Select the checks to run. Scripts, manual instructions and registered recipes are never executed. The request has a two-minute limit."}
             fieldset {class:"skip-checks desktop-categories",disabled:busy(),legend {"Categories to run"}
                 div {class:"skip-check-choices",role:"group","aria-label":"Fix check categories",
-                    for (category,label,icon) in CATEGORIES {
+                    for (category,label,icon) in FIX_CATEGORIES {
                         button {r#type:"button","aria-pressed":!skip().iter().any(|value|value==category),onclick:move |_|{
                             let skipped=skip().iter().any(|value|value==category);
                             let values=skip().into_iter().filter(|value|value!=category).chain((!skipped).then(||category.to_string())).collect();skip.set(values);

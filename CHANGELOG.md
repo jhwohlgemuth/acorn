@@ -28,10 +28,19 @@ Research activity records use fewer `meta` fields. The old names are no longer r
 - Enrichment looks up, and presentations and reports cite, the DOIs and arXiv IDs in `pid` and `related`. They skip entries in `related` with the relation `Cites` or `References`.
 - Records drafted by `acorn gather` list arXiv IDs in `related`.
 - Check results name hardware by its new path, such as `meta.infrastructure.requires[0]`.
+- `length` rules in `acorn-schema`'s `#[derive(Validate)]` count the characters of a text, not its bytes. A title, subtitle or logbook entry with accented or non-Latin letters can now use its whole limit. To keep a limit in bytes, add `unit = "bytes"`. A type of your own needs the `Length` trait.
 - Records and revisions already stored in the local database are not converted. ACORN cannot read those that still use the old names.
 
 ### Features
 
+- Oakley can work in the browser workspace and ACORN Desktop for you. It opens pages, finds connections, runs every workspace tool, edits files, assesses a project with ASPECT, draws diagrams and uses the skills and prompt templates that ship with ACORN. Its edits are unsaved changes that you save or discard without losing your own, and it asks before it deletes, renames or discards anything.
+- Oakley knows what is open and what the research graph and plans connect to it. On pages about the whole portfolio it gets all of the loaded data. Sharing is on by default and covers every loaded file, once you allow messages; it used to cover the selected file only.
+- Oakley sits in a dock at the right, bottom or top edge of the window, and the chat slides out from there and stays open as you move between pages. **Ctrl+Enter** sends a message, the chat follows new replies, and replies show highlighted code and diagrams. Oakley's notes for later chats stay in this browser, and Settings lists them.
+- Oakley looks around while its chat is open: at the message box while you write, at new replies and at what you point at, and now and then at another part of the chat. It leans curiously toward a starter question that you point at.
+- Oakley reacts to what happens: it stretches when it wakes, hops when its chat opens, nods when you send a message, blinks twice when it is done answering, wiggles when everything you validate is valid and winks when the chat closes.
+- Oakley's chat shows its connection below the message box: whether it is ready or what is missing, what answers, where that runs and how many loaded files it can share.
+- Oakley's setup steps show commands and settings as highlighted code blocks, each with a copy button in its corner, and choose the program, installation and shell with small toggles. Shell code everywhere also highlights the name of each command, such as `acorn`.
+- System notifications from Oakley, with its own picture, when an answer is ready, when it needs your OK or when it could not finish while ACORN is in the background or Oakley is hidden. Selecting one opens the chat. **Settings → Oakley assistant → System notifications** turns them on in a browser, and they start on in ACORN Desktop.
 - `acorn check` warns about deprecated and unknown SPDX license IDs. If the license list is not downloaded or cannot be read, it says that they were not checked.
 - `acorn check` warns about unknown hardware names and properties.
 - `raid` can hold the owner and agency of a RAiD, so a record exports to RAiD without extra options. An imported RAiD keeps them.
@@ -39,9 +48,11 @@ Research activity records use fewer `meta` fields. The old names are no longer r
 - Errors in RADS lists name the position of each bad entry.
 - DataCite and RAiD exports and the research graph recognize identifiers written as plain text, and a ROR written without a `scheme`.
 - The browser workspace's Convert page changes the file format of any JSON, JSONC, YAML, TOML or ZON data when **ANY** is chosen as the standard, or when Auto finds no conversion for a standard. It also writes research activity data as TOML.
+- The browser workspace has a **WebMCP** page. It says whether your browser supports WebMCP, lists every tool that an agent can run with its input, and links each tool to the page where you can do the same yourself.
 - The browser workspace loads and saves `.jsonc`, `.toml` and `.zonf` files.
 - Workspaces that contain images are saved in WebKit private windows. One image used to stop every file from being saved, so all of them were gone after a reload.
 - Content added to the browser workspace without a folder of its own, such as an opened file or a Convert result, goes into a folder named for the current date (`YYYY-MM-DD`).
+- Files and folders opened on Home keep loading when you go to another page before they are read. If you change the workspace in the meantime, they are not loaded and a message says so.
 - The browser workspace's Portfolio lists only projects with an index file, such as `index.json` or `index.yaml`. Other valid activities, such as records among a plan's assets, stay in the file tree. When no loaded file is a project, Portfolio shows its empty screen.
 - Files kept in the browser workspace can be renamed and deleted one at a time, from the file tree or the details drawer, on touch screens too. Renaming changes only the name; the file type stays the same.
 - Every asset of a plan in the browser workspace has a download button beside its full-screen button, which is now the only control that opens it full screen. Text and code assets, and the source of Pikchr and Mermaid diagrams, are highlighted code blocks with a copy button.
@@ -56,8 +67,12 @@ Research activity records use fewer `meta` fields. The old names are no longer r
 - `acorn gather --enrich` also matches controlled vocabularies, shows the same result as `format`, and accepts `--report`, `--inference` and `--evidence`. It never saves a proposal.
 - **Enrich metadata** in ACORN Desktop lists what was added, conflicts, failed lookups and empty fields. One failed lookup no longer discards the rest. You can also ask a model for text for empty fields, using a document from the workspace, and accept each proposal yourself.
 - GitHub Copilot CLI works wherever Claude, Codex and OpenCode do: `acorn infer`, `acorn ask` and `acorn check --suggest-fixes` with `--agent copilot`, `acorn serve assistant --agent copilot`, the assistant that acornd runs, agent bindings for MCP tools, and Oakley, suggested fixes and saved credentials in ACORN Desktop. `acorn doctor` checks whether it is installed.
+- `acorn infer run` and `acorn check --suggest-fixes` have `--no-tools`, which runs an agent without its own tools in an empty temporary folder. ACORN Desktop now always runs agents this way for Oakley and suggested fixes. It needs version 2.17.0 of the Codex adapter or OpenCode 2.2.6, or later.
+- Text that contains `{{`, `{%` or `{#` can be sent to a model. `acorn infer` and suggested fixes used to refuse it as an unfinished template.
+- ACORN Desktop on Windows can use GitHub Copilot when you are signed in only through the GitHub CLI.
 - `--timeout` works above 30 seconds with Ollama and OpenAI-compatible endpoints in `acorn infer`, `acorn gather` and `acorn format`. Longer requests used to stop at 30 seconds.
 - `acorn format --interactive` accepts a choice for a record that still has other invalid or missing fields.
+- `#[derive(Validate)]` in `acorn-schema` has `angle` and `unique` rules. `range` also takes `exclusive_min`, `exclusive_max` or a named Rust range, never accepts NaN and says what the limits are. `length` can count bytes of text or of JSON. The `Validate` page on docs.rs lists every built-in validator.
 - The `CITATION.cff` that GitLab work-item intake generates keeps ORCIDs, full names, organization authors, the release date and valid licenses from the source `CITATION.cff`.
 - `acorn intake run --index` can promote dates, rights and funding from labelled items in logbook entries. The preview explains each value that contradicts the record, and those entries stay unarchived.
 - RAiD imports leave out start dates that are only a year or month, and warn about each one. They used to write an invalid date.

@@ -82,7 +82,7 @@ fn test_from_model_refuses_malformed_proposals() {
     let largest: Vec<&Value> = edits.iter().take(MAX_EDITS).collect();
     assert_eq!(count(json!({"summary": "x", "edits": largest})), 1);
     assert_eq!(count(json!({"summary": "x", "edits": edits})), 0);
-    let unshared = parse(&json!({"message": "x", "turns": []})).expect("request");
+    let unshared = parse(&json!({"message": "x", "turns": [], "capabilities": [], "steps": []})).expect("request");
     assert_eq!(
         Proposal::from_model(&json!({"proposals": [{"summary": "x", "edits": [valid]}]}), &unshared),
         []
@@ -93,6 +93,8 @@ fn test_proposals_that_do_not_apply_are_dropped() {
     let shared = request("fix it");
     let kept = |proposal: Proposal, request: &ChatRequest| {
         let answer = Answer {
+            refused: vec![],
+            actions: vec![],
             cards: vec![Card::Finding(Reference { diagnostic: 0 }), Card::Proposal(proposal)],
             grounding: Grounding::General,
             references: vec![],

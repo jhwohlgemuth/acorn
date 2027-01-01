@@ -3,7 +3,7 @@
   <style>
   .oakley{color:var(--oakley-ink,#98c379)}
   .ok-led{fill:var(--oakley-led,currentColor)}
-  .ok-wink,.ok-bar{transform-box:fill-box;transform-origin:center}
+  .ok-wink{transform-origin:0 44px}.ok-bar{transform-origin:0 45px}
   .ok-blink{animation:ok-blink 5s infinite}
   @keyframes ok-blink{0%,93%,100%{y:40px;height:8px}96%{y:43.5px;height:1px}}
   .ok-bar{animation:ok-wave .9s infinite ease-in-out}
@@ -18,11 +18,16 @@
   @keyframes ok-hop{0%,45%,100%{transform:translateY(0) scaleY(1)}10%{transform:scaleY(.9)}22%{transform:translateY(-5px) scaleY(1.04)}34%{transform:translateY(0) scaleY(.94)}}
   @keyframes ok-huh{0%,15%,80%,100%{opacity:0;transform:translateY(2px)}25%,70%{opacity:1;transform:translateY(0)}}
   @keyframes ok-bored{0%,100%{transform:translateY(0)}25%,75%{transform:translateY(2px)}}
-  @keyframes ok-sleep{0%,15%,90%,100%{opacity:0;transform:translateY(2px)}25%,70%{opacity:1;transform:translateY(-2px)}}
+  @keyframes ok-z1{0%,4%,52%,100%{opacity:0;transform:translateY(2px)}8%,46.7%{opacity:1;transform:translateY(-2px)}}
+  @keyframes ok-z2{0%,13.3%,52%,100%{opacity:0;transform:translateY(2px)}17.3%,46.7%{opacity:1;transform:translateY(-2px)}}
+  @keyframes ok-z3{0%,22.7%,52%,100%{opacity:0;transform:translateY(2px)}26.7%,46.7%{opacity:1;transform:translateY(-2px)}}
   @keyframes ok-wig{0%,55%,100%{transform:rotate(0)}10%{transform:rotate(-7deg)}20%{transform:rotate(7deg)}30%{transform:rotate(-5deg)}40%{transform:rotate(3deg)}}
   @keyframes ok-wink{0%,20%,70%,100%{transform:scaleY(1)}26%,64%{transform:scaleY(0)}}
   @keyframes ok-caret{0%,22%,68%,100%{opacity:0}28%,62%{opacity:1}}
   .ok-body{transform-origin:32px 60px}
+  [data-oakley-look^=top]{--oakley-look-y:-1}[data-oakley-look^=bottom]{--oakley-look-y:1}[data-oakley-look$=left]{--oakley-look-x:-1}[data-oakley-look$=right]{--oakley-look-x:1}
+  .ok-look{transform:translate(calc(var(--oakley-look-x,0)*3.6px),max(calc(var(--oakley-look-y,0)*2.4px),-1.4px));transition:transform .18s ease-out}
+  [data-oakley-curious] .ok-look{transform:translate(calc(var(--oakley-look-x,0)*3.6px),max(calc(var(--oakley-look-y,0)*2.4px),0px)) scale(1.12,1.15);transform-origin:32px 48px}
   .ok-glance{animation:ok-glance 3.2s infinite ease-in-out}
   .ok-arc{animation:ok-arc 1.4s infinite}
   .ok-arc2{animation-delay:.25s}
@@ -30,11 +35,13 @@
   .ok-hop{animation:ok-hop 1.8s infinite}
   .ok-huh{opacity:0;animation:ok-huh 1.8s infinite}
   .ok-bored{animation:ok-bored 2.4s infinite}
-  .ok-sleep{opacity:0;animation:ok-sleep 2.6s infinite}
+  .ok-sleep path{opacity:0;animation:ok-z1 12s infinite}
+  .ok-sleep path:nth-child(2){animation-name:ok-z2}
+  .ok-sleep path:nth-child(3){animation-name:ok-z3}
   .ok-wig{animation:ok-wig 2s infinite}
   .ok-wink{animation:ok-wink 1.6s infinite}
   .ok-caret{opacity:0;animation:ok-caret 1.6s infinite}
-  @media (prefers-reduced-motion:reduce){.oakley *{animation:none!important}.ok-huh,.ok-sleep{opacity:1}}
+  @media (prefers-reduced-motion:reduce){.oakley *{animation:none!important;transition:none!important}.ok-huh,.ok-sleep path{opacity:1}}
   </style>
   <defs>
     <mask id="oakley-sleeping-mask">
@@ -48,6 +55,6 @@
     <g mask="url(#oakley-sleeping-mask)" fill="currentColor"><path d="M12 33 C12 50 22 58.5 32 60 C42 58.5 52 50 52 33 Z"/><path d="M8 32 C8 19.5 19 13 32 13 C45 13 56 19.5 56 32 C56 34.6 54.2 36 51.5 36 L12.5 36 C9.8 36 8 34.6 8 32 Z"/></g>
     <path d="M32 13.5 C32 10 31 8 28.5 6.8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
     <circle class="ok-led " cx="27.2" cy="6.2" r="3"/>
-    <g class="ok-sleep" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M36 2 H45 L36 10 H45" stroke-width="2.2"/><path d="M48 3 H54 L48 8 H54" stroke-width="1.8"/><path d="M57 4 H61 L57 7 H61" stroke-width="1.4"/></g>
+    <g class="ok-sleep" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M37.5 1.5 H44 L37.5 7.5 H44" stroke-width="2"/><path d="M49 6 H54 L49 10.5 H54" stroke-width="1.7"/><path d="M57 14 H61 L57 17.5 H61" stroke-width="1.4"/></g>
   </g>
 </svg>

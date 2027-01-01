@@ -1,7 +1,7 @@
 //! Native capabilities within the shared application; browser tools remain independent.
 use crate::{
     abbreviation::Abbreviated,
-    desktop_chat, script,
+    oakley, script,
     snapshot::SnapshotSave,
     source_naming::added_folder,
     syntax::CodeBlock,
@@ -11,6 +11,7 @@ use crate::{
     workspace::LoadedFiles,
 };
 use acorn_core::util::MimeType;
+use acorn_web::util::constants::desktop::{BOT_TABS, DESKTOP_TABS};
 use acorn_web::{
     operations::Tool,
     session::{SuppliedFile, Workspace},
@@ -34,22 +35,11 @@ mod transfer;
 
 pub(crate) use local::LocalFormats;
 
-const BOT_TABS: [(&str, &str, &str); 3] = [
-    ("status", "Status", "bot"),
-    ("setup", "Setup", "settings"),
-    ("services", "Services", "database"),
-];
-const DESKTOP_TABS: [(&str, &str, &str); 4] = [
-    ("files", "Files", "folder-open"),
-    ("models", "Models", "download"),
-    ("integrations", "Integrations", "link"),
-    ("automation", "Automation", "code"),
-];
 #[component]
 pub(crate) fn Bots() -> Element {
     let mut tab = use_signal(|| saved_tab("bots", &BOT_TABS));
     rsx! {
-        if desktop_chat::available() {
+        if oakley::available() {
             Tabs { label: "Bot section", prefix: "bot", class: "review-modes", panels: TabPanels::PerTab("bot-panel".into()), selected: tab().to_owned(),
                 items: BOT_TABS.iter().map(|(name, label, icon)| TabItem::new(*name, *label, Some(*icon))).collect::<Vec<_>>(),
                 onselect: move |name: String| { if let Some((next, _, _)) = BOT_TABS.iter().find(|(value, _, _)| *value == name) { view_memory::remember("bots", next); tab.set(*next); } } }
@@ -80,7 +70,7 @@ pub(crate) fn Exports() -> Element {
     let mut selected_template = use_signal(|| None::<(String, MimeType)>);
     rsx! {
         div {
-            if desktop_chat::available() {
+            if oakley::available() {
                 p { class: "lede", "Select a research activity in JSON or YAML, choose PDF or PPTX, then prepare and save your document." }
                 if let Some((id, format)) = selected_template() {
                     TemplatePrompt { id, initial_format: format, busy: busy(), oncancel: move |_| selected_template.set(None), oncreate: move |(id, format): (String, MimeType)| async move {
@@ -136,13 +126,13 @@ pub(crate) fn Host() -> Element {
     let mut error = use_signal(String::new);
     rsx! {
         div {
-            if desktop_chat::available() {
+            if oakley::available() {
                 Tabs { label: "Desktop section", prefix: "desktop", class: "review-modes", panels: TabPanels::PerTab("desktop-panel".into()), selected: tab().to_owned(),
                     items: DESKTOP_TABS.iter().map(|(name, label, icon)| TabItem::new(*name, *label, Some(*icon))).collect::<Vec<_>>(),
                     onselect: move |name: String| { if let Some((next, _, _)) = DESKTOP_TABS.iter().find(|(value, _, _)| *value == name) { view_memory::remember("desktop", next); tab.set(*next); } } }
             }
         div { class: "card desktop-settings",
-            if desktop_chat::available() {
+            if oakley::available() {
                 div { id: "desktop-panel-files", role: "tabpanel", "aria-labelledby": "desktop-tab-files", hidden: tab() != "files",
                     p { Link { to: Route::Page { page: Tool::Format.slug().into() }, "Format configuration or enrich metadata" } }
                     local::LocalArtifacts {}

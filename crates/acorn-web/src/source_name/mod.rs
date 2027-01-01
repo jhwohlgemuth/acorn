@@ -3,25 +3,10 @@
 //! A source is identified by its key, the top-level workspace folder its files sit under; loose files share the empty key.
 //! Names are labels beside that key, so renaming a source never moves a file or breaks a plan identifier, bookmark or link.
 use crate::session::Workspace;
+use crate::util::constants::source_name::{ADJECTIVES, NAME_LIMIT, NOUNS, WIKI_FOLDER};
 use acorn_schema::planning::WikiKey;
 use alloc::collections::BTreeSet;
 
-/// First words of a random name.
-const ADJECTIVES: [&str; 32] = [
-    "amber", "ancient", "autumn", "azure", "bold", "brisk", "bright", "calm", "clever", "cobalt", "copper", "coral", "crimson", "eager", "gentle",
-    "golden", "hidden", "indigo", "ivory", "jade", "lively", "lunar", "mellow", "misty", "noble", "quiet", "rustic", "silver", "solar", "swift",
-    "verdant", "violet",
-];
-/// Longest accepted name, in characters.
-pub const NAME_LIMIT: usize = 64;
-/// Second words of a random name.
-const NOUNS: [&str; 32] = [
-    "acorn", "badger", "beacon", "birch", "cannon", "canyon", "cedar", "comet", "compass", "condor", "falcon", "fern", "forest", "glacier", "harbor",
-    "heron", "lantern", "maple", "meadow", "meteor", "oak", "orchard", "otter", "pebble", "prairie", "raven", "reef", "river", "sparrow", "summit",
-    "thicket", "willow",
-];
-/// Folder that holds a planning wiki.
-const WIKI_FOLDER: &str = ".wiki";
 impl Workspace {
     /// Name for a new source: `base` made valid, with a number added when another source already has it.
     pub fn available_name(&self, key: &str, base: &str) -> String {

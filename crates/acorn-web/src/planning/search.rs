@@ -15,6 +15,7 @@ use acorn_schema::planning::{Phase, Plan, Portfolio};
 use acorn_web::search::ui::SearchField;
 use acorn_web::search::{SearchOptions, SearchPattern};
 use acorn_web::session::{FileMode, FileSet, Workspace};
+use acorn_web::util::constants::planning::{MATCH_CONTEXT, MATCH_LIMIT, MATCH_WIDTH, QUERY_LIMIT, RESULT_LIMIT};
 use alloc::borrow::Cow;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::rc::Rc;
@@ -23,16 +24,6 @@ use regex::{Regex, RegexBuilder};
 use serde::{Deserialize, Serialize};
 use strum::{EnumIter, IntoEnumIterator};
 
-/// Characters of context drawn on each side of a highlighted match.
-const CONTEXT: usize = 48;
-/// Matches collected before the search stops and reports that more exist.
-pub(crate) const MATCH_LIMIT: usize = 5_000;
-/// Longest highlighted match drawn, in characters.
-const MATCH_WIDTH: usize = 120;
-/// Longest accepted query, in characters.
-pub(crate) const QUERY_LIMIT: usize = 256;
-/// Results drawn at once; the count still reports every collected match.
-pub(crate) const RESULT_LIMIT: usize = 200;
 /// Where a match was found, in per-plan result order; [`Field::name`] is the stable filter value.
 #[derive(Clone, Copy, Debug, Deserialize, EnumIter, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -589,8 +580,12 @@ pub(crate) fn snippet(text: &str, marker: Option<&Regex>) -> Snippet {
     let head = trimmed.get(..start).unwrap_or_default();
     let found = trimmed.get(start..end).unwrap_or_default();
     let tail = trimmed.get(end..).unwrap_or_default();
-    let skipped = head.chars().count().saturating_sub(CONTEXT);
-    let width = if found.is_empty() { CONTEXT.saturating_mul(2) } else { CONTEXT };
+    let skipped = head.chars().count().saturating_sub(MATCH_CONTEXT);
+    let width = if found.is_empty() {
+        MATCH_CONTEXT.saturating_mul(2)
+    } else {
+        MATCH_CONTEXT
+    };
     let clip = |value: &str, limit: usize| {
         let kept = value.chars().take(limit).collect::<String>();
         if value.chars().nth(limit).is_some() {

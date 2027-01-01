@@ -34,7 +34,7 @@ DAS-07 follows the Epic's [bot observation boundary](../index.md#bot-observation
 - Primary integration lock: desktop agent transport and consent
 - Outcome: Accept the implemented non-Needle agent and named-endpoint sessions, consent, cancellation and offline behavior against the corresponding worksheet and platform matrix. Record actual observations and unsupported rows; open a bounded repair phase for any defect rather than claiming an unchecked pass.
 - Focused validation: Fake ACP/endpoint transports, wrong profile/host, refusal, timeout, malformed result, cancellation, denied mutation, no selected-file transfer before consent, and no reusable path or Tauri handle in agent context.
-- Handoff: Record supported profiles and transport evidence, keep deferred native acceptance and unavailable external agents explicit. The independently qualified [Copilot CLI profile](../../copilot-cli-agent.md) joins this matrix after its protocol and permission contract is accepted; its implementation is not hidden inside DAS-01. Outbound MCP is split into DAS-02 to retain a separate five-hour transport slice.
+- Handoff: Record supported profiles and transport evidence, keep deferred native acceptance and unavailable external agents explicit. GitHub Copilot is already [accepted in the Desktop app](../../../../crates/acorn-desktop/acceptance/capability-matrix.md) on Windows. Outbound MCP is split into DAS-02 to retain a separate five-hour transport slice.
 
 ## DAS-02 — Expose configured outbound MCP tools
 

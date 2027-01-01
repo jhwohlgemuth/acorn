@@ -4,11 +4,10 @@ use crate::tabs::{TabItem, TabPanels, Tabs};
 use crate::ui::{editor_popout, Icon, ToolWorkspace};
 use crate::view_memory;
 use acorn_web::operations::Tool;
+use acorn_web::util::constants::ui::CODE_PAGE;
 use dioxus::prelude::*;
 use strum::{EnumIter, IntoEnumIterator};
 
-/// Key of the Code page in saved tab settings.
-const PAGE: &str = "code";
 /// One tab of the Code page.
 #[derive(Clone, Copy, Debug, Default, EnumIter, PartialEq)]
 pub(crate) enum SoftwareTab {
@@ -93,7 +92,7 @@ pub(crate) fn Software(page: String) -> Element {
                     onselect: move |name: String| {
                         let next = SoftwareTab::from(name.as_str());
                         selected.set(next);
-                        view_memory::remember(PAGE, next.name());
+                        view_memory::remember(CODE_PAGE, next.name());
                         script::show_software_url(next.fragment());
                     } }
                 div { id: "software-panel", role: "tabpanel", "aria-labelledby": crate::tabs::tab_id("software", tab.name()), {panel} }
@@ -112,7 +111,7 @@ fn initial_tab() -> SoftwareTab {
     let fragment = captured
         .or(current)
         .filter(|fragment| !fragment.trim_start_matches('#').is_empty())
-        .or_else(|| view_memory::remembered(PAGE))
+        .or_else(|| view_memory::remembered(CODE_PAGE))
         .unwrap_or_default();
     SoftwareTab::from(fragment.as_str())
 }

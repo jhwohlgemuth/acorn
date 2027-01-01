@@ -13,6 +13,7 @@ use acorn_schema::{
     },
 };
 use acorn_web::search::ui::SearchField;
+use acorn_web::util::constants::graph::{ANALYSIS_SETTLE_MS, DIAGRAM_EDGE_LIMIT, DIAGRAM_NODE_LIMIT, EDGE_KINDS, NODE_KINDS};
 use acorn_web::{
     search::SearchPattern,
     session::{self, FileSet, Workspace},
@@ -23,26 +24,10 @@ use alloc::{
 };
 use dioxus::prelude::*;
 
-const ANALYSIS_SETTLE_MS: u32 = 250;
-pub(crate) const DIAGRAM_EDGE_LIMIT: usize = 3_000;
-pub(crate) const DIAGRAM_NODE_LIMIT: usize = 1_500;
-const EDGE_KINDS: [(&str, &str); 6] = [
-    ("", "All relationships"),
-    ("contains", "Contains"),
-    ("credits", "Credits"),
-    ("hasIdentifier", "Has identifier"),
-    ("involves", "Involves"),
-    ("relatesTo", "Explicitly relates to"),
-];
-const NODE_KINDS: [(&str, &str); 7] = [
-    ("", "All entities"),
-    ("activity", "Activities"),
-    ("contributor", "Contributors"),
-    ("identifier", "Identifiers"),
-    ("organization", "Organizations"),
-    ("project", "Projects"),
-    ("reference", "Unresolved references"),
-];
+/// Entity that Oakley asked the Graph page to select.
+static REQUESTED: GlobalSignal<Option<String>> = Signal::global(|| None);
+/// Entity that the Graph page shows as selected.
+static SELECTED: GlobalSignal<Option<String>> = Signal::global(|| None);
 /// Per-entity scores keyed by node id, with the whole-graph parameters they came from.
 #[derive(Clone, Default, PartialEq)]
 pub(crate) struct AnalysisView {
@@ -358,6 +343,20 @@ pub(crate) fn ResearchGraphPage() -> Element {
     let mut restored_url = use_signal(|| None::<[String; 4]>);
     let mut applied_url = use_signal(|| false);
     let mut active_signature = use_signal(String::new);
+    use_effect(move || {
+        let is_restored = applied_url();
+        let requested = REQUESTED.read().clone().filter(|_| is_restored);
+        if let Some(id) = requested {
+            selected.set(id);
+            tab.set("selected".to_owned());
+            *REQUESTED.write() = None;
+        }
+    });
+    use_effect(move || {
+        let id = selected();
+        *SELECTED.write() = Some(id).filter(|id| !id.is_empty());
+    });
+    use_drop(|| *SELECTED.write() = None);
     use_future(move || async move {
         restored_url.set(script::graph_url_state().await.ok());
     });
@@ -828,6 +827,14 @@ fn ResearchLegend(class: &'static str) -> Element {
             span { class: "graph-legend-item", span { class: "graph-legend-relation", "aria-hidden": "true" } "Explicit relation" }
         }
     }
+}
+/// Identifier of the entity that is selected on the Graph page while it is open.
+pub(crate) fn selected() -> Option<String> {
+    SELECTED.peek().clone()
+}
+/// Select the entity `id` on the Graph page, now or when the page opens.
+pub(crate) fn show(id: &str) {
+    *REQUESTED.write() = Some(id.to_owned());
 }
 fn signature(graph: &ResearchGraph) -> String {
     graph_view::signature(graph.nodes.iter().map(|node| node.id.as_str()))

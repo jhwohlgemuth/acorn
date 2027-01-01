@@ -87,12 +87,18 @@ async function installWebMcp() {
                 import(status.dataset.adapter), import(moduleScript.src),
             ]);
             const adapter = adapterModule.createAcornWebMcpAdapter(bindings);
+            // Oakley runs the same tools, also in browsers without a model context.
+            window.acornWebMcp = adapter;
+            window.dispatchEvent(new Event("acorn-webmcp-ready"));
             const installation = adapter.install();
             showWebMcpStatus(await installation.ready);
             window.addEventListener("pagehide", (event) => {
                 if (!event.persisted) installation.dispose();
             });
         } catch (error) {
+            // Whoever waits for the tools goes on without them.
+            window.acornWebMcpSettled = true;
+            window.dispatchEvent(new Event("acorn-webmcp-ready"));
             showWebMcpStatus("failed");
             console.error(`WebMCP installation failed: ${error?.stack ?? error}`);
         }
@@ -132,6 +138,8 @@ function showWebMcpStatus(state) {
     };
     const status = document.getElementById("webmcp-status");
     if (status) renderWebMcpStatus(status);
+    window.acornWebMcpState = state;
+    window.dispatchEvent(new Event("acorn-webmcp-state"));
 }
 if (document.getElementById("webmcp-status")) void installWebMcp();
 if (typeof MutationObserver === "function" && document.documentElement) {
@@ -548,25 +556,28 @@ function createWorkspaceInput() {
     let generation = 0;
     let picker;
     let pendingRefresh;
-    const cancel = () => { generation += 1; picker?.remove(); picker = undefined; window.acornRemote?.cancel(); };
-    // A replacing load remembers its folders so Home can refresh them; a failed load keeps the old records.
+    // Folders of the last read, remembered once the app accepts its files.
+    let opened;
+    const reading = () => subscriber?.("reading");
+    const cancel = () => { generation += 1; picker?.remove(); picker = undefined; opened = undefined; window.acornRemote?.cancel(); };
     const deliver = async (work) => {
         window.acornRemote?.cancel();
         const request = ++generation;
         try {
             const { records, result } = await work;
             if (request === generation) {
-                if (result.files.length) await localSourceStore.replace(records);
-                subscriber?.(result);
+                opened = records;
+                subscriber?.({ read: result });
             }
-        } catch { if (request === generation) subscriber?.({ files: [], skipped: 1 }); }
+        } catch { if (request === generation) subscriber?.({ read: { files: [], skipped: 1 } }); }
     };
     // Choose a folder: a directory handle where the browser offers one, so it can be read again later; otherwise a
-    // one-time folder input. Resolves to null when the user cancels.
-    const chooseFolder = async (mode) => {
+    // one-time folder input. Calls `chosen` before reading. Resolves to null when the user cancels.
+    const chooseFolder = async (mode, chosen = () => {}) => {
         if (window.showDirectoryPicker) {
             try {
                 const handle = await window.showDirectoryPicker({ id: `acorn-${mode}`, mode: "read" });
+                chosen();
                 return { records: [{ root: handle.name, mode, handle }], result: await readWorkspaceHandles([handle], mode) };
             } catch (error) {
                 if (error?.name === "AbortError") return null;
@@ -574,6 +585,7 @@ function createWorkspaceInput() {
             }
         }
         const picked = await chooseFiles(mode);
+        if (picked) chosen();
         const root = picked?.[0]?.path.split("/")[0];
         return picked && { records: root ? [{ root, mode, handle: null }] : [], result: await readPicked(picked, mode) };
     };
@@ -596,7 +608,12 @@ function createWorkspaceInput() {
     return {
         cancel,
         connect(callback) { cancel(); subscriber = callback; },
-        disconnect() { cancel(); subscriber = undefined; },
+        // The app accepted the files last read: remember their folders, so that Home can refresh them.
+        async rememberOpened() {
+            const records = opened;
+            opened = undefined;
+            if (records) await localSourceStore.replace(records);
+        },
         // Complete a refresh only after the combined Rust workspace accepts the selection.
         async finishLocalRefresh(root, accepted) {
             const pending = pendingRefresh;
@@ -626,6 +643,7 @@ function createWorkspaceInput() {
                     ? { records: remembered(roots), result: await readWorkspaceHandles(roots, "folder") }
                     : plain())
                 : plain();
+            reading();
             void deliver(work);
         },
         // Stop remembering a folder removed from the workspace; nothing on the device changes.
@@ -641,11 +659,13 @@ function createWorkspaceInput() {
             const request = generation;
             void (async () => {
                 if (mode === "folder" || mode === "wiki") {
-                    const chosen = await chooseFolder(mode).catch(() => ({ records: [], result: { files: [], skipped: 1 } }));
+                    const chosen = await chooseFolder(mode, reading).catch(() => ({ records: [], result: { files: [], skipped: 1 } }));
                     if (chosen && request === generation) void deliver(Promise.resolve(chosen));
                 } else {
                     const picked = await chooseFiles(mode);
-                    if (picked && request === generation) void deliver(readPicked(picked, mode).then((result) => ({ records: [], result })));
+                    if (!picked || request !== generation) return;
+                    reading();
+                    void deliver(readPicked(picked, mode).then((result) => ({ records: [], result })));
                 }
             })();
         },
@@ -1098,6 +1118,22 @@ window.acornSkill = {
         }
         const { manifest, definition, catalog } = await skillBundles.get(key);
         return { manifest, definition, catalog };
+    },
+    // Text of one file from the verified archive, which holds its files uncompressed.
+    async read(base, version, id, file) {
+        const { manifest, definition } = await this.load(base, version, id);
+        if (file === "SKILL.md") return definition;
+        if (!Object.hasOwn(manifest.files, file)) throw new Error(`This skill has no file ${file}. It has: ${Object.keys(manifest.files).filter((name) => name.endsWith(".md")).join(", ")}.`);
+        const { archive } = await skillBundles.get(`${new URL(base + "/", document.baseURI).href}:${version}:${id}`);
+        const view = new DataView(archive);
+        const text = (start, length) => new TextDecoder().decode(new Uint8Array(archive, start, length));
+        for (let offset = 0; offset + 30 <= view.byteLength && view.getUint32(offset, true) === 0x04034b50;) {
+            const [size, nameLength, extra] = [view.getUint32(offset + 18, true), view.getUint16(offset + 26, true), view.getUint16(offset + 28, true)];
+            const start = offset + 30 + nameLength + extra;
+            if (text(offset + 30, nameLength) === `${id}/${file}` && view.getUint16(offset + 8, true) === 0) return text(start, size);
+            offset = start + size;
+        }
+        throw new Error("The bundled skill could not be read.");
     },
     async download(base, version, id = "acorn") {
         try {

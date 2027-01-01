@@ -145,6 +145,7 @@ impl ConfiguredInference {
             Milliseconds::try_from(arguments.timeout)
                 .map_err(|_| eyre!("--timeout is too large"))
                 .and_then(|timeout| match arguments.backend {
+                    | InferenceBackendKind::Acp if arguments.no_tools => Self::content_only(arguments, offline),
                     | InferenceBackendKind::Acp => Self::acp(arguments, offline, timeout),
                     | InferenceBackendKind::Ollama | InferenceBackendKind::Openai => Self::openai(arguments, offline, timeout),
                 })

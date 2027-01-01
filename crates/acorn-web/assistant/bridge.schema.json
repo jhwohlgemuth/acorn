@@ -117,16 +117,21 @@
     "ChatRequest": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["message", "turns"],
+      "required": ["message", "turns", "capabilities", "steps"],
       "properties": {
         "message": { "type": "string", "minLength": 1, "maxLength": 8192, "pattern": "\\S" },
         "turns": { "type": "array", "maxItems": 18, "items": { "$ref": "#/$defs/Turn" } },
-        "source": { "$ref": "#/$defs/Source" }
+        "source": { "$ref": "#/$defs/Source" },
+        "context": { "type": "string", "minLength": 1, "maxLength": 262144 },
+        "capabilities": { "type": "array", "items": { "$ref": "#/$defs/Capability" } },
+        "steps": { "type": "array", "maxItems": 40, "items": { "$ref": "#/$defs/Step" } }
       },
       "examples": [
         {
           "message": "fixture:general What does a research activity record describe?",
-          "turns": []
+          "turns": [],
+          "capabilities": [],
+          "steps": []
         },
         {
           "message": "fixture:finding Why is this file invalid?",
@@ -154,7 +159,46 @@
                 }
               ]
             }
-          }
+          },
+          "capabilities": [],
+          "steps": []
+        },
+        {
+          "message": "fixture:actions [{\"name\":\"open_page\",\"input\":{\"page\":\"graph\"}}]",
+          "turns": [],
+          "context": ".{ .focus = .{ .page = \"portfolio\" }, .files = .{ \"activities/a.json\" } }",
+          "capabilities": [
+            {
+              "name": "open_page",
+              "description": "Open a page of the workspace.",
+              "input": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["page"],
+                "properties": { "page": { "type": "string" } }
+              }
+            },
+            {
+              "name": "read_file",
+              "description": "Return the text of a loaded file.",
+              "input": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["path"],
+                "properties": { "path": { "type": "string" } }
+              }
+            }
+          ],
+          "steps": []
+        },
+        {
+          "message": "fixture:actions [{\"name\":\"open_page\",\"input\":{\"page\":\"graph\"}}]",
+          "turns": [],
+          "capabilities": [{ "name": "open_page", "description": "Open a page of the workspace.", "input": { "type": "object" } }],
+          "steps": [
+            { "name": "open_page", "input": { "page": "graph" }, "ok": true, "output": "Opened graph." },
+            { "name": "read_file", "input": { "path": "missing.json" }, "ok": false, "output": "No loaded file has this path." }
+          ]
         }
       ]
     },
@@ -208,14 +252,24 @@
       "additionalProperties": false,
       "required": ["text", "provenance", "grounding", "references", "cards"],
       "properties": {
-        "text": { "type": "string", "minLength": 1, "maxLength": 16384 },
+        "text": { "type": "string", "maxLength": 16384 },
         "provenance": { "$ref": "#/$defs/Provenance" },
         "grounding": { "enum": ["diagnostic", "general", "unsupported"] },
         "references": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/Reference" } },
-        "cards": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/Card" } }
+        "cards": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/Card" } },
+        "actions": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/Action" } },
+        "refused": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/Refusal" } }
       },
-      "if": { "properties": { "grounding": { "const": "diagnostic" } } },
-      "then": { "properties": { "references": { "minItems": 1 } } },
+      "allOf": [
+        {
+          "if": { "properties": { "grounding": { "const": "diagnostic" } } },
+          "then": { "properties": { "references": { "minItems": 1 } } }
+        },
+        {
+          "if": { "not": { "anyOf": [{ "required": ["actions"] }, { "required": ["refused"] }] } },
+          "then": { "properties": { "text": { "minLength": 1 } } }
+        }
+      ],
       "examples": [
         {
           "text": "Fixture general reply.",
@@ -253,8 +307,113 @@
           "grounding": "unsupported",
           "references": [],
           "cards": []
+        },
+        {
+          "text": "Working on it.",
+          "provenance": { "provider": "fixture", "model": "fixture-1" },
+          "grounding": "general",
+          "references": [],
+          "cards": [],
+          "actions": [{ "name": "open_page", "input": { "page": "graph" } }]
+        },
+        {
+          "text": "Fixture ran 2 actions: open_page ok, read_file failed",
+          "provenance": { "provider": "fixture", "model": "fixture-1" },
+          "grounding": "general",
+          "references": [],
+          "cards": []
+        },
+        {
+          "text": "Working on it.",
+          "provenance": { "provider": "fixture", "model": "fixture-1" },
+          "grounding": "general",
+          "references": [],
+          "cards": [],
+          "refused": [{ "name": "open_page", "reason": "not_offered" }]
         }
       ]
+    },
+    "CapabilityName": {
+      "enum": [
+        "acorn_assess_fair_metadata",
+        "acorn_check_readability",
+        "acorn_compare_big_o",
+        "acorn_crosswalk_metadata",
+        "acorn_diff_content",
+        "acorn_discover_persistent_identifiers",
+        "acorn_format_metadata",
+        "acorn_inspect_persistent_identifier",
+        "acorn_parse_acre_metadata",
+        "acorn_validate_metadata_standard",
+        "acorn_validate_research_activity",
+        "acorn_validate_workspace_settings",
+        "assess_aspect",
+        "close_details",
+        "create_file",
+        "delete_file",
+        "delete_note",
+        "discard_changes",
+        "download_file",
+        "edit_file",
+        "find_related",
+        "list_changes",
+        "list_files",
+        "load_sample",
+        "open_file",
+        "open_page",
+        "open_plan",
+        "present",
+        "read_file",
+        "read_prompt",
+        "read_skill",
+        "rename_file",
+        "save_file",
+        "save_note",
+        "search_files",
+        "set_appearance",
+        "show_in_graph",
+        "validate_file",
+        "write_file"
+      ]
+    },
+    "Capability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "description", "input"],
+      "properties": {
+        "name": { "$ref": "#/$defs/CapabilityName" },
+        "description": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "input": { "type": "object" }
+      }
+    },
+    "Action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "input"],
+      "properties": {
+        "name": { "$ref": "#/$defs/CapabilityName" },
+        "input": { "type": "object" }
+      }
+    },
+    "Refusal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "reason"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+        "reason": { "enum": ["malformed", "not_offered", "too_large", "too_many"] }
+      }
+    },
+    "Step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "input", "ok", "output"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "input": { "type": "object" },
+        "ok": { "type": "boolean" },
+        "output": { "type": "string", "maxLength": 65536 }
+      }
     },
     "Error": {
       "type": "object",

@@ -100,18 +100,101 @@ try {
     await page.reload();
     await page.getByRole("heading", { name: "Research Intelligence" }).waitFor();
     await oakley.waitFor({ state: "visible" });
-    // Oakley grows under the pointer inside a launcher that keeps its place and stays on screen.
-    const avatar = oakley.locator(".oakley-chat-avatar");
-    const wide = async (width) => page.waitForFunction((wanted) => Math.abs(document.querySelector("#oakley-launcher .oakley-chat-avatar").getBoundingClientRect().width - wanted) < 0.5, width);
-    await wide(78);
-    const resting = await oakley.boundingBox();
-    await oakley.hover();
-    await wide(78 * 1.12);
-    assert.deepEqual(await oakley.boundingBox(), resting, "the launcher keeps its place");
-    const grown = await avatar.boundingBox();
-    assert.ok(grown.x >= 0 && grown.x + grown.width <= page.viewportSize().width && grown.y + grown.height <= page.viewportSize().height, "Oakley stays on screen");
+    // Pointing at the dock lights up all of it and wakes Oakley, which stays where it is.
+    const tab = page.locator(".oakley-tab");
+    const surface = () => tab.evaluate((element) => getComputedStyle(element).backgroundColor);
+    const dockState = (state) => page.locator(`.oakley-dock[data-oakley-state="${state}"]`).waitFor();
+    await dockState("sleeping");
+    const [resting, plain] = [await tab.boundingBox(), await surface()];
+    assert.ok(resting.width >= 78 + 2 * 18 && resting.x + resting.width >= page.viewportSize().width - 16, `The dock pads the 78px avatar and hugs the right edge: ${JSON.stringify(resting)}`);
+    await page.mouse.move(resting.x + 4, resting.y + resting.height / 2);
+    await dockState("idle");
+    await page.waitForFunction((before) => getComputedStyle(document.querySelector(".oakley-tab")).backgroundColor !== before, plain);
+    assert.deepEqual(await tab.boundingBox(), resting, "The dock keeps its place");
     await page.mouse.move(0, 0);
-    await wide(78);
+    await page.waitForFunction((before) => getComputedStyle(document.querySelector(".oakley-tab")).backgroundColor === before, plain);
+    // Only while the chat is open, Oakley looks around: at what the person does there, at what comes in, and otherwise at one part after another.
+    const dock = page.locator(".oakley-dock");
+    const lookAt = (target) => target.evaluate((element) => {
+        const [eyes, there] = [document.querySelector(".oakley-launcher"), element].map((one) => one.getBoundingClientRect()).map(({ height, width, x, y }) => ({ x: x + width / 2, y: y + height / 2 }));
+        return window.acornOakleyGaze.directionTo(eyes, there);
+    });
+    const directions = await page.evaluate(() => [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]].map(([x, y]) => window.acornOakleyGaze.directionTo({ x: 0, y: 0 }, { x, y })));
+    assert.deepEqual(directions, ["right", "bottom-right", "bottom", "bottom-left", "left", "top-left", "top", "top-right"]);
+    // As from the top dock: one part up and to the left, many up and to the right.
+    const picks = await page.evaluate(() => {
+        const [eyes, points] = [{ x: 0, y: 0 }, [{ x: -9, y: -9 }, ...Array.from({ length: 9 }, () => ({ x: 9, y: -9 }))]];
+        const { pick } = window.acornOakleyGaze;
+        return {
+            alone: pick(eyes, points.slice(0, 1), "top-left"),
+            left: Array.from({ length: 2000 }, () => pick(eyes, points)).filter(({ x }) => x < 0).length / 2000,
+            next: Array.from({ length: 50 }, () => pick(eyes, points, "top-right")).every(({ x }) => x < 0),
+            none: pick(eyes, []) ?? null,
+        };
+    });
+    assert.ok(picks.left > 0.4 && picks.left < 0.6, `Oakley looks each way equally often, however many parts lie there: ${picks.left}`);
+    assert.deepEqual([picks.alone, picks.next, picks.none], [{ x: -9, y: -9 }, true, null], "Oakley looks another way next, if it can");
+    assert.equal(await dock.getAttribute("data-oakley-look"), null, "Oakley looks ahead while the chat is closed");
+    await oakley.click();
+    await dockState("idle");
+    const [closing, message] = [page.locator(".oakley-chat-controls button").last(), page.locator("#oakley-message")];
+    // The chat opens with the focus in the message box. Oakley watches the box until it loses the focus, whatever the pointer does.
+    const looksAt = async (target) => page.waitForFunction((look) => document.querySelector(".oakley-dock").dataset.oakleyLook === look, await lookAt(target), { timeout: 1000 });
+    await looksAt(message);
+    await closing.hover();
+    await page.waitForTimeout(3000);
+    await looksAt(message);
+    // Pointing at a starter question makes it curious, also while the message box has the focus, until the pointer moves on or someone types.
+    const curious = (is) => page.waitForFunction((is) => document.querySelector(".oakley-dock").hasAttribute("data-oakley-curious") === is, is, { timeout: 1000 });
+    const starter = page.locator(".oakley-starters button").first();
+    await curious(false);
+    await starter.hover();
+    await curious(true);
+    await looksAt(starter);
+    await page.waitForTimeout(2000);
+    await curious(true);
+    await page.keyboard.type("a");
+    await curious(false);
+    await looksAt(message);
+    await message.fill("");
+    await starter.hover({ position: { x: 5, y: 5 } });
+    await curious(true);
+    await closing.hover();
+    await curious(false);
+    await looksAt(message);
+    await starter.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await curious(true);
+    await starter.evaluate((button) => button.blur());
+    await message.focus();
+    await curious(false);
+    await message.blur();
+    await page.waitForFunction(() => !document.querySelector(".oakley-dock").dataset.oakleyLook, null, { timeout: 1000 });
+    const watched = [];
+    for (const target of [closing, message]) {
+        await target.hover();
+        watched.push(await lookAt(target));
+        assert.equal(await dock.getAttribute("data-oakley-look"), watched.at(-1), "Oakley looks at what the pointer is on");
+    }
+    assert.notEqual(watched[0], watched[1], "The chat's top and bottom are in different directions");
+    await page.mouse.move(0, 0);
+    await page.evaluate(() => document.querySelector(".oakley-chat-controls").append(Object.assign(document.createElement("p"), { id: "look-here", role: "alert", textContent: "New" })));
+    await looksAt(page.locator("#look-here"));
+    await page.locator("#look-here").evaluate((element) => element.remove());
+    await page.waitForFunction(() => !document.querySelector(".oakley-dock").dataset.oakleyLook);
+    await page.waitForFunction(() => document.querySelector(".oakley-dock").dataset.oakleyLook, null, { timeout: 10_000 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await closing.hover();
+    assert.equal(await dock.getAttribute("data-oakley-look"), null, "With reduced motion, Oakley keeps looking ahead");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await closing.hover({ position: { x: 3, y: 3 } });
+    assert.equal(await dock.getAttribute("data-oakley-look"), watched[0]);
+    await message.focus();
+    await page.keyboard.press("Escape");
+    await page.locator(".oakley-dock[data-open=false]").waitFor();
+    await page.locator(".oakley-dock:not([data-oakley-look])").waitFor();
+    await page.mouse.move(0, 0);
     const eye = oakley.locator(".ok-blink").first();
     assert.equal(await eye.evaluate((eye) => getComputedStyle(eye).animationName), "ok-blink", "Oakley blinks in the live UI");
     const blink = await eye.evaluate((eye) => {
@@ -130,6 +213,13 @@ try {
     await page.emulateMedia({ reducedMotion: "reduce" });
     assert.equal(await eye.evaluate((eye) => getComputedStyle(eye).animationName), "none", "Oakley respects reduced motion");
     await page.emulateMedia({ reducedMotion: "no-preference" });
+    // The rest checks the pages at their full width, as they are while Oakley is hidden.
+    await page.evaluate(() => localStorage.removeItem("acorn.v1.state.oakley.hidden"));
+    // Reloading while the WebMCP adapter is still on its way would cancel its download.
+    await page.waitForFunction(() => window.acornWebMcp);
+    await page.reload();
+    await page.getByRole("heading", { name: "Research Intelligence" }).waitFor();
+    assert.equal(await oakley.count(), 0);
     await page.waitForFunction(() => [...document.querySelectorAll(".home-banner svg")].some((banner) => banner.getBoundingClientRect().width > 0 && banner.querySelector("image")));
     const homeAtDefaultSize = await page.locator(".home-banner").evaluate((banner) => banner.getBoundingClientRect().width);
     await page.setViewportSize({ width: 1920, height: 1080 });
@@ -168,7 +258,7 @@ try {
     await touchPage.getByRole("heading", { name: "Settings", exact: true }).waitFor();
     await touchPage.locator("#assistant-settings > summary").tap();
     await touchPage.locator("#assistant-settings[open]").waitFor();
-    assert.ok(await touchPage.locator("#assistant-settings .oakley-visibility button").evaluateAll((buttons) => buttons.length === 2 && buttons.every((button) => button.getBoundingClientRect().bottom + 2 < document.querySelector("#assistant-settings").getBoundingClientRect().bottom)), "Oakley visibility buttons fit inside the open section on touch screens");
+    assert.ok(await touchPage.locator("#assistant-settings .oakley-visibility button").evaluateAll((buttons) => buttons.length === 4 && buttons.every((button) => button.getBoundingClientRect().bottom + 2 < document.querySelector("#assistant-settings").getBoundingClientRect().bottom)), "Oakley visibility buttons fit inside the open section on touch screens");
     await touchPage.locator("#nav-toggle").tap();
     await touchPage.locator('#workspace-navigation nav a[title="Review"]').tap();
     await touchPage.getByRole("heading", { name: "Review", exact: true }).waitFor();
@@ -1730,6 +1820,24 @@ try {
     await themePage.getByRole("group", { name: "Show Oakley", exact: true }).getByRole("button", { name: "ON" }).click();
     await looks.waitFor();
     assert.deepEqual(await looks.getByRole("button").evaluateAll((buttons) => buttons.map((button) => [button.textContent, button.getAttribute("aria-pressed")])), [["Theme", "true"], ["Smooth", "false"], ["Retro", "false"]]);
+    // The place and look controls are the same size, side by side or stacked, with each label above its control on the left.
+    const choiceBoxes = () => themePage.locator("#assistant-settings .oakley-choice-field").evaluateAll((fields) => fields.map((field) => [".oakley-control-label", "[role=group]"].map((part) => {
+        const { bottom, height, left, top, width } = field.querySelector(part).getBoundingClientRect();
+        return { bottom, height, left, top, width };
+    })));
+    const wideViewport = themePage.viewportSize();
+    for (const [width, isStacked] of [[wideViewport.width, false], [390, true]]) {
+        await themePage.setViewportSize({ width, height: wideViewport.height });
+        const boxes = await choiceBoxes();
+        const [[, place], [, look]] = boxes;
+        const shown = `at ${width}px: ${JSON.stringify(boxes)}`;
+        assert.equal(boxes.length, 2);
+        assert.ok(Math.abs(place.height - look.height) < 0.5 && Math.abs(place.width - look.width) < 0.5, `The place and look controls are the same size ${shown}`);
+        assert.equal(look.top > place.bottom, isStacked, `The place and look controls share a row while both fit ${shown}`);
+        assert.ok(isStacked || Math.abs(place.top - look.top) < 0.5, `The place and look controls line up ${shown}`);
+        assert.ok(boxes.every(([label, control]) => label.bottom <= control.top && Math.abs(label.left - control.left) < 1), `Each label is above its control on the left ${shown}`);
+    }
+    await themePage.setViewportSize(wideViewport);
     const drawnByTheme = () => themePage.locator(".workspace").evaluate((workspace) => {
         const before = workspace.dataset.theme;
         const drawn = ["dark", "light", "uswds", "grid", "retro"].map((theme) => {

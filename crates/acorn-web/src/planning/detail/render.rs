@@ -10,11 +10,79 @@ use acorn_export::deck::markdown::{passages, prose, Passage};
 use acorn_export::deck::{Language, Style};
 use acorn_schema::planning::Plan;
 use acorn_web::session::{SuppliedFile, Workspace};
+use acorn_web::util::constants::planning::SOURCE_PREVIEW_LIMIT;
 use alloc::collections::BTreeSet;
 use dioxus::prelude::*;
 
-/// Characters of a text asset shown inline before the rest is clipped.
-const SOURCE_PREVIEW_LIMIT: usize = 20_000;
+/// Where the links, images and headings of drawn Markdown lead.
+pub(crate) trait Destinations {
+    /// Name of the drawn text for its diagrams, such as "this document".
+    const PLACE: &'static str;
+    /// Element identifier of the heading with this anchor, when links can go to it.
+    fn heading(&self, anchor: &str) -> Option<String>;
+    /// Address of an image that is already loaded.
+    fn image(&self, href: &Href) -> Option<String>;
+    /// Draw a resolved link; unknown or unsafe targets stay as text.
+    fn link(&self, href: &Href, label: Vec<Element>) -> Element;
+}
+/// A plan document in the details drawer: links open plans and documents inside the drawer.
+pub(super) struct PlanLinks<'a, F> {
+    /// The document shown, which a link to an adjacent document changes.
+    pub(super) document: Signal<String>,
+    /// Anchors of the document's headings.
+    pub(super) headings: &'a BTreeSet<String>,
+    /// Shows another plan.
+    pub(super) open_plan: F,
+    /// The plan that owns the document.
+    pub(super) plan: &'a Plan,
+    /// The loaded files.
+    pub(super) workspace: &'a Workspace,
+}
+impl<F: Fn(String) + Copy + 'static> Destinations for PlanLinks<'_, F> {
+    const PLACE: &'static str = "this document";
+    fn heading(&self, anchor: &str) -> Option<String> {
+        Some(format!("plan-anchor-{anchor}"))
+    }
+    fn image(&self, href: &Href) -> Option<String> {
+        match href {
+            | Href::Asset(path) => file(self.workspace, self.plan, path).and_then(|stored| self.workspace.image_src(&stored.path)),
+            | _ => None,
+        }
+    }
+    fn link(&self, href: &Href, label: Vec<Element>) -> Element {
+        let open_plan = self.open_plan;
+        let mut document = self.document;
+        match href {
+            | Href::Anchor(anchor) if self.headings.contains(anchor) => {
+                let id = format!("plan-anchor-{anchor}");
+                rsx! { button { r#type: "button", class: "plan-markdown-link", title: "Go to this section", onclick: move |_| script::focus_element(&id), {label.into_iter()} } }
+            }
+            | Href::Anchor(anchor) => {
+                rsx! { span { class: "plan-markdown-missing", title: "No section #{anchor} in this document", {label.into_iter()} } }
+            }
+            | Href::Asset(path) => {
+                let index = self.plan.assets.iter().position(|asset| &asset.path == path).unwrap_or_default();
+                rsx! { button { r#type: "button", class: "plan-markdown-link", title: "Go to this asset", onclick: move |_| script::focus_element(&format!("plan-asset-{index}")), {label.into_iter()} } }
+            }
+            | Href::Document(path) => {
+                let path = path.clone();
+                rsx! { button { r#type: "button", class: "plan-markdown-link", title: "Open {path}", onclick: move |_| { document.set(path.clone()); script::scroll_details_to_top(); }, {label.into_iter()} } }
+            }
+            | Href::External(url) => {
+                rsx! { a { href: "{url}", target: "_blank", rel: "noopener noreferrer", title: "{url}", {label.into_iter()} " ↗" } }
+            }
+            | Href::Missing(target) => {
+                rsx! { span { class: "plan-markdown-missing", title: "{target} is not in the loaded wiki", {label.into_iter()} } }
+            }
+            | Href::Plan(id) => {
+                let id = id.clone();
+                rsx! { button { r#type: "button", class: "plan-markdown-link", title: "Open plan details", onclick: move |_| open_plan(id.clone()), {label.into_iter()} } }
+            }
+            | Href::Project(path) => rsx! { span { class: "plan-markdown-project", title: "{path} is outside the wiki", {label.into_iter()} } },
+            | Href::Unsafe(target) => rsx! { span { class: "plan-markdown-missing", title: "Link blocked: {target}", {label.into_iter()} } },
+        }
+    }
+}
 /// Icon button that saves the asset at `path` as a file; disabled while the workspace lacks it.
 #[component]
 pub(super) fn AssetDownload(path: String, kind: MimeType, stored: Option<SuppliedFile>) -> Element {
@@ -133,41 +201,6 @@ pub(crate) fn fence_language(info: &str) -> String {
         | _ => word,
     }
 }
-/// Draw a resolved link; unknown or unsafe targets stay as text.
-fn link(
-    href: &Href,
-    label: Vec<Element>,
-    headings: &BTreeSet<String>,
-    plan: &Plan,
-    open_plan: impl Fn(String) + Copy + 'static,
-    mut document: Signal<String>,
-) -> Element {
-    match href {
-        | Href::Anchor(anchor) if headings.contains(anchor) => {
-            let id = format!("plan-anchor-{anchor}");
-            rsx! { button { r#type: "button", class: "plan-markdown-link", title: "Go to this section", onclick: move |_| script::focus_element(&id), {label.into_iter()} } }
-        }
-        | Href::Anchor(anchor) => {
-            rsx! { span { class: "plan-markdown-missing", title: "No section #{anchor} in this document", {label.into_iter()} } }
-        }
-        | Href::Asset(path) => {
-            let index = plan.assets.iter().position(|asset| &asset.path == path).unwrap_or_default();
-            rsx! { button { r#type: "button", class: "plan-markdown-link", title: "Go to this asset", onclick: move |_| script::focus_element(&format!("plan-asset-{index}")), {label.into_iter()} } }
-        }
-        | Href::Document(path) => {
-            let path = path.clone();
-            rsx! { button { r#type: "button", class: "plan-markdown-link", title: "Open {path}", onclick: move |_| { document.set(path.clone()); script::scroll_details_to_top(); }, {label.into_iter()} } }
-        }
-        | Href::External(url) => rsx! { a { href: "{url}", target: "_blank", rel: "noopener noreferrer", title: "{url}", {label.into_iter()} " ↗" } },
-        | Href::Missing(target) => rsx! { span { class: "plan-markdown-missing", title: "{target} is not in the loaded wiki", {label.into_iter()} } },
-        | Href::Plan(id) => {
-            let id = id.clone();
-            rsx! { button { r#type: "button", class: "plan-markdown-link", title: "Open plan details", onclick: move |_| open_plan(id.clone()), {label.into_iter()} } }
-        }
-        | Href::Project(path) => rsx! { span { class: "plan-markdown-project", title: "{path} is outside the wiki", {label.into_iter()} } },
-        | Href::Unsafe(target) => rsx! { span { class: "plan-markdown-missing", title: "Link blocked: {target}", {label.into_iter()} } },
-    }
-}
 /// A Mermaid diagram, drawn in the browser by `assets/mermaid.js` from `source` in Mermaid's strict security level. The
 /// source stays one disclosure away, and is shown open when the diagram cannot be drawn.
 #[component]
@@ -213,32 +246,19 @@ pub(crate) fn PikchrDiagram(source: String, label: String) -> Element {
         }
     }
 }
-/// Draw one Markdown node; links open plans and documents inside the drawer.
-pub(super) fn view(
-    node: &Node,
-    headings: &BTreeSet<String>,
-    plan: &Plan,
-    workspace: &Workspace,
-    open_plan: impl Fn(String) + Copy + 'static,
-    document: Signal<String>,
-) -> Element {
-    let children = |nodes: &[Node]| {
-        nodes
-            .iter()
-            .map(|node| view(node, headings, plan, workspace, open_plan, document))
-            .collect::<Vec<_>>()
-            .into_iter()
-    };
+/// Draw one Markdown node; raw HTML is only ever shown as text.
+pub(crate) fn view<D: Destinations>(node: &Node, destinations: &D) -> Element {
+    let children = |nodes: &[Node]| nodes.iter().map(|node| view(node, destinations)).collect::<Vec<_>>().into_iter();
     match node {
         | Node::Break => rsx! { br {} },
         | Node::Code(text) => rsx! { code { "{text}" } },
         | Node::CodeBlock(info, text) => match Language::from_info(info) {
-            | Some(language) => rsx! { Diagram { language, source: text.clone(), place: "this document" } },
+            | Some(language) => rsx! { Diagram { language, source: text.clone(), place: D::PLACE } },
             | None => rsx! { CodeBlock { text: text.clone(), language: fence_language(info) } },
         },
         | Node::Emphasis(nodes) => rsx! { em { {children(nodes)} } },
         | Node::Heading(level, anchor, nodes) => {
-            let id = format!("plan-anchor-{anchor}");
+            let id = destinations.heading(anchor);
             match level {
                 | 1 => rsx! { h3 { id, tabindex: "-1", {children(nodes)} } },
                 | 2 => rsx! { h4 { id, tabindex: "-1", {children(nodes)} } },
@@ -248,10 +268,7 @@ pub(super) fn view(
         }
         | Node::Html(html) => rsx! { code { class: "plan-markdown-html", title: "Raw HTML is shown as text", "{html}" } },
         | Node::Image(href, alt) => {
-            let source = match href {
-                | Href::Asset(path) => file(workspace, plan, path).and_then(|stored| workspace.image_src(&stored.path)),
-                | _ => None,
-            };
+            let source = destinations.image(href);
             match (source, href) {
                 | (Some(src), _) => rsx! { img { class: "plan-detail-image", src, alt: "{alt}", loading: "lazy" } },
                 | (None, Href::External(url)) => {
@@ -261,7 +278,7 @@ pub(super) fn view(
             }
         }
         | Node::Item(nodes) => rsx! { li { {children(nodes)} } },
-        | Node::Link(href, nodes) => link(href, children(nodes).collect(), headings, plan, open_plan, document),
+        | Node::Link(href, nodes) => destinations.link(href, children(nodes).collect()),
         | Node::List(Some(start), nodes) => rsx! { ol { start: "{start}", {children(nodes)} } },
         | Node::List(None, nodes) => rsx! { ul { {children(nodes)} } },
         | Node::Paragraph(nodes) => rsx! { p { {children(nodes)} } },

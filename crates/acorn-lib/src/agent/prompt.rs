@@ -24,13 +24,13 @@ pub(super) struct Prompt<State> {
 /// Pure prompt hydrator for embedded prompt assets.
 pub struct PromptHydrator;
 #[derive(Debug)]
-struct Raw;
+pub(super) struct Raw;
 #[derive(Debug)]
 pub(super) struct Rejected;
 #[derive(Debug)]
 pub(super) struct Rendered;
 impl Prompt<Raw> {
-    fn render<T>(self, prompt: &PromptContext<T>, format: PromptDataFormat) -> Result<Prompt<Rendered>, Prompt<Rejected>>
+    pub(super) fn render<T>(self, prompt: &PromptContext<T>, format: PromptDataFormat) -> Result<Prompt<Rendered>, Prompt<Rejected>>
     where
         T: Serialize,
     {
@@ -44,8 +44,15 @@ impl Prompt<Raw> {
                 | _ => Err(Prompt::<Rejected>::new("Prompt data must serialize as an object".to_string())),
             })
             .and_then(|data| {
-                PromptTemplate::render_content(&self.content, &prompt.config, data.clone())
-                    .map_err(|why| Prompt::<Rejected>::new(format!("Failed to render prompt template — {why}")))
+                let rendered = |data: Value| {
+                    PromptTemplate::render_content(&self.content, &prompt.config, data)
+                        .map_err(|why| Prompt::<Rejected>::new(format!("Failed to render prompt template — {why}")))
+                };
+                // Data can hold template syntax of its own, such as a shared file, so only the template is checked for leftovers.
+                without_markers(&data)
+                    .and_then(rendered)
+                    .and_then(|content| Prompt::<Rendered>::new(content).validate())
+                    .and_then(|_| rendered(data.clone()))
                     .and_then(|content| {
                         format
                             .data_block(&data)
@@ -53,7 +60,7 @@ impl Prompt<Raw> {
                             .map_err(Prompt::<Rejected>::new)
                     })
             })
-            .and_then(|content| Prompt::<Rendered>::new(content).validate())
+            .map(Prompt::<Rendered>::new)
     }
 }
 impl Prompt<Rejected> {
@@ -66,26 +73,24 @@ impl Prompt<Rejected> {
 }
 impl Prompt<Rendered> {
     fn into_parts(self) -> Result<(FrontMatter, String), Prompt<Rejected>> {
-        self.validate().and_then(|prompt| {
-            let (frontmatter, body) = frontmatter_and_body(prompt.content);
-            frontmatter
-                .filter(|(_, frontmatter)| !frontmatter.trim().is_empty())
-                .ok_or_else(Prompt::<Rejected>::missing_parts)
-                .and_then(|(format, frontmatter)| {
-                    FrontMatter::from_front_matter_as(&frontmatter, &format)
-                        .map_err(|why| Prompt::<Rejected>::new(format!("Failed to parse rendered prompt frontmatter — {why}")))
-                })
-                .and_then(|metadata| {
-                    metadata
-                        .validate()
-                        .map_err(|why| Prompt::<Rejected>::new(format!("Invalid rendered prompt frontmatter — {why}")))
-                        .map(|()| metadata)
-                })
-                .and_then(|metadata| match body.trim().is_empty() {
-                    | true => Err(Prompt::<Rejected>::missing_parts()),
-                    | false => Ok((metadata, body.trim().to_string())),
-                })
-        })
+        let (frontmatter, body) = frontmatter_and_body(self.content);
+        frontmatter
+            .filter(|(_, frontmatter)| !frontmatter.trim().is_empty())
+            .ok_or_else(Prompt::<Rejected>::missing_parts)
+            .and_then(|(format, frontmatter)| {
+                FrontMatter::from_front_matter_as(&frontmatter, &format)
+                    .map_err(|why| Prompt::<Rejected>::new(format!("Failed to parse rendered prompt frontmatter — {why}")))
+            })
+            .and_then(|metadata| {
+                metadata
+                    .validate()
+                    .map_err(|why| Prompt::<Rejected>::new(format!("Invalid rendered prompt frontmatter — {why}")))
+                    .map(|()| metadata)
+            })
+            .and_then(|metadata| match body.trim().is_empty() {
+                | true => Err(Prompt::<Rejected>::missing_parts()),
+                | false => Ok((metadata, body.trim().to_string())),
+            })
     }
     fn validate(self) -> Result<Self, Prompt<Rejected>> {
         match UNRESOLVED_TEMPLATE_MARKERS.iter().find(|marker| self.content.contains(**marker)) {
@@ -143,4 +148,12 @@ impl PromptHydrator {
             .and_then(|prompt| prompt.render(context, format).map_err(Prompt::into_error))
             .and_then(|prompt| asset.hydrate(prompt).map_err(Prompt::into_error))
     }
+}
+/// Copy prompt data with the template markers in its text blanked out.
+fn without_markers(data: &Value) -> Result<Value, Prompt<Rejected>> {
+    // JSON puts no marker between values, so every match lies inside a string.
+    let blanked = UNRESOLVED_TEMPLATE_MARKERS
+        .iter()
+        .fold(data.to_string(), |text, marker| text.replace(marker, "  "));
+    serde_json::from_str(&blanked).map_err(|why| Prompt::<Rejected>::new(format!("Failed to check prompt data — {why}")))
 }

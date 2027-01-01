@@ -5,37 +5,8 @@
 //! input or perform filesystem, clock, or network access, except that `year`
 //! rejects future years when the `std` feature supplies a clock.
 //!
-//! # Combinators
-//!
-//! | Attribute | Purpose |
-//! |---|---|
-//! | `schema(function = "path")` | Run a synchronous whole-value validator. |
-//! | `async(function = "path")` | Run an asynchronous field or whole-value validator. |
-//! | `nested` | Append failures from another [`Validate`] implementation. |
-//! | `each(rule)` | Apply one scalar rule to every collection item. |
-//! | `required` | Require an `Option<T>` to contain a value. |
-//! | `not(rule)` | Reject values accepted by one synchronous scalar rule. |
-//! | `optional(rule)` | Skip one synchronous scalar rule for empty `String` or `str` values. |
-//! | `or(rule-a, rule-b, ...)` | Accept values matching at least one of two or more synchronous scalar rules. Plain nested `or` rules are flattened; nested overrides are rejected. Usable inside `each`. |
-//!
-//! # Validators
-//!
-//! | Attribute | Purpose |
-//! |---|---|
-//! | `length(min = ..., max = ..., equal = ...)` | Constrain collection or string length. |
-//! | `range(min = ..., max = ...)` | Constrain an ordered numeric value. |
-//! | `contains(pattern = ...)` | Require a string or collection pattern. |
-//! | `date`, `date_only`, `timestamp`, `year` | Validate supported calendar representations. |
-//! | `bigo`, `email`, `json`, `numeric`, `url`, `nonempty`, `version`, `zon` | Validate common scalar text. |
-//! | `ark`, `arxiv`, `doi`, `handle`, `isbn`, `isni`, `orcid`, `patent`, `raid`, `ror`, `swhid`, `urn` | Delegate persistent identifiers to canonical schema validators. |
-//! | `phone`, `commit`, `latitude`, `longitude`, `state`, `kebabcase`, `camelCase`, `snake_case` | Validate ACORN scalar shapes. |
-//! | `custom(function = "path")` | Call a synchronous scalar validator. |
-//!
-//! `code = "..."` and `message = "..."` override a rule's diagnostic. Schema
-//! and async rules also accept `skip_on_field_errors = false`; the default is
-//! to skip them after an earlier field failure. When every `or` alternative
-//! fails, validation emits one `or` issue with the offending value rather than
-//! aggregating the alternatives' errors.
+//! [`Validate`](trait@Validate#built-in-validators) lists every built-in validator and [combinator](trait@Validate#combinators).
+//! [`rules`] has most of them as functions.
 //!
 //! # Whole-value schema rules
 //!
@@ -172,11 +143,13 @@
 //!     assert!(Parent { children: vec![Child { score: 5 }] }.validate().is_ok());
 //! }
 //! ```
+use crate::OneOrMany;
 use acorn_core::options::{SyncConfig, SyncInner, TargetConfig};
 use acorn_core::prelude::alloc::{format, vec, Box, String, ToString, Vec};
 use acorn_core::util::Checksum;
 use acorn_core::validation::ValidationError;
 pub use acorn_macros::Validate;
+use alloc::borrow::{Cow, ToOwned};
 use alloc::collections::{BTreeMap, BTreeSet};
 use core::fmt;
 use core::future;
@@ -196,25 +169,46 @@ use serde::{Deserialize, Serialize};
 mod custom;
 /// Built-in scalar validation rules used by the derive macro.
 pub mod rules {
-    use super::ValidationError;
+    use super::{Each, ValidationError};
     use crate::geonames::{CodeFormat, GeonamesParser};
     use crate::pid::{Patent, PersistentIdentifierConvert};
     use crate::util::constants::{RE_FAKE_PHONE, RE_PHONE, RE_UNIX_EPOCH};
     use crate::util::Constant;
     use acorn_core::big_o::Expression;
-    use acorn_core::prelude::alloc::{format, ToString};
+    use acorn_core::prelude::alloc::{format, ToString, Vec};
     use acorn_core::util::SemanticVersion;
     pub use acorn_core::validation::digest;
+    use alloc::collections::BTreeSet;
     use convert_case::{Case, Casing};
     use core::borrow::Borrow;
+    use core::fmt;
     use core::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+    use core::ops::{Bound, RangeBounds};
     use core::str::FromStr;
     use fluent_uri::UriRef;
     use idna::domain_to_ascii;
     #[cfg(feature = "std")]
     use jiff::tz::TimeZone;
     use jiff::{civil::Date, fmt::temporal::Pieces, Timestamp};
+    use serde::Serialize;
 
+    /// Validate an angle in degrees, at most one full turn in either direction.
+    /// ### Examples
+    /// ```
+    /// use acorn_schema::validation::rules;
+    ///
+    /// assert!(rules::angle(-90.0).is_ok());
+    /// assert!(rules::angle(360.5).is_err());
+    /// ```
+    pub fn angle(value: impl ToString) -> Result<(), ValidationError> {
+        value
+            .to_string()
+            .parse::<f64>()
+            .ok()
+            .filter(|value| (-360.0..=360.0).contains(value))
+            .map(|_| ())
+            .ok_or_else(|| ValidationError::new("angle").with_message("Provide valid angle in degrees (-360 to 360)"))
+    }
     /// Validate an ARK identifier with ACORN's canonical parser.
     pub fn ark(value: &str) -> Result<(), ValidationError> {
         identifier(value.is_ark(), "ARK")
@@ -483,6 +477,47 @@ pub mod rules {
     pub fn raid(value: &str) -> Result<(), ValidationError> {
         identifier(value.is_raid(), "RAiD")
     }
+    /// Validate a value, a count or a size that must be in `bounds`, which is any Rust range.
+    ///
+    /// A value that cannot be compared with the bounds, such as NaN, is never in range.
+    /// ### Examples
+    /// ```
+    /// use acorn_schema::validation::rules;
+    /// use core::ops::Bound;
+    ///
+    /// assert!(rules::range(&"ACORN".len(), &(1..=80)).is_ok());
+    /// assert!(rules::range(&f64::NAN, &(0.0..)).is_err());
+    /// let error = rules::range(&0.0, &(Bound::Excluded(0.0), Bound::Included(1.0))).unwrap_err();
+    /// assert_eq!(error.to_string(), "Provide a value greater than 0 and at most 1");
+    /// ```
+    pub fn range<T>(value: &T, bounds: &impl RangeBounds<T>) -> Result<(), ValidationError>
+    where
+        T: fmt::Display + PartialOrd + Serialize,
+    {
+        bounds.contains(value).then_some(()).ok_or_else(|| {
+            let (start, end) = (bounds.start_bound(), bounds.end_bound());
+            let lower = match start {
+                | Bound::Excluded(min) => Some((format!("greater than {min}"), "exclusive_min", min)),
+                | Bound::Included(min) => Some((format!("at least {min}"), "min", min)),
+                | Bound::Unbounded => None,
+            };
+            let upper = match end {
+                | Bound::Excluded(max) => Some((format!("less than {max}"), "exclusive_max", max)),
+                | Bound::Included(max) => Some((format!("at most {max}"), "max", max)),
+                | Bound::Unbounded => None,
+            };
+            let sides = lower.iter().chain(&upper).map(|(text, _, _)| text.as_str()).collect::<Vec<_>>();
+            let message = match (start, end) {
+                | (Bound::Included(min), Bound::Included(max)) => format!("Provide a value from {min} through {max}"),
+                | _ => format!("Provide a value {}", sides.join(" and ")),
+            };
+            let error = ValidationError::new("range").with_message(message);
+            lower.into_iter().chain(upper).fold(error, |mut error, (_, name, limit)| {
+                error.add_param(name.into(), limit);
+                error
+            })
+        })
+    }
     /// Validate a ROR identifier with ACORN's canonical parser.
     pub fn ror(value: &str) -> Result<(), ValidationError> {
         identifier(value.is_ror(), "ROR")
@@ -520,6 +555,47 @@ pub mod rules {
     /// ```
     pub fn timestamp(value: impl ToString) -> Result<(), ValidationError> {
         parse_timestamp(&value.to_string()).map(|_| ())
+    }
+    /// Validate that `key` returns something else for every item of a collection.
+    /// ### Examples
+    /// ```
+    /// use acorn_schema::validation::rules;
+    ///
+    /// assert!(rules::unique(&["a", "b"], |item| item).is_ok());
+    /// assert!(rules::unique(&["a", "ab"], |item| item.chars().next()).is_err());
+    /// ```
+    pub fn unique<'a, C, K>(items: &'a C, key: impl Fn(&'a C::Item) -> K) -> Result<(), ValidationError>
+    where
+        C: Each + ?Sized,
+        K: Ord,
+    {
+        unique_some(items, |item| Some(key(item)))
+    }
+    /// Validate that `key` returns something else for every item that has a key. Items without one may repeat.
+    ///
+    /// The error names the position of the first item that repeats an earlier key.
+    /// ### Examples
+    /// ```
+    /// use acorn_schema::validation::rules;
+    ///
+    /// assert!(rules::unique_some(&[Some(1), None, None], |item| *item).is_ok());
+    /// let error = rules::unique_some(&[Some(1), None, Some(1)], |item| *item).unwrap_err();
+    /// assert_eq!(error.to_string(), "Provide items that differ from each other; item 3 repeats an earlier one");
+    /// ```
+    pub fn unique_some<'a, C, K>(items: &'a C, key: impl Fn(&'a C::Item) -> Option<K>) -> Result<(), ValidationError>
+    where
+        C: Each + ?Sized,
+        K: Ord,
+    {
+        let mut seen = BTreeSet::new();
+        let repeated = items.each_iter().position(|item| key(item).is_some_and(|key| !seen.insert(key)));
+        repeated.map_or(Ok(()), |index| {
+            let position = index.saturating_add(1);
+            let message = format!("Provide items that differ from each other; item {position} repeats an earlier one");
+            let mut error = ValidationError::new("unique").with_message(message);
+            error.add_param("position".into(), &position);
+            Err(error)
+        })
     }
     /// Validate a ten-digit Unix epoch timestamp.
     pub fn unix_epoch(value: impl Borrow<usize>) -> Result<(), ValidationError> {
@@ -652,12 +728,143 @@ pub trait IntoValidationReport {
     /// Convert a single scalar failure into a one-issue report at `path`.
     fn into_report(self, path: impl Into<String>) -> ValidationReport;
 }
+/// Value that `#[validate(length(...))]` can measure.
+///
+/// Implement it for a type of your own to use the rule on fields of that type.
+///
+/// ```
+/// use acorn_schema::validation::Length;
+///
+/// assert_eq!("Zürich".length(), 6);
+/// assert_eq!(vec!["Zürich"].length(), 1);
+/// ```
+pub trait Length {
+    /// Number of characters in a text, or of items in a collection.
+    fn length(&self) -> usize;
+}
 /// Value whose empty representation can skip an `optional(rule)` validation.
 pub trait Optional {
     /// Return whether validation should treat this value as absent.
     fn is_absent(&self) -> bool;
 }
 /// Validate a value and return every issue in deterministic declaration order.
+///
+/// Derive it and put rules in `#[validate(...)]` attributes. Several rules can share one attribute, and rules on an `Option`
+/// field apply only when it holds a value.
+///
+/// ```
+/// # mod validation { pub use acorn_schema::validation::*; }
+/// # mod schema { pub use acorn_schema::*; }
+/// use acorn_schema::validation::Validate;
+/// use serde::Serialize;
+///
+/// #[derive(Serialize, Validate)]
+/// struct Camera {
+///     #[validate(angle)]
+///     heading: f64,
+///     #[validate(range(exclusive_min = 0.0, max = 1e9))]
+///     height: f64,
+///     #[validate(unique, length(max = 8), each(length(min = 1, max = 20)))]
+///     labels: Vec<String>,
+/// }
+/// fn main() {
+///     let camera = Camera { heading: 90.0, height: 0.0, labels: vec!["lab".into(), "lab".into()] };
+///     let report = camera.validate().unwrap_err();
+///     assert_eq!(report.iter().map(|issue| issue.path.as_str()).collect::<Vec<_>>(), ["height", "labels"]);
+/// }
+/// ```
+///
+/// # Built-in validators
+///
+/// `code = "..."` and `message = "..."` override the error of any of them, as in `email(message = "Provide a work address")`.
+///
+/// ## Sizes and values
+///
+/// | Attribute | Accepts |
+/// |---|---|
+/// | [`angle`](rules::angle) | Angle in degrees from -360 through 360. |
+/// | `contains(pattern = ...)` | Text or collection that contains the pattern. |
+/// | [`latitude`](rules::latitude) | Latitude in degrees from -90 through 90. |
+/// | [`length(min = ..., max = ..., equal = ...)`](Length) | Text with that many characters, or collection with that many items. |
+/// | `length(..., unit = "bytes")` | Text with that many bytes. |
+/// | `length(..., unit = "json")` | Any value with that many bytes when it is serialized as JSON. |
+/// | [`longitude`](rules::longitude) | Longitude in degrees from -180 through 180. |
+/// | [`nonempty`](rules::nonempty) | Text that is not blank. |
+/// | [`range(min = ..., max = ...)`](rules::range) | Ordered value within the bounds, one of which can be left out. A value that cannot be compared, such as NaN, is never in range. |
+/// | [`range(exclusive_min = ..., exclusive_max = ...)`](rules::range) | The same without the bounds themselves. Each side can be either kind. |
+/// | [`range(within = "RANGE")`](rules::range) | Ordered value in a Rust range, such as a constant. |
+/// | `required` | `Option` that holds a value. |
+/// | [`unique`](rules::unique) | Collection whose items all differ. |
+/// | [`unique(key = "path")`](rules::unique) | Collection for whose items the function or closure `key` returns different values. |
+/// | [`unique(key = "path", some)`](rules::unique_some) | The same for a `key` that returns an `Option`. Items without a key may repeat. |
+///
+/// ## Dates and times
+///
+/// | Attribute | Accepts |
+/// |---|---|
+/// | [`date`](rules::date) | ISO 8601 calendar date, with the same limits as `date_only`. |
+/// | [`date_only`](rules::date_only) | `YYYY-MM-DD` date from 1950 through 2029. |
+/// | [`timestamp`](rules::timestamp) | RFC 3339 timestamp with a UTC offset. |
+/// | [`unix_epoch`](rules::unix_epoch) | Ten-digit Unix epoch timestamp. |
+/// | [`year`](rules::year) | Four-digit year, which is not in the future when the `std` feature supplies a clock. |
+///
+/// ## Text formats
+///
+/// | Attribute | Accepts |
+/// |---|---|
+/// | [`bigo`](rules::bigo) | Big-O notation. |
+/// | [`camelCase`](rules::camelcase) | camelCase text. |
+/// | [`commit`](rules::commit) | Commit hash of 7 to 64 hexadecimal characters. |
+/// | [`country`](rules::country) | ISO 3166-1 alpha-2 country code. |
+/// | [`digest`](rules::digest) | Lowercase SHA-256 digest with its `sha256:` prefix. |
+/// | [`email`](rules::email) | Email address. |
+/// | [`ipv4`](rules::ipv4) | IPv4 address. |
+/// | [`ipv6`](rules::ipv6) | IPv6 address. |
+/// | [`json`](rules::json) | JSON text. |
+/// | [`kebabcase`](rules::kebabcase) | ASCII kebab-case text. |
+/// | [`numeric`](rules::numeric) | Text made only of number characters. |
+/// | [`phone`](rules::phone) | Phone number that is not a known placeholder. |
+/// | [`snake_case`](rules::snake_case) | snake_case text. |
+/// | [`state`](rules::state) | Two-letter US state or Canadian province. |
+/// | [`uri`](rules::uri) | Absolute HTTP or HTTPS URI with a host. |
+/// | [`url`](rules::url) | Absolute URL with any scheme. |
+/// | [`uuid`](rules::uuid) | Hyphenated UUID. |
+/// | [`version`](rules::version) | Semantic version, such as `1.2.3`. |
+/// | [`zon`](rules::zon) | Text that ZON can encode. |
+///
+/// ## Persistent identifiers
+///
+/// | Attribute | Accepts |
+/// |---|---|
+/// | [`ark`](rules::ark) | Archival Resource Key (ARK). |
+/// | [`arxiv`](rules::arxiv) | arXiv identifier. |
+/// | [`doi`](rules::doi) | Digital Object Identifier (DOI). |
+/// | [`handle`](rules::handle) | Handle. |
+/// | [`isbn`](rules::isbn) | International Standard Book Number (ISBN). |
+/// | [`isni`](rules::isni) | International Standard Name Identifier (ISNI). |
+/// | [`orcid`](rules::orcid) | Open Researcher and Contributor ID (ORCID). |
+/// | [`patent`](rules::patent) | Patent number. |
+/// | [`raid`](rules::raid) | Research Activity Identifier (RAiD). |
+/// | [`ror`](rules::ror) | Research Organization Registry (ROR) identifier. |
+/// | [`swhid`](rules::swhid) | Software Hash Identifier (SWHID). |
+/// | [`urn`](rules::urn) | Uniform Resource Name (URN). |
+///
+/// # Combinators
+///
+/// | Attribute | Purpose |
+/// |---|---|
+/// | `async(function = "path")` | Run an asynchronous field or whole-value validator. |
+/// | `custom(function = "path")` | Call a synchronous validator of your own. |
+/// | `each(rule)` | Apply one rule to every item of a collection. |
+/// | `nested` | Append the failures of another [`Validate`](trait@Validate) implementation. |
+/// | `not(rule)` | Reject values that one synchronous rule accepts. |
+/// | `optional(rule)` | Skip one synchronous rule for an empty `String` or `str`. |
+/// | `or(rule-a, rule-b, ...)` | Accept values that match at least one of two or more synchronous rules. Plain nested `or` rules are flattened; nested overrides are rejected. Usable inside `each`. |
+/// | `schema(function = "path")` | Run a synchronous whole-value validator. The [module documentation](self#whole-value-schema-rules) shows how. |
+///
+/// Schema and async rules also accept `skip_on_field_errors = false`; the default is to skip them after an earlier field failure.
+/// When every `or` alternative fails, validation emits one `or` issue with the offending value rather than aggregating the
+/// alternatives' errors.
 pub trait Validate {
     /// Validate this value using synchronous rules only.
     fn validate(&self) -> Result<(), ValidationReport>;
@@ -702,6 +909,11 @@ where
         (*self).each_iter()
     }
 }
+impl<T: Length + ?Sized> Length for &T {
+    fn length(&self) -> usize {
+        (**self).length()
+    }
+}
 impl<T, const N: usize> Each for [T; N] {
     type Item = T;
     type Iter<'a>
@@ -710,6 +922,11 @@ impl<T, const N: usize> Each for [T; N] {
         T: 'a;
     fn each_iter(&self) -> Self::Iter<'_> {
         self.iter()
+    }
+}
+impl<T, const N: usize> Length for [T; N] {
+    fn length(&self) -> usize {
+        N
     }
 }
 impl<T: Validate, const N: usize> Validate for [T; N] {
@@ -728,6 +945,16 @@ impl<T> Each for [T] {
         T: 'a;
     fn each_iter(&self) -> Self::Iter<'_> {
         self.iter()
+    }
+}
+impl<T> Length for [T] {
+    fn length(&self) -> usize {
+        self.len()
+    }
+}
+impl<T: Length + ?Sized> Length for Box<T> {
+    fn length(&self) -> usize {
+        (**self).length()
     }
 }
 impl<T: Validate + ?Sized> Validate for Box<T> {
@@ -749,9 +976,41 @@ impl<K, V> Each for BTreeMap<K, V> {
         self.values()
     }
 }
+impl<K, V> Length for BTreeMap<K, V> {
+    fn length(&self) -> usize {
+        self.len()
+    }
+}
+impl<T> Length for BTreeSet<T> {
+    fn length(&self) -> usize {
+        self.len()
+    }
+}
 impl Validate for Checksum {
     fn validate(&self) -> Result<(), ValidationReport> {
         Ok(())
+    }
+}
+impl<T: Length + ToOwned + ?Sized> Length for Cow<'_, T> {
+    fn length(&self) -> usize {
+        (**self).length()
+    }
+}
+#[cfg(feature = "std")]
+impl<K, V, S> Length for std::collections::HashMap<K, V, S> {
+    fn length(&self) -> usize {
+        self.len()
+    }
+}
+#[cfg(feature = "std")]
+impl<T, S> Length for std::collections::HashSet<T, S> {
+    fn length(&self) -> usize {
+        self.len()
+    }
+}
+impl<T> Length for OneOrMany<T> {
+    fn length(&self) -> usize {
+        self.len()
     }
 }
 impl Property {
@@ -782,9 +1041,19 @@ impl<const N: usize> PropertySet<N> {
         }
     }
 }
+impl Length for str {
+    fn length(&self) -> usize {
+        self.chars().count()
+    }
+}
 impl Optional for str {
     fn is_absent(&self) -> bool {
         self.is_empty()
+    }
+}
+impl Length for String {
+    fn length(&self) -> usize {
+        self.as_str().length()
     }
 }
 impl Optional for String {
@@ -947,6 +1216,11 @@ impl<T> Each for Vec<T> {
         self.iter()
     }
 }
+impl<T> Length for Vec<T> {
+    fn length(&self) -> usize {
+        self.len()
+    }
+}
 /// Append all indexed failures produced by an `each` rule.
 #[doc(hidden)]
 pub fn apply_each<C, F>(report: &mut ValidationReport, path: &str, collection: &C, mut validate: F)
@@ -976,6 +1250,16 @@ pub fn join_path(prefix: &str, path: &str) -> String {
         | (_, _, true) => format!("{prefix}{path}"),
         | _ => format!("{prefix}.{path}"),
     }
+}
+/// Size of `value` serialized as JSON, in bytes. A value that cannot be serialized is larger than any limit.
+///
+/// ```
+/// use acorn_schema::validation::json_size;
+///
+/// assert_eq!(json_size(&["a", "b"]), r#"["a","b"]"#.len());
+/// ```
+pub fn json_size<T: Serialize + ?Sized>(value: &T) -> usize {
+    serde_json::to_vec(value).map_or(usize::MAX, |bytes| bytes.len())
 }
 /// Lift a whole-value validation result into an immutable report for chaining.
 pub fn report_of(result: Result<(), ValidationReport>) -> ValidationReport {

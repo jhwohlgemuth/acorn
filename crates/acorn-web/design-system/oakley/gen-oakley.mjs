@@ -29,11 +29,14 @@ const arcs = (cls) => {
   }).join('');
 };
 
+// `data-oakley-look` on a drawing, or on anything around it, points the open eyes: top-left, top, top-right, right,
+// bottom-right, bottom, bottom-left or left. `data-oakley-curious` opens them wider; so they stay clear of the cap, they do not rise then.
+// Eyes and bars scale around a height given in the drawing's own units: inside a mask, Firefox places `transform-box: fill-box` wrongly.
 // Keyframes shared by every file. Class names are prefixed so inlined copies do not clash with page CSS.
 const KEYFRAMES = `
   .oakley{color:var(--oakley-ink,#98c379)}
   .ok-led{fill:var(--oakley-led,currentColor)}
-  .ok-wink,.ok-bar{transform-box:fill-box;transform-origin:center}
+  .ok-wink{transform-origin:0 44px}.ok-bar{transform-origin:0 45px}
   .ok-blink{animation:ok-blink 5s infinite}
   @keyframes ok-blink{0%,93%,100%{y:40px;height:8px}96%{y:43.5px;height:1px}}
   .ok-bar{animation:ok-wave .9s infinite ease-in-out}
@@ -48,11 +51,16 @@ const KEYFRAMES = `
   @keyframes ok-hop{0%,45%,100%{transform:translateY(0) scaleY(1)}10%{transform:scaleY(.9)}22%{transform:translateY(-5px) scaleY(1.04)}34%{transform:translateY(0) scaleY(.94)}}
   @keyframes ok-huh{0%,15%,80%,100%{opacity:0;transform:translateY(2px)}25%,70%{opacity:1;transform:translateY(0)}}
   @keyframes ok-bored{0%,100%{transform:translateY(0)}25%,75%{transform:translateY(2px)}}
-  @keyframes ok-sleep{0%,15%,90%,100%{opacity:0;transform:translateY(2px)}25%,70%{opacity:1;transform:translateY(-2px)}}
+  @keyframes ok-z1{0%,4%,52%,100%{opacity:0;transform:translateY(2px)}8%,46.7%{opacity:1;transform:translateY(-2px)}}
+  @keyframes ok-z2{0%,13.3%,52%,100%{opacity:0;transform:translateY(2px)}17.3%,46.7%{opacity:1;transform:translateY(-2px)}}
+  @keyframes ok-z3{0%,22.7%,52%,100%{opacity:0;transform:translateY(2px)}26.7%,46.7%{opacity:1;transform:translateY(-2px)}}
   @keyframes ok-wig{0%,55%,100%{transform:rotate(0)}10%{transform:rotate(-7deg)}20%{transform:rotate(7deg)}30%{transform:rotate(-5deg)}40%{transform:rotate(3deg)}}
   @keyframes ok-wink{0%,20%,70%,100%{transform:scaleY(1)}26%,64%{transform:scaleY(0)}}
   @keyframes ok-caret{0%,22%,68%,100%{opacity:0}28%,62%{opacity:1}}
-  .ok-body{transform-origin:32px 60px}`;
+  .ok-body{transform-origin:32px 60px}
+  [data-oakley-look^=top]{--oakley-look-y:-1}[data-oakley-look^=bottom]{--oakley-look-y:1}[data-oakley-look$=left]{--oakley-look-x:-1}[data-oakley-look$=right]{--oakley-look-x:1}
+  .ok-look{transform:translate(calc(var(--oakley-look-x,0)*3.6px),max(calc(var(--oakley-look-y,0)*2.4px),-1.4px));transition:transform .18s ease-out}
+  [data-oakley-curious] .ok-look{transform:translate(calc(var(--oakley-look-x,0)*3.6px),max(calc(var(--oakley-look-y,0)*2.4px),0px)) scale(1.12,1.15);transform-origin:32px 48px}`;
 
 // count: how many times a one-shot plays. States loop forever except "news", which settles after two passes.
 const ACTION_CSS = (count) => `
@@ -63,35 +71,58 @@ const ACTION_CSS = (count) => `
   .ok-hop{animation:ok-hop 1.8s ${count}}
   .ok-huh{opacity:0;animation:ok-huh 1.8s ${count}}
   .ok-bored{animation:ok-bored 2.4s ${count}}
-  .ok-sleep{opacity:0;animation:ok-sleep 2.6s ${count}}
+  .ok-sleep path{opacity:0;animation:ok-z1 12s ${count}}
+  .ok-sleep path:nth-child(2){animation-name:ok-z2}
+  .ok-sleep path:nth-child(3){animation-name:ok-z3}
   .ok-wig{animation:ok-wig 2s ${count}}
   .ok-wink{animation:ok-wink 1.6s ${count}}
   .ok-caret{opacity:0;animation:ok-caret 1.6s ${count}}`;
+
+const LOOK_AROUND_CSS = (count) => `
+  .ok-look-around{animation:ok-look-around 8s ${count} ease-in-out}
+  @keyframes ok-look-around{0%,2%,98%,100%{transform:translate(0,0)}6%,14%{transform:translate(-3.6px,-1.4px)}17%,25%{transform:translate(0px,-1.4px)}28%,36%{transform:translate(3.6px,-1.4px)}39%,47%{transform:translate(3.6px,0px)}50%,58%{transform:translate(3.6px,2.4px)}61%,69%{transform:translate(0px,2.4px)}72%,80%{transform:translate(-3.6px,2.4px)}83%,91%{transform:translate(-3.6px,0px)}}`;
 
 const WINK_TILT_CSS = (count) => `
   .ok-wink-tilt{animation:ok-wink-tilt 1.6s ${count} ease-in-out}
   @keyframes ok-wink-tilt{0%,20%,75%,100%{transform:rotate(0)}30%,60%{transform:rotate(4deg)}}`;
 
-const REDUCED = `
-  @media (prefers-reduced-motion:reduce){.oakley *{animation:none!important}.ok-huh,.ok-sleep{opacity:1}}`;
+const NOD_CSS = (count) => `
+  .ok-nod{animation:ok-nod 1.2s ${count} ease-in-out}
+  .ok-nod-eyes{animation:ok-nod-eyes 1.2s ${count} ease-in-out}
+  @keyframes ok-nod{0%,45%,70%,100%{transform:translateY(0) scaleY(1)}20%{transform:translateY(1px) scaleY(.9)}57%{transform:translateY(.5px) scaleY(.95)}}
+  @keyframes ok-nod-eyes{0%,45%,70%,100%{transform:translateY(0)}20%{transform:translateY(3px)}57%{transform:translateY(1.6px)}}`;
 
-// Each entry: mask features (black cut-outs), overlay drawn on top, body wrapper class, LED class.
+const STRETCH_CSS = (count) => `
+  .ok-stretch{animation:ok-stretch 1.8s ${count} ease-in-out}
+  .ok-stretch-open{animation:ok-stretch-open 1.8s ${count}}
+  .ok-stretch-shut{opacity:0;animation:ok-stretch-shut 1.8s ${count}}
+  @keyframes ok-stretch{0%,8%,66%,100%{transform:scale(1,1)}18%{transform:scale(1.04,.93)}34%,48%{transform:scale(.94,1.12)}58%{transform:scale(1.03,.95)}}
+  @keyframes ok-stretch-open{0%,50%{opacity:0;y:43.5px;height:1px}52%{opacity:1;y:43.5px;height:1px}58%,70%{opacity:1;y:42.5px;height:3px}75%{opacity:1;y:43.5px;height:1px}84%,100%{opacity:1;y:40px;height:8px}}
+  @keyframes ok-stretch-shut{0%,50%{opacity:1}52%,100%{opacity:0}}`;
+
+const REDUCED = `
+  @media (prefers-reduced-motion:reduce){.oakley *{animation:none!important;transition:none!important}.ok-huh,.ok-sleep path{opacity:1}}`;
+
+// Each entry: mask features (black cut-outs), overlay drawn on top, body wrapper class, LED class; `fixed` features are no open eyes and do not look around.
 const POSES = {
   // states
   idle: { features: () => pills('ok-blink') },
-  thinking: { features: bars, led: 'ok-pulse' },
+  thinking: { features: bars, led: 'ok-pulse', fixed: true },
   speaking: { features: () => happy('ok-bob') },
   news: { features: () => `<g class="ok-glance">${pills()}</g>`, overlay: () => arcs('ok-arc'), count: 2 },
   // actions (one-shot in the app; preview files loop)
   glance: { features: () => `<g class="ok-glance">${pills()}</g>` },
+  'look-around': { features: () => `<g class="ok-look-around">${pills()}</g>`, fixed: true },
   'double-blink': { features: () => pills('ok-dbl') },
   broadcast: { features: () => pills(), overlay: () => arcs('ok-arc') },
   hop: { features: () => pills(), body: 'ok-hop' },
+  nod: { features: () => `<g class="ok-nod-eyes">${pills()}</g>`, body: 'ok-nod' },
+  stretch: { features: () => `<path class="ok-stretch-shut" d="M22.5 43.5 Q25.5 47 28.5 43.5 M35.5 43.5 Q38.5 47 41.5 43.5" ${STROKE}/>${pills('ok-stretch-open')}`, body: 'ok-stretch' },
   huh: { features: () => '<rect x="23.2" y="41" width="4.6" height="5" rx="2.3" fill="#000"/>' + pill(36.2), overlay: () => '<g class="ok-huh" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M55 41.5 C55 39.5 60 39.5 60 42 C60 43.4 57.6 44 57.6 45.5"/><circle cx="57.6" cy="48.3" r="1.4" fill="currentColor" stroke="none"/></g>' },
   wiggle: { features: () => happy(), body: 'ok-wig' },
   wink: { features: () => pills('', 'ok-wink') + '<path class="ok-caret" d="M35.2 45.6 L38.5 42.2 L41.8 45.6" fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>', body: 'ok-wink-tilt' },
   bored: { features: () => '<rect x="22.5" y="42" width="7" height="3" rx="1.5" fill="#000"/><rect x="35.5" y="42" width="7" height="3" rx="1.5" fill="#000"/>', overlay: () => '<g class="ok-bored-dots" fill="currentColor"><circle cx="51" cy="53" r="1.5"/><circle cx="56" cy="53" r="1.5"/><circle cx="61" cy="53" r="1.5"/></g>', body: 'ok-bored' },
-  sleeping: { features: () => `<path d="M22.5 43.5 Q25.5 47 28.5 43.5 M35.5 43.5 Q38.5 47 41.5 43.5" ${STROKE}/>`, overlay: () => '<g class="ok-sleep" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M36 2 H45 L36 10 H45" stroke-width="2.2"/><path d="M48 3 H54 L48 8 H54" stroke-width="1.8"/><path d="M57 4 H61 L57 7 H61" stroke-width="1.4"/></g>' },
+  sleeping: { fixed: true, features: () => `<path d="M22.5 43.5 Q25.5 47 28.5 43.5 M35.5 43.5 Q38.5 47 41.5 43.5" ${STROKE}/>`, overlay: () => '<g class="ok-sleep" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M37.5 1.5 H44 L37.5 7.5 H44" stroke-width="2"/><path d="M49 6 H54 L49 10.5 H54" stroke-width="1.7"/><path d="M57 14 H61 L57 17.5 H61" stroke-width="1.4"/></g>' },
 };
 
 const svg = (name, pose) => {
@@ -99,14 +130,14 @@ const svg = (name, pose) => {
   const count = pose.count ?? 'infinite';
   return `<svg xmlns="http://www.w3.org/2000/svg" class="oakley" width="64" height="64" viewBox="0 0 64 64" overflow="visible" role="img" aria-label="Oakley">
   <title>Oakley</title>
-  <style>${KEYFRAMES}${ACTION_CSS(count)}${name === 'wink' ? WINK_TILT_CSS(count) : ''}${REDUCED}
+  <style>${KEYFRAMES}${ACTION_CSS(count)}${name === 'wink' ? WINK_TILT_CSS(count) : ''}${name === 'look-around' ? LOOK_AROUND_CSS(count) : ''}${name === 'nod' ? NOD_CSS(count) : ''}${name === 'stretch' ? STRETCH_CSS(count) : ''}${REDUCED}
   </style>
   <defs>
     <mask id="${mask}">
       <rect x="-8" y="-8" width="80" height="80" fill="#fff"/>
       <path d="M10 37 H54" stroke="#000" stroke-width="2.4"/>
       <path d="${WAVES}" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round"/>
-      ${pose.features()}
+      ${pose.fixed ? pose.features() : `<g class="ok-look">${pose.features()}</g>`}
     </mask>
   </defs>
   <g class="ok-body ${pose.body ?? ''}">
@@ -134,6 +165,6 @@ writeFileSync(join(out, 'oakley-favicon.svg'), favicon);
 // Pixel variant: standalone previews loop their actions; "news" still settles after two passes.
 await import('./pixel.js');
 const pixelOut = join(out, 'pixel');
-const pixelCss = (name) => `.oakley{color:var(--oakley-ink,#98c379);--okp-n:infinite}.ok-led{fill:var(--oakley-led,currentColor)}\n${globalThis.OakleyPixel.CSS}${name === 'wink' ? globalThis.OakleyPixel.WINK_CSS : ''}`;
+const pixelCss = (name) => `.oakley{color:var(--oakley-ink,#98c379);--okp-n:infinite}.ok-led{fill:var(--oakley-led,currentColor)}\n${globalThis.OakleyPixel.CSS}${name === 'wink' ? globalThis.OakleyPixel.WINK_CSS : ''}${name === 'look-around' ? globalThis.OakleyPixel.LOOK_AROUND_CSS : ''}${name === 'nod' ? globalThis.OakleyPixel.NOD_CSS : ''}${name === 'stretch' ? globalThis.OakleyPixel.STRETCH_CSS : ''}`;
 mkdirSync(pixelOut, { recursive: true });
 globalThis.OakleyPixel.POSES.forEach((name) => writeFileSync(join(pixelOut, `oakley-pixel-${name}.svg`), globalThis.OakleyPixel.svg(name, { extra: ' xmlns="http://www.w3.org/2000/svg"' }).replace('<defs>', `<title>Oakley</title><style>${pixelCss(name)}</style><defs>`) + '\n'));

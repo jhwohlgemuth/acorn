@@ -326,6 +326,7 @@ Perform static analysis on research activity data and apply standardized best pr
 
 * `--agent-executable <PATH>` — Explicit ACP agent executable
 * `--working-directory <PATH>` — ACP session working directory
+* `--no-tools` — Run the ACP agent without its own tools, in an empty temporary folder
 * `--model <MODEL>` — Model selector; required for OpenAI-compatible inference
 * `--base-url <URL>` — OpenAI-compatible base URL; overrides `OPENAI_SERVER_HOST`
 * `--endpoint-mode <MODE>` — OpenAI-compatible endpoint shape
@@ -1327,6 +1328,7 @@ Hydrate and run an embedded prompt or local Rhai script
 
 * `--agent-executable <PATH>` — Explicit ACP agent executable
 * `--working-directory <PATH>` — ACP session working directory
+* `--no-tools` — Run the ACP agent without its own tools, in an empty temporary folder
 * `--model <MODEL>` — Model selector; required for OpenAI-compatible inference
 * `--base-url <URL>` — OpenAI-compatible base URL; overrides `OPENAI_SERVER_HOST`
 * `--endpoint-mode <MODE>` — OpenAI-compatible endpoint shape

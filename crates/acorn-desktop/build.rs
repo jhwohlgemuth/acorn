@@ -48,6 +48,7 @@ fn prepare_native() -> Result<(), Box<dyn core::error::Error>> {
         "inspect_graduation",
         "review_graduation",
         "review_candidate",
+        "notify_person",
         "open_extension",
         "open_folder",
         "open_text",

@@ -2,7 +2,7 @@
 //! may download. ACORN Desktop can also save it, and only then takes it into the workspace.
 use super::context::validate_activity;
 use super::display::{apply_edits, ProposalView};
-use super::{fingerprint, SharedSource, LABEL_LIMIT};
+use super::{reviewed_file, SharedSource};
 use crate::ui::saved_editor_workspace;
 use acorn_core::util::MimeType;
 use acorn_web::session::{SuppliedFile, Workspace};
@@ -25,7 +25,7 @@ pub(crate) struct Draft {
 impl Draft {
     /// Applies one proposal to the draft (or to a new draft of `source`); the proposal must be made against that source.
     pub(crate) fn accept(current: Option<&Self>, source: &SharedSource, key: &str, proposal: &ProposalView) -> Result<Self, String> {
-        let base = current.filter(|draft| draft.original == source.fingerprint);
+        let base = current.filter(|draft| draft.original == source.fingerprint && draft.label == source.label);
         let content = base.map_or(source.content.as_str(), |draft| draft.content.as_str());
         let is_current = proposal.current && proposal.fingerprint == source.fingerprint;
         let fresh = is_current && base.is_none_or(|draft| !draft.accepted.iter().any(|accepted| accepted == key));
@@ -66,20 +66,13 @@ impl Draft {
             .unwrap_or("draft.txt")
             .to_owned()
     }
+    /// The file that the draft was made from, or nothing when it changed or was removed.
+    pub(crate) fn original_in<'a>(&self, workspace: &'a Workspace) -> Option<&'a SuppliedFile> {
+        reviewed_file(workspace, &self.label, &self.original)
+    }
     /// The workspace with the draft in place of the original file, or nothing when that file changed or was removed.
     pub(crate) fn replaced_in(&self, workspace: &Workspace) -> Option<(Workspace, SuppliedFile)> {
-        let is_shortened = self.label.chars().count() == LABEL_LIMIT;
-        let is_reviewed = |file: &&SuppliedFile| fingerprint(&file.content) == self.original;
-        let is_named = |file: &&SuppliedFile| is_shortened && file.path.ends_with(&self.label);
-        let exact = workspace.files.iter().find(|file| file.path == self.label);
-        let original = exact
-            .or_else(|| workspace.files.iter().filter(is_named).find(is_reviewed))
-            .filter(is_reviewed);
-        saved_editor_workspace(workspace, original, &self.content, usize::MAX)
-    }
-    /// Whether the draft no longer matches the selected file.
-    pub(crate) fn is_stale(&self, fingerprint: Option<&str>) -> bool {
-        fingerprint != Some(self.original.as_str())
+        saved_editor_workspace(workspace, self.original_in(workspace), &self.content, usize::MAX)
     }
     /// Short revalidation summary.
     pub(crate) fn status(&self) -> String {

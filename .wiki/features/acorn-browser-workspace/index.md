@@ -47,7 +47,6 @@ The child plans own the shared shell, host authority, acceptance and publication
 | Capability | Owner | Relationship |
 | --- | --- | --- |
 | In-app ACORN command composition, output, and cancellation | [Desktop Terminal](../desktop-terminal.md) | Consumes ABW selected-root, companion, write-review, save and process-lifecycle boundaries; adds no arbitrary shell |
-| GitHub Copilot CLI selection beside Claude, Codex and OpenCode | [Copilot CLI agent](../copilot-cli-agent.md) | Extends DAS-01 without changing consent, selected-context or deny-mutation policy |
 | Deterministic-first RAD enrichment and reviewed agent assistance | [Discovery and Enrichment](../discovery-enrichment/index.md) | DLW-01 and DRI-01 consume completed child contracts; broad ABW acceptance does not block each child |
 | Image similarity and duplicate evidence | [Visual media similarity](../visual-media-similarity.md) | Reports into existing reviewed report/media surfaces; no automatic source replacement |
 | Non-RAD concepts, reasoning and nanopublications | [Ontology, Reasoning, and Nanopublications](../ontology-reasoning/index.md) | Extends the read-only Graph after RAD graph acceptance; RIX-02 identity/source behavior remains the baseline |

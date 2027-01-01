@@ -11,8 +11,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use thiserror::Error;
 
-/// Largest request or reply body, in bytes. The service accepts and sends less.
-const LIMIT: usize = 256 * 1024;
+/// Largest request or reply body, in bytes. The service accepts no more, and eight actions with their text fit.
+const LIMIT: usize = 1024 * 1024;
 /// Longest wait for a reply; the service itself gives up after 60 seconds.
 const TIMEOUT: Duration = Duration::from_secs(75);
 /// Why a request got no reply from the assistant service.

@@ -1,8 +1,8 @@
 //! Guided setup for the browser assistant service, shown in the Settings page's Oakley section.
-use super::available;
+use super::{available, OakleyChoiceRow};
 use crate::{
     abbreviation::Abbreviated,
-    script,
+    syntax::CodeBlock,
     ui::{ChoiceField, Icon},
 };
 use acorn_acre::{
@@ -52,6 +52,15 @@ pub(crate) enum Source {
     /// Ollama running on this computer.
     Ollama,
 }
+/// One command of the acornd activation.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct ActivationStep {
+    command: String,
+    /// What the command does, and which values the person replaces in it.
+    guide: &'static str,
+    /// The name of the button that copies the command.
+    label: &'static str,
+}
 /// Assistant service settings for one source. The service has a default for each one left out.
 pub(crate) struct Settings {
     agent: Option<AssistantAgent>,
@@ -72,15 +81,6 @@ impl From<&str> for Install {
         match value {
             | "source" => Self::Source,
             | _ => Self::Bundle,
-        }
-    }
-}
-impl Install {
-    /// What the activation commands do and which values the user replaces in them.
-    fn guide(self) -> &'static str {
-        match self {
-            | Self::Bundle => "acornd keeps its own copy of the configuration, so install it again to load the settings. Then check that the assistant service is running and show its access bearer. Replace both paths in angle brackets first.",
-            | Self::Source => "Load the settings, check that the assistant service is running, then show its access bearer. Replace the path in angle brackets first, in both commands.",
         }
     }
 }
@@ -136,8 +136,8 @@ impl From<&str> for Shell {
     }
 }
 impl Shell {
-    /// The commands that load acornd's configuration, wait for the service, and show the access bearer it made.
-    pub(crate) fn activation(self, install: Install) -> String {
+    /// The steps that load acornd's configuration, check the service, and show the access bearer it made.
+    pub(crate) fn activation(self, install: Install) -> [ActivationStep; 3] {
         let configuration = "'<path to your configuration>'";
         let show = match self {
             | Self::Posix => {
@@ -145,17 +145,46 @@ impl Shell {
             }
             | Self::PowerShell => r#"Get-Content "$env:LOCALAPPDATA\ornl\acorn\data\assistant-access""#,
         };
-        let (load, check) = match install {
-            | Install::Bundle => {
-                let load = format!("acorn daemon install --config {configuration} --bundle '<path to the signed bundle>'");
-                (load, "acorn daemon service-status".to_owned())
-            }
-            | Install::Source => {
-                let load = format!("acorn daemon reload --config {configuration}");
-                (load, format!("acorn daemon service-status --config {configuration}"))
-            }
+        let load = match install {
+            | Install::Bundle => format!("acorn daemon install --config {configuration} --bundle '<path to the signed bundle>'"),
+            | Install::Source => format!("acorn daemon reload --config {configuration}"),
         };
-        [load.as_str(), check.as_str(), show].join("\n")
+        let load_guide = match install {
+            | Install::Bundle => "acornd keeps its own copy of the configuration, so install it again to load the settings. Replace both paths in angle brackets first.",
+            | Install::Source => "Load the settings. Replace the path in angle brackets first.",
+        };
+        let check = match install {
+            | Install::Bundle => "acorn daemon service-status".to_owned(),
+            | Install::Source => format!("acorn daemon service-status --config {configuration}"),
+        };
+        let check_guide = match install {
+            | Install::Bundle => "Check that the assistant service is running.",
+            | Install::Source => "Check that the assistant service is running. Replace the path in angle brackets first.",
+        };
+        [
+            ActivationStep {
+                command: load,
+                guide: load_guide,
+                label: "Copy load command",
+            },
+            ActivationStep {
+                command: check,
+                guide: check_guide,
+                label: "Copy check command",
+            },
+            ActivationStep {
+                command: show.to_owned(),
+                guide: "Show the access bearer.",
+                label: "Copy access bearer command",
+            },
+        ]
+    }
+    /// The language that highlights this shell's commands.
+    fn language(self) -> &'static str {
+        match self {
+            | Self::Posix => "bash",
+            | Self::PowerShell => "powershell",
+        }
     }
     /// PowerShell on Windows, otherwise a POSIX shell.
     fn detect() -> Self {
@@ -198,7 +227,7 @@ impl Source {
         Self::Hosted,
     ];
     /// The name shown for this source.
-    fn label(self) -> String {
+    pub(super) fn label(self) -> String {
         match self {
             | Self::Agent(agent) => agent.to_string(),
             | Self::Hosted => "Hosted".to_owned(),
@@ -286,50 +315,54 @@ pub(crate) fn ServiceSetup(working: bool) -> Element {
                         leading: Source::ALL.into_iter().map(Source::logo).collect(),
                         width: 112, widths: Vec::new(), page: 2, onchange: move |value: String| source.set(value.as_str().into()),
                     }
-                    ChoiceField { label: "Run with", value: host().to_string(), disabled: working,
-                        choices: [(Host::Cli, "acorn", "Runs until you close the terminal"), (Host::Acornd, "acornd", "Keeps running in the background")].into_iter().map(|(choice, label, title)| (choice.to_string(), label.into(), title)).collect(),
-                        width: 96, widths: Vec::new(), onchange: move |value: String| host.set(value.as_str().into()),
+                    OakleyChoiceRow { icon: "play", label: "Run with", value: host().to_string(), disabled: working,
+                        choices: [(Host::Cli, "acorn", "Runs until you close the terminal"), (Host::Acornd, "acornd", "Keeps running in the background")].into_iter().map(|(choice, label, title)| (choice.to_string(), label.into(), title.into())).collect::<Vec<_>>(),
+                        onchange: move |value: String| host.set(value.as_str().into()),
                     }
                     if host() == Host::Acornd {
-                        ChoiceField { label: "acornd installed from", value: install().to_string(), disabled: working,
-                            choices: [(Install::Bundle, "Signed bundle", "The Linux and Windows release"), (Install::Source, "Source build", "Includes every install on macOS")].into_iter().map(|(choice, label, title)| (choice.to_string(), label.into(), title)).collect(),
-                            width: 96, widths: Vec::new(), onchange: move |value: String| install.set(value.as_str().into()),
+                        OakleyChoiceRow { icon: "download", label: "install from", value: install().to_string(), disabled: working,
+                            choices: [(Install::Bundle, "Signed bundle", "The Linux and Windows release"), (Install::Source, "Source build", "Includes every install on macOS")].into_iter().map(|(choice, label, title)| (choice.to_string(), label.into(), title.into())).collect::<Vec<_>>(),
+                            onchange: move |value: String| install.set(value.as_str().into()),
                         }
-                        ChoiceField { label: "Shell", value: shell().to_string(), disabled: working,
-                            choices: [(Shell::PowerShell, "PowerShell"), (Shell::Posix, "macOS/Linux")].into_iter().map(|(choice, label)| (choice.to_string(), label.into(), "")).collect(),
-                            width: 96, widths: Vec::new(), onchange: move |value: String| shell.set(value.as_str().into()),
+                        OakleyChoiceRow { icon: "code", label: "Shell", value: shell().to_string(), disabled: working,
+                            choices: [(Shell::PowerShell, "PowerShell"), (Shell::Posix, "macOS/Linux")].into_iter().map(|(choice, label)| (choice.to_string(), label.into(), String::new())).collect::<Vec<_>>(),
+                            onchange: move |value: String| shell.set(value.as_str().into()),
                         }
                     }
                 }
                 ol { class: "oakley-setup-steps",
                     li {
                         p { Abbreviated { text: prepare } }
-                        if let Some(text) = prepare_command { pre { "{text}" } }
+                        if let Some(text) = prepare_command { CodeBlock { text, language: "bash", label: "Copy preparation commands" } }
                         if matches!(source(), Source::Agent(_)) { p { "The agent answers without its tools, so it cannot read files or run commands." } }
                     }
                     match host() {
                         | Host::Cli => rsx! {
                             li {
                                 p { "In a terminal, start the service. It runs until you close the terminal." }
-                                pre { "{command}" }
-                                button { r#type: "button", onclick: move |_| script::copy_text(&command), Icon { name: "copy" } "Copy command" }
+                                CodeBlock { text: command, language: "bash", label: "Copy start command" }
                             }
                         },
                         | Host::Acornd => rsx! {
                             li {
                                 p { "Add these settings to the configuration file that you installed acornd with. Keep its other settings." }
-                                pre { "{configuration}" }
-                                button { r#type: "button", onclick: move |_| script::copy_text(&configuration), Icon { name: "copy" } "Copy settings" }
+                                CodeBlock { text: configuration, language: "json", label: "Copy settings" }
                             }
                             li {
-                                p { "{install().guide()}" }
-                                pre { "{activation}" }
-                                button { r#type: "button", onclick: move |_| script::copy_text(&activation), Icon { name: "copy" } "Copy command" }
+                                p { "In a terminal, start the assistant service with these settings." }
+                                ol { class: "oakley-setup-substeps",
+                                    for step in activation {
+                                        li {
+                                            p { "{step.guide}" }
+                                            CodeBlock { text: step.command, language: shell().language(), label: step.label }
+                                        }
+                                    }
+                                }
                             }
                         },
                     }
                     li {
-                        p { "Paste the access bearer " if host() == Host::Cli { "that the terminal shows" } else { "from the last line printed" } " above, then select " strong { "Connect" } "." }
+                        p { "Paste the access bearer " if host() == Host::Cli { "that the terminal shows" } else { "that the last command shows" } " into the field above, then select " strong { "Connect" } "." }
                     }
                 }
                 p { class: "oakley-setup-note", "The service makes the access bearer on its first start and keeps it in a file that only your account can read. Later starts use the same one." }

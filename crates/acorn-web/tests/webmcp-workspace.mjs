@@ -12,6 +12,13 @@ const TOOL_NAMES = [
     "acorn_parse_acre_metadata", "acorn_validate_metadata_standard", "acorn_validate_research_activity",
     "acorn_validate_workspace_settings",
 ];
+// The page that each tool opens from the WebMCP page: its address, its heading and the Review tab it selects.
+const TOOL_PAGES = [
+    ["/review#fair", "Review", "FAIR assessment"], ["/review#readability", "Review", "Readability"], ["/big-o", "Code"], ["/crosswalk", "Convert"],
+    ["/diff", "Compare"], ["/discover", "Discover identifiers"], ["/format", "Format metadata"], ["/inspect", "Inspect identifier"],
+    ["/review#metadata-standard", "Review", "Metadata"], ["/review#metadata-standard", "Review", "Metadata"], ["/review#metadata-standard", "Review", "Metadata"],
+    ["/settings", "Settings"],
+];
 const activity = await readFile(new URL("../assets/examples/publications.json", import.meta.url), "utf8");
 const withoutNulls = (value) => JSON.parse(JSON.stringify(value, (_key, item) => item === null ? undefined : item));
 const types = { ".css": "text/css", ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".wasm": "application/wasm" };
@@ -58,6 +65,45 @@ try {
     await page.locator('nav a[title="Settings"]').click();
     await page.waitForFunction(() => document.getElementById("webmcp-status")?.textContent === "WebMCP ✔ installed");
     assert.equal(await page.evaluate(() => window.__acornTools.size), TOOL_NAMES.length);
+    // The sidebar lists WebMCP right before Skills, and the page links every tool to the page that does the same job.
+    const labels = await page.locator("#workspace-navigation nav .nav-label").allTextContents();
+    assert.equal(labels.indexOf("WebMCP"), labels.indexOf("Skills") - 1, labels.join(", "));
+    await page.locator('nav a[title="WebMCP"]').click();
+    await page.getByRole("heading", { name: "WebMCP", exact: true }).waitFor();
+    await page.locator("#webmcp-availability.status:not(.invalid)", { hasText: "This browser supports WebMCP." }).waitFor();
+    assert.deepEqual(await page.locator(".webmcp-tool-name").allTextContents(), TOOL_NAMES);
+    assert.deepEqual(await page.locator(".webmcp-tool > a").evaluateAll((links) => links.map((link) => link.getAttribute("href"))), TOOL_PAGES.map(([address]) => `${prefix}${address}`));
+    // Two columns only while both have room; the sidebar takes part of the window.
+    const columns = () => page.locator(".webmcp-tools").evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(" ").length);
+    const viewport = page.viewportSize();
+    for (const [width, expected] of [[1280, 2], [1000, 1], [800, 1]]) {
+        await page.setViewportSize({ width, height: viewport.height });
+        assert.equal(await columns(), expected, `Cards at ${width}px`);
+    }
+    await page.setViewportSize(viewport);
+    // An input names its fields while closed, and says more about each once open.
+    const input = page.locator(".webmcp-tool").nth(1).locator(".webmcp-input");
+    assert.deepEqual(await input.locator(".webmcp-input-preview code").allTextContents(), ["metric", "text"]);
+    // Opening it moves only the cards below it in its own column.
+    const tops = () => page.locator(".card-column").evaluateAll((columns) => columns.map((column) => [...column.children].map((card) => card.getBoundingClientRect().top)));
+    const before = await tops();
+    assert.deepEqual(before.map((column) => column.length), [TOOL_NAMES.length / 2, TOOL_NAMES.length / 2]);
+    await input.locator("summary").click();
+    await input.getByRole("list", { name: "Allowed values of metric" }).waitFor();
+    await page.waitForFunction((top) => document.querySelector(".card-column").children[2].getBoundingClientRect().top > top, before[0][2]);
+    const after = await tops();
+    assert.deepEqual([after[0].slice(0, 2), after[1]], [before[0].slice(0, 2), before[1]], "The other column and the cards above stay in place");
+    assert.deepEqual(await input.locator(".webmcp-field-need").allTextContents(), ["Required", "Required"]);
+    assert.equal(await input.locator(".webmcp-input-preview").isVisible(), false);
+    for (const [index, [address, heading, tab]] of TOOL_PAGES.entries()) {
+        await page.locator(".webmcp-tool").nth(index).getByRole("link").click();
+        await page.getByRole("heading", { name: heading, exact: true, level: 1 }).waitFor();
+        if (tab) await page.getByRole("tab", { name: tab, exact: true, selected: true }).waitFor();
+        await page.locator('nav a[title="WebMCP"]').click();
+        await page.locator(".webmcp-tool").nth(TOOL_NAMES.length - 1).waitFor();
+        assert.equal(new URL(page.url()).pathname, `${prefix}/webmcp`, `Back on the WebMCP page after ${address}`);
+    }
+    await page.locator('nav a[title="Settings"]').click();
     const specs = [
         [names[0], { json: activity, standard: "research-activity-data" }, "fair", { input: activity }, ["findings", "profile"]],
         [names[1], { metric: "fkgl", text: "The team published clear research results." }, "readability", { input: "The team published clear research results.", metric: "fkgl" }, ["checks", "summary"]],
@@ -126,6 +172,9 @@ try {
     unsupported.on("pageerror", (error) => failures.push(error.message));
     await unsupported.goto(`${origin}/settings`);
     await unsupported.waitForFunction(() => document.getElementById("webmcp-status")?.textContent === "WebMCP ❌ unsupported");
+    await unsupported.goto(`${origin}/webmcp`);
+    await unsupported.locator("#webmcp-availability.invalid", { hasText: "This browser does not support WebMCP" }).waitFor();
+    assert.equal(await unsupported.locator(".webmcp-tool").count(), TOOL_NAMES.length);
     await unsupported.goto(`${origin}/review`);
     await unsupported.getByRole("button", { name: "Use example", exact: true }).click();
     await unsupported.getByRole("button", { name: "Validate", exact: true }).click();
@@ -148,6 +197,9 @@ try {
     await rejectedPage.goto(`${origin}/settings`);
     await rejectedPage.waitForFunction(() => document.getElementById("webmcp-status")?.textContent === "WebMCP ❌ failed (manual tools available)");
     assert.equal(await rejectedPage.evaluate(() => window.__acornTools.size), 0);
+    await rejectedPage.locator('nav a[title="WebMCP"]').click();
+    await rejectedPage.locator("#webmcp-availability.invalid", { hasText: "This browser could not add the tools" }).waitFor();
+    assert.equal(await rejectedPage.locator(".webmcp-tool").count(), TOOL_NAMES.length);
     await rejectedPage.goto(`${origin}/review`);
     await rejectedPage.getByRole("button", { name: "Use example", exact: true }).click();
     await rejectedPage.getByRole("button", { name: "Validate", exact: true }).click();

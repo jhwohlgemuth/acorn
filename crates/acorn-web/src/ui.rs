@@ -1,11 +1,12 @@
 #![allow(unreachable_code, reason = "Dioxus Routable emits unreachable code for the route layout")]
-use crate::abbreviation::{Abbreviated, ACORN};
-use crate::desktop_chat::{self, AvatarStyle, OakleyAvatar, OakleyHidden};
+use crate::abbreviation::Abbreviated;
+use crate::assistant::notes::{Notes, OakleyNotes};
 use crate::details::DetailsDrawer;
 use crate::geospatial_page::{Geospatial, MapPins};
 use crate::host::LocalFormats;
 use crate::icon::IconName;
 use crate::local_file::FileDialogs;
+use crate::oakley::{self, AvatarStyle, DockEdge, OakleyAvatar, OakleyDock, OakleyHidden, OakleyNotices, OakleyState};
 use crate::page_settings::{PageSection, PageSettings, SavedSettings, SettingsSection};
 use crate::planning::Planning;
 use crate::presentations::Presentations;
@@ -21,12 +22,13 @@ use crate::syntax::{Code, CodeEditor};
 use crate::tabs::{TabItem, TabPanels, Tabs};
 use crate::url_intent::{Intent, UrlEntry};
 use crate::view_memory;
-use crate::window_sync::{self, ToolSignals};
+use crate::webmcp::WebMcp;
+use crate::window_sync::{self, DraftMessage, ToolSignals};
 use crate::workspace::{skipped_folder_names, LoadedFiles, Loader, Portfolio};
 use acorn_analysis::readability::ReadabilityType;
 use acorn_core::util::MimeType;
 use acorn_schema::structured_data::{ANY_STANDARD, READABLE_FORMATS, WRITABLE_FORMATS};
-use acorn_schema::util::constants::workspace::keys::WORKSPACE_CHANGED;
+use acorn_schema::util::constants::workspace::keys::{MESSAGE_DRAFTS, WORKSPACE_CHANGED};
 use acorn_schema::{pid::PID, standard::Standard};
 use acorn_web::date_folder::dated_path;
 use acorn_web::operations::{self, Mode, Request, Tool};
@@ -36,22 +38,27 @@ use acorn_web::search::{SearchOptions, SearchPattern};
 use acorn_web::session::{Selection, SuppliedFile, Workspace};
 use acorn_web::source_name::source_key;
 use acorn_web::templates;
+use acorn_web::util::constants::abbreviation::ACORN;
+use acorn_web::util::constants::sample::SAMPLE_FOLDER;
 use acorn_web::util::constants::session::{FILE_LIMIT, TOTAL_LIMIT};
 use acorn_web::util::constants::ui::{
     ACTIVITY_CHECKS, APP_NAME, BANNER_ACORN, BANNER_ACORN_PIXEL, BANNER_GRID, BANNER_LEAF, BANNER_MARK, DESKTOP_URL_LIMIT, DOCUMENTATION_URL,
-    FAIR_CHECKS, FORMAT_CHOICES, FORMAT_WIDTHS, GIB, KIB, MIB, RAD_TITLE, REVIEW_PAGE, REVIEW_TOOLS, STANDARD_CHOICES, USWDS_FLAG, VERSION,
+    FAIR_CHECKS, FORMAT_CHOICES, FORMAT_WIDTHS, GIB, KIB, MIB, RAD_TITLE, REVIEW_PAGE, REVIEW_TOOLS, STANDARD_CHOICES, TEMPLATE_GROUP_ORDER,
+    USWDS_FLAG, VERSION,
 };
 use acorn_web::util::constants::DEFAULT_SKIPPED_FOLDERS;
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
+use core::fmt;
 use core::iter::once;
+use core::str::FromStr;
 use dioxus::html::FileData;
 use dioxus::prelude::*;
+use dioxus::router::routable::SiteMapSegment;
 use serde_json::Value;
 use strum::{EnumIs, IntoEnumIterator};
 
 #[derive(Clone, Debug, PartialEq, Routable)]
 pub(crate) enum Route {
-    #[layout(Shell)]
     #[route("/")]
     Home {},
     #[route("/graph?:gkind&:gedge&:gsel&:gsig")]
@@ -78,6 +85,12 @@ enum WindowType {
     Dashboard,
     Workspace,
 }
+/// An address drawn in the frame that every page shares.
+///
+/// The frame is not a `#[layout]` of [`Route`]: the router draws a layout once for each route, and only an optimized build takes those for the same frame.
+/// Elsewhere, going to another route would build the frame anew and lose what it holds, such as Oakley's open chat.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct FramedRoute(Route);
 /// In-memory tool forms and results retained while navigating between tools.
 #[derive(Clone, Copy)]
 pub(crate) struct ToolSessions {
@@ -90,7 +103,40 @@ pub(crate) struct ToolSessions {
     format: ToolSignals,
     inspect: ToolSignals,
     readability: ToolSignals,
+    /// Review tool that this window shows.
+    shown: Signal<Option<Tool>>,
     standard: ToolSignals,
+}
+impl fmt::Display for FramedRoute {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(formatter)
+    }
+}
+impl FromStr for FramedRoute {
+    type Err = <Route as FromStr>::Err;
+    fn from_str(address: &str) -> Result<Self, Self::Err> {
+        address.parse().map(Self)
+    }
+}
+impl Routable for FramedRoute {
+    const SITE_MAP: &'static [SiteMapSegment] = Route::SITE_MAP;
+    fn render(&self, _level: usize) -> Element {
+        rsx! { Shell {} }
+    }
+}
+impl Route {
+    /// Name of the page in the navigation, or the address that no route matches.
+    pub(crate) fn slug(&self) -> String {
+        match self {
+            | Self::Dashboard { .. } => "dashboard".to_owned(),
+            | Self::Graph { .. } => "graph".to_owned(),
+            | Self::Home {} => "home".to_owned(),
+            | Self::NotFound { segments } => segments.join("/"),
+            | Self::Page { page } if page == "skill" => "skills".to_owned(),
+            | Self::Page { page } => page.clone(),
+            | Self::Planning { .. } => "planning".to_owned(),
+        }
+    }
 }
 impl ToolSessions {
     fn clear_review_results(mut self) {
@@ -128,8 +174,38 @@ impl ToolSessions {
             | Tool::Standard => self.standard,
         }
     }
-    /// Follow the file at `from` to its new path `to` in every tool, with its unsaved changes, or let go of it when it was deleted.
+    /// Drop the unsaved Review text of the file at `path`; false when it has none.
+    pub(crate) fn discard_draft(self, path: &str) -> bool {
+        let dropped = self.standard.drafts.peek().get(path).cloned();
+        dropped.is_some_and(|(original, _)| {
+            self.put_draft(path, &original, None);
+            self.share_draft(path, &original);
+            true
+        })
+    }
+    /// Unsaved Review text of the file at `path`.
+    pub(crate) fn draft(self, path: &str) -> Option<String> {
+        self.standard.drafts.peek().get(path).map(|(_, draft)| draft.clone())
+    }
+    /// Unsaved Review text by path, each after the text it was made from.
+    pub(crate) fn drafts(self) -> BTreeMap<String, (String, String)> {
+        self.standard.drafts.read().clone()
+    }
+    /// Path of the file in the Review editor.
+    pub(crate) fn edited_path(self) -> Option<String> {
+        self.standard.editor_source.peek().as_ref().map(|file| file.path.clone())
+    }
+    /// Follow the file at `from` to its new path `to` in every tool and window, or let go of it when it was deleted.
     pub(crate) fn move_file(self, from: &str, to: Option<&str>) {
+        self.follow_file(from, to);
+        DraftMessage::Moved {
+            from: from.to_owned(),
+            to: to.map(str::to_owned),
+        }
+        .publish();
+    }
+    /// Follow the file at `from` to its new path `to` in every tool of this window, with its unsaved changes.
+    fn follow_file(self, from: &str, to: Option<&str>) {
         Tool::iter().map(|tool| self.for_tool(tool)).for_each(|mut signals| {
             let draft = signals.drafts.write().remove(from);
             if let Some((path, draft)) = to.zip(draft) {
@@ -176,6 +252,7 @@ impl ToolSessions {
                 review_editor_source,
                 review_example_loaded,
             ),
+            shown: Signal::new(None),
             standard: ToolSignals::new(
                 review_request,
                 review_last_request,
@@ -185,6 +262,114 @@ impl ToolSessions {
                 review_example_loaded,
             ),
         }
+    }
+    /// Make `text` the unsaved Review text of the file at `path` that holds `content`, or drop what it has. An open editor follows.
+    fn put_draft(self, path: &str, content: &str, text: Option<&str>) {
+        let ToolSignals {
+            mut drafts,
+            mut editor_source,
+            mut request,
+            ..
+        } = self.standard;
+        match text {
+            | Some(text) => drafts.write().insert(path.to_owned(), (content.to_owned(), text.to_owned())),
+            | None => drafts.write().remove(path),
+        };
+        let open = editor_source.peek().clone().filter(|file| file.path == path);
+        if let Some(file) = open {
+            let input = text.unwrap_or(content);
+            if *file.content != *content {
+                editor_source.set(Some(SuppliedFile {
+                    content: content.into(),
+                    ..file
+                }));
+            }
+            if request.peek().input != input {
+                request.write().input = input.to_owned();
+                self.clear_review_results();
+            }
+        }
+    }
+    /// Do what another window did with unsaved Review text.
+    fn receive_draft(self, message: DraftMessage) {
+        let drafts = self.standard.drafts;
+        match message {
+            | DraftMessage::Changed { tool, .. } if tool.is_some() && tool == *self.shown.peek() => {}
+            | DraftMessage::Changed { content, path, text, .. } => self.put_draft(&path, &content, text.as_deref()),
+            | DraftMessage::Held { drafts: held } => {
+                let missing = held.into_iter().filter(|(path, _)| !drafts.peek().contains_key(path)).collect::<Vec<_>>();
+                missing
+                    .iter()
+                    .for_each(|(path, (content, text))| self.put_draft(path, content, Some(text)));
+            }
+            | DraftMessage::Moved { from, to } => self.follow_file(&from, to.as_deref()),
+            | DraftMessage::Request => {
+                let held = drafts.peek().clone();
+                if !held.is_empty() {
+                    DraftMessage::Held { drafts: held }.publish();
+                }
+            }
+        }
+    }
+    /// Save the unsaved Review text of the file at `path` to the workspace, as Save does in the editor.
+    pub(crate) fn save_draft(self, path: &str, mut workspace: Signal<Workspace>, mut session: Signal<String>) -> Result<(), String> {
+        let draft = self.standard.drafts.peek().get(path).cloned();
+        let saved = draft.map(|(original, text)| {
+            let source = SuppliedFile {
+                path: path.to_owned(),
+                content: original.into(),
+            };
+            saved_editor_workspace(&workspace.peek(), Some(&source), &text, Tool::Standard.limit())
+        });
+        match saved {
+            | Some(Some((next, file))) => {
+                let is_selected = next.selected.as_deref() == Some(path);
+                let content = file.content.to_string();
+                self.put_draft(path, &content, None);
+                self.share_draft(path, &content);
+                workspace.set(next);
+                if is_selected {
+                    session.set(content);
+                }
+                Ok(())
+            }
+            | Some(None) => {
+                let why = "the file changed since, or the text is empty or larger than the editor allows";
+                Err(format!("The changes to {path} cannot be saved: {why}."))
+            }
+            | None => Err(format!("{path} has no unsaved changes.")),
+        }
+    }
+    /// Tell the other windows which unsaved Review text the file at `path` has, now that it holds `content`.
+    fn share_draft(self, path: &str, content: &str) {
+        DraftMessage::Changed {
+            content: content.to_owned(),
+            path: path.to_owned(),
+            text: self.draft(path),
+            tool: *self.shown.peek(),
+        }
+        .publish();
+    }
+    /// Keep the unsaved Review text the same in every window, also while a window shows another page.
+    ///
+    /// [`window_sync::use_tool_sync`] shares all of a tool's state, but only between windows that show that tool.
+    pub(crate) fn use_shared_drafts(self) {
+        use_future(move || async move {
+            let mut messages = window_sync::subscribe(MESSAGE_DRAFTS);
+            if !editor_popout() {
+                DraftMessage::Request.publish();
+            }
+            while let Ok(value) = messages.recv::<Value>().await {
+                if let Ok(message) = serde_json::from_value::<DraftMessage>(value) {
+                    self.receive_draft(message);
+                }
+            }
+        });
+    }
+    /// Keep `text` as the unsaved Review text of `file`, as typing it in the editor does.
+    pub(crate) fn write_draft(self, file: &SuppliedFile, text: &str) {
+        self.put_draft(&file.path, &file.content, Some(text));
+        self.share_draft(&file.path, &file.content);
     }
     /// Put the settings of every tool back to their defaults, keeping what was typed or loaded.
     fn reset_all_settings(self) {
@@ -201,6 +386,22 @@ impl ToolSessions {
             after: previous.after,
             ..defaults
         });
+    }
+    /// Text that people typed and that loading files replaces: unsaved changes to files, and text of no file.
+    ///
+    /// Text that is the same as the open `session`, and the built-in examples, are not among it.
+    pub(crate) fn typed_texts(self, session: &str) -> BTreeSet<String> {
+        Tool::iter()
+            .map(|tool| self.for_tool(tool))
+            .flat_map(|signals| {
+                let is_loose = signals.editor_source.peek().is_none() && !*signals.example_loaded.peek();
+                let input = signals.request.peek().input.clone();
+                let loose = (is_loose && input != session).then_some(input);
+                let drafts = signals.drafts.peek().values().map(|(_, draft)| draft.clone()).collect::<Vec<_>>();
+                drafts.into_iter().chain(loose)
+            })
+            .filter(|text| !text.trim().is_empty())
+            .collect()
     }
 }
 impl WindowType {
@@ -710,7 +911,7 @@ fn Home() -> Element {
                             Err(message) => script::notify_dashboard(&message, "error"),
                         }
                     }, Icon { name: "database" } if loading() { "Loading samples…" } else { "Try Sample Data" } } }
-                    if !desktop_chat::available() { a { class: "dashboard-open home-action home-docs", href: DOCUMENTATION_URL, target: "_blank", rel: "noopener", Icon { name: "docs" } "Read the docs" } }
+                    if !oakley::available() { a { class: "dashboard-open home-action home-docs", href: DOCUMENTATION_URL, target: "_blank", rel: "noopener", Icon { name: "docs" } "Read the docs" } }
                 }
             }
             Loader { ontemplate: move |selection| { template_error.set(String::new()); selected_template.set(Some(selection)); } }
@@ -735,7 +936,7 @@ fn Home() -> Element {
                     }
                 }
             }
-            if !desktop_chat::available() { p { class: "home-desktop-note", "The desktop app adds PDF and PowerPoint export, native saves, local models and integrations." br {} Link { to: Route::Page { page: "install".into() }, "View install options →" } } }
+            if !oakley::available() { p { class: "home-desktop-note", "The desktop app adds PDF and PowerPoint export, native saves, local models and integrations." br {} Link { to: Route::Page { page: "install".into() }, "View install options →" } } }
             Footer {}
         }
     }
@@ -783,7 +984,11 @@ fn identifier_choices() -> Vec<(String, &'static str, &'static str)> {
 fn InfoPage(page: String, #[props(default)] source: String) -> Element {
     let mut collapsed = use_context::<Signal<bool>>();
     let mut oakley_avatar = use_context::<OakleyAvatar>().0;
+    let mut oakley_dock = use_context::<OakleyDock>().0;
     let mut oakley_hidden = use_context::<OakleyHidden>().0;
+    let mut oakley_notices = use_context::<OakleyNotices>().0;
+    let mut oakley_notes = use_context::<OakleyNotes>().0;
+    let chat = use_context::<OakleyState>();
     let mut saved_note_hidden = use_context::<SavedNoteHidden>().0;
     let mut map_pins = use_context::<Signal<MapPins>>();
     let mut bookmarks = use_context::<Signal<crate::planning::bookmarks::Bookmarks>>();
@@ -834,6 +1039,7 @@ fn InfoPage(page: String, #[props(default)] source: String) -> Element {
         | "export" => "Export",
         | "skill" | "skills" => "Skills",
         | "settings" => "Settings",
+        | "webmcp" => "WebMCP",
         | "about" => "About ACORN Research Intelligence",
         | _ => "Page not found",
     };
@@ -867,7 +1073,7 @@ fn InfoPage(page: String, #[props(default)] source: String) -> Element {
     };
     rsx! {
         document::Title { "{document_title}" }
-        section { class: if page == "export" { "page tool-page" } else { "page info-page" }, "data-page": "{page}", h1 { class: "page-title", title: RAD_TITLE, Icon { name: match page.as_str() { "portfolio" | "dashboard" => "portfolio", "graph" => "graph", "geospatial" => "globe", "install" | "export" => "download", "skill" | "skills" => "book", "settings" => "settings", "bot" => "bot", _ => "info" } }
+        section { class: if page == "export" { "page tool-page" } else { "page info-page" }, "data-page": "{page}", h1 { class: "page-title", title: RAD_TITLE, Icon { name: match page.as_str() { "portfolio" | "dashboard" => "portfolio", "graph" => "graph", "geospatial" => "globe", "install" | "export" => "download", "skill" | "skills" => "book", "settings" => "settings", "bot" => "bot", "webmcp" => "link", _ => "info" } }
             Abbreviated { text: title }
         }
             match page.as_str() {
@@ -880,6 +1086,7 @@ fn InfoPage(page: String, #[props(default)] source: String) -> Element {
                 "export" => rsx! { crate::host::Exports {} },
                 "install" => rsx! { Install {} },
                 "skill" | "skills" => rsx! { Skills { initial: "acorn" } },
+                "webmcp" => rsx! { WebMcp {} },
                 "settings" => rsx! { p { class: "lede", "Appearance and your local session." }
                     details { class: "card settings-section", id: "appearance-settings", summary { class: "settings-section-summary", h2 { Icon { name: "eye" } "Appearance" } }
                         div { class: "theme-selector-grid", role: "group", "aria-label": "Themes",
@@ -949,7 +1156,9 @@ fn InfoPage(page: String, #[props(default)] source: String) -> Element {
                             button { class: "danger", "aria-describedby": "clear-settings-note", onclick: move |_| async move {
                                 collapsed.set(false);
                                 oakley_avatar.set(AvatarStyle::default());
-                                oakley_hidden.set(desktop_chat::initially_hidden(None, desktop_chat::available()));
+                                oakley_dock.set(DockEdge::default());
+                                oakley_hidden.set(oakley::initially_hidden(None, oakley::available()));
+                                oakley_notices.set(oakley::available());
                                 saved_note_hidden.set(false);
                                 skipped_folders.set(DEFAULT_SKIPPED_FOLDERS.to_owned());
                                 let _ = js_sys::Reflect::set(&js_sys::global(), &"acornInitialSidebarCollapsed".into(), &false.into());
@@ -966,15 +1175,16 @@ fn InfoPage(page: String, #[props(default)] source: String) -> Element {
                         }
                     }
                     details { class: "card settings-section", id: "assistant-settings", summary { class: "settings-section-summary", h2 { Icon { name: "bot" } "Oakley assistant" } }
-                        p { class: "small muted", "Oakley is the AI chat assistant in the corner of each page. It starts hidden in the browser and shown in the desktop app. Your choice is saved until you change it or clear saved settings." }
+                        p { class: "small muted", "Oakley is the AI chat assistant docked at the edge of each page. It starts hidden in the browser and shown in the desktop app. Your choice is saved until you change it or clear saved settings." }
                         div { class: "oakley-visibility",
-                            desktop_chat::OakleyToggle { icon: "bot", label: "Show Oakley", checked: !oakley_hidden(), disabled: false, onchange: move |shown: bool| { oakley_hidden.set(!shown); script::set_oakley_hidden(!shown); } }
+                            oakley::OakleyToggle { icon: "bot", label: "Show Oakley", checked: !oakley_hidden(), disabled: false, onchange: move |shown: bool| { oakley_hidden.set(!shown); script::set_oakley_hidden(!shown); } }
+                            oakley::OakleyNoticeChoice {}
                         }
                         if oakley_hidden() {
                             p { class: "small muted", "Show Oakley to set up its connection, research context and permissions." }
                         } else {
-                            div { class: "oakley-visibility", desktop_chat::OakleyAvatarChoice {} }
-                            desktop_chat::OakleySettings {}
+                            div { class: "oakley-visibility oakley-choice-fields", oakley::OakleyDockChoice {} oakley::OakleyAvatarChoice {} }
+                            oakley::OakleySettings {}
                         }
                     }
                     details { class: "card settings-section", id: "app-data", summary { class: "settings-section-summary", h2 { Icon { name: "folder-open" } "Your data" } }
@@ -985,11 +1195,11 @@ fn InfoPage(page: String, #[props(default)] source: String) -> Element {
                             button { disabled: workspace.read().files.is_empty(), onclick: move |_| {
                                 script::download_workspace(&workspace.read());
                             }, "Download open workspace" }
-                            if !desktop_chat::available() {
+                            if !oakley::available() {
                                 button { disabled: workspace.read().files.is_empty() || workspace.read().bytes() > 2 * 1024 * 1024, title: "Export project files as ZIP (up to 2 MiB)", onclick: move |_| script::download_project(&workspace().files), "Download current project ZIP" }
                             }
                         }
-                        if desktop_chat::available() {
+                        if oakley::available() {
                             p { class: "small muted", "To save the project files as a folder, review them under Workspace folder on the Export page. " Link { to: Route::Page { page: "export".into() }, "Save project folder →" } }
                         }
                     }
@@ -1034,6 +1244,8 @@ fn InfoPage(page: String, #[props(default)] source: String) -> Element {
                                 map_pins.set(MapPins::default());
                                 bookmarks.set(crate::planning::bookmarks::Bookmarks::default());
                                 activity_bookmarks.set(crate::planning::bookmarks::ActivityBookmarks::default());
+                                oakley_notes.set(Notes::default());
+                                chat.forget();
                                 credential_error.set(String::new());
                                 credential_message.set(String::new());
                                 if let Ok((workspace_deleted, remote_deleted, traces_deleted)) = deleted {
@@ -1053,7 +1265,7 @@ fn InfoPage(page: String, #[props(default)] source: String) -> Element {
                         if !storage_message().is_empty() { p { role: "status", class: "status", "{storage_message}" } }
                         if !storage_error().is_empty() { p { role: "alert", class: "error", "{storage_error}" } }
                         if save_failed && !recovery_timed_out() { p { role: "alert", class: "error", "Workspace saving failed. Your current session remains open, but the saved copy was not updated. Free browser storage or reload if another tab changed this workspace." } }
-                        p { class: "small muted", "Deletes loaded and saved files, tool input, map pins, Planning and Portfolio bookmarks, recent bucket inputs, opened folders, saved graph layouts, saved searches, and repository tokens in this tab. Clear bookmarks removes only Planning and Portfolio bookmarks. Other settings, such as your theme, dashboard layout and what you chose on each page, remain until Clear saved settings is used." } }
+                        p { class: "small muted", "Deletes loaded and saved files, tool input, map pins, Planning and Portfolio bookmarks, recent bucket inputs, opened folders, Oakley's notes and conversation, saved graph layouts, saved searches, and repository tokens in this tab. Clear bookmarks removes only Planning and Portfolio bookmarks. Other settings, such as your theme, dashboard layout and what you chose on each page, remain until Clear saved settings is used." } }
                     details { class: "card settings-section", id: "repository-access", summary { class: "settings-section-summary", h2 { Icon { name: "shield" } "Repository access" } }
                         p { class: "small muted", "Repository tokens are scoped to each provider and HTTPS host. Add or replace them beside the repository loader on Home." }
                         p { class: "small", if credential_status().is_empty() { "No repository tokens in this tab." } else { "Repository tokens stored for {credential_status}." } }
@@ -1076,7 +1288,7 @@ fn InfoPage(page: String, #[props(default)] source: String) -> Element {
                     details { class: "card settings-section", id: "debug-settings", summary { class: "settings-section-summary", h2 { Icon { name: "code" } "Debugging" } }
                         p { class: "small muted", "The debug log records script errors, console warnings, pauses where the page stops responding, and slow details panels from the moment the page loads. Show it to read them on devices without a developer console, such as an iPad. Your choice is saved in this browser." }
                         div { class: "oakley-visibility",
-                            desktop_chat::OakleyToggle { icon: "code", label: "Show debug log", checked: debug_log(), disabled: false, onchange: move |shown: bool| { debug_log.set(shown); script::show_debug_log(shown); } }
+                            oakley::OakleyToggle { icon: "code", label: "Show debug log", checked: debug_log(), disabled: false, onchange: move |shown: bool| { debug_log.set(shown); script::show_debug_log(shown); } }
                         }
                     }
                 },
@@ -1329,7 +1541,7 @@ fn sample_activity_path(workspace: &Workspace) -> Option<String> {
     workspace
         .activities()
         .into_iter()
-        .find(|(file, _)| source_key(&file.path) == sample::FOLDER && file.path.ends_with("/index.json"))
+        .find(|(file, _)| source_key(&file.path) == SAMPLE_FOLDER && file.path.ends_with("/index.json"))
         .map(|(file, _)| file.path.clone())
 }
 /// Replace a still-loaded source after rechecking content and workspace limits.
@@ -1404,7 +1616,6 @@ fn Shell() -> Element {
     let mut collapsed = use_context::<Signal<bool>>();
     let oakley_avatar = use_context::<OakleyAvatar>().0;
     let oakley_hidden = use_context::<OakleyHidden>().0;
-    desktop_chat::OakleyState::provide();
     let mut drawer = use_signal(|| false);
     let initial_theme = js_sys::Reflect::get(&js_sys::global(), &"acornInitialTheme".into())
         .ok()
@@ -1422,15 +1633,7 @@ fn Shell() -> Element {
     let initially_uswds = initial_theme == "uswds";
     let route = use_route::<Route>();
     let window_type = WindowType::for_route(&route, editor_popout());
-    let current = match route {
-        | Route::Home {} => "home".to_owned(),
-        | Route::Dashboard { .. } => "dashboard".to_owned(),
-        | Route::Graph { .. } => "graph".to_owned(),
-        | Route::NotFound { segments } => segments.join("/"),
-        | Route::Page { page } if page == "skill" => "skills".to_owned(),
-        | Route::Page { page } => page,
-        | Route::Planning { .. } => "planning".to_owned(),
-    };
+    let current = route.slug();
     let review_active = matches!(current.as_str(), "review" | "metadata" | "research-activity" | "metadata-standard")
         || Tool::iter().any(|tool| tool.is_review() && current == tool.slug());
     let software_active = matches!(current.as_str(), "software" | "big-o");
@@ -1488,7 +1691,7 @@ fn Shell() -> Element {
                         for (tool, label) in [(Tool::Format, "Format"), (Tool::Discover, "Discover"), (Tool::Inspect, "Inspect"), (Tool::Diff, "Compare"), (Tool::Crosswalk, "Convert")] {
                             Link { to: Route::Page { page: tool.slug().into() }, class: if current == tool.slug() { "nav-item active" } else { "nav-item" }, title: tool.to_string(), "aria-label": tool.to_string(), "aria-current": if current == tool.slug() { "page" } else { "false" }, Icon { name: tool.icon() } span { class: "nav-label", "{label}" } }
                         }
-                        if desktop_chat::available() {
+                        if oakley::available() {
                             Link { to: Route::Page { page: "export".into() }, class: if current == "export" { "nav-item active" } else { "nav-item" }, title: "Export", "aria-label": "Export", "aria-current": if current == "export" { "page" } else { "false" }, Icon { name: "download" } span { class: "nav-label", "Export" } }
                         }
                         span { class: "nav-slide-highlight", "data-nav-section": "2", "aria-hidden": "true" }
@@ -1499,13 +1702,13 @@ fn Shell() -> Element {
                         Link { to: Route::Page { page: "software".into() }, class: if software_active { "nav-item active" } else { "nav-item" }, title: "Code", "aria-label": "Code", "aria-current": if software_active { "page" } else { "false" }, Icon { name: "code" } span { class: "nav-label", "Code" } }
                         span { class: "nav-slide-highlight", "data-nav-section": "3", "aria-hidden": "true" }
                         p { class: "nav-heading", "APPLICATION" }
-                        for (slug, name, icon) in [("host", "Desktop", "settings"), ("bot", "Bot", "bot"), ("install", "Install", "download"), ("skills", "Skills", "book"), ("settings", "Settings", "settings"), ("about", "About", "info")].into_iter().filter(|(slug, _, _)| match *slug { "host" | "bot" => desktop_chat::available(), "install" => !desktop_chat::available(), _ => true }) {
+                        for (slug, name, icon) in [("host", "Desktop", "settings"), ("bot", "Bot", "bot"), ("install", "Install", "download"), ("webmcp", "WebMCP", "link"), ("skills", "Skills", "book"), ("settings", "Settings", "settings"), ("about", "About", "info")].into_iter().filter(|(slug, _, _)| match *slug { "host" | "bot" => oakley::available(), "install" => !oakley::available(), _ => true }) {
                             Link { to: Route::Page { page: slug.into() }, class: if current == slug { "nav-item active" } else { "nav-item" }, title: name, "aria-label": name, "aria-current": if current == slug { "page" } else { "false" }, Icon { name: icon } span { class: "nav-label", "{name}" } }
                         }
                     }
                     div { class: "sidebar-bottom",
 
-                        if desktop_chat::available() {
+                        if oakley::available() {
                             a { id: "app-version", class: "version-badge", href: "https://code.ornl.gov/metascience/acorn/-/releases/v{VERSION}", target: "_blank", rel: "noopener noreferrer", title: "{APP_NAME} {VERSION} release notes", span { class: "version-label", "Version" } " " span { class: "version-value", "{VERSION}" } }
                         }
                         a { id: "webmcp-status", href: "https://mcpservers.org/learn/what-is-webmcp", target: "_blank", rel: "noopener noreferrer", "data-adapter": asset!("/assets/generated/webmcp.js"), span { class: "webmcp-label", "WebMCP" } " " span { class: "webmcp-state", span { class: "webmcp-icon", "aria-hidden": "true" } span { class: "webmcp-reason", "initializing" } } }
@@ -1523,7 +1726,7 @@ fn Shell() -> Element {
                         button { class: "grid-accent-choice", "data-grid-accent-choice": accent, "aria-label": "{label} accent", "aria-pressed": "false", onclick: move |_| { script::choose_grid_accent(accent); } }
                     }
                 } } } Outlet::<Route> {} }
-                if !oakley_hidden() { desktop_chat::OakleyChat {} }
+                if !oakley_hidden() { oakley::OakleyChat {} }
                 DetailsDrawer {}
                 FileDialogs {}
                 Presentations {}
@@ -1695,7 +1898,7 @@ pub(crate) fn TemplatePicker(onselect: EventHandler<(String, MimeType)>) -> Elem
             recommended.then(title)
         }
     });
-    let groups = templates::GROUP_ORDER
+    let groups = TEMPLATE_GROUP_ORDER
         .iter()
         .filter_map(|name| {
             let templates = visible_templates
@@ -1792,6 +1995,7 @@ pub(crate) fn ToggleField(label: &'static str, checked: bool, disabled: bool, on
 pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] embedded: bool) -> Element {
     let mut session = use_context::<Signal<String>>();
     let nav = use_navigator();
+    let oakley = use_context::<OakleyState>();
     let mut workspace = use_context::<Signal<Workspace>>();
     let url_entry = use_context::<Signal<Option<UrlEntry>>>();
     let sync_review_url = review && initial_tool == Tool::Standard;
@@ -1814,7 +2018,18 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
     });
     let tool = if review { selected_tool() } else { initial_tool };
     let sessions = use_context::<ToolSessions>();
-    use_drop(move || sessions.clear_running());
+    let mut shown = sessions.shown;
+    use_effect(use_reactive!(|tool| shown.set(review.then_some(tool))));
+    use_drop(move || {
+        sessions.clear_running();
+        shown.set(None);
+    });
+    // Windows with another Review tool, or another page, share only the unsaved text.
+    let share_draft = move |file: &SuppliedFile| {
+        if review {
+            sessions.share_draft(&file.path, &file.content);
+        }
+    };
     let signals = sessions.for_tool(tool);
     let mut request = signals.request;
     let mut result = signals.result;
@@ -1848,6 +2063,7 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
             session.set(content);
         }
         drafts.write().remove(&file.path);
+        share_draft(&file);
         editor_source.set(Some(file));
     };
     use_effect(move || {
@@ -2061,6 +2277,7 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
             button { r#type: "button", onclick: move |_| {
                 if let Some(file) = &discard_file {
                     drafts.write().remove(&file.path);
+                    share_draft(file);
                     request.set(Request { input: file.content.to_string(), ..request() });
                     result.set(None);
                     script::notify_dashboard("Discarded editor changes.", "info");
@@ -2297,6 +2514,7 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                                 if let Some(file) = &selected_file {
                                     if *value == *file.content { drafts.write().remove(&file.path); }
                                     else { drafts.write().insert(file.path.clone(), (file.content.to_string(), value.clone())); }
+                                    share_draft(file);
                                 }
                                 request.set(Request { input: value, ..request() }); result.set(None);
                             } }
@@ -2368,7 +2586,7 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                                     let path = presentation::converted_path(source.as_deref(), presentation::text(value, "format"), &folder, |path| current.files.iter().any(|file| file.path == path && *file.content != *content));
                                     SuppliedFile { path, content: content.into() }
                                 });
-                            result.set(Some(output)); window_sync::publish_snapshot(tool, signals); script::show_tool_result(tool.slug(), celebrate);
+                            result.set(Some(output)); window_sync::publish_snapshot(tool, signals); script::show_tool_result(tool.slug(), celebrate); if celebrate { oakley.cheer(); }
                             if let Some(file) = converted.filter(|file| !workspace.peek().files.contains(file)) {
                                 let existed = workspace.peek().files.iter().any(|stored| stored.path == file.path);
                                 let added = workspace.peek().namespaced().with_file(file.clone());
@@ -2453,7 +2671,7 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                     }
                 }
             }
-            if tool == Tool::Format && !is_editor_popout && desktop_chat::available() {
+            if tool == Tool::Format && !is_editor_popout && oakley::available() {
                 LocalFormats {}
             }
         }
@@ -2482,7 +2700,7 @@ pub(crate) fn UrlFileInput(
     use_drop(move || {
         script::cancel_remote_file_load();
     });
-    let (limit, access) = if desktop_chat::available() {
+    let (limit, access) = if oakley::available() {
         (
             limit.min(DESKTOP_URL_LIMIT),
             "The link must lead straight to the file, without a redirect.",

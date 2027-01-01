@@ -1182,6 +1182,17 @@ try {
     await nav("Skills");
     await page.locator("#acorn-workflows .workflow-example").last().waitFor();
     assert.equal(await page.locator("#acorn-workflows .workflow-example").count(), 17);
+    // Each prompt's code block is as tall as its text, and the cards of a column follow each other without gaps.
+    const fit = await page.locator("#acorn-workflows .card-column").evaluateAll((columns) => columns.map((column) => {
+        const cards = [...column.children];
+        const box = (node) => node.getBoundingClientRect();
+        const spare = cards.map((card) => box(card.querySelector(".code-block")).height - box(card.querySelector(".code-block code")).height);
+        const gaps = cards.slice(1).map((card, index) => Math.round(box(card).top - box(cards[index]).bottom));
+        return { bottom: box(cards.at(-1)).bottom, gaps: [...new Set(gaps)], spare: Math.max(...spare) };
+    }));
+    assert.equal(fit.length, 2);
+    for (const { gaps, spare } of fit) assert.ok(spare < 45 && gaps.length === 1 && gaps[0] === 16, JSON.stringify(fit));
+    assert.ok(Math.abs(fit[0].bottom - fit[1].bottom) < 250, `Both columns end at about the same height: ${JSON.stringify(fit)}`);
     checks.push("Workflow categories toggle cards on and off; menus support Escape, prompt download and related tools");
     await shot("skill-light");
     await page.locator("#theme-toggle").click();

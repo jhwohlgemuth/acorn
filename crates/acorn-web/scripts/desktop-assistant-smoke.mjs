@@ -1,8 +1,8 @@
 // Desktop Oakley with the assistant service: consent, reviewed changes and saving the approved draft.
 //
-//   node crates/acorn-web/scripts/desktop-assistant-smoke.mjs <public-dir> [chromium|webkit]
+//   node crates/acorn-web/scripts/desktop-assistant-smoke.mjs <public-dir> [chromium|webkit] [base-path]
 //
-// Serves a release bundle built for `/` under Desktop's own content security policy and starts `acorn serve assistant` with its fixture
+// Serves a release bundle under Desktop's own content security policy and starts `acorn serve assistant` with its fixture
 // provider (see assistant-service.mjs). A stand-in for the native commands sends each request to that service from Node, as ACORN Desktop does
 // from Rust. It records what the page asks it to save and writes no file.
 import assert from "node:assert/strict";
@@ -15,6 +15,7 @@ import { startAssistant } from "./assistant-service.mjs";
 
 const root = resolve(process.argv[2]);
 const engine = process.argv[3] ?? "chromium";
+const prefix = `/${(process.argv[4] ?? "").replace(/^\/+|\/+$/g, "")}`.replace(/\/$/, "");
 assert.ok(["chromium", "webkit"].includes(engine), "Use chromium or webkit");
 const ACCESS = "desktop-smoke-access-bearer-0123456789";
 const types = { ".css": "text/css", ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".wasm": "application/wasm" };
@@ -26,7 +27,8 @@ const scriptHashes = [...initialHtml.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/
   .join(" ");
 const csp = configuration.app.security.csp.replace("script-src ", `script-src ${scriptHashes} `);
 const server = createServer(async (request, response) => {
-  const file = resolve(root, `.${new URL(request.url, "http://localhost").pathname}`);
+  const path = new URL(request.url, "http://localhost").pathname;
+  const file = resolve(root, `.${path.startsWith(`${prefix}/`) ? path.slice(prefix.length) : path}`);
   const bytes = file.startsWith(`${root}${sep}`) ? await readFile(file).catch(() => null) : null;
   response.writeHead(200, { "Content-Security-Policy": csp, "Content-Type": bytes ? (types[extname(file)] ?? "application/octet-stream") : "text/html" });
   response.end(bytes ?? initialHtml);
@@ -41,7 +43,9 @@ try {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, reducedMotion: "reduce" });
   const errors = [];
   const external = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  // A browser reports this when a resize takes more than one frame, as when the chat opens beside the page. Nothing is lost.
+  const benign = "ResizeObserver loop completed with undelivered notifications.";
+  page.on("pageerror", (error) => { if (error.message !== benign) errors.push(error.message); });
   page.on("request", (request) => { if (/^https?:/.test(request.url()) && !request.url().startsWith(origin)) external.push(request.url()); });
   let controller = null;
   const relayed = [];
@@ -60,6 +64,7 @@ try {
     window.__TAURI_INTERNALS__ = {};
     window.saves = [];
     window.nativeCalls = [];
+    window.notices = [];
     const commands = {
       ask_service: async ({ request }) => {
         const { error, reply } = await window.nativeRelay(request);
@@ -68,6 +73,11 @@ try {
       },
       cancel_ask: () => window.nativeCancel(),
       companion_status: async () => "0.0.0",
+      notify_person: ({ request }) => new Promise((done, fail) => {
+        window.notices.push(request);
+        if (window.noticesFail) fail("The system did not show the notification");
+        else window.clickNotice = () => done(true);
+      }),
       save_draft: async (request) => {
         window.saves.push(request);
         if (typeof window.saveResult === "string") throw window.saveResult;
@@ -80,7 +90,7 @@ try {
       return commands[name](payload);
     } } };
   });
-  await page.goto(`${origin}/home`);
+  await page.goto(`${origin}${prefix}/home`);
   await page.getByRole("button", { name: "Try Sample Data" }).click();
   await page.getByRole("heading", { name: "Portfolio", exact: true }).waitFor();
   await page.locator('nav a[title="Settings"]').click();
@@ -93,8 +103,11 @@ try {
   assert.deepEqual(await connection.allInnerTexts(), ["Agent", "Endpoint", "Needle", "Service"]);
   assert.equal(await oakley.getByLabel("Oakley service origin").count(), 0, "The service settings wait for that choice");
   await page.getByRole("button", { name: "Chat with Oakley", exact: true }).click();
+  await page.waitForFunction(() => document.activeElement?.id === "oakley-message");
   const panel = page.getByRole("region", { name: "Oakley metadata chat" });
   assert.equal(await panel.getByRole("note", { name: "Assistant service required" }).count(), 0, "An agent needs no service");
+  const overview = panel.getByRole("group", { name: "Connection overview", exact: true });
+  assert.match(await overview.locator("p").textContent(), /^Needs your OK · .+ · agent on this computer · Can share \d+ loaded files$/);
 
   await connection.filter({ hasText: "Service" }).focus();
   await page.keyboard.press("Enter");
@@ -109,6 +122,9 @@ try {
   };
   const offline = group("Offline (local endpoints only)");
   await offline.getByRole("button", { name: "ON", exact: true }).click();
+  await connection.filter({ hasText: "Agent" }).click();
+  assert.match(await overview.locator("p").textContent(), /^Blocked by Offline · /, "The overview says why an agent cannot answer");
+  await connection.filter({ hasText: "Service" }).click();
   await fill("https://assistant.example.org", ACCESS);
   await oakley.getByText("Offline allows only an assistant service on this computer.").waitFor();
   await fill(service.origin, "wrong-access-bearer-0123456789abcdef");
@@ -117,9 +133,15 @@ try {
   await oakley.getByText(/^Connected · /).waitFor();
   await offline.getByRole("button", { name: "OFF", exact: true }).click();
 
-  const summary = oakley.locator(".oakley-shared-summary");
-  await summary.filter({ hasText: /^json · sha256:[0-9a-f]{64} · \d+ bytes · \d+ of \d+ findings$/ }).waitFor();
-  const fingerprint = (await summary.innerText()).match(/sha256:[0-9a-f]{64}/)[0];
+  const review = oakley.getByText("Review content to share", { exact: true });
+  // What Oakley would get about the open file now.
+  const shared = async () => {
+    await review.click();
+    const text = await oakley.locator("details pre").filter({ hasText: "completeness:" }).textContent();
+    await review.click();
+    return text;
+  };
+  const before = await shared();
   const message = page.locator("#oakley-message");
   const send = panel.getByRole("button", { name: "Send", exact: true });
   await message.fill("fixture:general What is a research activity?");
@@ -134,6 +156,25 @@ try {
   await panel.getByRole("status").filter({ hasText: "Oakley is thinking" }).waitFor();
   await panel.getByRole("button", { name: "Cancel", exact: true }).click();
   await panel.getByRole("alert").filter({ hasText: "Cancelled" }).waitFor();
+
+  // Desktop shows the notification itself, and they start on.
+  assert.deepEqual(await page.evaluate(() => window.notices), [], "None while someone is looking");
+  await page.evaluate(() => { document.hasFocus = () => false; });
+  await message.fill("fixture:general Away");
+  await send.click();
+  await page.waitForFunction(() => window.notices.length === 1);
+  assert.deepEqual(await page.evaluate(() => window.notices), [{ avatar: "smooth", text: "Your answer is ready." }]);
+  await panel.getByRole("button", { name: "Close Oakley chat" }).click();
+  await page.locator(".oakley-dock[data-open=true]").waitFor({ state: "detached" });
+  await page.waitForTimeout(1600);
+  await page.evaluate(() => { document.hasFocus = () => true; window.clickNotice(); });
+  await page.locator(".oakley-dock[data-open=true]").waitFor();
+  const notices = settings.getByRole("group", { name: "System notifications", exact: true });
+  await notices.getByRole("button", { name: "OFF", exact: true }).click();
+  await page.evaluate(() => { window.noticesFail = true; });
+  await notices.getByRole("button", { name: "ON", exact: true }).click();
+  await settings.getByRole("alert").filter({ hasText: "Notifications are not available here." }).waitFor();
+  assert.equal(await notices.getByRole("button", { name: "OFF", exact: true }).getAttribute("aria-pressed"), "true");
 
   const accept = async () => {
     await message.fill("fixture:proposal Suggest a fix");
@@ -159,7 +200,7 @@ try {
   await page.evaluate(() => { window.saveResult = false; });
   await save.click();
   await page.locator("#notifications").getByText("Draft saved as a new file. The loaded file is unchanged.").waitFor();
-  assert.equal((await summary.innerText()).includes(fingerprint), true, "The loaded file is unchanged so far");
+  assert.equal(await shared(), before, "The loaded file is unchanged so far");
   assert.equal(await panel.getByRole("alert").count(), 0, "A later save clears the earlier error");
 
   // Reconnecting starts a new conversation that numbers its messages again. The draft stays, and its earlier decision does not carry over.
@@ -180,11 +221,12 @@ try {
   for (const saved of saves) {
     assert.deepEqual(Object.keys(saved).sort(), ["content", "filename", "original"], "The page names no folder");
     assert.equal(saved.content, reviewed);
-    assert.equal(saved.original, fingerprint);
+    assert.match(saved.original, /^sha256:[0-9a-f]{64}$/);
+    assert.equal(saved.original, saves[0].original);
     assert.match(saved.filename, /^[^/\\]+\.json$/);
   }
-  const saved = `sha256:${createHash("sha256").update(reviewed).digest("hex")}`;
-  await summary.filter({ hasText: saved }).waitFor();
+  assert.notEqual(await shared(), before, "The workspace holds the saved draft");
+  assert.match(await shared(), /\(reviewed\)/);
 
   await connection.filter({ hasText: "Agent" }).click();
   assert.equal(await oakley.getByLabel("Oakley service origin").count(), 0);
@@ -194,7 +236,7 @@ try {
   assert.ok(relayed.length > 5 && relayed.every((request) => !stored.includes(request.bearer)), "No bearer is stored");
   assert.ok(!service.logs.join("\n").includes(ACCESS), "The service logs no bearer");
   assert.deepEqual(errors, []);
-  console.log(`Desktop assistant smoke passed in ${engine}: connection, offline, consent, cancel, reviewed draft, native save and workspace update`);
+  console.log(`Desktop assistant smoke passed in ${engine}: connection, offline, consent, cancel, reviewed draft, native save, workspace update and notifications`);
 } finally {
   await browser.close();
   await service.stop();

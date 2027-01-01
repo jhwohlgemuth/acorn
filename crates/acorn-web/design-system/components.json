@@ -2152,16 +2152,18 @@
       "id": "agent-avatar",
       "name": "Oakley avatar",
       "category": "agent",
-      "summary": "Oakley avatar states and the corner launcher.",
+      "summary": "Oakley avatar states and the dock at the edge of the window.",
       "selectors": [
         ".oakley",
-        ".sample-oakley-launcher"
+        ".oakley-dock",
+        ".oakley-tab",
+        ".oakley-launcher"
       ],
       "semantics": {
-        "role": "img; launcher is a button",
-        "accessibleName": "State label text; launcher has a visible or aria label.",
+        "role": "img; the dock has one button and a status",
+        "accessibleName": "Chat with Oakley; a visually hidden status says what Oakley is doing.",
         "elements": [
-          "button > svg[role=img][aria-label]"
+          ".oakley-dock[data-position][data-open][data-oakley-state] > .oakley-tab > button.oakley-launcher[aria-expanded] + [role=status]"
         ]
       },
       "states": [
@@ -2181,14 +2183,39 @@
           "communication": "Animation plus label text."
         },
         {
+          "id": "dock",
+          "name": "Dock",
+          "communication": "Set data-position to right, bottom or top. data-oakley-state is asking, stuck, working, thinking, news, speaking, sleeping or idle; asking, stuck and news also tint the tab. The status names the state in words. Pointing at the dock or focusing it wakes a sleeping Oakley, which sleeps again after a while without interaction, or at once when the page is hidden. While the chat is open, it looks at the message box while that has focus, at what people point at, at new replies, and otherwise now and then at one part of the chat after another."
+        },
+        {
+          "id": "directions",
+          "name": "Look directions",
+          "communication": "Set data-oakley-look to top-left, top, top-right, right, bottom-right, bottom, bottom-left or left on the drawing or anything around it, and leave it out to look ahead. Add data-oakley-curious for wider eyes and a deeper lean, as when someone points at a starter question. The eyes move in both drawings and carry no information of their own. With reduced motion, look ahead."
+        },
+        {
+          "id": "reaction",
+          "name": "Reaction",
+          "communication": "data-oakley-reaction on the dock is stretch, hop, nod, double-blink, wiggle or wink while that drawing plays once in place of the state's. The state and its words do not change, so a reaction is never the only sign of anything, and none shows while the state is asking or stuck."
+        },
+        {
+          "id": "notification",
+          "name": "System notification",
+          "communication": "Sent only while the window is in the background or Oakley is hidden, when an answer is ready, an action waits for an OK or Oakley could not finish. The system draws it: the title is Oakley, the picture is the idle drawing in dark green on a light rounded tile, and the text is one short sentence that never quotes the chat. Selecting it opens the chat. People turn it on in Settings, and the chat and dock say the same."
+        },
+        {
           "id": "pixel",
           "name": "Pixel",
           "communication": "Pixel drawing, used by the Grid and Retro themes unless people choose one look for every theme."
         },
         {
           "id": "look",
-          "name": "Look choice",
-          "communication": "A labelled single choice in Settings: Theme follows the theme's drawing, Smooth or Retro keeps that drawing in every theme. Set data-oakley-avatar to theme, smooth or retro on the .workspace root; the drawing keeps the theme's color."
+          "name": "Place and look choices",
+          "communication": "Two single choices of the same size in Settings, each with its label above it on the left; they share a row while both fit and stack when they do not. Place docks Oakley at the right, bottom or top edge. For the look, Theme follows the theme's drawing, and Smooth or Retro keeps that drawing in every theme. Set data-oakley-avatar to theme, smooth or retro on the .workspace root; the drawing keeps the theme's color."
+        },
+        {
+          "id": "connection",
+          "name": "Connection overview",
+          "communication": "One line below the chat's message box: an icon and a few words for whether Oakley can answer or the first thing that is missing, then what answers, where it runs and what it can get, and a link to the connection settings. Set data-readiness to ready, disconnected, unconfirmed, model-missing or offline. The words name the state, so color is never the only sign."
         },
         {
           "id": "focus",
@@ -2206,18 +2233,24 @@
               "Enter",
               "Space"
             ],
-            "action": "Opens the chat panel."
+            "action": "Opens or closes the chat, which slides out from the same edge and takes Oakley along."
+          },
+          {
+            "keys": [
+              "Escape"
+            ],
+            "action": "Closes the chat and returns focus to Oakley."
           }
         ]
       },
       "responsive": {
         "constraints": [
-          "Launcher stays in the bottom-right corner; its label hides up to 600px wide.",
-          "The avatar is 78px, and 65px where the label is hidden; it grows by 12% on hover and keyboard focus."
+          "The dock is centered on the right, bottom or top edge. The open chat takes half of the window from that edge, and all of it up to 700px wide. The tab and the chat are one shape with one outline.",
+          "The avatar is 78px with 18px of padding around it, and 52px with 10px on phones."
         ],
         "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
         "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
-        "reducedMotion": "Avatar animations and the growth on hover stop under prefers-reduced-motion.",
+        "reducedMotion": "Avatar animations and the slide stop under prefers-reduced-motion.",
         "minInlineSize": 320
       },
       "tokens": [
@@ -2236,7 +2269,7 @@
       ],
       "behavior": {
         "native": [
-          "Launcher button."
+          "The dock's button. It covers the whole tab, which lights up under the pointer."
         ],
         "consumer": [],
         "nonportable": [

@@ -161,6 +161,27 @@ impl AspectFramework {
         ];
         levels.into_iter().flatten().collect()
     }
+    /// This profile with the levels that `assessed` states. Its other levels, data and computation stay.
+    /// ### Example
+    /// ```rust
+    /// use acorn_schema::standard::rads::aspect::{AspectFramework, Motivity};
+    /// use acorn_schema::TechnologyReadinessLevel;
+    ///
+    /// let stated = AspectFramework::init().motivity(Motivity::Inert).maturity(TechnologyReadinessLevel::Operational).build();
+    /// let assessed = AspectFramework::init().motivity(Motivity::Reactive).build();
+    /// let names: Vec<String> = stated.with_levels(&assessed).levels().into_iter().map(|level| level.name).collect();
+    /// assert_eq!(names, ["Reactive", "Prototype"]);
+    /// ```
+    #[must_use]
+    pub fn with_levels(self, assessed: &Self) -> Self {
+        Self {
+            autonomy: assessed.autonomy.clone().or(self.autonomy),
+            maturity: assessed.maturity.clone().or(self.maturity),
+            motivity: assessed.motivity.clone().or(self.motivity),
+            portability: assessed.portability.clone().or(self.portability),
+            ..self
+        }
+    }
 }
 impl core::fmt::Display for AspectLevel {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {

@@ -103,7 +103,10 @@ fn test_grouped_adds_up_what_is_left() {
     };
     let grouped = tally.grouped(5);
     assert_eq!(grouped.len(), 6);
-    assert_eq!(grouped.last().map(|category| (category.label.as_str(), category.count)), Some((OTHER, 2)));
+    assert_eq!(
+        grouped.last().map(|category| (category.label.as_str(), category.count)),
+        Some((OTHER_CATEGORIES, 2))
+    );
     assert_eq!(tally.grouped(7), tally.categories);
     assert!(Tally::default().grouped(5).is_empty());
 }

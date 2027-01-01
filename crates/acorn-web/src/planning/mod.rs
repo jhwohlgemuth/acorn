@@ -11,7 +11,7 @@ use crate::ui::{EmptyPage, Icon, Route};
 use crate::view_memory;
 use acorn_schema::planning::WikiKey;
 use acorn_web::session::{FileSet, Planning as Projection};
-use acorn_web::util::constants::planning::WIKI_COLORS;
+use acorn_web::util::constants::planning::{PLANNING_PAGE, WIKI_COLORS};
 use acorn_web::util::constants::ui::APP_NAME;
 use alloc::collections::BTreeSet;
 use bookmarks::Bookmarks;
@@ -39,8 +39,6 @@ pub(crate) struct WikiScope {
     /// Wikis left out of every tab; empty shows them all.
     hidden: Signal<BTreeSet<WikiKey>>,
 }
-/// Key of the Planning page in saved tab settings.
-const PAGE: &str = "planning";
 /// The Planning route's query: `ptab=<tab>&pplan=<plan id>&pphase=<phase id>`, writing only the values that are set, so
 /// a plain tab link reads `?ptab=overview`.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -184,7 +182,7 @@ pub(crate) fn Planning(query: PlanningQuery) -> Element {
     let nav = use_navigator();
     let items = TabType::tabs();
     let requested = if ptab.is_empty() {
-        view_memory::remembered(PAGE).unwrap_or_default()
+        view_memory::remembered(PLANNING_PAGE).unwrap_or_default()
     } else {
         ptab
     };
@@ -207,7 +205,7 @@ pub(crate) fn Planning(query: PlanningQuery) -> Element {
             h1 { class: "page-title", Icon { name: "planning" } "Planning" }
             p { class: "lede", "Read-only planning portfolios from loaded .wiki folders. A plan is related to the plans it shares links with and the research it links to." }
             Tabs { label: "Planning views", prefix: "planning", class: "review-modes", items, selected, panels: TabPanels::PerTab("planning-panel".into()),
-                onselect: move |name: String| { view_memory::remember(PAGE, &name); nav.replace(Route::from(PlanningQuery { ptab: name, pplan: plan.clone(), pphase: String::new() })); },
+                onselect: move |name: String| { view_memory::remember(PLANNING_PAGE, &name); nav.replace(Route::from(PlanningQuery { ptab: name, pplan: plan.clone(), pphase: String::new() })); },
             }
             WikiFilter {}
             div { id: "planning-panel-{selected}", class: "planning-panel", role: "tabpanel", "aria-labelledby": tab_id("planning", selected),

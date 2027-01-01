@@ -14,6 +14,18 @@ use syn::{
 mod big_o;
 mod command;
 mod script;
+
+/// What a `length` rule counts.
+#[derive(Clone, Copy, Default)]
+enum LengthUnit {
+    /// Characters of a text, or items of a collection.
+    #[default]
+    Parts,
+    /// Bytes of a text.
+    Bytes,
+    /// Bytes of the value serialized as JSON.
+    Json,
+}
 #[derive(Clone)]
 enum ValidationRule {
     Required(RuleOptions),
@@ -37,6 +49,7 @@ enum ValidationRule {
     Not(Box<ValidationRule>, RuleOptions),
     Optional(Box<ValidationRule>),
     Or(Vec<ValidationRule>, RuleOptions),
+    Unique(Box<UniqueOptions>),
 }
 #[derive(Clone, Copy)]
 enum WithFieldVisibility {
@@ -49,11 +62,11 @@ struct LengthOptions {
     max: Option<Expr>,
     equal: Option<Expr>,
     rule: RuleOptions,
+    unit: LengthUnit,
 }
-#[derive(Clone, Default)]
+#[derive(Clone)]
 struct RangeOptions {
-    min: Option<Expr>,
-    max: Option<Expr>,
+    bounds: proc_macro2::TokenStream,
     rule: RuleOptions,
 }
 struct RowConfig {
@@ -74,6 +87,12 @@ struct SchemaRule {
     message: Option<LitStr>,
     guard: Option<Expr>,
 }
+#[derive(Clone)]
+struct UniqueOptions {
+    key: Option<Expr>,
+    rule: RuleOptions,
+    some: bool,
+}
 struct WithConfig {
     prefix: String,
 }
@@ -82,12 +101,44 @@ struct WithFieldConfig {
     skip: bool,
     visibility: Option<WithFieldVisibility>,
 }
+impl LengthUnit {
+    fn measure(self, acorn: &proc_macro2::TokenStream, value: &proc_macro2::TokenStream) -> proc_macro2::TokenStream {
+        match self {
+            | Self::Bytes => quote! { ::core::convert::AsRef::<str>::as_ref(#value).len() },
+            | Self::Json => quote! { #acorn::validation::json_size(#value) },
+            | Self::Parts => quote! { #acorn::validation::Length::length(#value) },
+        }
+    }
+    fn parse(nested: &[Meta]) -> syn::Result<Self> {
+        match nested.iter().find(|meta| meta.path().is_ident("unit")) {
+            | None => Ok(Self::default()),
+            | Some(meta) => match meta_string(meta, "unit").map(|unit| unit.value()).as_deref() {
+                | Some("bytes") => Ok(Self::Bytes),
+                | Some("json") => Ok(Self::Json),
+                | _ => Err(syn::Error::new_spanned(meta, "unit must be \"bytes\" or \"json\"")),
+            },
+        }
+    }
+}
 impl RuleOptions {
     fn has_overrides(&self) -> bool {
         self.code.is_some() || self.message.is_some()
     }
 }
 impl ValidationRule {
+    /// Refuse a rule for collections on a field of another type.
+    fn check_collection(&self, ty: &Type) -> syn::Result<()> {
+        let name = match self {
+            | Self::Each(_) => Some("each"),
+            | Self::Unique(_) => Some("unique"),
+            | _ => None,
+        };
+        let is_supported = is_collection(type_argument(ty, "Option").unwrap_or(ty));
+        name.filter(|_| !is_supported).map_or(Ok(()), |name| {
+            let message = format!("{name} can only validate Vec, arrays, slices, OneOrMany, or optional wrappers");
+            Err(syn::Error::new_spanned(ty, message))
+        })
+    }
     fn is_async(&self) -> bool {
         match self {
             | Self::Async(_, _) => true,
@@ -188,6 +239,9 @@ pub fn derive_database_row(input: TokenStream) -> TokenStream {
     expand_database_row(&input).unwrap_or_else(|why| why.to_compile_error()).into()
 }
 /// Derive deterministic, allocation-compatible ACORN validation.
+///
+/// The [`Validate` trait](https://docs.rs/acorn-schema/latest/acorn_schema/validation/trait.Validate.html#built-in-validators)
+/// lists every built-in validator that `#[validate(...)]` accepts.
 ///
 /// Asynchronous custom rules use `#[validate(async(function = "path"))]` on fields or structs,
 /// and `#[validate(each(async(function = "path")))]` on supported collections.
@@ -329,15 +383,6 @@ fn expand_field_rule(
     path: &str,
     asynchronous: bool,
 ) -> syn::Result<proc_macro2::TokenStream> {
-    if matches!(rule, ValidationRule::Each(_)) {
-        let inner = type_argument(ty, "Option").unwrap_or(ty);
-        if !is_collection(inner) {
-            return Err(syn::Error::new_spanned(
-                ty,
-                "each can only validate Vec, arrays, slices, OneOrMany, or optional wrappers",
-            ));
-        }
-    }
     if matches!(rule, ValidationRule::Optional(_)) {
         let inner = type_argument(ty, "Option").unwrap_or(ty);
         if !is_optional_string(inner) {
@@ -366,11 +411,12 @@ fn expand_field_rule(
         ),
         | None => (quote! { &self.#ident }, ty, None),
     };
-    let body = expand_rule_body(acorn, rule, &value, inner_ty, path, asynchronous)?;
-    Ok(match wrapper {
-        | Some(wrapper) => quote! { #wrapper { #body } },
-        | None => body,
-    })
+    rule.check_collection(ty)
+        .and_then(|()| expand_rule_body(acorn, rule, &value, inner_ty, path, asynchronous))
+        .map(|body| match wrapper {
+            | Some(wrapper) => quote! { #wrapper { #body } },
+            | None => body,
+        })
 }
 fn expand_rule_body(
     acorn: &proc_macro2::TokenStream,
@@ -1161,13 +1207,17 @@ fn override_error(expression: proc_macro2::TokenStream, options: &RuleOptions) -
     })
 }
 fn parse_length_options(meta: &Meta) -> syn::Result<LengthOptions> {
-    let nested = nested_meta(meta)?;
-    ensure_keys(&nested, &["min", "max", "equal", "code", "message"])?;
-    Ok(LengthOptions {
-        min: nested.iter().find_map(|value| meta_expr(value, "min")),
-        max: nested.iter().find_map(|value| meta_expr(value, "max")),
-        equal: nested.iter().find_map(|value| meta_expr(value, "equal")),
-        rule: options_from_nested(&nested),
+    nested_meta(meta).and_then(|nested| {
+        let bound = |name: &str| nested.iter().find_map(|value| meta_expr(value, name));
+        ensure_keys(&nested, &["min", "max", "equal", "unit", "code", "message"])
+            .and_then(|()| LengthUnit::parse(&nested))
+            .map(|unit| LengthOptions {
+                min: bound("min"),
+                max: bound("max"),
+                equal: bound("equal"),
+                rule: options_from_nested(&nested),
+                unit,
+            })
     })
 }
 fn parse_or_rule(meta: &Meta) -> syn::Result<ValidationRule> {
@@ -1201,13 +1251,15 @@ fn parse_or_rule(meta: &Meta) -> syn::Result<ValidationRule> {
     }
 }
 fn parse_range_options(meta: &Meta) -> syn::Result<RangeOptions> {
-    let nested = nested_meta(meta)?;
-    ensure_keys(&nested, &["min", "max", "code", "message"])?;
-    Ok(RangeOptions {
-        min: nested.iter().find_map(|value| meta_expr(value, "min")),
-        max: nested.iter().find_map(|value| meta_expr(value, "max")),
-        rule: options_from_nested(&nested),
-    })
+    let allowed = ["min", "max", "exclusive_min", "exclusive_max", "within", "code", "message"];
+    nested_meta(meta)
+        .and_then(|nested| ensure_keys(&nested, &allowed).map(|()| nested))
+        .and_then(|nested| {
+            range_bounds(meta, &nested).map(|bounds| RangeOptions {
+                bounds,
+                rule: options_from_nested(&nested),
+            })
+        })
 }
 fn parse_rule(meta: &Meta, inside_each: bool) -> syn::Result<ValidationRule> {
     let path = meta.path();
@@ -1217,6 +1269,8 @@ fn parse_rule(meta: &Meta, inside_each: bool) -> syn::Result<ValidationRule> {
         Ok(ValidationRule::Length(Box::new(parse_length_options(meta)?)))
     } else if path.is_ident("range") {
         Ok(ValidationRule::Range(Box::new(parse_range_options(meta)?)))
+    } else if path.is_ident("unique") {
+        parse_unique_options(meta).map(|options| ValidationRule::Unique(Box::new(options)))
     } else if path.is_ident("contains") {
         let nested = nested_meta(meta)?;
         ensure_keys(&nested, &["pattern", "code", "message"])?;
@@ -1317,6 +1371,7 @@ fn parse_rule(meta: &Meta, inside_each: bool) -> syn::Result<ValidationRule> {
             "ark", "arxiv", "doi", "handle", "isbn", "isni", "orcid", "patent", "raid", "ror", "swhid", "urn",
         ];
         let supported_scalar = [
+            "angle",
             "bigo",
             "camelCase",
             "camelcase",
@@ -1385,6 +1440,23 @@ fn parse_schema_rule(meta: &Meta) -> syn::Result<Option<SchemaRule>> {
         | _ => Err(syn::Error::new_spanned(meta, "only schema(...) and async(...) are supported on a struct")),
     }
 }
+fn parse_unique_options(meta: &Meta) -> syn::Result<UniqueOptions> {
+    nested_meta(meta).and_then(|nested| {
+        let key = nested.iter().find_map(|value| meta_expr(value, "key"));
+        let some = nested.iter().find(|value| value.path().is_ident("some"));
+        let misused = some.filter(|some| key.is_none() || !matches!(some, Meta::Path(_)));
+        misused
+            .map_or(Ok(()), |some| {
+                Err(syn::Error::new_spanned(some, "some takes no value and requires key = \"path\""))
+            })
+            .and_then(|()| ensure_keys(&nested, &["key", "some", "code", "message"]))
+            .map(|()| UniqueOptions {
+                key,
+                rule: options_from_nested(&nested),
+                some: some.is_some(),
+            })
+    })
+}
 fn parse_validate_meta(attribute: &syn::Attribute) -> Vec<Meta> {
     let tokens = match &attribute.meta {
         | Meta::List(list) => normalize_async_tokens(list.tokens.clone()),
@@ -1400,6 +1472,28 @@ fn parse_validate_meta(attribute: &syn::Attribute) -> Vec<Meta> {
                 proc_macro2::Span::call_site(),
             )))]
         })
+}
+/// Tokens of the Rust range that the arguments of a `range` rule describe.
+fn range_bounds(meta: &Meta, nested: &[Meta]) -> syn::Result<proc_macro2::TokenStream> {
+    let bound = |name: &str| nested.iter().find_map(|value| meta_expr(value, name));
+    let refuse = |message: &str| Err(syn::Error::new_spanned(meta, message));
+    let limits = ["min", "exclusive_min", "max", "exclusive_max"].map(bound);
+    let side = |inclusive: &Option<Expr>, exclusive: &Option<Expr>| match (inclusive, exclusive) {
+        | (Some(limit), _) => quote! { ::core::ops::Bound::Included(#limit) },
+        | (None, Some(limit)) => quote! { ::core::ops::Bound::Excluded(#limit) },
+        | (None, None) => quote! { ::core::ops::Bound::Unbounded },
+    };
+    match (&limits, bound("within")) {
+        | ([None, None, None, None], Some(range)) => Ok(quote! { #range }),
+        | ([None, None, None, None], None) => refuse("range requires min, max, exclusive_min, exclusive_max or within"),
+        | (_, Some(_)) => refuse("within replaces the other bounds of range"),
+        | ([Some(_), Some(_), _, _], None) => refuse("range accepts either min or exclusive_min"),
+        | ([_, _, Some(_), Some(_)], None) => refuse("range accepts either max or exclusive_max"),
+        | ([min, exclusive_min, max, exclusive_max], None) => {
+            let (lower, upper) = (side(min, exclusive_min), side(max, exclusive_max));
+            Ok(quote! { (#lower, #upper) })
+        }
+    }
 }
 fn scalar_expression(
     acorn: &proc_macro2::TokenStream,
@@ -1430,8 +1524,9 @@ fn scalar_expression(
                 .equal
                 .as_ref()
                 .map(|equal| quote! { __error.add_param("equal".into(), &(#equal)); });
+            let length = options.unit.measure(acorn, &value);
             Ok(quote! {{
-                let __length = (#value).len();
+                let __length = #length;
                 let __invalid = [#min, #max, #equal].into_iter().any(::core::convert::identity);
                 if __invalid {
                     let mut __error = #error;
@@ -1445,30 +1540,16 @@ fn scalar_expression(
             }})
         }
         | ValidationRule::Range(options) => {
-            let min = options
-                .min
-                .as_ref()
-                .map(|min| quote! { *(#value) < (#min) })
-                .unwrap_or_else(|| quote! { false });
-            let max = options
-                .max
-                .as_ref()
-                .map(|max| quote! { *(#value) > (#max) })
-                .unwrap_or_else(|| quote! { false });
-            let error = error_tokens(acorn, "range", &options.rule, quote! { "range" });
-            let min_param = options.min.as_ref().map(|min| quote! { __error.add_param("min".into(), &(#min)); });
-            let max_param = options.max.as_ref().map(|max| quote! { __error.add_param("max".into(), &(#max)); });
-            Ok(quote! {{
-                let __invalid = [#min, #max].into_iter().any(::core::convert::identity);
-                if __invalid {
-                    let mut __error = #error;
-                    #min_param
-                    #max_param
-                    ::core::result::Result::Err(__error)
-                } else {
-                    ::core::result::Result::Ok(())
-                }
-            }})
+            let bounds = &options.bounds;
+            override_error(quote! { #acorn::validation::rules::range(#value, &(#bounds)) }, &options.rule)
+        }
+        | ValidationRule::Unique(options) => {
+            let expression = match (&options.key, options.some) {
+                | (Some(key), true) => quote! { #acorn::validation::rules::unique_some(#value, #key) },
+                | (Some(key), false) => quote! { #acorn::validation::rules::unique(#value, #key) },
+                | (None, _) => quote! { #acorn::validation::rules::unique(#value, |__item| __item) },
+            };
+            override_error(expression, &options.rule)
         }
         | ValidationRule::Contains(pattern, options) => {
             let error = error_tokens(acorn, "contains", options, quote! { "contains" });

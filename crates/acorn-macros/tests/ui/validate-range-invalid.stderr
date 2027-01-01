@@ -1,0 +1,17 @@
+error: range requires min, max, exclusive_min, exclusive_max or within
+ --> tests/ui/validate-range-invalid.rs:5:16
+  |
+5 |     #[validate(range())]
+  |                ^^^^^^^
+
+error: range accepts either min or exclusive_min
+  --> tests/ui/validate-range-invalid.rs:11:16
+   |
+11 |     #[validate(range(min = 1, exclusive_min = 0))]
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: within replaces the other bounds of range
+  --> tests/ui/validate-range-invalid.rs:17:16
+   |
+17 |     #[validate(range(within = "LIMITS", max = 9))]
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

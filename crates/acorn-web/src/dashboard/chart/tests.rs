@@ -37,7 +37,7 @@ fn test_color_follows_the_category() {
     for colors in [&identifiers[..], &health[..], &sources[..], &statuses[..]] {
         let different = colors.iter().collect::<alloc::collections::BTreeSet<_>>();
         assert_eq!(different.len(), colors.len(), "{colors:?}");
-        assert!(!colors.contains(&color(TileId::Statuses, OTHER)));
+        assert!(!colors.contains(&color(TileId::Statuses, OTHER_CATEGORIES)));
     }
 }
 #[test]

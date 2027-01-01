@@ -208,7 +208,7 @@ impl<'a> Provider<'a> {
     }
     fn configure(self, command: CommandSpec) -> CommandSpec {
         match self {
-            | Self::Acp(agent) => command.args(["--backend", "acp", "--agent", agent.name()]),
+            | Self::Acp(agent) => command.args(agent.arguments()),
             | Self::Endpoint(endpoint, secret) => {
                 let mode = match endpoint.mode {
                     | EndpointMode::ChatCompletions => "chat-completions",

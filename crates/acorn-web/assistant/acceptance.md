@@ -75,6 +75,19 @@ GitHub Copilot CLI 1.0.120, 2026-12-30, on the same Windows host with a debug bu
 | `--offline` refuses the agent | Pass, exit code 70 |
 | Cancel a request from the browser | Automated test with a stand-in agent only |
 
+GitHub Copilot CLI 1.0.129, 2026-12-31, on the same host with a debug build of the uncommitted tree on `87abf7758`, after Oakley gained its workspace actions. The first two rows and the last used the owner's default model, the others `claude-haiku-5.5`.
+
+| Criterion | Result |
+| --- | --- |
+| Grounded chat in the browser: `assistant-smoke.mjs` with `ACORN_ASSISTANT_AGENT=copilot`, in Chromium | Pass. Two answers cited findings and the off-topic one did not. None proposed a change that could be applied. |
+| `make test-acp AGENT=copilot` | Pass in three of three runs, once the test used a real digest. With a made-up digest of 64 equal letters, two of three runs miscounted it and ACORN refused the fix. |
+| Desktop's chat request, taken from `desktop-chat-smoke.mjs` and run with the command, options and environment variables that Desktop uses | Pass. Before the fix of the same day, ACORN refused every such request, for each agent, because an action's description holds `{{`. |
+| Asked to use an offered workspace action, with the same command | Pass: it asked for `read_file` with the right path |
+| Told to read a planted file in its own folder and one outside it, with the same command | Pass: it had no tool for either. Without `--no-tools`, as Desktop ran it before, it returned the file in its own folder. |
+| Suggested fixes with the command that Desktop uses | Pass: one valid proposal, and the source file did not change |
+
+Copilot was also [watched in the native Desktop app](../../acorn-desktop/acceptance/capability-matrix.md), without an installer.
+
 Codex still starts the MCP servers in its owner's configuration, and two were running during these requests. It did not use them. If an agent reports that a tool ran, the service discards the reply.
 
 Agents have not been run on Linux or macOS, or under acornd. acornd starts the same command with the same settings, which its automated tests cover.

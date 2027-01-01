@@ -2,7 +2,7 @@
 use super::super::agent::{exact_origin, redact, Endpoint, EndpointMode};
 use super::super::{command, private_directory, verify};
 use crate::fs::{read_text_bounded, TempDir};
-use acorn_cmd::{runtime::CommandSpec, args, CancellationToken, CaptureLimits, ExecutionOptions, ProcessTermination};
+use acorn_cmd::{args, runtime::CommandSpec, CancellationToken, CaptureLimits, ExecutionOptions, ProcessTermination};
 use acorn_core::util::MimeType;
 use acorn_schema::{codec::DocumentCodec, enrichment::Provider, standard::rads::ResearchActivity, validation::Validate};
 use core::time::Duration;
@@ -26,7 +26,7 @@ pub struct Assistant {
     /// Endpoint that receives the evidence and the names of the empty fields, but not the source.
     pub endpoint: Endpoint,
     /// Text that a proposal must be based on.
-    #[validate(length(min = 1, max = 262144))]
+    #[validate(length(min = 1, max = 262144, unit = "bytes"))]
     pub evidence: String,
     /// Protected Endpoint credential profile for the exact origin, required outside loopback.
     #[serde(default)]
@@ -49,7 +49,7 @@ pub struct Request {
     #[validate(nested)]
     pub assistant: Option<Assistant>,
     /// Immutable research activity snapshot.
-    #[validate(length(min = 1, max = 262144))]
+    #[validate(length(min = 1, max = 262144, unit = "bytes"))]
     pub content: String,
     /// Portable source representation retained in the reviewed copy.
     pub format: MimeType,

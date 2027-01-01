@@ -5,6 +5,8 @@ use acorn_schema::standard::rads::MetadataField;
 use acorn_schema::validation::rules;
 use acorn_schema::MediaObject;
 use acorn_web::session::{self, SuppliedFile};
+use acorn_web::util::constants::dashboard::{MONTHS, MOST_MONTHS, MOST_QUARTER_MONTHS, OTHER_CATEGORIES};
+use acorn_web::util::constants::license::NOT_STATED;
 use alloc::collections::BTreeMap;
 use core::cmp::Reverse;
 use serde_json::Value;
@@ -12,15 +14,8 @@ use strum::EnumMessage;
 
 mod license;
 
-use license::{Terms, NOT_STATED};
+use license::Terms;
 
-const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-/// Longest span drawn by month, in months, before a trend is drawn by quarter.
-const MOST_MONTHS: u32 = 36;
-/// Longest span drawn by quarter, in months, before a trend is drawn by year.
-const MOST_QUARTER_MONTHS: u32 = 120;
-/// Label of the categories a chart adds up because it has no room for them.
-pub(super) const OTHER: &str = "Other";
 /// Validated activities with the files that hold them.
 pub(super) type Records<'a> = [(&'a SuppliedFile, &'a Value)];
 /// What a tile shows.
@@ -257,12 +252,12 @@ impl Tally {
         };
         format!("{count} {unit}")
     }
-    /// The `limit` largest categories, with every other one added up as [`OTHER`].
+    /// The `limit` largest categories, with every other one added up as [`OTHER_CATEGORIES`].
     pub(super) fn grouped(&self, limit: usize) -> Vec<Category> {
         let (shown, _) = self.leading(limit);
         let rest = self.categories.iter().skip(limit).map(|category| category.count).sum::<usize>();
         let other = (rest > 0).then(|| Category {
-            label: OTHER.to_owned(),
+            label: OTHER_CATEGORIES.to_owned(),
             count: rest,
         });
         shown.iter().cloned().chain(other).collect()

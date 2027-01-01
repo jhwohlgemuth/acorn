@@ -1,13 +1,10 @@
-use crate::desktop_chat;
+use crate::oakley;
 use crate::script;
 use crate::ui::{editor_popout, Icon};
 use acorn_web::presentation::diff_text;
+use acorn_web::util::constants::ui::{EDITOR_ASSETS, HIGHLIGHT_LIMIT};
 use dioxus::prelude::*;
 
-const EDITOR_ASSETS: Asset = asset!("/assets/generated/editor");
-/// Longest text, in UTF-16 units, that `highlightCode` in `assets/syntax.js` highlights in any language. Longer text would
-/// come back unchanged, so it is never sent.
-const HIGHLIGHT_LIMIT: usize = 131_072;
 #[component]
 pub(crate) fn Code(text: String, language: String, #[props(default)] copyable: bool) -> Element {
     let rendered = use_resource(use_reactive((&text, &language), |(text, language)| async move {
@@ -96,7 +93,7 @@ pub(crate) fn CodeEditor(
             script::sync_editor(id, replacement, language, label, diagnostics, value);
         },
     ));
-    let native = desktop_chat::available();
+    let native = oakley::available();
     // The desktop shell opens popouts only from its main window.
     let hide_popout = hide_popout || (native && editor_popout());
     let popout = if native { "window" } else { "tab" };

@@ -1,19 +1,18 @@
 //! Where an identifier leads and how to cite it, looked up only when someone asks.
 use crate::abbreviation::Abbreviated;
-use crate::desktop_chat;
+use crate::oakley;
 use crate::script;
 use crate::syntax::{CodeBlock, CopyButton};
 use crate::ui::{ChoiceField, Icon};
 use acorn_schema::pid::{Identifier, PID};
 use acorn_web::presentation::{items, text};
+use acorn_web::util::constants::ui::CITATION_TAGS;
 use core::str::FromStr;
 use dioxus::prelude::*;
 use serde::Deserialize;
 use serde_json::Value;
 use strum::{AsRefStr, EnumString};
 
-/// Formatting tags that CiteAs puts in citations.
-const CITATION_TAGS: [&str; 6] = ["b", "em", "i", "strong", "sub", "sup"];
 /// What a service said about an identifier.
 #[derive(Clone, Debug, PartialEq)]
 enum Answer<T> {
@@ -209,7 +208,7 @@ pub(crate) fn IdentifierLinks(identifier: Identifier, found: Option<Lookup>) -> 
 pub(crate) fn IdentifierLookup(identifier: Identifier, found: Option<Lookup>, lookup: Signal<Option<(Identifier, Lookup)>>) -> Element {
     let mut asking = use_signal(|| None::<Identifier>);
     let services = Services::of(&identifier);
-    let native = desktop_chat::available();
+    let native = oakley::available();
     let busy = asking().as_ref() == Some(&identifier);
     let answered = found.as_ref().is_some_and(Lookup::answered);
     let (ask, sends) = services.as_ref().map(Services::wording).unwrap_or_default();

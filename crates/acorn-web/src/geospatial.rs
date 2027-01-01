@@ -1,17 +1,12 @@
 //! Local ROR joins for validated Research Activity Data; no registry or map effects.
 use crate::research_index::{Project, ResearchIndex};
 use crate::session::{many, SuppliedFile, Workspace};
+use crate::util::constants::geospatial::{PLACE_LIMIT, SITE_LIMIT};
 use acorn_schema::pid::{PersistentIdentifier, PersistentIdentifierParse, ROR};
 use alloc::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-/// Maximum organizations sent to the map and displayed in its equivalent table.
-pub const MARKER_LIMIT: usize = 1000;
-/// Longest place text sent to the map, in characters; the map accepts up to 1,000 UTF-16 units and refuses its whole state beyond that.
-const PLACE_LIMIT: usize = 500;
-/// Maximum campaign sites sent to the map; further sites are reported as skipped.
-pub const SITE_LIMIT: usize = 1000;
 /// Campaign sites from validated records, and the spatial coverage that could not become one.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CampaignSites {

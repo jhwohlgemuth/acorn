@@ -16,6 +16,8 @@ mod provider;
 mod readiness;
 #[cfg(feature = "server")]
 mod server;
+#[cfg(feature = "alloc")]
+pub mod util;
 #[cfg(feature = "server")]
 pub use config::{ConfigError, Overrides, SecretError, ServiceConfig};
 #[cfg(feature = "server")]

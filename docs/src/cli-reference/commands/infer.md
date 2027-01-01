@@ -113,6 +113,7 @@ The prompt data block defaults to canonical ZON; use `--format json` for trouble
 Backend precedence is an explicit `--backend`, then `ACORN_INFERENCE_BACKEND`, then `acp`. ACORN does not fall back if the selected backend fails.
 
 - ACP uses `opencode acp` by default. Select `--agent codex` for `codex-acp`, `--agent claude` for `claude-agent-acp` or `--agent copilot` for `copilot --acp`. `--agent-executable`, `--working-directory`, and optional `--model` customize the selected agent session; ACORN does not install adapters or fall back between them.
+- `--no-tools` runs the selected agent without its own tools, in an empty temporary folder, so it answers only from the prompt. An answer made with a tool is dropped. Use it when the prompt holds text you do not trust. It works with `infer run` and `check --suggest-fixes`, and not together with `--working-directory`. It needs version 2.17.0 of the Codex adapter, OpenCode 2.2.6 or GitHub Copilot 1.0.120, or later.
 - Ollama uses its [OpenAI-compatible Chat Completions API](https://docs.ollama.com/api/openai-compatibility) at `http://localhost:11434/v1/chat/completions` by default. Select `--backend ollama --model MODEL` with a model already available to your Ollama server. `--base-url` selects another server and `--endpoint-mode responses` opts into its Responses API. The Ollama selector ignores `OPENAI_SERVER_HOST`; it does not start Ollama or download a model.
 - OpenAI-compatible inference requires `--model`. `--base-url` overrides `OPENAI_SERVER_HOST`, `--endpoint-mode` selects `responses` or `chat-completions`, and `OPENAI_API_KEY` is the only credential source.
 
@@ -157,15 +158,15 @@ copilot login
 acorn infer run summarize input.json --agent copilot --timeout 120s
 ```
 
-ACORN starts `copilot --acp`, turns off its allow-all and update settings, and rejects requests to change anything. Copilot can still read files in the working directory. Requests count toward your Copilot allowance.
+ACORN starts `copilot --acp`, turns off its allow-all and update settings, and rejects requests to change anything. Copilot can still read files in the working directory, unless you add `--no-tools`. Requests count toward your Copilot allowance.
 
 The opt-in live check exercises summaries, validated fixes, and mutation refusal on disposable inputs:
 
 ```sh
-make test-acp ACP_AGENT=claude
+make test-acp AGENT=claude
 ```
 
-The test is ignored by default. `ACP_AGENT=codex`, `ACP_AGENT=copilot` and `ACP_AGENT=opencode` select the other agents.
+The test is ignored by default. `AGENT=codex`, `AGENT=copilot` and `AGENT=opencode` select the other agents.
 
 ## Custom Rhai prompts
 

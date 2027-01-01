@@ -864,7 +864,7 @@ _acorn() {
             return 0
             ;;
         acorn__subcmd__check)
-            opts="-b -c -d -e -p -i -m -S -s -r -t -v -q -w -h --paste --branch --commit --config --disable-website-checks --all --exit-on-first-error --ignore-sync-failure --poll-interval --filter --format --fuzzy --ignore --merge-request --no-fail --raw --skip --skip-verify-checksum --standard --readability-test --terse --suggest-fixes --output --backend --agent --agent-executable --working-directory --model --base-url --endpoint-mode --timeout --vale-directory --verbose --quiet --watch --watch-mode --help [LOCATION]"
+            opts="-b -c -d -e -p -i -m -S -s -r -t -v -q -w -h --paste --branch --commit --config --disable-website-checks --all --exit-on-first-error --ignore-sync-failure --poll-interval --filter --format --fuzzy --ignore --merge-request --no-fail --raw --skip --skip-verify-checksum --standard --readability-test --terse --suggest-fixes --output --backend --agent --agent-executable --working-directory --no-tools --model --base-url --endpoint-mode --timeout --vale-directory --verbose --quiet --watch --watch-mode --help [LOCATION]"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -5333,7 +5333,7 @@ _acorn() {
             return 0
             ;;
         acorn__subcmd__infer__subcmd__run)
-            opts="-v -q -w -h --data --set --format --what-if --dry-run --paste --output --backend --agent --agent-executable --working-directory --model --base-url --endpoint-mode --timeout --verbose --quiet --watch --watch-mode --help <ASSET|SCRIPT.rhai> [PATH]..."
+            opts="-v -q -w -h --data --set --format --what-if --dry-run --paste --output --backend --agent --agent-executable --working-directory --no-tools --model --base-url --endpoint-mode --timeout --verbose --quiet --watch --watch-mode --help <ASSET|SCRIPT.rhai> [PATH]..."
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0

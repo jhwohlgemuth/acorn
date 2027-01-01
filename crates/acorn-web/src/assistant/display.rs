@@ -1,37 +1,42 @@
 //! Deterministic display of checked assistant replies: grounding labels, finding cards and explanation-only proposal cards.
 //!
-//! Every string here is untrusted display text rendered through interpolation. Finding cards are drawn from the browser's own
+//! Text that the model wrote is [`Untrusted`]: it is shown through `terminal()` and never parsed as markup other than Markdown. Finding cards are drawn from the browser's own
 //! copy of the diagnostics it sent, never from reply text.
+use super::capability::{Action, Refusal, RefusalReason};
 use super::SharedSource;
 use acorn_analysis::CheckDiagnostic;
+use acorn_core::Untrusted;
+use acorn_web::util::constants::assistant::{
+    ACTION_LIMIT, ANSWER_STARTS, CARD_LIMIT, EDIT_LIMIT, EDIT_TEXT, REFERENCE_LIMIT, REPLY_KEYS, REPLY_LIMIT, SUMMARY_LIMIT,
+};
 use dioxus::prelude::*;
-use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-const CARD_LIMIT: usize = 8;
-const EDIT_LIMIT: usize = 8;
-const EDIT_TEXT: usize = 4096;
-const REFERENCE_LIMIT: usize = 16;
-const REPLY_KEYS: [&str; 5] = ["cards", "grounding", "provenance", "references", "text"];
-const REPLY_TEXT: usize = 16_384;
-const SUMMARY_LIMIT: usize = 512;
 enum Card {
     Finding(FindingView),
     Proposal(ProposalView),
 }
 /// What a reply is based on.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) enum Grounding {
+    /// Anything but the numbered findings.
+    #[default]
+    General,
     /// About the findings that were sent; at least one reference.
     Diagnostic,
-    /// General knowledge.
-    General,
     /// A request Oakley does not handle.
     Unsupported,
 }
+/// The answer of an agent or endpoint that ACORN Desktop asked directly, written by the model itself.
+#[derive(Debug, Default)]
+struct AgentAnswer {
+    actions: Vec<Action>,
+    grounding: Grounding,
+    refused: Vec<Refusal>,
+    text: Option<Untrusted>,
+}
 /// One proposed text replacement.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct EditView {
     /// Text that must occur in the source.
     pub expected: String,
@@ -39,7 +44,7 @@ pub(crate) struct EditView {
     pub replacement: String,
 }
 /// A diagnostic the browser sent, with its index in the request.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct FindingView {
     /// The browser's own copy.
     pub diagnostic: CheckDiagnostic,
@@ -47,7 +52,7 @@ pub(crate) struct FindingView {
     pub index: usize,
 }
 /// A proposal card; it can never dispatch an effect.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct ProposalView {
     /// Whether it was made against the exact source that was sent, in a format that allows fixes.
     pub current: bool,
@@ -59,12 +64,16 @@ pub(crate) struct ProposalView {
     pub fingerprint: String,
     /// Reply-unique identifier.
     pub id: String,
-    /// Untrusted summary.
-    pub summary: String,
+    /// Name of the source that was sent.
+    pub label: String,
+    /// What the change is for.
+    pub summary: Untrusted,
 }
 /// A checked reply, ready to render.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ReplyView {
+    /// Actions to run before Oakley can finish its answer.
+    pub actions: Vec<Action>,
     /// Finding cards, in reply order.
     pub findings: Vec<FindingView>,
     /// Grounding label.
@@ -73,8 +82,50 @@ pub(crate) struct ReplyView {
     pub proposals: Vec<ProposalView>,
     /// Referenced findings, in reply order.
     pub references: Vec<FindingView>,
-    /// Answer text.
-    pub text: String,
+    /// Actions that Oakley asked for but that cannot run.
+    pub refused: Vec<Refusal>,
+    /// Answer in Markdown.
+    pub text: Untrusted,
+}
+impl AgentAnswer {
+    /// The answer that `text` holds as JSON, with or without other text or a code fence around it.
+    fn parse(text: &str) -> Option<Self> {
+        let is_said = |text: &Untrusted| text.satisfies(|text| !text.is_empty());
+        let trimmed = text.trim();
+        let fenced = trimmed.strip_prefix("```json").or_else(|| trimmed.strip_prefix("```"));
+        let bare = fenced.and_then(|rest| rest.strip_suffix("```")).unwrap_or(trimmed);
+        let whole = serde_json::from_str::<Value>(bare).ok().filter(Value::is_object);
+        let parsed = whole.or_else(|| embedded_answer(text)).map(|value| Self::from(&value));
+        parsed.filter(|given| given.text.as_ref().is_some_and(is_said) || !given.actions.is_empty() || !given.refused.is_empty())
+    }
+}
+impl From<&Value> for AgentAnswer {
+    /// Reads what is usable, so one malformed action does not cost the answer and the others.
+    fn from(value: &Value) -> Self {
+        let requested = value.get("actions").and_then(Value::as_array);
+        let (actions, refused) = requested
+            .into_iter()
+            .flatten()
+            .fold((Vec::new(), Vec::new()), |(mut usable, mut rest), item| {
+                let name = item.get("name").and_then(Value::as_str).filter(|given| !given.is_empty());
+                let input = item.get("input").and_then(Value::as_object);
+                match (name, input) {
+                    | (Some(name), Some(_)) if usable.len() == ACTION_LIMIT => rest.push(Refusal::new(name, RefusalReason::TooMany)),
+                    | (Some(name), Some(input)) => {
+                        let (input, name) = (input.clone(), name.to_owned());
+                        usable.push(Action { input, name });
+                    }
+                    | (name, _) => rest.push(Refusal::new(name.unwrap_or("unnamed"), RefusalReason::Malformed)),
+                }
+                (usable, rest)
+            });
+        Self {
+            actions,
+            grounding: Grounding::parse(value.get("grounding")).unwrap_or_default(),
+            refused: refused.into_iter().take(ACTION_LIMIT).collect(),
+            text: value.get("text").and_then(Value::as_str).map(Untrusted::new),
+        }
+    }
 }
 impl Card {
     fn parse(value: &Value, source: Option<&SharedSource>, finding: &dyn Fn(Option<&Value>) -> Option<FindingView>) -> Option<Self> {
@@ -142,7 +193,8 @@ impl Card {
                     edits,
                     fingerprint: fingerprint.to_owned(),
                     id: id.to_owned(),
-                    summary: summary.to_owned(),
+                    label: source.map(|source| source.label.clone()).unwrap_or_default(),
+                    summary: Untrusted::new(summary),
                 };
                 Some(Self::Proposal(view))
             }
@@ -173,6 +225,10 @@ impl ProposalView {
     }
 }
 impl ReplyView {
+    /// Whether Oakley asked for actions, also when none of them can run.
+    pub(crate) fn wants_actions(&self) -> bool {
+        !(self.actions.is_empty() && self.refused.is_empty())
+    }
     /// Checks a `200` reply body against what was sent; any unknown, oversized or out-of-range field rejects the whole reply.
     pub(crate) fn from_body(body: &Value, source: Option<&SharedSource>) -> Result<Self, String> {
         let sent = source
@@ -188,11 +244,32 @@ impl ReplyView {
                 })
             })
         };
-        let object = body.as_object().filter(|object| only(object, &REPLY_KEYS, &REPLY_KEYS));
+        let allowed: Vec<&str> = REPLY_KEYS.into_iter().chain(["actions", "refused"]).collect();
+        let object = body.as_object().filter(|fields| only(fields, &allowed, &REPLY_KEYS));
+        let requested = object.and_then(|fields| fields.get("actions"));
+        let actions = requested.map_or_else(
+            || Some(Vec::new()),
+            |value| {
+                let parsed = serde_json::from_value::<Vec<Action>>(value.clone()).ok();
+                parsed.filter(|listed| (1..=ACTION_LIMIT).contains(&listed.len()))
+            },
+        );
+        let refused = object.and_then(|fields| fields.get("refused")).map_or_else(
+            || Some(Vec::new()),
+            |value| {
+                let parsed = serde_json::from_value::<Vec<Refusal>>(value.clone()).ok();
+                parsed.filter(|listed| (1..=ACTION_LIMIT).contains(&listed.len()) && listed.iter().all(Refusal::is_named))
+            },
+        );
+        let has_requests = [actions.as_ref().map(Vec::len), refused.as_ref().map(Vec::len)]
+            .into_iter()
+            .flatten()
+            .any(|count| count > 0);
+        let least = usize::from(!has_requests);
         let text = object
             .and_then(|object| object.get("text"))
             .and_then(Value::as_str)
-            .filter(|text| within(text, 1, REPLY_TEXT));
+            .filter(|text| within(text, least, REPLY_LIMIT));
         let grounding = Grounding::parse(object.and_then(|object| object.get("grounding")));
         let list = |name: &str, limit: usize| {
             object
@@ -217,8 +294,8 @@ impl ReplyView {
             .iter()
             .enumerate()
             .all(|(index, id)| !ids.iter().skip(index.saturating_add(1)).any(|other| other == id));
-        match (text, grounding, references, cards) {
-            | (Some(text), Some(grounding), Some(references), Some(cards))
+        match (text, grounding, references, cards, actions.zip(refused)) {
+            | (Some(text), Some(grounding), Some(references), Some(cards), Some((actions, refused)))
                 if unique && (grounding != Grounding::Diagnostic || !references.is_empty()) =>
             {
                 let (findings, proposals) = cards.into_iter().fold((Vec::new(), Vec::new()), |(mut findings, mut proposals), card| {
@@ -229,14 +306,40 @@ impl ReplyView {
                     (findings, proposals)
                 });
                 Ok(Self {
+                    actions,
                     findings,
                     grounding,
                     proposals,
                     references,
-                    text: text.to_owned(),
+                    refused,
+                    text: Untrusted::new(text),
                 })
             }
             | _ => Err("Oakley's reply did not match what was sent, so it was discarded.".into()),
+        }
+    }
+    /// The answer in `reply` from an agent or endpoint that ACORN Desktop asked directly. A reply in another form is the answer itself.
+    pub(crate) fn from_agent(reply: Untrusted) -> Self {
+        let parsed = reply.clone().verify(|text| AgentAnswer::parse(&text).ok_or(()));
+        let AgentAnswer {
+            actions,
+            grounding,
+            refused,
+            text,
+        } = parsed.unwrap_or_else(|()| AgentAnswer {
+            text: Some(reply.map(|text| text.trim().to_owned())),
+            ..AgentAnswer::default()
+        });
+        Self {
+            actions,
+            findings: Vec::new(),
+            grounding,
+            proposals: Vec::new(),
+            references: Vec::new(),
+            refused,
+            text: text
+                .unwrap_or_else(|| Untrusted::new(""))
+                .map(|text| text.chars().take(REPLY_LIMIT).collect()),
         }
     }
     /// The visible grounding label.
@@ -248,8 +351,9 @@ impl ReplyView {
             .collect::<Vec<_>>()
             .join(", ");
         match self.grounding {
+            | Grounding::Diagnostic if self.references.is_empty() => "Based on validation findings".into(),
             | Grounding::Diagnostic => format!("Based on finding {numbers} of the shared file"),
-            | Grounding::General => "General knowledge, not based on the shared file".into(),
+            | Grounding::General => "Not based on validation findings".into(),
             | Grounding::Unsupported => "Oakley does not handle this request".into(),
         }
     }
@@ -259,6 +363,19 @@ pub(crate) fn apply_edits(content: &str, edits: &[EditView]) -> Option<String> {
     edits.iter().try_fold(content.to_owned(), |text, edit| {
         (text.matches(edit.expected.as_str()).count() == 1).then(|| text.replacen(edit.expected.as_str(), &edit.replacement, 1))
     })
+}
+/// The JSON answer inside other text: an object with actions, or with the text and grounding that every answer has.
+fn embedded_answer(text: &str) -> Option<Value> {
+    let is_answer = |value: &Value| {
+        let is_text = |name: &str| value.get(name).is_some_and(Value::is_string);
+        value.get("actions").is_some_and(Value::is_array) || (is_text("text") && is_text("grounding"))
+    };
+    let end = text.rfind('}');
+    let starts = text.match_indices('{').take(ANSWER_STARTS).map(|(start, _)| start);
+    starts
+        .filter_map(|start| end.and_then(|end| text.get(start..=end)))
+        .filter_map(|object| serde_json::from_str::<Value>(object).ok())
+        .find(is_answer)
 }
 #[component]
 fn FindingCard(finding: FindingView) -> Element {
@@ -298,7 +415,7 @@ pub(crate) fn ReplyCards(
         for proposal in view.proposals.iter() {
             article { class: "oakley-card oakley-proposal", "aria-label": format!("Proposed {}", proposal.subject(turn)),
                 p { strong { "Proposed change" } }
-                p { "{proposal.summary}" }
+                p { "{proposal.summary.terminal()}" }
                 if let Some(finding) = proposal.finding.as_ref() { p { class: "oakley-card-meta", "For finding {finding.index + 1}: {finding.diagnostic.message}" } }
                 for edit in proposal.edits.iter() {
                     div { class: "oakley-edit",

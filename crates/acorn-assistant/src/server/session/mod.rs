@@ -1,7 +1,10 @@
 //! In-memory sessions: the access exchange, idle expiry, the session cap and both rate limits.
 //!
 //! Bearers are held as SHA-256 digests. Every method takes the current time, so the rules can be tested without waiting.
-use crate::contract::{ErrorCode, ErrorReply};
+use crate::{
+    contract::{ErrorCode, ErrorReply},
+    util::constants::server::{BUSY_RETRY, MAX_RETRY, WINDOW},
+};
 use acorn_acre::AssistantLimits;
 use acorn_core::util::constant_time_eq;
 use alloc::collections::VecDeque;
@@ -14,12 +17,6 @@ use ring::{
 use secrecy::{ExposeSecret, SecretString};
 use std::{collections::HashMap, time::Instant};
 
-/// Seconds a caller is told to wait while its session is answering.
-const BUSY_RETRY: u64 = 5;
-/// Longest wait reported to a caller, in seconds.
-const MAX_RETRY: u64 = 3600;
-/// Period over which requests are counted.
-const WINDOW: Duration = Duration::from_secs(60);
 /// SHA-256 digest of a bearer.
 pub(super) type BearerDigest = Vec<u8>;
 /// Times of recent requests, oldest first.

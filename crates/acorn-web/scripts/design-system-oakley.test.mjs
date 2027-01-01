@@ -27,6 +27,63 @@ async function assertCenteredBlink(page, selector, closedTime, play) {
     assert.ok(blink.closed.height < blink.open.height / 2, `${selector} closes: ${JSON.stringify(blink)}`);
 }
 
+// How many of the sleeping Zs show at the start, once each of them has appeared, and in the pause before the next round.
+const sleepingZs = (page, selector) => page.locator(selector).evaluateAll((paths) => {
+    const animations = paths.flatMap((path) => path.getAnimations());
+    return [0, 1.1, 2.2, 3.4, 7, 11.5].map((second) => {
+        for (const animation of animations) { animation.pause(); animation.currentTime = second * 1000; }
+        return paths.filter((path) => Number(getComputedStyle(path).opacity) > 0.9).length;
+    });
+});
+/** Check that the Zs shrink, never grow, along a curve that goes right and bends down. */
+async function assertZsCurve(page, selector) {
+    const zs = await page.locator(selector).evaluateAll((paths) => paths.map((path) => { const { height, width, x, y } = path.getBBox(); return { area: height * width, x: x + width / 2, y: y + height / 2 }; }));
+    assert.equal(zs.length, 3);
+    const [first, second] = [1, 2].map((index) => ({ right: zs[index].x - zs[index - 1].x, down: zs[index].y - zs[index - 1].y }));
+    const shown = `${selector}: ${JSON.stringify(zs)}`;
+    assert.ok([first, second].every(({ down, right }) => right > 0 && down > 0), `The Zs go right and down in ${shown}`);
+    assert.ok(second.down / second.right > first.down / first.right, `The curve bends down in ${shown}`);
+    assert.ok(zs[0].area > zs[1].area && zs[1].area > zs[2].area, `The Zs shrink in ${shown}`);
+}
+/** Check that each button of the Look pad points both eyes its way, that they stay inside the nut, and that no two directions look alike. */
+async function assertLooksAround(page, selector) {
+    const look = async (name) => {
+        await page.getByRole("button", { name, exact: true }).click();
+        return page.locator(`${selector} rect`).evaluateAll((eyes) => eyes.map((eye) => {
+            const group = eye.parentElement;
+            for (const animation of [...eye.getAnimations(), ...group.getAnimations()]) if (animation instanceof CSSTransition) animation.finish(); else animation.cancel();
+            const { transform, transformOrigin } = getComputedStyle(group);
+            const [originX, originY] = transformOrigin.split(" ").map(parseFloat);
+            const { a, d, e, f } = new DOMMatrix(transform);
+            const [fullHeight, fullWidth, x, y] = ["height", "width", "x", "y"].map((name) => parseFloat(getComputedStyle(eye)[name]));
+            const [height, width, svg] = [fullHeight * d, fullWidth * a, eye.ownerSVGElement];
+            const [left, top] = [originX + (x - originX) * a + e, originY + (y - originY) * d + f];
+            const shapes = [...svg.querySelectorAll("path")].filter((path) => !path.closest("defs, mask") && path.getAttribute("fill") !== "none");
+            const edge = [[left + width / 2, top], [left + width, top + height / 2], [left + width / 2, top + height], [left, top + height / 2], [left + 0.3 * width, top + 0.9 * height], [left + 0.7 * width, top + 0.9 * height]];
+            const isInside = edge.every(([x, y]) => shapes.some((shape) => shape.isPointInFill(new DOMPoint(x, y)) || shape.isPointInStroke(new DOMPoint(x, y))));
+            return { height, isInside, left, top, width };
+        }));
+    };
+    const ahead = await look("Look ahead");
+    const seen = new Set();
+    for (const [name, x, y] of [["top left", -1, -1], ["top", 0, -1], ["top right", 1, -1], ["right", 1, 0], ["bottom right", 1, 1], ["bottom", 0, 1], ["bottom left", -1, 1], ["left", -1, 0]]) {
+        const eyes = await look(`Look ${name}`);
+        assert.deepEqual(eyes.map(({ left, top }, index) => [Math.sign(left - ahead[index].left), Math.sign(top - ahead[index].top)]), [[x, y], [x, y]], `${selector} looks to the ${name}`);
+        assert.ok(eyes.every(({ isInside }) => isInside), `${selector} keeps the eyes inside the nut when it looks to the ${name}: ${JSON.stringify(eyes)}`);
+        seen.add(JSON.stringify(eyes));
+    }
+    assert.equal(seen.size, 8);
+    // Curious eyes are wider, stay inside the nut in every direction and leave some of it between them and the cap.
+    await page.getByLabel("Curious, with wider eyes").check();
+    for (const name of ["Look ahead", "Look top left", "Look top", "Look top right", "Look right", "Look bottom right", "Look bottom", "Look bottom left", "Look left"]) {
+        const eyes = await look(name);
+        assert.ok(eyes.every(({ width }, index) => width > ahead[index].width), `${selector} widens the eyes: ${name}`);
+        assert.ok(eyes.every(({ isInside }) => isInside), `${selector} keeps the wide eyes inside the nut: ${name} ${JSON.stringify(eyes)}`);
+        if (selector.includes(".ok-")) assert.ok(eyes.every(({ top }) => top > 38.4), `${selector} keeps the wide eyes clear of the cap: ${name}`);
+    }
+    await page.getByLabel("Curious, with wider eyes").uncheck();
+    await look("Look ahead");
+}
 async function assertWinkTiltsRight(page, selector) {
     const tilt = await page.locator(selector).evaluate((body) => {
         const animation = body.getAnimations()[0];
@@ -71,8 +128,47 @@ test("thinking bars stay staggered during animation and with reduced motion", as
             });
             assert.ok(minimumSpread > 0.1, `${url.href} stays staggered across two animation cycles`);
             await page.emulateMedia({ reducedMotion: "reduce" });
-            const restHeights = await bars.evaluateAll((elements) => elements.map((element) => element.height.baseVal.value * new DOMMatrix(getComputedStyle(element).transform).d));
+            const restHeights = await bars.evaluateAll((elements) => elements.map((element) => Number((element.height.baseVal.value * new DOMMatrix(getComputedStyle(element).transform).d).toFixed(4))));
             assert.deepEqual(restHeights, selector.includes("okp-bar") ? [1, 3, 5, 3, 1] : [4, 8, 12, 9, 5]);
+        }
+    } finally {
+        await browser.close();
+    }
+});
+
+// Browsers disagree on how parts inside a mask scale, and computed styles do not show it, so this compares pictures.
+test("a closing eye and the thinking bars leave the rest of the drawing alone", async () => {
+    const browser = await browserType.launch();
+    try {
+        const page = await browser.newPage({ viewport: { width: 256, height: 256 } });
+        const canvas = await browser.newPage();
+        // Each drawing with the first and last pixel row, of 256, that its eyes or bars may touch.
+        for (const [file, first, last] of [["oakley-wink", 156, 196], ["oakley-thinking", 153, 208], ["pixel/oakley-pixel-wink", 156, 208], ["pixel/oakley-pixel-thinking", 153, 214]]) {
+            const drawing = await readFile(new URL(`design-system/oakley/svg/${file}.svg`, root), "utf8");
+            await page.setContent(`<style>body{margin:0}svg{display:block;width:256px;height:256px}</style>${drawing}`);
+            const picture = async (time) => {
+                await page.evaluate((time) => {
+                    for (const animation of document.getAnimations()) {
+                        if (animation.effect.target.closest("mask")) { animation.pause(); animation.currentTime = time; } else animation.cancel();
+                    }
+                }, time);
+                return (await page.screenshot()).toString("base64");
+            };
+            const resting = await picture(0);
+            for (const time of [340, 370, 400, 430, 700, 1050, 1090]) {
+                // Soft edges may differ a little from one frame to the next; a part that moved changes whole pixels.
+                const moved = await canvas.evaluate(async ({ first, last, pictures }) => {
+                    const [before, after] = await Promise.all(pictures.map(async (picture) => {
+                        const image = Object.assign(new Image(), { src: `data:image/png;base64,${picture}` });
+                        await image.decode();
+                        const context = Object.assign(document.createElement("canvas"), { width: 256, height: 256 }).getContext("2d");
+                        context.drawImage(image, 0, 0);
+                        return context.getImageData(0, 0, 256, 256).data;
+                    }));
+                    return before.filter((value, index) => { const row = Math.floor(index / 1024); return (row < first || row >= last) && Math.abs(value - after[index]) > 64; }).length;
+                }, { first, last, pictures: [resting, await picture(time)] });
+                assert.equal(moved, 0, `${file} changes only its eyes at ${time} ms`);
+            }
         }
     } finally {
         await browser.close();
@@ -85,7 +181,7 @@ test("catalog links its Oakley specimen to the preview", () => {
     assert.match(catalog, /href="#agent-avatar">Agent<\/a>/);
 });
 
-test("Oakley preview states, actions, themes, and launcher demo work offline", async () => {
+test("Oakley preview states, actions, themes, and dock demo work offline", async () => {
     const browser = await browserType.launch();
     try {
         const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -99,10 +195,11 @@ test("Oakley preview states, actions, themes, and launcher demo work offline", a
         await page.goto(preview.href);
         await assertCenteredBlink(page, "#states [data-st='idle'] .ok-blink", 4800);
         await assertCenteredBlink(page, "#actions [data-ac='double-blink'] .ok-dbl", 1776, "#actions [data-play='double-blink']");
+        await assertLooksAround(page, "#heroAv .ok-look");
         assert.equal(await page.locator("[data-catalog-link]").getAttribute("href"), "../index.html#agent-avatar");
         assert.equal(await page.locator("#heroAv svg").count(), 1);
         assert.equal(await page.locator("#states .card").count(), 4);
-        assert.equal(await page.locator("#actions .card").count(), 9);
+        assert.equal(await page.locator("#actions .card").count(), 12);
         assert.equal(await page.locator("#heroAv svg [d^='M22.5 46']").count(), 0, "Idle Oakley has no mouth or happy eyes");
         await page.getByRole("button", { name: "Thinking", exact: true }).click();
         assert.equal(await page.locator("#roState").textContent(), "thinking");
@@ -118,7 +215,10 @@ test("Oakley preview states, actions, themes, and launcher demo work offline", a
             await page.locator("#actionBtns").getByRole("button", { name: label, exact: true }).click();
             assert.equal(await page.locator("#roAction").textContent(), label.toLowerCase());
             assert.equal(await page.locator(`#heroAv .${marker}`).count(), 1);
-            if (label === "Sleeping") assert.equal(await page.locator("#heroAv .ok-sleep path").count(), 3);
+            if (label === "Sleeping") {
+                assert.deepEqual(await sleepingZs(page, "#heroAv .ok-sleep path"), [0, 1, 2, 3, 0, 0]);
+                await assertZsCurve(page, "#heroAv .ok-sleep path");
+            }
         }
         assert.equal(await page.locator("#panel").isHidden(), true);
         await page.getByRole("button", { name: "Run validation with issues" }).click();
@@ -138,7 +238,9 @@ test("Oakley preview states, actions, themes, and launcher demo work offline", a
         await page.locator("#themeBtns").getByRole("button", { name: "USWDS", exact: true }).click();
         assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "uswds");
         assert.equal(await page.locator("#heroAv svg").evaluate((svg) => getComputedStyle(svg).color), "rgb(0, 94, 162)");
-        assert.equal(await page.locator("#fab").evaluate((fab) => getComputedStyle(fab).borderTopColor), "rgb(0, 94, 162)");
+        assert.equal(await page.locator("#fab svg").evaluate((svg) => getComputedStyle(svg).color), "rgb(0, 94, 162)");
+        const edges = await page.locator("#app").evaluate((app) => [app, app.querySelector("#fab")].map((element) => element.getBoundingClientRect().right));
+        assert.ok(edges[0] - edges[1] <= 2, "The closed dock lies against the right edge");
         assert.equal(await page.locator(".card").first().evaluate((card) => getComputedStyle(card).borderRadius), "0px");
         await page.reload();
         assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "uswds", "Theme choice survives reload");
@@ -158,6 +260,7 @@ test("Oakley preview states, actions, themes, and launcher demo work offline", a
         await page.locator("#styleBtns").getByRole("button", { name: "Pixel", exact: true }).click();
         await assertCenteredBlink(page, "#states [data-st='idle'] .okp-blink", 4800);
         await assertCenteredBlink(page, "#actions [data-ac='double-blink'] .okp-dbl", 1728, "#actions [data-play='double-blink']");
+        await assertLooksAround(page, "#heroAv .okp-look");
         assert.equal(await page.locator("#heroAv svg.oakley-pixel").getAttribute("shape-rendering"), "crispEdges");
         await page.locator("#actionBtns").getByRole("button", { name: "Huh?", exact: true }).click();
         assert.equal(await page.locator("#heroAv .okp-huh").count(), 1);
@@ -167,7 +270,10 @@ test("Oakley preview states, actions, themes, and launcher demo work offline", a
             await page.locator("#actionBtns").getByRole("button", { name: label, exact: true }).click();
             assert.equal(await page.locator("#roAction").textContent(), label.toLowerCase());
             assert.equal(await page.locator(`#heroAv .${marker}`).count(), 1);
-            if (label === "Sleeping") assert.equal(await page.locator("#heroAv .okp-sleep path").count(), 3);
+            if (label === "Sleeping") {
+                assert.deepEqual(await sleepingZs(page, "#heroAv .okp-sleep path"), [0, 1, 2, 3, 0, 0]);
+                await assertZsCurve(page, "#heroAv .okp-sleep path");
+            }
         }
         assert.equal(await page.locator("#states svg.oakley-pixel").count(), 4);
         await page.locator("#states [data-st='thinking'] .okp-bar").first().waitFor({ state: "attached" });
@@ -206,7 +312,9 @@ test("catalog Oakley specimen follows the catalog appearance", async () => {
             assert.equal(await page.locator("#agent-avatar-pixel svg").evaluate((svg) => getComputedStyle(svg).color), color, `${theme} pixel`);
         }
         assert.equal(await page.locator("#agent-avatar-pixel svg").getAttribute("shape-rendering"), "crispEdges");
-        assert.equal(await page.locator("#agent-avatar .sample-oakley-launcher").getAttribute("aria-label"), "Open Oakley chat, 1 new message");
+        const docks = page.locator("#agent-avatar-dock .oakley-dock");
+        assert.deepEqual(await docks.evaluateAll((all) => all.map((dock) => dock.dataset.position)), ["right", "bottom", "top"]);
+        assert.equal(await docks.first().getByRole("status").textContent(), "New reply", "The dock says its state in words");
     } finally {
         await browser.close();
     }

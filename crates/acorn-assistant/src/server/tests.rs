@@ -110,7 +110,7 @@ async fn start(configuration: AssistantConfiguration) -> Running {
     }
 }
 fn unshared(message: &str) -> Value {
-    json!({"message": message, "turns": []})
+    json!({"message": message, "turns": [], "capabilities": [], "steps": []})
 }
 
 #[tokio::test]
@@ -123,7 +123,7 @@ async fn test_bounds_return_readable_errors() {
     };
     let example = example("ChatRequest", 0).to_string();
     let json = "application/json";
-    let large = unshared(&"x".repeat(200 * 1024)).to_string();
+    let large = unshared(&"x".repeat(BODY_LIMIT)).to_string();
     assert_eq!(post(large.clone(), json).await, (413, refused("payload_too_large")));
     assert_eq!(post("{\"message\":".to_string(), json).await, (422, refused("invalid_request")));
     assert_eq!(post(example.clone(), "text/plain").await, (415, refused("unsupported_media_type")));
@@ -372,4 +372,24 @@ async fn test_shutdown_ends_the_service() {
         .await
         .expect("idle connections close");
     assert!(stopped.is_ok());
+}
+#[tokio::test]
+async fn test_workspace_chat_carries_actions_up_to_the_body_limit() {
+    let service = start(configuration(AssistantLimits::default())).await;
+    let session = service.connect().await;
+    let post = |body: String| {
+        let (service, session) = (&service, session.as_str());
+        async move { service.post("/v1/chat", Some(session), body, &[]).await }
+    };
+    let (first, second) = (example("ChatRequest", 2), example("ChatRequest", 3));
+    assert_eq!(post(first.to_string()).await, (200, example("ChatReply", 4)));
+    assert_eq!(post(second.to_string()).await, (200, example("ChatReply", 5)));
+    let sized = |length: usize| {
+        let mut request = first.clone();
+        replace(&mut request, "/context", json!("x".repeat(length)));
+        request.to_string()
+    };
+    assert_eq!(post(sized(200 * 1024)).await.0, 200);
+    assert_eq!(post(sized(300 * 1024)).await, (422, refused("invalid_request")));
+    assert_eq!(post(sized(BODY_LIMIT)).await, (413, refused("payload_too_large")));
 }

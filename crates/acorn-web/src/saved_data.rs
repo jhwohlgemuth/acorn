@@ -4,8 +4,8 @@
 //! from a template or an edit made here, so both places say so, and Settings can ask the browser to protect the data from
 //! automatic deletion.
 use crate::abbreviation::Abbreviated;
-use crate::desktop_chat;
 use crate::local_source::{self, LocalSource};
+use crate::oakley;
 use crate::script;
 use crate::ui::{storage_size, Icon, Route};
 use acorn_web::session::{BucketStorage, Workspace};
@@ -66,7 +66,7 @@ impl StorageStatus {
 }
 /// What holds the saved data, as the interface names it.
 fn place() -> &'static str {
-    if desktop_chat::available() {
+    if oakley::available() {
         "this app"
     } else {
         "this browser"

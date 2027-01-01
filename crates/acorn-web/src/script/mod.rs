@@ -18,11 +18,13 @@ use crate::local_source::{LocalSource, RefreshedFolder};
 use crate::workspace::BucketHistory;
 use acorn_macros::{js, js_file};
 use acorn_schema::util::constants::workspace::keys::{
-    APPEARANCE_OAKLEY, STATE_OAKLEY_HIDDEN, STATE_SAVED_NOTE_HIDDEN, STATE_SIDEBAR_CLOSED, WORKSPACE_CHANGED,
+    APPEARANCE_OAKLEY, APPEARANCE_OAKLEY_DOCK, STATE_OAKLEY_HIDDEN, STATE_OAKLEY_NOTICES, STATE_SAVED_NOTE_HIDDEN, STATE_SIDEBAR_CLOSED,
+    WORKSPACE_CHANGED,
 };
 use acorn_web::deck::DeckImages;
 use acorn_web::geospatial::LocationIndex;
 use acorn_web::session::{BucketEntries, SuppliedFile, Workspace};
+use acorn_web::util::constants::presentation::PREVIEW_IMAGE_WIDTH;
 use alloc::collections::{BTreeMap, BTreeSet};
 use core::convert::identity;
 use core::future::Future;
@@ -32,8 +34,6 @@ use serde::de::DeserializeOwned;
 #[cfg(all(test, feature = "js-lint", not(target_arch = "wasm32")))]
 mod lint;
 
-/// Widest photo in a slide preview, in pixels: enough for its place in a thumbnail on a dense display.
-const PREVIEW_IMAGE_WIDTH: u32 = 480;
 /// Diagnostic name for a browser script event.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct EventName(String);
@@ -388,9 +388,6 @@ pub(crate) fn disconnect_bot() {
 pub(crate) fn disconnect_map() {
     EventName::from(["disconnect", "map"]).fire(js!("window.acornMap?.disconnect()"));
 }
-pub(crate) fn disconnect_workspace_picker() {
-    EventName::from(["disconnect", "workspace", "picker"]).fire(js!("window.acornWorkspace?.disconnect()"));
-}
 /// Save a workspace file under its own name; an image or PDF is saved as its bytes, whichever form `content` holds them in.
 pub(crate) fn download_file(content: &str, filename: &str, mime: &str) {
     let args = (content, filename, mime);
@@ -489,11 +486,6 @@ pub(crate) fn focus_content_next_frame() {
 pub(crate) fn focus_dashboard_tile(tile: Option<&str>) {
     EventName::from(["focus", "dashboard", "tile"]).fire(js!("requestAnimationFrame(() => (document.querySelector('[data-tile-id=\"' + {tile} + '\"] .dashboard-tile-remove') ?? document.querySelector('.dashboard-empty-add'))?.focus())"));
 }
-pub(crate) fn focus_desktop_chat(open: bool) {
-    EventName::from(["focus", "desktop", "chat"]).fire(js!(
-        "requestAnimationFrame(() => document.getElementById({open} ? 'oakley-message' : 'oakley-launcher')?.focus())"
-    ));
-}
 pub(crate) fn focus_element(id: &str) {
     EventName::from(["focus", "element"]).fire(js!("document.getElementById({id})?.focus()"));
 }
@@ -510,6 +502,11 @@ pub(crate) fn focus_nav_link() {
 }
 pub(crate) fn focus_nav_toggle() {
     EventName::from(["focus", "nav", "toggle"]).fire(js!("document.getElementById('nav-toggle')?.focus()"));
+}
+pub(crate) fn focus_oakley(open: bool) {
+    EventName::from(["focus", "oakley"]).fire(js!(
+        "requestAnimationFrame(() => document.getElementById({open} ? 'oakley-message' : 'oakley-launcher')?.focus())"
+    ));
 }
 /// Once the plan drawer opens, show its Plan tab, scroll the phase `id` section to the top and focus its heading; `line`
 /// is the phase heading's line in the plan source, revealed if the Source tab is opened next.
@@ -549,6 +546,14 @@ pub(crate) fn focus_url_loader() {
 }
 pub(crate) fn fold_editor(id: &'static str) {
     EventName::from(["fold", "editor"]).fire(js!("window.acornEditors?.fold({id})"));
+}
+/// Scroll the chat so that its newest entry shows, unless the person scrolled up. With `is_forced`, scroll in any case.
+pub(crate) fn follow_chat(is_forced: bool) {
+    EventName::from(["follow", "chat"]).fire(js_file!("follow-chat.js", (is_forced,)));
+}
+/// Let Oakley look around the open chat, or stop when it closes.
+pub(crate) fn follow_oakley_gaze(is_open: bool) {
+    EventName::from(["follow", "oakley", "gaze"]).fire(js!("if (!window.acornOakleyGaze) await new Promise(resolve => window.addEventListener('acorn-oakley-gaze-ready', resolve, {once:true})); window.acornOakleyGaze.follow({is_open})"));
 }
 /// Stop remembering local folder `root` after it is removed from the workspace; the folder itself is untouched.
 pub(crate) fn forget_local_source(root: &str) {
@@ -601,6 +606,21 @@ pub(crate) async fn inline_deck_images(images: &DeckImages) -> Result<DeckImages
         js!("const images = {images}; return await (window.acornAssets?.inline(images) ?? images)"),
     )
     .await
+}
+/// Whether nobody can see the page, such as behind another tab. A browser that does not say counts as visible.
+pub(crate) fn is_page_hidden() -> bool {
+    js_sys::Reflect::get(&js_sys::global(), &"document".into())
+        .and_then(|document| js_sys::Reflect::get(&document, &"visibilityState".into()))
+        .is_ok_and(|state| state == "hidden")
+}
+/// Whether someone works in this window: it shows and has the keyboard focus. A browser that does not say counts as in front.
+pub(crate) fn is_page_in_front() -> bool {
+    let has_focus = js_sys::Reflect::get(&js_sys::global(), &"document".into()).and_then(|document| {
+        js_sys::Reflect::get(&document, &"hasFocus".into())
+            .and_then(wasm_bindgen::JsCast::dyn_into::<js_sys::Function>)
+            .and_then(|read| read.call0(&document))
+    });
+    !is_page_hidden() && has_focus.ok().and_then(|value| value.as_bool()).unwrap_or(true)
 }
 /// Fetch staged RevealJS files by name, in the order given.
 pub(crate) async fn load_deck_runtime(base: &str, names: &[String]) -> Result<Vec<String>, String> {
@@ -718,6 +738,12 @@ pub(crate) fn notify_workspace_deleted() {
 pub(crate) fn notify_workspace_save_failure(message: &str) {
     EventName::from(["notify", "workspace", "save", "failure"]).fire(js!("window.acornChrome?.notifications.notify({message}, 'warning')"));
 }
+/// Shows `text` as a system notification from Oakley with its smooth or its pixel picture, as `avatar` says, and sends each [`Outcome`](crate::oakley::notice::Outcome).
+/// With `asks`, the browser first asks the person to allow it.
+pub(crate) fn oakley_notice(text: &str, pictures: &[String; 2], avatar: &str, native: bool, asks: bool) -> document::Eval {
+    let args = (text, pictures, avatar, native, asks);
+    bound_channel("oakley_notice", js_file!("oakley-notice.js", args))
+}
 /// Read bounded Rhai source through a native-owned file picker.
 pub(crate) async fn open_desktop_extension() -> Result<Option<serde_json::Value>, String> {
     query::<Result<Option<serde_json::Value>, String>>(
@@ -777,6 +803,10 @@ pub(crate) fn open_settings_section(id: &'static str) {
 /// Show the source-name dialog and select its text field.
 pub(crate) fn operation_channel() -> document::Eval {
     bound_channel("operation_channel", js!("const message = await dioxus.recv(); return await (window.acornOperations?.run(message) ?? { unavailable: 'The operation client is unavailable.' });"))
+}
+/// Sends a message each time the page is hidden, such as behind another tab.
+pub(crate) fn page_hidden_channel() -> document::Eval {
+    bound_channel("page_hidden_channel", js_file!("page-hidden-channel.js", ()))
 }
 /// Window scroll offset, read synchronously so it survives a following route push.
 pub(crate) fn page_scroll() -> (f64, f64) {
@@ -849,6 +879,13 @@ pub(crate) async fn read_remote_history() -> Result<BucketHistory, String> {
 pub(crate) async fn read_remote_history_counts() -> Result<(usize, usize), String> {
     query("read_remote_history_counts", js!("if (!window.acornRemote) await new Promise(resolve => window.addEventListener('acorn-remote-ready', resolve, {once:true})); const history = window.acornRemote.history.read(); return [history.repositories.length, history.refs.length];")).await
 }
+/// Text of one file of a bundled skill, after the skill's integrity check.
+pub(crate) async fn read_skill(base: &str, version: &str, id: &str, file: &str) -> Result<String, String> {
+    let args = (base, version, id, file);
+    query::<Result<String, String>>("read_skill", js_file!("read-skill.js", args))
+        .await
+        .and_then(identity)
+}
 pub(crate) async fn read_storage_status() -> Result<serde_json::Value, String> {
     query("read_storage_status", js!("if (!window.acornWorkspaceStorage) await new Promise(resolve => window.addEventListener('acorn-workspace-storage-ready', resolve, {once:true})); return await window.acornWorkspaceStorage.status()")).await
 }
@@ -866,6 +903,17 @@ pub(crate) fn reload_page() {
 }
 pub(crate) fn remember_details_focus() {
     EventName::from(["remember", "details", "focus"]).fire(js!("window.acornDetails?.rememberFocus()"));
+}
+/// Remember the folders of the files last opened, once those files are accepted, so that Home can refresh them.
+pub(crate) async fn remember_opened_folders() {
+    let remembered = query::<serde_json::Value>(
+        "remember_opened_folders",
+        js!("await window.acornWorkspace?.rememberOpened(); return null"),
+    )
+    .await;
+    if let Err(error) = remembered {
+        tracing::warn!(%error, "Opened folders were not remembered");
+    }
 }
 /// Send every Rust panic to the debug log and the console before the release build aborts, since a release payload
 /// otherwise stops with no message.
@@ -1041,8 +1089,14 @@ pub(crate) fn set_graph_url(kind: &str, edge: &str, selection: &str, signature: 
 pub(crate) fn set_oakley_avatar(style: &str) {
     EventName::from(["set", "oakley", "avatar"]).fire(js!("try { localStorage.setItem({APPEARANCE_OAKLEY}, {style}); } catch {}"));
 }
+pub(crate) fn set_oakley_dock(edge: &str) {
+    EventName::from(["set", "oakley", "dock"]).fire(js!("try { localStorage.setItem({APPEARANCE_OAKLEY_DOCK}, {edge}); } catch {}"));
+}
 pub(crate) fn set_oakley_hidden(hidden: bool) {
     EventName::from(["set", "oakley", "hidden"]).fire(js!("try { localStorage.setItem({STATE_OAKLEY_HIDDEN}, String({hidden})); } catch {}"));
+}
+pub(crate) fn set_oakley_notices(notices: bool) {
+    EventName::from(["set", "oakley", "notices"]).fire(js!("try { localStorage.setItem({STATE_OAKLEY_NOTICES}, String({notices})); } catch {}"));
 }
 pub(crate) fn set_review_fragment(fragment: &'static str) {
     EventName::from(["set", "review", "fragment"]).fire( js!("if (!window.acornUrl) await new Promise(resolve => window.addEventListener('acorn-url-ready', resolve, {once:true})); window.acornInitialReviewFragment = ''; window.acornUrl.setFragment({fragment})"));
@@ -1160,6 +1214,22 @@ pub(crate) async fn wait(milliseconds: u32) -> Result<serde_json::Value, String>
 }
 pub(crate) fn warm_operations() {
     EventName::from(["warm", "operations"]).fire(js!("window.acornOperations?.warm()"));
+}
+/// Run a WebMCP tool of the page and get its result as JSON text.
+pub(crate) async fn webmcp_call(name: &str, input: &serde_json::Value) -> Result<String, String> {
+    query::<Result<serde_json::Value, String>>("webmcp_call", js_file!("webmcp-call.js", (name, input)))
+        .await
+        .and_then(identity)
+        .map(|value| value.to_string())
+}
+/// How adding the WebMCP tools to the browser went, once it is known: `installed`, `unsupported`, `disposed` or `failed`.
+pub(crate) async fn webmcp_state() -> Result<String, String> {
+    let source = js!("if (!window.acornWebMcpState) await new Promise(resolve => window.addEventListener('acorn-webmcp-state', resolve, {once:true})); return window.acornWebMcpState;");
+    query("webmcp_state", source).await
+}
+/// Names, titles, descriptions and input schemas of the page's WebMCP tools.
+pub(crate) async fn webmcp_tools() -> Result<Vec<serde_json::Value>, String> {
+    query("webmcp_tools", js_file!("webmcp-tools.js", ())).await
 }
 pub(crate) fn workspace_picker_channel() -> document::Eval {
     bound_channel("workspace_picker_channel", js!("if (!window.acornWorkspace) await new Promise(resolve => window.addEventListener('acorn-effects-ready', resolve, {once:true})); window.acornWorkspace.connect(batch => dioxus.send(batch)); await dioxus.recv();"))

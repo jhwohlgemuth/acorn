@@ -44,11 +44,18 @@ tracing-subscriber = { workspace = true, features = ["fmt"] }
 
 [features]
 default = ["std"]
-alloc = ["dep:acorn-analysis", "acorn-analysis/alloc", "acorn-core/alloc", "serde/alloc", "dep:serde_json", "serde_json/alloc"]
+alloc = [
+  "dep:acorn-analysis",
+  "acorn-analysis/alloc",
+  "acorn-core/alloc",
+  "dep:acorn-schema",
+  "serde/alloc",
+  "dep:serde_json",
+  "serde_json/alloc",
+]
 server = [
   "std",
   "dep:acorn-acre",
-  "dep:acorn-schema",
   "acorn-schema/std",
   "dep:axum",
   "dep:data-encoding",

@@ -1,17 +1,36 @@
 // Starts `acorn serve assistant` for the browser smokes and the conformance suite.
 //
 // Uses the debug build (`cargo build --bin acorn`) unless ACORN_BINARY names another executable.
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { access, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { stripVTControlCharacters } from 'node:util';
+import { promisify, stripVTControlCharacters } from 'node:util';
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const binary = resolve(process.env.ACORN_BINARY || join(repository, 'target/debug', process.platform === 'win32' ? 'acorn.exe' : 'acorn'));
 
+/**
+ * Renders a Desktop chat request with the real command, as `ask_with` in `acorn-host` runs it, without starting the agent.
+ *
+ * Resolves with the rendered prompt and rejects if `acorn` refuses the request.
+ */
+export const renderDesktopAsk = async ({ agent, context, message, turns }) => {
+    await access(binary).catch(() => { throw new Error(`${binary} is missing. Run \`cargo build --bin acorn\` or set ACORN_BINARY.`); });
+    const directory = await mkdtemp(join(tmpdir(), 'acorn-ask-'));
+    const data = join(directory, 'context.json');
+    const options = ['--format', 'json', '--output', 'json', '--timeout', '60s', '--backend', 'acp', '--agent', agent, '--no-tools', '--dry-run'];
+    try {
+        await writeFile(join(directory, '.acorn.json'), '{}');
+        await writeFile(data, JSON.stringify({ target: null, findings: context, turns, omitted: false, message }));
+        const { stdout } = await promisify(execFile)(binary, ['ask', 'run', 'oakley', data, ...options], { cwd: directory, windowsHide: true });
+        return stdout;
+    } finally {
+        await rm(directory, { recursive: true, force: true });
+    }
+};
 /**
  * Starts the service on a free loopback port and waits until it listens.
  *

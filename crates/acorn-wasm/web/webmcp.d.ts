@@ -278,6 +278,8 @@ export interface AcornWebMcpAdapter {
         input: { content: string; format: AcreFormat },
         options?: ExecutionOptions,
     ): Promise<ToolResult<ParseAcreMetadata>>;
+    /** Every tool that `install` registers, for a caller that runs them itself. */
+    readonly tools: readonly ModelContextTool[];
     validateMetadataStandard(
         input: { content: string; format: MetadataFormat; standard: MetadataStandard | "acre" | "application-configuration-research-enablement" },
         options?: ExecutionOptions,

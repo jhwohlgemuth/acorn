@@ -1,6 +1,6 @@
 //! Explicit shared read-only bot observation dashboard.
 use crate::{
-    desktop_chat, script,
+    oakley, script,
     syntax::CodeBlock,
     ui::{Icon, ToggleField},
 };
@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 
 #[component]
 pub(crate) fn Bot() -> Element {
-    let native = desktop_chat::available();
+    let native = oakley::available();
     let mut origin = use_signal(String::new);
     let mut profile = use_signal(|| "default".to_string());
     let mut token = use_signal(String::new);

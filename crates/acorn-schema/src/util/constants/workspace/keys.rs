@@ -6,6 +6,8 @@
 pub const APPEARANCE_GRID_ACCENT: &str = "acorn.v1.appearance.grid-accent";
 /// How Oakley is drawn.
 pub const APPEARANCE_OAKLEY: &str = "acorn.v1.appearance.oakley";
+/// Screen edge that holds Oakley's dock.
+pub const APPEARANCE_OAKLEY_DOCK: &str = "acorn.v1.appearance.oakley-dock";
 /// Code color theme.
 pub const APPEARANCE_SYNTAX_THEME: &str = "acorn.v1.appearance.syntax-theme";
 /// Theme of the workspace.
@@ -22,10 +24,14 @@ pub const HISTORY_BUCKET: &str = "acorn.v1.history.bucket";
 pub const LAYOUT_DASHBOARD: &str = "acorn.v1.layout.dashboard";
 /// Last selected tab of each tabbed page.
 pub const LAYOUT_TABS: &str = "acorn.v1.layout.tabs";
+/// Name of the message that unsaved Review text changed. Nothing is stored under it.
+pub const MESSAGE_DRAFTS: &str = "acorn.v1.message.drafts";
 /// Start of the name of the message that a tool changed; a dot and the tool's slug follow. Nothing is stored under it.
 pub const MESSAGE_TOOL: &str = "acorn.v1.message.tool";
 /// Name of the message that the loaded files changed. Nothing is stored under it.
 pub const MESSAGE_WORKSPACE: &str = "acorn.v1.message.workspace";
+/// What Oakley noted for later chats.
+pub const NOTES_OAKLEY: &str = "acorn.v1.notes.oakley";
 /// Start of every key that this version writes.
 pub const PREFIX: &str = "acorn.v1.";
 /// Folder loader settings, which `effects.js` reads whenever a folder loads.
@@ -38,6 +44,8 @@ pub const SETTINGS_PORTFOLIO: &str = "acorn.v1.settings.portfolio";
 pub const STATE_DEBUG_LOG_OPEN: &str = "acorn.v1.state.debug-log.open";
 /// Whether Oakley is hidden.
 pub const STATE_OAKLEY_HIDDEN: &str = "acorn.v1.state.oakley.hidden";
+/// Whether Oakley sends system notifications.
+pub const STATE_OAKLEY_NOTICES: &str = "acorn.v1.state.oakley.notices";
 /// Whether the reader closed Home's note on saved data.
 pub const STATE_SAVED_NOTE_HIDDEN: &str = "acorn.v1.state.saved-note.hidden";
 /// Which sections of the Settings page are open.

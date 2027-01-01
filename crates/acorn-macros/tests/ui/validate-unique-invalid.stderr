@@ -1,0 +1,11 @@
+error: unique can only validate Vec, arrays, slices, OneOrMany, or optional wrappers
+ --> tests/ui/validate-unique-invalid.rs:6:12
+  |
+6 |     value: String,
+  |            ^^^^^^
+
+error: some takes no value and requires key = "path"
+  --> tests/ui/validate-unique-invalid.rs:11:23
+   |
+11 |     #[validate(unique(some))]
+   |                       ^^^^

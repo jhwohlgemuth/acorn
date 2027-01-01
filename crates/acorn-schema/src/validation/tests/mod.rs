@@ -5,8 +5,10 @@ use acorn_core::util::SemanticVersion;
 use alloc::collections::BTreeMap;
 use alloc::vec;
 use core::future;
+use core::ops::RangeInclusive;
 use serde::Serialize;
 
+const UNIT: RangeInclusive<f64> = 0.0..=1.0;
 #[derive(Serialize, Validate)]
 struct AlternativeRules {
     #[validate(or(url, email))]
@@ -119,6 +121,15 @@ struct JsonRules {
     #[validate(json)]
     optional: Option<String>,
 }
+#[derive(Serialize, Validate)]
+struct LengthRules {
+    #[validate(length(max = 4, unit = "bytes"))]
+    bytes: String,
+    #[validate(length(max = 4), each(length(max = 4)))]
+    characters: Vec<String>,
+    #[validate(length(max = 10, unit = "json"))]
+    json: Vec<String>,
+}
 struct ManualAsyncValidation;
 struct ManualValidation;
 #[derive(Serialize, Validate)]
@@ -218,6 +229,19 @@ struct Qualified {
     score: u8,
 }
 #[derive(Serialize, Validate)]
+struct RangeRules {
+    #[validate(range(exclusive_min = 0.0, exclusive_max = 1.0))]
+    between: f64,
+    #[validate(each(range(max = 3)))]
+    each: Vec<u8>,
+    #[validate(range(min = "self.each.len()", max = 9, message = "Count every item"))]
+    count: usize,
+    #[validate(range(exclusive_min = 0))]
+    positive: Option<i64>,
+    #[validate(range(within = "UNIT"))]
+    within: f64,
+}
+#[derive(Serialize, Validate)]
 #[serde(rename_all = "camelCase")]
 struct RenamedFields {
     #[validate(nonempty)]
@@ -242,6 +266,15 @@ struct RenamedNestedFields {
 struct SkippedAsyncSchema {
     #[validate(length(min = 4))]
     value: String,
+}
+#[derive(Serialize, Validate)]
+struct UniqueRules {
+    #[validate(unique(key = "|pair| pair.0"))]
+    by_key: Vec<(u8, Option<String>)>,
+    #[validate(unique(key = "pair_name", some, code = "twice"))]
+    by_optional_key: Vec<(u8, Option<String>)>,
+    #[validate(unique)]
+    labels: Option<Vec<String>>,
 }
 #[derive(Serialize, Validate)]
 struct UriRules {
@@ -291,6 +324,9 @@ async fn not_bad_async(value: &str) -> Result<(), ValidationError> {
         | _ => Ok(()),
     }
 }
+fn pair_name(pair: &(u8, Option<String>)) -> Option<&str> {
+    pair.1.as_deref()
+}
 async fn schema_async(_: &MixedAsyncModel, _: &()) -> Result<(), ValidationReport> {
     Err(ValidationError::new("schema_async").into_report(""))
 }
@@ -301,6 +337,15 @@ async fn skipped_schema_async(_: &SkippedAsyncSchema, _: &()) -> Result<(), Vali
     Err(ValidationError::new("should_be_skipped").into_report(""))
 }
 
+#[test]
+fn test_angle_rule_allows_one_turn_in_either_direction() {
+    for value in ["-360", "0", "12.5", "360"] {
+        assert!(rules::angle(value).is_ok(), "{value}");
+    }
+    for value in ["-360.1", "361", "NaN", "inf", "north"] {
+        assert_eq!(rules::angle(value).expect_err(value).code, "angle");
+    }
+}
 #[tokio::test]
 async fn test_async_each_supports_all_collection_shapes_and_every_index() {
     let slice = ["bad".to_string(), "ok".to_string()];
@@ -442,6 +487,31 @@ fn test_bigo_builtin_rule_reports_parser_location_and_overrides() {
         Some(4)
     );
     assert_eq!(issues.get(1).and_then(|issue| issue.error.message.as_deref()), Some("invalid bound"));
+}
+#[test]
+fn test_builtin_validators_are_listed_in_the_trait_documentation() {
+    let source = include_str!("../mod.rs");
+    let module = source
+        .split_once("pub mod rules {")
+        .and_then(|(_, rest)| rest.split_once("\n}"))
+        .map(|(text, _)| text)
+        .expect("rules module");
+    let documentation = source
+        .split_once("/// # Built-in validators")
+        .and_then(|(_, rest)| rest.split_once("pub trait Validate"))
+        .map(|(text, _)| text)
+        .expect("trait documentation");
+    let names = module
+        .lines()
+        .filter_map(|line| line.strip_prefix("    pub fn "))
+        .filter_map(|line| line.split(['(', '<']).next())
+        // These are no attributes.
+        .filter(|name| !["parse_timestamp", "rrid"].contains(name))
+        .chain(["digest"]);
+    let unlisted = names
+        .filter(|name| !documentation.contains(&format!("(rules::{name}) |")))
+        .collect::<Vec<_>>();
+    assert!(unlisted.is_empty(), "Missing from the documentation of Validate: {unlisted:?}");
 }
 #[test]
 fn test_date_only_rule_checks_calendar_and_year_range() {
@@ -620,6 +690,27 @@ fn test_json_rule_validates_direct_and_optional_values() {
     .expect_err("malformed JSON should fail");
     assert_eq!(report.iter().map(|issue| issue.path.as_str()).collect::<Vec<_>>(), ["value", "optional"]);
     assert!(report.iter().all(|issue| issue.error.code == "json"));
+}
+#[test]
+fn test_length_rule_counts_characters_items_or_bytes() {
+    let sized = |text: &str, labels: &[&str]| LengthRules {
+        bytes: text.to_string(),
+        characters: labels.iter().map(ToString::to_string).collect(),
+        json: labels.iter().map(ToString::to_string).collect(),
+    };
+    assert_eq!(sized("four", &["žluť"]).validate(), Ok(()), "Four characters are six bytes");
+    let paths = |rules: LengthRules| {
+        let issues = report_of(rules.validate()).into_issues().into_iter();
+        issues
+            .map(|issue| {
+                assert_eq!(issue.error.code, "length");
+                issue.path
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(paths(sized("žluť", &["a"])), ["bytes"]);
+    assert_eq!(paths(sized("", &["žluťé"])), ["characters[0]", "json"]);
+    assert_eq!(paths(sized("", &["", "", "", "", ""])), ["characters", "json"]);
 }
 #[test]
 fn test_lossy_version_extraction_remains_available() {
@@ -875,6 +966,36 @@ fn test_pid_rules_delegate_to_canonical_validation() {
     assert!(rules::rrid("SCR_003512").is_err());
 }
 #[test]
+fn test_range_rule_supports_open_closed_and_named_ranges() {
+    let rules = |between: f64, each: &[u8], positive: Option<i64>, within: f64| RangeRules {
+        between,
+        count: 2,
+        each: each.to_vec(),
+        positive,
+        within,
+    };
+    assert_eq!(rules(0.5, &[0, 3], Some(1), 1.0).validate(), Ok(()));
+    assert_eq!(rules(0.5, &[], None, 0.0).validate(), Ok(()));
+    let report = rules(1.0, &[4, 3, 2], Some(0), 1.5).validate().expect_err("out of range");
+    let messages = report.iter().map(ToString::to_string).collect::<Vec<_>>();
+    assert_eq!(
+        messages,
+        [
+            "between: Provide a value greater than 0 and less than 1",
+            "each[0]: Provide a value at most 3",
+            "count: Count every item",
+            "positive: Provide a value greater than 0",
+            "within: Provide a value from 0 through 1",
+        ]
+    );
+    let limits = report
+        .iter()
+        .next()
+        .map(|issue| issue.error.params.keys().map(String::as_str).collect::<Vec<_>>());
+    assert_eq!(limits, Some(vec!["exclusive_max", "exclusive_min", "value"]));
+    assert!(rules(f64::NAN, &[], None, f64::NAN).validate().is_err_and(|report| report.len() == 2));
+}
+#[test]
 fn test_report_display_and_serialization_are_deterministic() {
     let parent = Parent {
         children: vec![Child {
@@ -977,6 +1098,37 @@ fn test_timestamp_requires_a_complete_valid_instant_with_an_explicit_offset() {
     ]
     .into_iter()
     .for_each(|value| assert!(super::rules::timestamp(value).is_err(), "expected invalid timestamp {value}"));
+}
+#[test]
+fn test_unique_rule_compares_items_or_their_keys() {
+    let pairs = |items: &[(u8, Option<&str>)]| items.iter().map(|(id, name)| (*id, name.map(ToString::to_string))).collect::<Vec<_>>();
+    let rules = |labels: &[&str], items: &[(u8, Option<&str>)]| UniqueRules {
+        by_key: pairs(items),
+        by_optional_key: pairs(items),
+        labels: Some(labels.iter().map(ToString::to_string).collect()),
+    };
+    assert_eq!(rules(&["a", "b"], &[(1, None), (2, None), (3, Some("x"))]).validate(), Ok(()));
+    let report = rules(&["a", "b", "a"], &[(1, Some("x")), (1, Some("x"))])
+        .validate()
+        .expect_err("repeated items");
+    let found = report
+        .iter()
+        .map(|issue| {
+            (
+                issue.path.as_str(),
+                issue.error.code.as_str(),
+                issue.error.params.get("position").cloned(),
+            )
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        found,
+        [
+            ("by_key", "unique", Some(2.into())),
+            ("by_optional_key", "twice", Some(2.into())),
+            ("labels", "unique", Some(3.into())),
+        ]
+    );
 }
 #[test]
 fn test_uri_rule_requires_http_or_https_authority() {

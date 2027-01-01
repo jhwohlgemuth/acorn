@@ -29,6 +29,7 @@ pub use profile::{AspectAttribute, AspectLevel};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_repr::{Deserialize_repr, Serialize_repr};
+use serde_with::skip_serializing_none;
 
 /// Data-related ASPECT types and utilities.
 pub mod data;
@@ -193,6 +194,7 @@ pub enum VisidataMachineAssistanceLevel {
     UnsolicitedMachineAction = 10,
 }
 /// Model the "AI triad" of data, compute, and algorithms
+#[skip_serializing_none]
 #[derive(Builder, Clone, Debug, Deserialize, Serialize, JsonSchema, Validate)]
 #[builder(start_fn = init)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
