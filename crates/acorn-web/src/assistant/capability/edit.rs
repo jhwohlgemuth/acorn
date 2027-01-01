@@ -2,8 +2,10 @@
 use super::{Capability, CapabilityName, Card, Listing, Outcome, Workbench};
 use crate::assistant::context::validate_activity;
 use crate::assistant::display::{apply_edits, EditView};
+use crate::assistant::fixes::FileFixes;
 use acorn_core::util::MimeType;
 use acorn_web::session::SuppliedFile;
+use acorn_web::util::constants::assistant::WRITTEN_LIMIT;
 use alloc::collections::BTreeMap;
 use dioxus::prelude::*;
 use schemars::JsonSchema;
@@ -17,8 +19,9 @@ pub(super) const CAPABILITIES: &[Listing] = &[
     Listing::of::<SaveFile>(),
     Listing::of::<WriteFile>(),
 ];
-/// What Oakley last wrote as the unsaved text of each file. Any other unsaved text is the person's.
-static WRITTEN: GlobalSignal<BTreeMap<String, Written>> = Signal::global(BTreeMap::new);
+/// What Oakley wrote as the unsaved text of each file, the latest last, so that undoing one change leaves the earlier ones known.
+/// Any other unsaved text is the person's.
+static WRITTEN: GlobalSignal<BTreeMap<String, Vec<Written>>> = Signal::global(BTreeMap::new);
 /// Discard the unsaved changes of a file.
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -162,7 +165,10 @@ impl Workbench {
     }
     /// Unsaved text of the person for the file at `path`, as it was before Oakley changed it.
     fn own_text(&self, path: &str) -> Option<String> {
-        own_text(self.sessions.draft(path), WRITTEN.peek().get(path))
+        let unsaved = self.sessions.draft(path);
+        let all = WRITTEN.peek();
+        let written = unsaved.as_ref().and_then(|text| Written::find(all.get(path), text));
+        own_text(unsaved.clone(), written)
     }
 }
 impl Capability for WriteFile {
@@ -183,8 +189,21 @@ impl Capability for WriteFile {
         format!("Rewrite {}", self.path)
     }
 }
+impl Written {
+    /// The latest entry with exactly this `text`.
+    pub(super) fn find<'a>(all: Option<&'a Vec<Self>>, text: &str) -> Option<&'a Self> {
+        all.and_then(|all| all.iter().rev().find(|entry| entry.text == text))
+    }
+    /// Add this after `all`, which holds each text once and only the latest ones.
+    pub(super) fn keep(self, all: &mut Vec<Self>) {
+        all.retain(|entry| entry.text != self.text);
+        all.push(self);
+        let excess = all.len().saturating_sub(WRITTEN_LIMIT);
+        all.drain(..excess);
+    }
+}
 /// Keep `text` as the unsaved text of `file`, and check it when it is a research activity.
-pub(super) fn draft(bench: &Workbench, file: &SuppliedFile, text: String) -> Result<Outcome, String> {
+pub(crate) fn draft(bench: &Workbench, file: &SuppliedFile, text: String) -> Result<Outcome, String> {
     let kind = MimeType::from(file.path.as_str());
     let checked = kind.is_json().then(|| validate_activity(&text)).flatten();
     let result = checked.map(|value| json!({"valid": value.get("valid"), "diagnostics": value.get("diagnostics")}));
@@ -205,7 +224,7 @@ pub(super) fn draft(bench: &Workbench, file: &SuppliedFile, text: String) -> Res
                 base: base.clone(),
                 text: text.clone(),
             };
-            WRITTEN.with_mut(|all| all.insert(file.path.clone(), written));
+            WRITTEN.with_mut(|all| written.keep(all.entry(file.path.clone()).or_default()));
             Ok(Outcome {
                 output: json!({"draft": file.path, "saved": false, "check_as_research_activity": check}).to_string(),
                 card: Some(Card::Change {
@@ -249,12 +268,22 @@ pub(super) fn own_text(unsaved: Option<String>, written: Option<&Written>) -> Op
     })
 }
 /// The whole new `text` of a file that holds `content`, with the line endings of the file.
-pub(super) fn rewritten(content: &str, text: String) -> String {
+pub(crate) fn rewritten(content: &str, text: String) -> String {
     if has_windows_lines(content) {
         with_windows_lines(&text)
     } else {
         text
     }
+}
+/// What Oakley changed in the unsaved text of each file, for as long as that text is what Oakley wrote.
+/// `drafts` holds unsaved text by path, each after the text it was made from.
+pub(crate) fn unsaved_fixes(drafts: &BTreeMap<String, (String, String)>) -> Vec<FileFixes> {
+    let all = WRITTEN.read();
+    let own = drafts.iter().filter_map(|(path, (original, text))| {
+        let written = Written::find(all.get(path), text);
+        written.map(|written| FileFixes::changed(path, written.base.as_ref().unwrap_or(original), text))
+    });
+    own.collect()
 }
 /// `text` with Windows line endings.
 fn with_windows_lines(text: &str) -> String {

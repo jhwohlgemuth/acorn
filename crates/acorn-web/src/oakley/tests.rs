@@ -1,6 +1,7 @@
 use super::connection::{sharing, Readiness, Route};
 use super::dock::{Alertness, DockEdge, Mood, Reaction, Signs};
 use super::exchange::Entry;
+use super::fixes::AcceptedFix;
 use super::notice::{Occasion, Outcome};
 use super::window::{Mirror, Order, Update};
 use super::{connections, initially_hidden, uses_service, AvatarStyle, OakleyView};
@@ -86,6 +87,55 @@ fn test_dock_is_on_the_right_unless_a_known_edge_is_saved() {
     assert_eq!(DockEdge::saved(Some("left")), DockEdge::Right);
     let restored = DockEdge::iter().map(|edge| DockEdge::saved(Some(edge.as_ref()))).collect::<Vec<_>>();
     assert_eq!(restored, DockEdge::iter().collect::<Vec<_>>());
+}
+#[test]
+fn test_fixes_follow_undo_and_redo() {
+    let made = |fix: &str, before: &str, after: &str| AcceptedFix {
+        after: after.into(),
+        before: before.into(),
+        fix: fix.into(),
+        path: "a.json".into(),
+        saved: "saved".into(),
+    };
+    let all = [made("0:a", "typed", "typed a"), made("1:b", "typed a", "typed a b")];
+    let decided = |fixes: &[(&str, bool)]| fixes.iter().map(|(fix, accepted)| ((*fix).to_owned(), *accepted)).collect::<Vec<_>>();
+    let both = decided(&[("0:a", true), ("1:b", true), ("2:c", false), ("3:d", true)]);
+    let settled = |before: &[(String, bool)], text: &str| AcceptedFix::settled(&all, before, |path| (path == "a.json").then(|| text.to_owned()));
+    assert_eq!(settled(&both, "typed a b"), both);
+    let first = decided(&[("0:a", true), ("2:c", false), ("3:d", true)]);
+    assert_eq!(settled(&both, "typed a"), first, "the second fix waits again");
+    let neither = decided(&[("2:c", false), ("3:d", true)]);
+    assert_eq!(settled(&first, "typed"), neither);
+    assert_eq!(settled(&both, "saved"), neither, "all unsaved changes were discarded");
+    assert_eq!(settled(&both, "typed a b and more"), both, "typing after a fix does not undo it");
+    assert_eq!(AcceptedFix::settled(&all, &both, |_| None), both, "the file was removed");
+    let redone = settled(&neither, "typed a b");
+    assert_eq!(redone, decided(&[("2:c", false), ("3:d", true), ("0:a", true), ("1:b", true)]));
+    assert_eq!(settled(&redone, "typed a b"), redone, "nothing is left to settle");
+    let declined = decided(&[("1:b", false)]);
+    assert_eq!(
+        settled(&declined, "typed a"),
+        decided(&[("1:b", false), ("0:a", true)]),
+        "a fix can be declined after undo"
+    );
+}
+#[test]
+fn test_fixes_that_were_undone_are_forgotten_with_the_next_one() {
+    let made = |fix: &str, path: &str, before: &str, after: &str| AcceptedFix {
+        after: after.into(),
+        before: before.into(),
+        fix: fix.into(),
+        path: path.into(),
+        saved: "0".into(),
+    };
+    let mut all = Vec::new();
+    made("a", "a.json", "0", "1").keep(&mut all);
+    made("b", "a.json", "1", "2").keep(&mut all);
+    made("c", "b.json", "0", "1").keep(&mut all);
+    made("d", "a.json", "1", "3").keep(&mut all);
+    assert_eq!(all.iter().map(|entry| entry.fix.as_str()).collect::<Vec<_>>(), ["a", "c", "d"]);
+    made("e", "a.json", "3 and typed", "4").keep(&mut all);
+    assert_eq!(all.iter().map(|entry| entry.fix.as_str()).collect::<Vec<_>>(), ["a", "c", "d", "e"]);
 }
 #[test]
 fn test_history_names_actions_only_where_oakley_stopped() {
@@ -290,6 +340,8 @@ fn test_web_chat_window_messages_match_what_the_script_sends() {
         asked: "a service".to_owned(),
     };
     assert_eq!(serde_json::to_value(asked).unwrap(), json!({"type": "allow", "asked": "a service"}));
+    let decided = json!({"type": "decide", "accepted": true, "fix": "0:fix-1"});
+    assert_eq!(serde_json::to_value(order(decided.clone())).unwrap(), decided);
     let sent = json!({"type": "answer", "is_allowed": true, "question": "3:1"});
     assert_eq!(serde_json::to_value(answer).unwrap(), sent);
 }

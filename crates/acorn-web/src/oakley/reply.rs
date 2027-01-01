@@ -1,6 +1,7 @@
 //! Drawing the conversation.
 //! Text from the model is Markdown whose HTML shows as text, whose images are not loaded, and whose links only open when the person follows them.
 use super::exchange::Entry;
+use super::fixes::FixDecision;
 use super::window::Order;
 use super::OakleyState;
 use crate::assistant::capability::{Card, Workbench};
@@ -150,6 +151,7 @@ pub(super) fn EntryView(entry: Entry, index: usize) -> Element {
     } = use_context::<OakleyState>();
     let state = use_context::<OakleyState>();
     let workspace = use_context::<Signal<Workspace>>();
+    let bench = Workbench::use_current();
     match entry {
         | Entry::Aside(text) => rsx! { p { class: "oakley-aside", "{text.terminal()}" } },
         | Entry::Oakley { provenance, view, .. } => {
@@ -161,9 +163,12 @@ pub(super) fn EntryView(entry: Entry, index: usize) -> Element {
                     on_accept: move |(key, proposal): (String, ProposalView)| {
                         let current = workspace.peek().clone();
                         let file = reviewed_file(&current, &proposal.label, &proposal.fingerprint);
+                        // A file has one set of changes, so a fix joins those that wait in the Review editor.
+                        let is_unsaved = file.is_some_and(|file| bench.sessions.draft(&file.path).is_some());
                         let source = file.map(|file| state.project(file, &current));
                         let result = source.unwrap_or_else(|| Err("The file changed since, so this proposal no longer applies.".to_owned())).and_then(|source| Draft::accept(draft.peek().as_ref(), &source, &key, &proposal));
                         match result {
+                            | _ if is_unsaved => state.order(bench.clone(), Order::Decide(FixDecision { accepted: true, fix: key })),
                             | Ok(next) => { draft.set(Some(next)); decisions.write().push((key, true)); error.set(String::new()); }
                             | Err(why) => error.set(why),
                         }

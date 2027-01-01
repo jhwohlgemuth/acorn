@@ -140,6 +140,7 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Pilot optional CEL metadata validation profiles](features/cel-validation-profile-pilot.md) | CEL-01 (blocked; plan proposed) | CEL pilot contract |
 | [Julia decision sidecar profile](features/julia-decision-sidecar.md) | JUL-01 (planned; plan proposed) | Julia adoption decision |
 | [Needle routing, executor adapters, and Needle 3 release](features/needle-routing-release.md) | PAR-16 (blocked; plan proposed) | Router release gate |
+| [Give Oakley specialist agents that check, proofread and read in parallel](features/oakley-specialist-agents.md) | OSA-01 (planned; plan proposed) | specialist case set |
 | [Intake approval pilot acceptance and cutover](features/powerapps-jsonl-intake/approval-release/index.md) | PA-40B (blocked) | Power Platform user acceptance |
 | [Publish the ACORN workspace design system](refactors/published-workspace-design-system.md) | WDS-08 (blocked) | workspace design-system release |
 | [Retained GitLab intake fallback hardening](features/powerapps-jsonl-intake/gitlab-fallback-hardening/index.md) | PA-15 (blocked) | GitLab intake route |

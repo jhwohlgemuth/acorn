@@ -1,5 +1,7 @@
 #![allow(unreachable_code, reason = "Dioxus Routable emits unreachable code for the route layout")]
 use crate::abbreviation::Abbreviated;
+use crate::assistant::capability::edit::rewritten;
+use crate::assistant::fixes::FileFixes;
 use crate::assistant::notes::{Notes, OakleyNotes};
 use crate::details::DetailsDrawer;
 use crate::geospatial_page::{Geospatial, MapPins};
@@ -101,6 +103,8 @@ pub(crate) struct ToolSessions {
     diff: ToolSignals,
     discover: ToolSignals,
     fair: ToolSignals,
+    /// Oakley's fixes, for every editor that shows the text they belong to.
+    fixes: Signal<Vec<FileFixes>>,
     format: ToolSignals,
     inspect: ToolSignals,
     readability: ToolSignals,
@@ -196,6 +200,10 @@ impl ToolSessions {
     pub(crate) fn edited_path(self) -> Option<String> {
         self.standard.editor_source.peek().as_ref().map(|file| file.path.clone())
     }
+    /// Marks for Oakley's fixes in the file at `path` while it holds exactly `text`.
+    pub(crate) fn fix_marks(self, path: Option<&str>, text: &str) -> Vec<Value> {
+        FileFixes::marks_in(&self.fixes.read(), path, text)
+    }
     /// Follow the file at `from` to its new path `to` in every tool and window, or let go of it when it was deleted.
     pub(crate) fn move_file(self, from: &str, to: Option<&str>) {
         self.follow_file(from, to);
@@ -243,6 +251,7 @@ impl ToolSessions {
                 review_editor_source,
                 review_example_loaded,
             ),
+            fixes: Signal::new(Vec::new()),
             format: ToolSignals::isolated_with_request(saved_request_for(Tool::Format)),
             inspect: ToolSignals::isolated_with_request(saved_request_for(Tool::Inspect)),
             readability: ToolSignals::new(
@@ -350,6 +359,11 @@ impl ToolSessions {
             tool: *self.shown.peek(),
         }
         .publish();
+    }
+    /// Mark `fixes` in every editor that shows the text they belong to.
+    pub(crate) fn show_fixes(self, fixes: Vec<FileFixes>) {
+        let Self { fixes: mut shown, .. } = self;
+        shown.set(fixes);
     }
     /// Keep the unsaved Review text the same in every window, also while a window shows another page.
     ///
@@ -1637,6 +1651,11 @@ fn Shell() -> Element {
     if !oakley::is_chat_window() {
         oakley::use_chat_window();
     }
+    match (oakley::is_chat_window(), editor_popout()) {
+        | (true, _) => {}
+        | (false, true) => oakley::use_opener_fixes(),
+        | (false, false) => oakley::use_fixes(),
+    }
     let current = route.slug();
     let review_active = matches!(current.as_str(), "review" | "metadata" | "research-activity" | "metadata-standard")
         || Tool::iter().any(|tool| tool.is_review() && current == tool.slug());
@@ -2245,6 +2264,13 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
             }
         })
         .unwrap_or_default();
+    // Accepting a fix changes the unsaved Review text, which the other tools do not show.
+    let fixes = if review {
+        sessions.fix_marks(source_path.as_deref(), &input)
+    } else {
+        Vec::new()
+    };
+    let annotations = diagnostics.into_iter().chain(fixes).collect::<Vec<_>>();
     let save_visible = review || editor_source().is_some();
     let undo_available = tool == Tool::Format && selected_file.is_some() && format_source().is_some();
     let any_standard = current.standard == ANY_STANDARD;
@@ -2513,8 +2539,10 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                             if !is_editor_popout || matches!(tool, Tool::Diff | Tool::BigO) {
                                 span { "{field_label}" }
                             }
-                            CodeEditor { id: "content", label: editor_label, language: if tool == Tool::Format { current.format.clone() } else { language.clone() }, rows: if tool == Tool::BigO && !discovered { 3 } else { 7 }, value: input.clone(), diagnostics, fullscreen: true, run_action: true, run_disabled: running(), run_error: if running() { None } else { result().and_then(Result::err) }, save_action: save_visible, save_disabled: !save_allowed, popout_state: window_sync::handoff(tool, signals), title_icon: if is_editor_popout { Some(tool.icon()) } else { None }, oninput: move |value: String| {
+                            CodeEditor { id: "content", label: editor_label, language: if tool == Tool::Format { current.format.clone() } else { language.clone() }, rows: if tool == Tool::BigO && !discovered { 3 } else { 7 }, value: input.clone(), annotations, fullscreen: true, run_action: true, run_disabled: running(), run_error: if running() { None } else { result().and_then(Result::err) }, save_action: save_visible, save_disabled: !save_allowed, popout_state: window_sync::handoff(tool, signals), title_icon: if is_editor_popout { Some(tool.icon()) } else { None }, oninput: move |value: String| {
                                 if value.trim().is_empty() { example_loaded.set(false); }
+                                // The editor has one kind of line ending, and the file keeps its own.
+                                let value = selected_file.as_ref().map_or_else(|| value.clone(), |file| rewritten(&file.content, value.clone()));
                                 if let Some(file) = &selected_file {
                                     if *value == *file.content { drafts.write().remove(&file.path); }
                                     else { drafts.write().insert(file.path.clone(), (file.content.to_string(), value.clone())); }

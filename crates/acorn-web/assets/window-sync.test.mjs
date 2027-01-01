@@ -34,6 +34,17 @@ function environment(origin = "https://acorn.example") {
         stored,
     };
 }
+test("a window knows whether the one that opened it is still there", () => {
+    const opener = environment();
+    const child = Object.assign(environment(), { opener });
+    const sync = createWindowSync(child);
+    assert.equal(sync.hasOwner(), true);
+    opener.location = { origin: "https://elsewhere.example" };
+    assert.equal(sync.hasOwner(), false, "it shows another site");
+    Object.assign(opener, { closed: true, location: child.location });
+    assert.equal(sync.hasOwner(), false, "it is closed");
+    assert.equal(createWindowSync(environment()).hasOwner(), false, "nothing opened it");
+});
 test("broadcast subscriptions receive peer messages by topic and stop after unsubscribe", () => {
     const left = createWindowSync(environment());
     const right = createWindowSync(environment());

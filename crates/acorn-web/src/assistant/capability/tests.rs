@@ -8,6 +8,7 @@ use super::{
 use crate::assistant::display::EditView;
 use acorn_schema::standard::rads::graph::{GraphEdge, GraphEdgeKind, GraphNode, GraphNodeKind, ResearchGraph};
 use acorn_web::operations::Tool;
+use acorn_web::util::constants::assistant::WRITTEN_LIMIT;
 use alloc::collections::BTreeSet;
 use serde_json::{json, Map, Value};
 use strum::IntoEnumIterator;
@@ -326,4 +327,24 @@ fn test_unsaved_text_of_the_person_is_kept_beneath_an_edit() {
     assert_eq!(own(Some("by Oakley"), Some(&written(None))), None);
     assert_eq!(own(Some("by Oakley"), Some(&written(Some("typed")))).as_deref(), Some("typed"));
     assert_eq!(own(None, Some(&written(Some("typed")))), None);
+}
+#[test]
+fn test_written_texts_are_known_after_undo_and_only_the_latest_are_kept() {
+    let mut all = Vec::new();
+    let written = |text: &str| Written {
+        base: None,
+        text: text.to_owned(),
+    };
+    ["first", "second", "first"].into_iter().for_each(|text| written(text).keep(&mut all));
+    assert_eq!(
+        all.iter().map(|entry| entry.text.as_str()).collect::<Vec<_>>(),
+        ["second", "first"],
+        "each text once"
+    );
+    assert!(Written::find(Some(&all), "second").is_some(), "undo brings back an earlier text");
+    assert!(Written::find(Some(&all), "typed").is_none());
+    assert!(Written::find(None, "first").is_none());
+    (0..WRITTEN_LIMIT).for_each(|index| written(&index.to_string()).keep(&mut all));
+    assert_eq!(all.len(), WRITTEN_LIMIT);
+    assert!(Written::find(Some(&all), "first").is_none());
 }

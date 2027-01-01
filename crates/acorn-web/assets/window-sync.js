@@ -23,6 +23,8 @@ export function createWindowSync(environment) {
         catch { return null; }
     };
     const sync = {
+        // Whether the window that opened this one is still there.
+        hasOwner: () => Boolean(owner()),
         publish(topic, payload) {
             if (!canBroadcast) return;
             const connection = channel(topic);

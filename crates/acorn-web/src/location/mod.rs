@@ -114,7 +114,8 @@ pub(crate) fn identifier_locations(source: &str, kind: &str, normalized: &str) -
         )
         .collect()
 }
-fn position(source: &str, offset: usize) -> Option<(usize, usize)> {
+/// One-based line and character of a byte `offset`.
+pub(crate) fn position(source: &str, offset: usize) -> Option<(usize, usize)> {
     source.get(..offset).map(|prefix| {
         let line = prefix.bytes().filter(|byte| *byte == b'\n').count().saturating_add(1);
         let character = prefix.rsplit('\n').next().unwrap_or("").chars().count().saturating_add(1);

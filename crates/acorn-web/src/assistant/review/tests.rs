@@ -59,6 +59,30 @@ fn test_review_draft_finds_its_file_among_others_with_the_same_ending_or_text() 
     assert_eq!(found(&[("other/projects/a.json", own.1)]), None, "another file with the same ending");
 }
 #[test]
+fn test_review_draft_is_made_again_from_a_file_that_was_saved_with_other_changes() {
+    let shared = source("{\"title\": \"A\", \"status\": \"x\"}");
+    let first = Draft::accept(None, &shared, "1:p", &proposal(&shared, "\"A\"", "\"B\"", true)).unwrap();
+    let draft = Draft::accept(Some(&first), &shared, "2:p", &proposal(&shared, "\"B\"", "\"C\"", true)).unwrap();
+    let saved = |content: &str| SuppliedFile {
+        path: "projects/a.json".into(),
+        content: content.into(),
+    };
+    let file = saved("{\"title\": \"A\", \"status\": \"y\"}");
+    let next = draft.rebased(&file).unwrap();
+    assert_eq!(
+        next.content, "{\"title\": \"C\", \"status\": \"y\"}",
+        "both the saved and the accepted changes"
+    );
+    assert_eq!(next.accepted, draft.accepted);
+    let workspace = Workspace {
+        files: vec![file],
+        ..Workspace::default()
+    };
+    assert!(draft.replaced_in(&workspace).is_none(), "the draft of the earlier text cannot be saved");
+    assert!(next.replaced_in(&workspace).is_some());
+    assert!(draft.rebased(&saved("{\"title\": \"Z\"}")).is_none(), "the changes no longer fit");
+}
+#[test]
 fn test_review_draft_of_another_file_with_the_same_text_is_not_continued() {
     let shared = source("{\"title\": \"A\", \"status\": \"x\"}");
     let twin = SharedSource {

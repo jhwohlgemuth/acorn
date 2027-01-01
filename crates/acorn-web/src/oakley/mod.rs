@@ -20,6 +20,7 @@ use strum::{AsRefStr, EnumIter, EnumString, IntoEnumIterator};
 mod connection;
 mod dock;
 mod exchange;
+mod fixes;
 pub(crate) mod notice;
 mod panel;
 mod reply;
@@ -28,6 +29,8 @@ mod setup;
 mod window;
 use dock::{Alertness, Reaction};
 pub(crate) use dock::{DockEdge, OakleyDockChoice};
+use fixes::AcceptedFix;
+pub(crate) use fixes::{use_fixes, use_opener_fixes};
 pub(crate) use notice::{OakleyNoticeChoice, OakleyNotices};
 pub(crate) use panel::OakleyChat;
 pub(crate) use settings::OakleySettings;
@@ -58,6 +61,8 @@ pub(crate) struct OakleyHidden(pub(crate) Signal<bool>);
 /// Oakley's connection, sharing and permission choices and its conversation, shared by the chat panel and Settings.
 #[derive(Clone, Copy)]
 pub(crate) struct OakleyState {
+    /// Fixes that became unsaved changes, in order, with the texts that tell whether they were undone.
+    accepted: Signal<Vec<AcceptedFix>>,
     access: Signal<String>,
     agent: Signal<String>,
     /// Whether someone used Oakley not long ago; it sleeps or is bored otherwise.
@@ -158,6 +163,7 @@ impl OakleyState {
         });
         let checked = use_memo(move || unchecked().and_then(|file| validate_activity(&file.content).map(|result| (file, result))));
         let state = Self {
+            accepted: use_signal(Vec::new),
             access: use_signal(String::new),
             agent: use_signal(|| "opencode".to_string()),
             alertness: use_signal(Alertness::default),
@@ -198,14 +204,16 @@ impl OakleyState {
             turns: use_signal(Vec::new),
         };
         let Self {
-            turns,
-            mut draft,
+            mut accepted,
             mut decisions,
+            mut draft,
+            turns,
             ..
         } = state;
         use_effect(move || {
             // Decisions name a proposal by its message number, and a new conversation counts from one again.
             if turns.read().is_empty() {
+                accepted.set(Vec::new());
                 decisions.set(Vec::new());
                 let kept = draft.peek().clone().map(Draft::detached);
                 draft.set(kept);

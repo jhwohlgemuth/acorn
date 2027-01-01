@@ -509,6 +509,7 @@ desktop-ui-test: ## Check Desktop/Bot tabs and export workflows in Chromium and 
 	@node crates/acorn-web/scripts/desktop-assistant-smoke.mjs "$(WEB_PUBLIC)" chromium
 	@node crates/acorn-web/scripts/desktop-assistant-smoke.mjs "$(WEB_PUBLIC)" webkit
 	@node crates/acorn-web/scripts/oakley-actions-smoke.mjs "$(WEB_PUBLIC)"
+	@node crates/acorn-web/scripts/oakley-fixes-smoke.mjs "$(WEB_PUBLIC)"
 	@node crates/acorn-web/scripts/oakley-window-smoke.mjs "$(WEB_PUBLIC)"
 
 doc: ## Build the Rust documentation for the workspace.
@@ -916,7 +917,7 @@ web-test: web-prepare ## Test browser bounds, ten real WASM operations and WebMC
 	@python3 -m unittest discover -s scripts/tests -p 'test_web_stop.py'
 	@python3 crates/acorn-web/scripts/rust.py cargo test -p acorn-web
 	@$(MAKE) test-webmcp
-	@node --test crates/acorn-web/scripts/acceptance.test.mjs crates/acorn-web/scripts/storage-keys.test.mjs crates/acorn-web/assets/dashboard-layout.test.mjs crates/acorn-web/assets/diagram.test.mjs crates/acorn-web/assets/graph-force.test.mjs crates/acorn-web/assets/remote.test.mjs crates/acorn-web/assets/scripts/ror-index-worker.test.mjs crates/acorn-web/assets/syntax.test.mjs crates/acorn-web/assets/window-sync.test.mjs crates/acorn-web/assets/workspace-storage.test.mjs
+	@node --test crates/acorn-web/scripts/acceptance.test.mjs crates/acorn-web/scripts/storage-keys.test.mjs crates/acorn-web/assets/dashboard-layout.test.mjs crates/acorn-web/assets/diagram.test.mjs crates/acorn-web/assets/graph-force.test.mjs crates/acorn-web/assets/remote.test.mjs crates/acorn-web/assets/scripts/ror-index-worker.test.mjs crates/acorn-web/assets/scripts/schedule-draft-banner.test.mjs crates/acorn-web/assets/syntax.test.mjs crates/acorn-web/assets/window-sync.test.mjs crates/acorn-web/assets/workspace-storage.test.mjs
 	@npm --prefix crates/acorn-web/geospatial ci --ignore-scripts
 	@npm --prefix crates/acorn-web/geospatial test
 	@$(MAKE) web-test-wasm

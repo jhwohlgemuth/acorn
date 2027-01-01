@@ -7,11 +7,11 @@ use super::{available, keep_running, OakleyDock, OakleyState, OakleyView};
 use crate::assistant::capability::Workbench;
 use crate::assistant::review::Draft;
 use crate::script;
-use crate::ui::{Icon, Route};
+use crate::ui::{Icon, Route, ToolSessions};
 use crate::window_sync::popout_noun;
 use acorn_web::session::Workspace;
 use acorn_web::util::constants::assistant::MESSAGE_LIMIT;
-use acorn_web::util::constants::oakley::{AWAKE_MS, CANCELLED, DRAFT_NOT_KEPT, STARTER_QUESTIONS};
+use acorn_web::util::constants::oakley::{AWAKE_MS, CANCELLED, DRAFT_NOT_KEPT, DRAFT_WAITS, STARTER_QUESTIONS};
 use dioxus::prelude::*;
 
 impl OakleyState {
@@ -310,6 +310,7 @@ fn ReviewDraft(current: Draft) -> Element {
     let mut session = use_context::<Signal<String>>();
     let mut workspace = use_context::<Signal<Workspace>>();
     let OakleyState { mut draft, mut error, .. } = use_context::<OakleyState>();
+    let sessions = use_context::<ToolSessions>();
     let mut saving = use_signal(|| false);
     let (keep_icon, keep_label) = if native {
         ("save", "Save draft")
@@ -320,6 +321,12 @@ fn ReviewDraft(current: Draft) -> Element {
     let fresh = move || {
         let kept = draft.peek().clone();
         kept.filter(|kept| kept.original_in(&workspace.peek()).is_some())
+    };
+    // Saving over the file would drop its other unsaved changes.
+    let waits = move || {
+        let (kept, files) = (draft.peek().clone(), workspace.peek());
+        let path = kept.and_then(|kept| kept.original_in(&files).map(|file| file.path.clone()));
+        path.is_some_and(|path| sessions.draft(&path).is_some())
     };
     let mut put = move |current: &Draft| {
         let replaced = current.replaced_in(&workspace.peek());
@@ -341,14 +348,15 @@ fn ReviewDraft(current: Draft) -> Element {
             div { class: "oakley-chat-actions",
                 if !native {
                     button { r#type: "button", class: "primary", onclick: move |_| {
-                        let is_saved = fresh().is_some_and(|current| put(&current));
-                        if is_saved { draft.set(None); script::notify_dashboard("Draft saved to the workspace.", "success"); } else { error.set(DRAFT_NOT_KEPT.into()); }
+                        let is_saved = !waits() && fresh().is_some_and(|current| put(&current));
+                        if is_saved { draft.set(None); error.set(String::new()); script::notify_dashboard("Draft saved to the workspace.", "success"); } else { error.set(if waits() { DRAFT_WAITS } else { DRAFT_NOT_KEPT }.into()); }
                     }, Icon { name: "save" } "Save to workspace" }
                 }
                 // Disabling the button would drop its focus while the native dialog is open.
                 button { r#type: "button", class: if native { "primary" }, "aria-busy": saving(), "aria-disabled": saving(), onclick: move |_| {
                     match fresh() {
                         | _ if saving() => {}
+                        | _ if native && waits() => error.set(DRAFT_WAITS.into()),
                         | Some(current) if native => {
                             error.set(String::new()); saving.set(true);
                             spawn(async move {

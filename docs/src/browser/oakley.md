@@ -134,10 +134,16 @@ After you reload the page, connect and allow messages again. The bearer stays th
 
 ## Review a suggested change
 
-For the selected file, Oakley can also propose a change without making it. Select **Accept** or **Decline** on each one. Accepting edits only a draft, which ACORN validates again. Your file stays as it is until you save:
+For the selected file, Oakley can also propose a change without making it. You can decide in two places, and your file stays as it is until you save.
+
+**In the Review editor,** suggested fixes are marked in blue. Step through them with **Prev** and **Next** in the **Fixes** row, as you do with issues, or point at a mark to see the text before and after. **Accept** applies the whole suggestion as an unsaved change, which is then marked in purple, as are edits that Oakley made itself. Undo takes it back and suggests it again. **Decline** removes the mark. This also works in full screen, and in an editor in another tab or window for as long as the workspace that opened it stays open.
+
+**In the chat,** select **Accept** or **Decline** on each change. Accepting there edits a separate draft, which ACORN validates again:
 
 - **In a browser,** select **Save to workspace** or **Download draft**.
 - **In ACORN Desktop,** select **Save draft** and choose the file. An existing file is replaced only if it still holds the text that Oakley reviewed.
+
+If the file already has unsaved changes in the Review editor, a change that you accept in the chat joins them. A draft that you started before waits until you save or discard those changes. After you save them, ACORN adds the changes of the draft to the saved text.
 
 ## Use another model
 

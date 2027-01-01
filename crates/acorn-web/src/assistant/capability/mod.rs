@@ -398,7 +398,7 @@ impl Workbench {
         workspace.set(next);
     }
     /// The text of `file` that a change starts from: its unsaved text, or else what is loaded.
-    pub(super) fn editable(&self, file: &SuppliedFile) -> Result<String, String> {
+    pub(crate) fn editable(&self, file: &SuppliedFile) -> Result<String, String> {
         match self.unsaved(file) {
             | Unsaved::Outdated => {
                 let advice = "Tell the person, and use discard_changes only when they agree.";

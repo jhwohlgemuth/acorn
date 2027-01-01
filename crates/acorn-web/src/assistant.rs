@@ -11,6 +11,7 @@ use sha2::{Digest, Sha256};
 pub(crate) mod capability;
 pub(crate) mod context;
 pub(crate) mod display;
+pub(crate) mod fixes;
 pub(crate) mod notes;
 pub(crate) mod review;
 

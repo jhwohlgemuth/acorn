@@ -8,7 +8,7 @@ const server = createServer(async (request, response) => {
         response.setHeader("Content-Type", request.url === "/editor.js" ? "text/javascript" : "text/css");
         response.end(await readFile(new URL(request.url === "/editor.js" ? "../assets/generated/editor/editor.js" : "../assets/app.css", import.meta.url)));
     } else {
-        response.end(`<div class="workspace" data-theme="dark"><div class="code-editor" data-language="json" style="--editor-height:170px"><div class="editor-toolbar"><button onclick="acornEditors.fold('content')">Fold all</button><button onclick="acornEditors.expand('content')">Expand all</button><div class="editor-issue-nav" role="group" aria-label="Issue navigation" hidden><button type="button" aria-label="Previous issue" aria-keyshortcuts="ArrowLeft" onclick="acornEditors.navigateIssue('content', -1)">prev</button><span class="editor-issue-position" aria-live="polite">0 of 0</span><button type="button" aria-label="Next issue" aria-keyshortcuts="ArrowRight" onclick="acornEditors.navigateIssue('content', 1)">next</button></div><button class="copy-code editor-fullscreen-toggle" aria-label="Full screen" onclick="acornEditors.toggleFullscreen('content')"><span class="enter-fullscreen-label">Full screen</span><span class="exit-fullscreen-label">Exit full screen</span></button></div><div class="editor-surface"></div><textarea id="content" aria-label="Content" rows="7"></textarea></div></div>`);
+        response.end(`<div class="workspace" data-theme="dark"><div class="code-editor" data-language="json" style="--editor-height:170px"><div class="editor-toolbar"><button onclick="acornEditors.fold('content')">Fold all</button><button onclick="acornEditors.expand('content')">Expand all</button><div class="editor-annotation-nav editor-issue-nav" data-kind="issue" role="group" aria-label="Issue navigation" hidden><button type="button" class="copy-code" aria-label="Previous issue" aria-keyshortcuts="ArrowLeft" onclick="acornEditors.navigateAnnotation('content', 'issue', -1)">prev</button><span class="editor-annotation-position" aria-live="polite">0 of 0</span><button type="button" class="copy-code" aria-label="Next issue" aria-keyshortcuts="ArrowRight" onclick="acornEditors.navigateAnnotation('content', 'issue', 1)">next</button><span class="editor-annotation-message"></span></div><div class="editor-annotation-nav editor-fix-nav" data-kind="fix" role="group" aria-label="Fix navigation" hidden><button type="button" class="copy-code" aria-label="Previous fix" aria-keyshortcuts="ArrowLeft" onclick="acornEditors.navigateAnnotation('content', 'fix', -1)">prev</button><span class="editor-annotation-position" aria-live="polite">0 of 0</span><button type="button" class="copy-code" aria-label="Next fix" aria-keyshortcuts="ArrowRight" onclick="acornEditors.navigateAnnotation('content', 'fix', 1)">next</button><span class="editor-annotation-message"></span><span class="editor-fix-decision" role="group" aria-label="Decision about this fix" hidden><button type="button" class="copy-code editor-fix-accept" aria-label="Accept fix" onclick="acornEditors.decideFix('content', true)">Accept</button><button type="button" class="copy-code editor-fix-decline" aria-label="Decline fix" onclick="acornEditors.decideFix('content', false)">Decline</button></span></div><button class="copy-code editor-fullscreen-toggle" aria-label="Full screen" onclick="acornEditors.toggleFullscreen('content')"><span class="enter-fullscreen-label">Full screen</span><span class="exit-fullscreen-label">Exit full screen</span></button></div><div class="editor-surface"></div><textarea id="content" aria-label="Content" rows="7"></textarea></div></div>`);
     }
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -29,11 +29,6 @@ try {
     await editor.waitFor();
     assert.equal(await page.evaluate(() => window.getSelection().toString()), "A", "pending source positions select once the editor mounts");
     assert.equal(await page.locator("#content").isVisible(), false);
-    await page.evaluate(() => {
-        const message = document.createElement("span");
-        message.className = "editor-issue-message";
-        document.querySelector(".editor-issue-nav").append(message);
-    });
     await editor.press("ControlOrMeta+f");
     const searchPanel = page.locator(".cm-search");
     await searchPanel.getByRole("textbox", { name: "Find" }).fill("ACORN");
@@ -176,28 +171,29 @@ try {
     const issueNav = page.getByRole("group", { name: "Issue navigation" });
     assert.equal(await issueNav.isVisible(), true, "source issues reveal navigation controls");
     assert.deepEqual(await issueNav.locator("button").allTextContents(), ["prev", "next"], "issue controls use text labels");
-    assert.equal(await issueNav.evaluate(node => node.nextElementSibling?.classList.contains("editor-fullscreen-toggle")), true, "issue controls precede full screen");
-    assert.equal(await issueNav.locator(".editor-issue-position").innerText(), "0 of 2", "same-value checks share one stop");
-    assert.equal(await issueNav.locator(".editor-issue-message").innerText(), "", "unselected issues have no generic message");
+    assert.equal(await issueNav.evaluate(node => node.nextElementSibling?.classList.contains("editor-fix-nav")), true, "issue controls precede fix controls");
+    assert.equal(await issueNav.locator(".editor-annotation-position").innerText(), "1 of 2", "same-value checks share one stop, and the first is shown");
+    assert.equal(await issueNav.locator(".editor-annotation-message").innerText(), "Error, line 3: Title check; Same value check", "the first issue is described before anyone goes to it");
+    assert.equal(await page.getByRole("group", { name: "Fix navigation" }).isVisible(), false, "issues alone show no fix navigation");
     await page.getByRole("button", { name: "Previous issue" }).click();
     assert.equal(await page.evaluate(() => window.getSelection().toString()), '"active"', "previous starts at the last source issue");
-    assert.equal(await issueNav.locator(".editor-issue-position").innerText(), "2 of 2");
-    assert.equal(await issueNav.locator(".editor-issue-message").innerText(), "Warning, line 9: Status check", "issue navigation exposes the message without hovering");
-    assert.equal(await issueNav.locator(".editor-issue-message").getAttribute("data-severity"), "warning", "warning messages retain their severity");
+    assert.equal(await issueNav.locator(".editor-annotation-position").innerText(), "2 of 2");
+    assert.equal(await issueNav.locator(".editor-annotation-message").innerText(), "Warning, line 9: Status check", "issue navigation exposes the message without hovering");
+    assert.equal(await issueNav.locator(".editor-annotation-message").getAttribute("data-severity"), "warning", "warning messages retain their severity");
     assert.equal(await page.locator(".cm-diagnostic-line-warning").count(), 1, "warning lines have their own marker");
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Previous issue", "clicking keeps issue controls focused");
     await page.keyboard.press("ArrowRight");
     assert.equal(await page.evaluate(() => window.getSelection().toString()), '"ACORN 🌳"', "right arrow wraps to the first source issue");
-    assert.equal(await issueNav.locator(".editor-issue-position").innerText(), "1 of 2");
+    assert.equal(await issueNav.locator(".editor-annotation-position").innerText(), "1 of 2");
     await page.keyboard.press("ArrowRight");
-    assert.equal(await issueNav.locator(".editor-issue-position").innerText(), "2 of 2");
+    assert.equal(await issueNav.locator(".editor-annotation-position").innerText(), "2 of 2");
     await page.keyboard.press("ArrowLeft");
-    assert.equal(await issueNav.locator(".editor-issue-position").innerText(), "1 of 2");
+    assert.equal(await issueNav.locator(".editor-annotation-position").innerText(), "1 of 2");
     await page.getByRole("button", { name: "Next issue" }).click();
-    assert.equal(await issueNav.locator(".editor-issue-position").innerText(), "2 of 2");
+    assert.equal(await issueNav.locator(".editor-annotation-position").innerText(), "2 of 2");
     await page.evaluate(() => window.acornEditors.reveal("content", 3, 14, 3, 23));
     assert.equal(await page.evaluate(() => window.getSelection().toString()), '"ACORN 🌳"', "source ranges select the entire value");
-    assert.equal(await issueNav.locator(".editor-issue-position").innerText(), "1 of 2", "location links update navigation position");
+    assert.equal(await issueNav.locator(".editor-annotation-position").innerText(), "1 of 2", "location links update navigation position");
     await page.evaluate(source => window.acornEditors.setDiagnostics("content", [{ line: 2, character: 14, endLine: 8, endCharacter: 4, severity: "error", message: "Project check" }], source), original);
     assert.equal(await page.locator(".cm-lineNumbers .cm-diagnostic-line").count(), 7, "multiline values mark every affected line");
     await page.evaluate(() => window.acornEditors.reveal("content", 2, 14, 8, 4));
@@ -205,15 +201,137 @@ try {
     await page.evaluate(source => window.acornEditors.setDiagnostics("content", [{ line: 1, character: 1, severity: "error", message: "Syntax check" }], source), original);
     assert.equal(await page.locator(".cm-lineNumbers .cm-diagnostic-line").count(), 1, "syntax issues mark a line without an underline range");
     assert.equal(await page.locator(".cm-diagnostic").count(), 0);
-    assert.equal(await issueNav.locator(".editor-issue-position").innerText(), "0 of 1", "line-only syntax issues are navigable");
+    assert.equal(await issueNav.locator(".editor-annotation-position").innerText(), "1 of 1", "line-only syntax issues are navigable");
     await page.getByRole("button", { name: "Next issue" }).click();
-    assert.equal(await issueNav.locator(".editor-issue-position").innerText(), "1 of 1");
-    assert.equal(await issueNav.locator(".editor-issue-message").innerText(), "Error, line 1: Syntax check", "line-only issues expose their message");
+    assert.equal(await issueNav.locator(".editor-annotation-position").innerText(), "1 of 1");
+    assert.equal(await issueNav.locator(".editor-annotation-message").innerText(), "Error, line 1: Syntax check", "line-only issues expose their message");
+    await page.evaluate(source => window.acornEditors.setDiagnostics("content", [
+        { line: 3, character: 14, endLine: 3, endCharacter: 23, severity: "error", message: "Title check" },
+        { line: 3, character: 15, endLine: 3, endCharacter: 20, severity: "proposed", message: "Replace with “Acorn”: Official name" },
+        { line: 9, character: 13, endLine: 9, endCharacter: 21, severity: "changed", message: "Replaced “draft”" },
+    ], source), original);
+    const fixNav = page.getByRole("group", { name: "Fix navigation" });
+    const look = nav => nav.evaluate(node => {
+        const style = (element, names) => names.map(name => getComputedStyle(element)[name]);
+        const box = node.getBoundingClientRect();
+        const toolbar = node.closest(".editor-toolbar");
+        const { paddingLeft, paddingRight } = getComputedStyle(toolbar);
+        return {
+            bar: style(node, ["display", "padding", "borderTopWidth", "borderRadius", "backgroundColor"]),
+            button: style(node.querySelector("button"), ["display", "minWidth", "minHeight", "font", "order"]),
+            fills: Math.abs(box.width - (toolbar.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight))) < 1,
+            message: style(node.querySelector(".editor-annotation-message"), ["color", "font", "position", "textOverflow"]),
+            position: style(node.querySelector(".editor-annotation-position"), ["font", "backgroundColor", "borderRadius"]),
+        };
+    });
+    const inPage = [await look(issueNav), await look(fixNav)];
+    assert.ok(inPage.every(({ fills }) => fills), "each navigation bar takes its own row");
+    assert.deepEqual([inPage[1].button, inPage[1].position], [inPage[0].button, inPage[0].position], "fix navigation looks like issue navigation");
+    await page.getByRole("button", { name: "Full screen", exact: true }).click();
+    assert.deepEqual([await look(issueNav), await look(fixNav)], inPage, "navigation looks the same in the page and in full screen");
+    await page.getByRole("button", { name: "Exit full screen", exact: true }).click();
+    const markColors = { dark: { changed: "rgb(199, 155, 242)", proposed: "rgb(121, 184, 255)" }, light: { changed: "rgb(107, 53, 168)", proposed: "rgb(11, 87, 164)" } };
+    for (const [theme, colors] of Object.entries(markColors)) {
+        await page.locator(".workspace").evaluate((node, theme) => { node.dataset.theme = theme; }, theme);
+        for (const [severity, color] of Object.entries(colors)) {
+            assert.equal(await page.locator(`.cm-fix-${severity}`).first().evaluate(node => getComputedStyle(node).textDecorationColor), color, `a ${severity} fix has its own ${theme} color`);
+        }
+        assert.ok((await page.locator(".cm-fix-line-changed").evaluate(node => getComputedStyle(node).boxShadow)).includes(colors.changed), "the gutter marks a fixed line");
+        const shared = await page.locator(".cm-diagnostic-line.cm-fix-line").evaluate(node => getComputedStyle(node).boxShadow);
+        assert.ok(shared.includes(colors.proposed) && shared.split("inset").length === 3, "a line with an issue and a fix shows both");
+    }
+    await page.locator(".workspace").evaluate(node => { node.dataset.theme = "dark"; });
+    await page.locator(".cm-fix-proposed").first().hover();
+    await tooltip.first().waitFor();
+    assert.deepEqual(await tooltip.locator(".cm-diagnostic-tooltip-badge").allInnerTexts(), ["ERROR", "SUGGESTED FIX"], "hovering explains the issue and its fix");
+    assert.equal(await fixNav.locator(".editor-annotation-message").innerText(), "Suggested fix, line 3: Replace with “Acorn”: Official name");
+    await page.getByRole("button", { name: "Next fix" }).click();
+    assert.equal(await page.evaluate(() => window.getSelection().toString()), '"active"', "fix navigation selects the marked text");
+    assert.equal(await fixNav.locator(".editor-annotation-message").innerText(), "Unsaved fix, line 9: Replaced “draft”");
+    assert.equal(await issueNav.locator(".editor-annotation-position").innerText(), "1 of 1", "fixes and issues are counted apart");
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await page.evaluate(() => window.getSelection().toString()), "ACORN", "the arrow keys step through fixes");
+    assert.equal(await fixNav.locator(".editor-annotation-position").innerText(), "1 of 2");
+    await page.evaluate(source => window.acornEditors.setDiagnostics("content", [{ line: 1, character: 1, severity: "error", message: "Syntax check" }], source), original);
+    assert.equal(await page.locator(".cm-fix, .cm-fix-line").count(), 0, "fixes that no longer apply lose their marks");
+    assert.equal(await fixNav.isVisible(), false, "and their navigation");
+    const suggested = (fix, line, character, before, after) => ({ line, character, endLine: line, endCharacter: character + before.length, severity: "proposed", message: `Replace with “${after}”: Official name`, before, after, reason: "Official name", fix });
+    const suggestions = [suggested("0:name", 3, 15, "ACORN", "Acorn"), suggested("0:name", 9, 14, "active", "final"), suggested("0:team", 5, 8, "one", "three")];
+    const mark = (marks, id = "content") => page.evaluate(([id, marks]) => window.acornEditors.setDiagnostics(id, marks, document.getElementById(id).value), [id, marks]);
+    const decisions = () => page.evaluate(() => window.decisions.splice(0));
+    await page.evaluate(() => { window.decisions = []; document.addEventListener("acorn-editor-fix", event => window.decisions.push(event.detail)); });
+    await mark([{ line: 9, character: 13, endLine: 9, endCharacter: 21, severity: "changed", message: "Replaced “draft”", before: "draft", after: "active" }]);
+    assert.equal(await fixNav.locator(".editor-fix-decision").isVisible(), false, "a fix that is already made needs no decision");
+    await mark(suggestions);
+    const accept = fixNav.locator(".editor-fix-accept");
+    assert.equal(await accept.innerText(), "Accept in 2 places", "one decision covers the whole fix, and says so");
+    const rows = async () => {
+        const [message, button] = [await fixNav.locator(".editor-annotation-message").boundingBox(), await accept.boundingBox()];
+        return { below: button.y >= message.y + message.height, width: message.width };
+    };
+    assert.equal((await rows()).below, false, "a wide fix bar is one row");
+    await page.locator(".code-editor").first().evaluate(node => { node.style.width = "520px"; });
+    const narrow = await rows();
+    assert.ok(narrow.below && narrow.width >= 260, "a narrow fix bar moves its buttons below, so that the message can be read");
+    await page.locator(".code-editor").first().evaluate(node => { node.style.width = ""; });
+    await page.locator(".cm-fix-proposed").first().hover();
+    await tooltip.first().waitFor();
+    assert.deepEqual(await tooltip.locator("pre > *").evaluateAll(parts => parts.map(part => [part.localName, part.textContent])), [["del", "ACORN"], ["ins", "Acorn"]], "the popup shows the text before and after");
+    await tooltip.getByRole("button", { name: "Decline" }).click();
+    assert.deepEqual(await decisions(), [{ accepted: false, fix: "0:name" }], "the popup can decline its fix");
+    await fixNav.getByRole("button", { name: "Next fix" }).click();
+    assert.equal(await accept.innerText(), "Accept");
+    await fixNav.getByRole("button", { name: "Decline fix" }).press("Enter");
+    assert.deepEqual(await decisions(), [{ accepted: false, fix: "0:team" }], "the bar decides about the fix it shows");
+    await mark([{ line: 3, character: 15, endLine: 3, endCharacter: 20, severity: "changed", message: "Added this" }]);
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute("aria-label")), "Next fix", "the keyboard stays in the bar when its button goes");
+    await mark([]);
+    // It waits for a moment, because new text has no marks at first. This fails by a timeout if the focus never gets there.
+    await page.waitForFunction(() => document.activeElement?.id === "content-editor");
+    await mark([...suggestions, { line: 1, character: 1, severity: "error", message: "First" }, { line: 2, character: 1, severity: "error", message: "Second" }, { line: 3, character: 1, severity: "error", message: "Third" }]);
+    const positions = async () => [await fixNav.locator(".editor-annotation-position").innerText(), await issueNav.locator(".editor-annotation-position").innerText()];
+    await page.getByRole("button", { name: "Next issue" }).click();
+    await page.getByRole("button", { name: "Next fix" }).click();
+    assert.deepEqual(await positions(), ["2 of 3", "2 of 3"], "stepping through fixes leaves the place among the issues");
+    await page.getByRole("button", { name: "Next issue" }).click();
+    assert.deepEqual(await positions(), ["2 of 3", "3 of 3"], "and the other way around");
+    // Accepting changes the text, so for a moment the bar has nothing to show.
+    const label = () => page.evaluate(() => document.activeElement.textContent);
+    await mark(suggestions);
+    await page.getByRole("button", { name: "Previous fix" }).click();
+    await accept.focus();
+    await page.keyboard.press("Enter");
+    assert.deepEqual(await decisions(), [{ accepted: true, fix: "0:name" }]);
+    await page.evaluate(value => { document.getElementById("content").value = value; window.acornEditors.sync("content", value, "json"); }, original.replace("ACORN", "Acorn").replace("active", "final"));
+    assert.equal(await fixNav.isVisible(), false);
+    await mark([]);
+    await mark([{ line: 3, character: 15, endLine: 3, endCharacter: 20, severity: "changed", message: "Replaced “ACORN”" }, suggested("0:team", 5, 8, "one", "three")]);
+    assert.deepEqual([await label(), await fixNav.locator(".editor-annotation-position").innerText()], ["Accept", "2 of 2"], "the keyboard stays on Accept, which is about the next fix");
+    await page.keyboard.press("Enter");
+    assert.deepEqual(await decisions(), [{ accepted: true, fix: "0:team" }], "so Enter accepts that one");
+    await page.evaluate(value => { document.getElementById("content").value = value; window.acornEditors.sync("content", value, "json"); }, original);
+    await mark(suggestions);
+    await page.getByRole("button", { name: "Previous fix" }).click();
+    await accept.click();
+    assert.deepEqual(await decisions(), [{ accepted: true, fix: "0:name" }]);
+    const applied = original.replace("ACORN", "Acorn").replace("active", "final");
+    const put = value => page.evaluate(value => { document.getElementById("content").value = value; window.acornEditors.sync("content", value, "json"); }, value);
+    await put(applied);
+    await editor.press("ControlOrMeta+z");
+    assert.equal(await page.locator("#content").inputValue(), original, "an accepted fix can be undone");
+    await mark([suggested("0:team", 5, 8, "one", "three")]);
+    await accept.click();
+    await put(applied);
+    await editor.press("ControlOrMeta+z");
+    assert.equal(await page.locator("#content").inputValue(), applied, "text that is not the accepted fix replaces the document instead");
+    await put(original);
+    await mark([{ line: 1, character: 1, severity: "error", message: "Syntax check" }]);
+    await decisions();
     await page.evaluate(() => window.acornEditors.sync("content", null, "json", "Before"));
     assert.equal(await editor.getAttribute("aria-label"), "Before", "route changes update the accessible label");
     await editor.press("ArrowRight");
     assert.equal(await editor.getAttribute("aria-label"), "Before", "cursor movement preserves the updated label");
-    assert.equal(await issueNav.locator(".editor-issue-position").innerText(), "1 of 1", "plain arrows in the editor keep moving the caret");
+    assert.equal(await issueNav.locator(".editor-annotation-position").innerText(), "1 of 1", "plain arrows in the editor keep moving the caret");
     async function replace(value, language = "json", fold = false) {
         await page.evaluate(({ value, language, fold }) => {
             const input = document.getElementById("content");
@@ -360,8 +478,14 @@ try {
     await page.locator("#after-editor").press("ControlOrMeta+Home");
     await page.keyboard.insertText("must not change");
     assert.equal(await page.locator("#after").inputValue(), readonlySource, "read-only previews reject edits");
-    await page.evaluate(() => window.acornEditors.openFind("after"));
     const readonlyHost = page.locator(".code-editor").filter({ has: page.locator("#after") });
+    await mark([{ line: 2, character: 4, endLine: 2, endCharacter: 9, severity: "proposed", message: "Replace", before: "after", after: "later", fix: "0:later" }], "after");
+    await readonlyHost.locator(".cm-fix-proposed").hover();
+    await page.locator(".cm-diagnostic-tooltip").waitFor();
+    assert.equal(await page.locator(".cm-diagnostic-tooltip button").count(), 0, "read-only previews show a fix without a decision");
+    await page.evaluate(() => window.acornEditors.decideFix("after", true));
+    assert.deepEqual(await decisions(), [], "and cannot accept it");
+    await page.evaluate(() => window.acornEditors.openFind("after"));
     assert.ok(await readonlyHost.locator(".cm-search input[aria-label='Find']").isVisible(), "read-only previews can be searched");
     assert.equal(await readonlyHost.locator(".cm-search input[aria-label='Replace']").count(), 0, "read-only previews do not offer replacement");
     await page.evaluate(() => window.acornEditors.toggleFind("after"));
@@ -434,6 +558,15 @@ try {
     assert.equal(await mobile.locator(".code-editor").evaluate(node => getComputedStyle(node).fontSize), "18px", "touch font control changes size");
     await mobile.getByRole("button", { name: "Find" }).tap();
     assert.ok(await mobile.locator(".cm-search input[aria-label='Find']").isVisible(), "touch opens editor search");
+    await mobile.evaluate(() => window.acornEditors.setDiagnostics("content", [1, 2].map(character => ({ line: 1, character, endLine: 1, endCharacter: 9, severity: "proposed", message: "Replace with “a much longer name than fits on one line of a phone”: Official name", before: "touch", after: "tap", fix: "0:tap" })), '{"touch":true}'));
+    const fixButtons = mobile.locator(".editor-fix-nav button");
+    assert.equal(await fixButtons.count(), 4);
+    for (const button of await fixButtons.all()) {
+        const box = await button.boundingBox();
+        assert.ok(box.x >= 0 && box.x + box.width <= 390 && box.height >= 32, `${await button.innerText()} is in reach on a phone`);
+        assert.ok(await button.evaluate(node => node.scrollWidth <= node.clientWidth), "and its text fits");
+    }
+    assert.ok(await mobile.locator(".editor-fix-nav").evaluate(node => node.scrollHeight <= node.clientHeight), "the phone fix bar shows all of its rows");
     assert.ok(await mobile.locator(".code-editor").evaluate(node => node.scrollWidth <= node.clientWidth), "narrow editor controls do not overflow horizontally");
     await mobile.getByRole("button", { name: "Full screen", exact: true }).tap();
     assert.ok((await mobile.locator(".code-editor").boundingBox()).height <= 844, "touch full screen stays within the viewport");

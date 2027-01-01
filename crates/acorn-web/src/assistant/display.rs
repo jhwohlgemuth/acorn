@@ -220,6 +220,10 @@ impl Grounding {
     }
 }
 impl ProposalView {
+    /// Names the proposal in the decisions about the conversation, where `turn` is the place of its message.
+    pub(crate) fn key(&self, turn: usize) -> String {
+        format!("{turn}:{}", self.id)
+    }
     /// Names the proposal and its message for accessible labels, as in `change fix-1 in message 3`, so repeated proposals stay distinct.
     pub(crate) fn subject(&self, turn: usize) -> String {
         format!("change {} in message {}", self.id, turn.saturating_add(1))
@@ -427,7 +431,7 @@ pub(crate) fn ReplyCards(
                     }
                 }
                 {
-                    let key = format!("{turn}:{}", proposal.id);
+                    let key = proposal.key(turn);
                     let decision = decisions.iter().find(|(decided, _)| *decided == key).map(|(_, accepted)| *accepted);
                     let accepted = proposal.clone();
                     let declined = key.clone();
@@ -435,7 +439,7 @@ pub(crate) fn ReplyCards(
                     rsx! {
                         match (proposal.current, decision) {
                             (false, _) => rsx! { p { class: "oakley-card-meta", "Explanation only: this proposal does not apply to the shared file as it is now." } },
-                            (true, Some(true)) => rsx! { p { class: "oakley-card-meta", role: "status", "Accepted into the review draft." } },
+                            (true, Some(true)) => rsx! { p { class: "oakley-card-meta", role: "status", "Accepted as an unsaved change." } },
                             (true, Some(false)) => rsx! { p { class: "oakley-card-meta", role: "status", "Declined. Nothing changed." } },
                             (true, None) => rsx! {
                                 p { class: "oakley-card-meta", "Applies cleanly to the shared file. Nothing changes unless you accept it, and accepting changes only a draft." }

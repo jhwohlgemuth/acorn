@@ -64,11 +64,26 @@ const pidDocumentation = {
     rrid: "https://www.rrids.org/rrid-system",
     swhid: "https://www.swhid.org/specification/v1.2/",
 };
-const emptyDiagnostics = { marks: Decoration.none, lines: RangeSet.empty, issues: [], discoveries: [] };
-class DiagnosticLineMarker extends GutterMarker {
-    constructor(severity) { super(); this.elementClass = `cm-diagnostic-line cm-diagnostic-line-${severity}`; }
+// What the editor marks and steps through. Issues come from a check, and fixes from Oakley: proposed, or already in the unsaved text.
+const ANNOTATIONS = {
+    changed: { kind: "fix", label: "Unsaved fix" },
+    error: { kind: "issue", label: "Error" },
+    proposed: { kind: "fix", label: "Suggested fix" },
+    warning: { kind: "issue", label: "Warning" },
+};
+// At the same place, an error counts for more than a warning, and a fix that waits for a decision for more than one already made.
+const LEADING = ["error", "proposed"];
+const MARK_CLASSES = { fix: "cm-fix", issue: "cm-diagnostic" };
+const emptyDiagnostics = { marks: Decoration.none, lines: RangeSet.empty, annotations: [], discoveries: [] };
+class AnnotationLineMarker extends GutterMarker {
+    constructor(severity) {
+        super();
+        const name = `${MARK_CLASSES[ANNOTATIONS[severity].kind]}-line`;
+        this.elementClass = `${name} ${name}-${severity}`;
+    }
 }
-const diagnosticLineMarkers = { error: new DiagnosticLineMarker("error"), warning: new DiagnosticLineMarker("warning") };
+const annotationLineMarkers = Object.fromEntries(Object.keys(ANNOTATIONS).map(severity => [severity, new AnnotationLineMarker(severity)]));
+const noStops = () => ({ fix: { index: -1, locations: [] }, issue: { index: -1, locations: [] } });
 const diagnosticMarks = StateField.define({
     create: () => emptyDiagnostics,
     update(diagnostics, transaction) {
@@ -77,7 +92,19 @@ const diagnosticMarks = StateField.define({
     },
     provide: field => [EditorView.decorations.from(field, value => value.marks), lineNumberMarkers.from(field, value => value.lines)],
 });
-function diagnosticTooltip(issue) {
+function acceptLabel(places) { return places > 1 ? `Accept in ${places} places` : "Accept"; }
+// The one change from `doc` to `value`, when it is within `range`.
+function changeWithin(doc, value, range) {
+    const old = doc.toString();
+    const text = value.replace(/\r\n?/g, "\n");
+    let from = 0;
+    let to = old.length;
+    let end = text.length;
+    while (from < to && from < end && old[from] === text[from]) from++;
+    while (to > from && end > from && old[to - 1] === text[end - 1]) { to--; end--; }
+    return range && range.from <= from && to <= range.to ? { from, to, insert: text.slice(from, end) } : null;
+}
+function diagnosticTooltip(issue, view) {
     const discovered = issue.severity === "discovered";
     const dom = document.createElement("div");
     dom.className = "cm-diagnostic-tooltip";
@@ -88,7 +115,7 @@ function diagnosticTooltip(issue) {
     heading.className = "cm-diagnostic-tooltip-heading";
     const badge = document.createElement("strong");
     badge.className = "cm-diagnostic-tooltip-badge";
-    badge.textContent = discovered ? issue.kind.toUpperCase() : issue.severity === "error" ? "Error" : "Warning";
+    badge.textContent = discovered ? issue.kind.toUpperCase() : ANNOTATIONS[issue.severity].label;
     const location = document.createElement("span");
     location.textContent = `Line ${issue.line}`;
     heading.append(badge, location);
@@ -99,7 +126,16 @@ function diagnosticTooltip(issue) {
         path.textContent = discovered ? issue.normalized : issue.path;
         dom.append(path);
     }
-    for (const message of issue.messages || []) {
+    const { change } = issue;
+    for (const [tag, text] of [["del", change?.before], ["ins", change?.after]]) {
+        if (!text?.trim()) continue;
+        const block = document.createElement("pre");
+        const part = document.createElement(tag);
+        part.textContent = text;
+        block.append(part);
+        dom.append(block);
+    }
+    for (const message of change ? [change.reason].filter(Boolean) : issue.messages || []) {
         const body = document.createElement("p");
         body.textContent = message;
         dom.append(body);
@@ -112,13 +148,28 @@ function diagnosticTooltip(issue) {
         link.textContent = `About ${issue.kind.toUpperCase()} ↗`;
         dom.append(link);
     }
+    if (issue.fix && !view.state.readOnly) {
+        const actions = document.createElement("div");
+        actions.className = "cm-fix-actions";
+        for (const accepted of [true, false]) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = `copy-code ${accepted ? "editor-fix-accept" : "editor-fix-decline"}`;
+            button.textContent = accepted ? acceptLabel(issue.places) : "Decline";
+            button.addEventListener("click", () => window.acornEditors.decideFix(view.dom.closest(".code-editor")?.querySelector("textarea")?.id, accepted, issue.fix));
+            actions.append(button);
+        }
+        dom.append(actions);
+    }
     return { dom };
 }
 const diagnosticHover = hoverTooltip((view, pos) => {
     const diagnostics = view.state.field(diagnosticMarks);
-    const issue = diagnostics.issues.find(({ from, to }) => from <= pos && pos <= to)
-        ?? diagnostics.discoveries.find(({ from, to }) => from <= pos && pos <= to);
-    return issue ? { pos: issue.from, end: issue.to, above: true, create: () => diagnosticTooltip(issue) } : null;
+    const covers = ({ from, to }) => from <= pos && pos <= to;
+    const covering = kind => diagnostics.annotations.filter(annotation => annotation.kind === kind && covers(annotation));
+    const annotations = [...covering("issue").slice(0, 1), ...covering("fix").slice(0, 2)];
+    const found = annotations.length ? annotations : diagnostics.discoveries.filter(covers).slice(0, 1);
+    return found.length ? found.map(annotation => ({ pos: annotation.from, end: annotation.to, above: true, create: () => diagnosticTooltip(annotation, view) })) : null;
 }, { hideOnChange: true, hideOn: transaction => transaction.effects.some(effect => effect.is(setDiagnosticMarks)) });
 const searchOptionGlyphs = { case: "Aa", re: ".*", word: "ab" };
 function nestSearchOptions(panel) {
@@ -204,10 +255,12 @@ const searchFieldOptions = EditorView.updateListener.of((update) => {
     update.view.dom.querySelectorAll(".cm-search:not([data-options-nested])").forEach(nestSearchOptions);
     update.view.dom.closest(".code-editor")?.querySelector(".editor-find-toggle")?.setAttribute("aria-pressed", String(searchPanelOpen(update.state)));
 });
-// Full screen, and every editor on a phone, shows the issue bar with its first issue selected; the CSS draws that bar at max-width 600px.
 const FONT_STEPS = { max: 6, min: -2 };
-function showsIssueBar(host) {
-    return Boolean(host?.classList.contains("is-fullscreen") || matchMedia("(max-width: 600px)").matches);
+// How long the keyboard waits for a bar that hid. New text has no marks until its own arrive, in an editor tab from another window.
+const MARKS_MS = 500;
+// A bar shows its first annotation until someone goes to one.
+function displayedStop({ index, locations }) {
+    return locations.length && index < 0 ? 0 : index;
 }
 function sourcePosition(doc, lineNumber, characterNumber) {
     if (!Number.isInteger(lineNumber) || lineNumber < 1 || lineNumber > doc.lines || !Number.isInteger(characterNumber) || characterNumber < 1) return null;
@@ -230,26 +283,59 @@ function installEditors() {
             button.setAttribute("title", locked ? "Full screen is fixed in this tab" : active ? "Exit full screen (Esc)" : "Full screen (Esc to exit)");
             button.setAttribute("aria-label", active ? "Exit full screen" : "Full screen");
         }
-        const editor = find(id);
-        if (editor) updateIssueControls(host, editor);
-        editor?.view.requestMeasure();
+        find(id)?.view.requestMeasure();
     }
-    function updateIssueControls(host, editor) {
-        const controls = host.querySelector(".editor-issue-nav");
-        if (!controls) return;
-        const count = editor.issueLocations.length;
-        const displayedIndex = count && editor.issueIndex < 0 && showsIssueBar(host) ? 0 : editor.issueIndex;
-        controls.hidden = count === 0;
-        const position = controls.querySelector(".editor-issue-position");
-        const label = `${displayedIndex + 1} of ${count}`;
-        if (position && position.textContent !== label) position.textContent = label;
-        const message = controls.querySelector(".editor-issue-message");
-        const active = editor.issueLocations[displayedIndex];
-        const description = active ? `${active.severity === "error" ? "Error" : "Warning"}, line ${active.line}: ${active.messages.join("; ")}` : "";
-        if (message && message.textContent !== description) message.textContent = description;
-        if (message) message.dataset.severity = active?.severity || "";
-        if (description) controls.title = description;
-        else controls.removeAttribute("title");
+    function updateAnnotationControls(host, editor) {
+        host.querySelectorAll(".editor-annotation-nav").forEach((controls) => {
+            const stops = editor.stops[controls.dataset.kind];
+            const count = stops.locations.length;
+            const displayedIndex = displayedStop(stops);
+            controls.hidden = count === 0;
+            const position = controls.querySelector(".editor-annotation-position");
+            const label = `${displayedIndex + 1} of ${count}`;
+            if (position && position.textContent !== label) position.textContent = label;
+            const message = controls.querySelector(".editor-annotation-message");
+            const active = stops.locations[displayedIndex];
+            const description = active ? `${ANNOTATIONS[active.severity].label}, line ${active.line}: ${active.messages.join("; ")}` : "";
+            if (message && message.textContent !== description) message.textContent = description;
+            if (message) message.dataset.severity = active?.severity || "";
+            if (description) controls.title = description;
+            else controls.removeAttribute("title");
+            const decision = controls.querySelector(".editor-fix-decision");
+            const focused = controls.contains(document.activeElement) ? document.activeElement : null;
+            if (decision) {
+                decision.hidden = !active?.fix;
+                const accept = decision.querySelector(".editor-fix-accept");
+                const text = acceptLabel(stops.locations.filter(({ fix }) => fix === active?.fix).length);
+                if (accept.textContent !== text) accept.textContent = text;
+                accept.setAttribute("aria-label", text.replace("Accept", "Accept fix"));
+            }
+            // A decision can take away its own button, or the whole bar. The keyboard stays as near as it can.
+            if (focused && controls.hidden) awaitMarks(editor, controls);
+            else if (!controls.hidden && editor.waiting?.controls === controls) {
+                clearTimeout(editor.waiting.timer);
+                editor.waiting = null;
+                if (isKeyboardIdle(controls)) focusControl(controls);
+            } else if (focused?.closest("[hidden]")) focusControl(controls);
+        });
+    }
+    // Whether nothing that is shown has the focus, apart from `controls`. A hidden element can keep it until the page is drawn.
+    function isKeyboardIdle(controls) {
+        const active = document.activeElement;
+        return !active || active === document.body || controls.contains(active);
+    }
+    function focusControl(controls) {
+        const accept = controls.querySelector(".editor-fix-decision:not([hidden]) .editor-fix-accept");
+        (accept ?? controls.querySelector("[aria-keyshortcuts=ArrowRight]")).focus({ preventScroll: true });
+    }
+    // The bar that had the focus is hidden. The keyboard goes to the text unless the bar is back soon; on a phone that would open the on-screen one.
+    function awaitMarks(editor, controls) {
+        clearTimeout(editor.waiting?.timer);
+        const timer = setTimeout(() => {
+            editor.waiting = null;
+            if (controls.isConnected && isKeyboardIdle(controls) && !matchMedia("(pointer: coarse)").matches) editor.view.focus();
+        }, MARKS_MS);
+        editor.waiting = { controls, timer };
     }
     function mount(host) {
         if (editors.has(host)) return;
@@ -274,9 +360,9 @@ function installEditors() {
                 if (!update.docChanged || external) return;
                 const editor = editors.get(host);
                 if (editor) {
-                    editor.issueLocations = [];
-                    editor.issueIndex = -1;
-                    updateIssueControls(host, editor);
+                    editor.decided = null;
+                    editor.stops = noStops();
+                    updateAnnotationControls(host, editor);
                 }
                 const text = update.state.doc.toString();
                 const version = ++editVersion;
@@ -328,7 +414,7 @@ function installEditors() {
         surface.append(grip);
         host.classList.add("cm-ready");
         grip.setAttribute("aria-valuenow", String(Math.round(surface.getBoundingClientRect().height)));
-        const record = { view, issueLocations: [], issueIndex: -1, sync(value, requestedLanguage, label) {
+        const record = { accepting: null, decided: null, view, stops: noStops(), waiting: null, sync(value, requestedLanguage, label) {
             const nextLabel = label || input.getAttribute("aria-label") || "Code";
             const relabeled = nextLabel !== accessibleLabel;
             accessibleLabel = nextLabel;
@@ -341,15 +427,18 @@ function installEditors() {
             if (replaced || effects.length || relabeled) {
                 external = true;
                 try {
-                    if (replaced) view.setState(state(value));
+                    // An accepted fix is an edit of this text: it can be undone, and the text stays where it is.
+                    const accepted = replaced && !effects.length ? changeWithin(view.state.doc, value, record.accepting) : null;
+                    if (accepted) view.dispatch({ changes: accepted, userEvent: "input.fix" });
+                    else if (replaced) view.setState(state(value));
                     else view.dispatch({ effects });
                 }
                 finally { external = false; }
             }
             if (replaced) {
-                record.issueLocations = [];
-                record.issueIndex = -1;
-                updateIssueControls(host, record);
+                record.accepting = null;
+                record.stops = noStops();
+                updateAnnotationControls(host, record);
             }
         }, toggleWrap() {
             wrapped = !wrapped;
@@ -370,7 +459,7 @@ function installEditors() {
             if (!host.isConnected) {
                 if (host.classList.contains("is-fullscreen")) document.body.classList.remove("editor-fullscreen-open");
                 editor.view.destroy(); editors.delete(host);
-            } else updateIssueControls(host, editor);
+            } else updateAnnotationControls(host, editor);
         }
         document.querySelectorAll(".code-editor").forEach(host => {
             mount(host);
@@ -391,8 +480,12 @@ function installEditors() {
         const head = sourcePosition(view.state.doc, endLineNumber, endCharacterNumber) ?? Math.min(line.to, anchor + (Array.from(line.text)[characterNumber - 1]?.length || 0));
         view.dispatch({ selection: { anchor, head }, ...(center ? { effects: EditorView.scrollIntoView(anchor, { y: "center" }) } : { scrollIntoView: true }) });
         view.focus();
-        editor.issueIndex = editor.issueLocations.findIndex(location => location.from === anchor && (location.to === null || location.to === head));
-        updateIssueControls(view.dom.closest(".code-editor"), editor);
+        // Going to an annotation of one kind leaves the place among the others.
+        for (const stops of Object.values(editor.stops)) {
+            const index = stops.locations.findIndex(location => location.from === anchor && (location.to === null || location.to === head));
+            if (index >= 0) stops.index = index;
+        }
+        updateAnnotationControls(view.dom.closest(".code-editor"), editor);
     }
     window.acornEditors = {
         sync(id, value, language, label) {
@@ -408,76 +501,110 @@ function installEditors() {
             const grouped = new Map();
             const discovered = [];
             const discoveries = [];
-            const lines = new Map();
-            const locations = new Map();
+            const lines = { fix: new Map(), issue: new Map() };
+            const locations = { fix: new Map(), issue: new Map() };
             for (const diagnostic of diagnostics) {
-                if (diagnostic.severity !== "error" && diagnostic.severity !== "warning" && diagnostic.severity !== "discovered") continue;
+                const { severity } = diagnostic;
+                const kind = Object.hasOwn(ANNOTATIONS, severity) ? ANNOTATIONS[severity].kind : null;
+                if (!kind && severity !== "discovered") continue;
                 const from = sourcePosition(view.state.doc, diagnostic.line, diagnostic.character);
                 const to = sourcePosition(view.state.doc, diagnostic.endLine, diagnostic.endCharacter);
                 if (from === null) continue;
-                if (diagnostic.severity === "discovered") {
+                if (severity === "discovered") {
                     if (to !== null && from < to) {
-                        const kind = typeof diagnostic.kind === "string" ? diagnostic.kind.toLowerCase() : "";
-                        discovered.push(Decoration.mark({ class: "cm-discovered-pid", attributes: { "data-pid": kind } }).range(from, to));
-                        discoveries.push({ from, to, severity: "discovered", kind, normalized: diagnostic.normalized, line: diagnostic.line });
+                        const pid = typeof diagnostic.kind === "string" ? diagnostic.kind.toLowerCase() : "";
+                        discovered.push(Decoration.mark({ class: "cm-discovered-pid", attributes: { "data-pid": pid } }).range(from, to));
+                        discoveries.push({ from, to, severity, kind: pid, normalized: diagnostic.normalized, line: diagnostic.line });
                     }
                     continue;
                 }
-                const locationKey = `${from}:${to ?? from}`;
-                if (!locations.has(locationKey)) locations.set(locationKey, {
+                const leads = LEADING.includes(severity);
+                const fix = typeof diagnostic.fix === "string" ? diagnostic.fix : "";
+                const locationKey = `${from}:${to ?? from}:${fix}`;
+                if (!locations[kind].has(locationKey)) locations[kind].set(locationKey, {
                     from, to, line: diagnostic.line, character: diagnostic.character,
                     endLine: diagnostic.endLine, endCharacter: diagnostic.endCharacter,
-                    severity: diagnostic.severity, messages: [],
+                    severity, fix, messages: [],
                 });
-                const location = locations.get(locationKey);
-                if (diagnostic.severity === "error") location.severity = "error";
+                const location = locations[kind].get(locationKey);
+                if (leads) location.severity = severity;
                 if (typeof diagnostic.message === "string" && !location.messages.includes(diagnostic.message)) location.messages.push(diagnostic.message);
                 const lastLine = view.state.doc.lineAt(to !== null && to > from ? to - 1 : from).number;
                 for (let number = diagnostic.line; number <= lastLine; number++) {
                     const offset = view.state.doc.line(number).from;
-                    if (diagnostic.severity === "error" || !lines.has(offset)) lines.set(offset, diagnostic.severity);
+                    if (leads || !lines[kind].has(offset)) lines[kind].set(offset, severity);
                 }
                 if (to === null || from >= to) continue;
-                const key = `${from}:${to}`;
-                if (!grouped.has(key)) grouped.set(key, { from, to, line: diagnostic.line, path: diagnostic.path, severity: diagnostic.severity, messages: new Set() });
-                const issue = grouped.get(key);
-                if (diagnostic.severity === "error") issue.severity = "error";
-                if (typeof diagnostic.message === "string") issue.messages.add(diagnostic.message);
+                const key = `${kind}:${from}:${to}:${fix}`;
+                if (!grouped.has(key)) grouped.set(key, {
+                    from, to, fix, kind, line: diagnostic.line, path: diagnostic.path, severity, messages: new Set(),
+                    change: typeof diagnostic.after === "string" ? { after: diagnostic.after, before: diagnostic.before, reason: diagnostic.reason } : null,
+                });
+                const annotation = grouped.get(key);
+                if (leads) annotation.severity = severity;
+                if (typeof diagnostic.message === "string") annotation.messages.add(diagnostic.message);
             }
-            const issues = Array.from(grouped.values()).sort((left, right) => (left.to - left.from) - (right.to - right.from) || left.from - right.from);
-            const marks = issues.map(({ from, to, severity }) => Decoration.mark({ class: `cm-diagnostic cm-diagnostic-${severity}` }).range(from, to));
-            const markers = Array.from(lines).sort(([left], [right]) => left - right).map(([offset, severity]) => diagnosticLineMarkers[severity].range(offset));
-            view.dispatch({ effects: setDiagnosticMarks.of({ marks: Decoration.set([...marks, ...discovered], true), lines: RangeSet.of(markers), issues, discoveries }) });
-            const active = editor.issueLocations[editor.issueIndex];
-            editor.issueLocations = Array.from(locations.values()).sort((left, right) => left.from - right.from || (left.to ?? left.from) - (right.to ?? right.from));
-            editor.issueIndex = active ? editor.issueLocations.findIndex(location => location.from === active.from && location.to === active.to) : -1;
-            updateIssueControls(view.dom.closest(".code-editor"), editor);
+            const annotations = Array.from(grouped.values()).sort((left, right) => (left.to - left.from) - (right.to - right.from) || left.from - right.from);
+            const places = Array.from(locations.fix.values());
+            for (const annotation of annotations) annotation.places = places.filter(({ fix }) => fix === annotation.fix).length;
+            const marks = annotations.map(({ from, kind, severity, to }) => Decoration.mark({ class: `${MARK_CLASSES[kind]} ${MARK_CLASSES[kind]}-${severity}` }).range(from, to));
+            const markers = Object.values(lines).flatMap(found => Array.from(found)).map(([offset, severity]) => annotationLineMarkers[severity].range(offset));
+            view.dispatch({ effects: setDiagnosticMarks.of({ marks: Decoration.set([...marks, ...discovered], true), lines: RangeSet.of(markers, true), annotations, discoveries }) });
+            for (const [kind, stops] of Object.entries(editor.stops)) {
+                const active = stops.locations[stops.index];
+                stops.locations = Array.from(locations[kind].values()).sort((left, right) => left.from - right.from || (left.to ?? left.from) - (right.to ?? right.from));
+                stops.index = active ? stops.locations.findIndex(location => location.from === active.from && location.to === active.to && location.fix === active.fix) : -1;
+            }
+            // After a decision, the bar goes on to the next fix that waits for one.
+            const { decided, stops: { fix: { locations: fixes } } } = editor;
+            if (decided !== null && fixes.length) {
+                const next = fixes.findIndex(({ fix, from }) => fix && from >= decided);
+                editor.stops.fix.index = next < 0 ? fixes.findIndex(({ fix }) => fix) : next;
+                editor.decided = null;
+            }
+            updateAnnotationControls(view.dom.closest(".code-editor"), editor);
         },
         reveal(id, lineNumber, characterNumber, endLineNumber, endCharacterNumber, center = false) {
             if (!popouts.reveal(id, lineNumber, characterNumber, endLineNumber, endCharacterNumber)) revealHere(id, lineNumber, characterNumber, endLineNumber, endCharacterNumber, center);
         },
-        navigateIssue(id, direction) {
+        // Goes to the previous (-1) or next (1) annotation of one kind, "issue" or "fix".
+        navigateAnnotation(id, kind, direction) {
             discover();
             const editor = find(id);
-            if (!editor?.issueLocations.length) return;
-            const controls = editor.view.dom.closest(".code-editor")?.querySelector(".editor-issue-nav");
+            const stops = editor?.stops[kind];
+            if (!stops?.locations.length) return;
+            const host = editor.view.dom.closest(".code-editor");
+            const controls = host?.querySelector(`.editor-annotation-nav[data-kind="${kind}"]`);
             const activeControl = controls?.contains(document.activeElement) ? document.activeElement : null;
-            const count = editor.issueLocations.length;
-            const displayedIndex = editor.issueIndex < 0 && showsIssueBar(controls?.closest(".code-editor")) ? 0 : editor.issueIndex;
-            const index = displayedIndex < 0 ? (direction < 0 ? count - 1 : 0) : (displayedIndex + direction + count) % count;
-            const issue = editor.issueLocations[index];
-            window.acornEditors.reveal(id, issue.line, issue.character, issue.endLine, issue.endCharacter, true);
-            editor.issueIndex = index;
-            updateIssueControls(editor.view.dom.closest(".code-editor"), editor);
+            const count = stops.locations.length;
+            const index = (displayedStop(stops) + direction + count) % count;
+            const target = stops.locations[index];
+            window.acornEditors.reveal(id, target.line, target.character, target.endLine, target.endCharacter, true);
+            stops.index = index;
+            updateAnnotationControls(host, editor);
             activeControl?.focus({ preventScroll: true });
             requestAnimationFrame(() => {
-                if (editor.issueIndex !== index || editor.view.dom.closest(".code-editor")?.classList.contains("is-fullscreen")) return;
-                const rect = editor.view.coordsAtPos(issue.from);
+                if (stops.index !== index || host?.classList.contains("is-fullscreen")) return;
+                const rect = editor.view.coordsAtPos(target.from);
                 if (!rect) return;
                 const viewport = window.visualViewport;
                 const middle = viewport ? viewport.offsetTop + viewport.height / 2 : window.innerHeight / 2;
                 window.scrollBy(0, (rect.top + rect.bottom) / 2 - middle);
             });
+        },
+        // Accepts or declines a suggested fix: the one that the bar shows unless `chosen` names another.
+        decideFix(id, accepted, chosen) {
+            const editor = find(id);
+            const stops = editor?.stops.fix;
+            const fix = chosen ?? stops?.locations[displayedStop(stops)]?.fix;
+            const places = fix ? stops.locations.filter(location => location.fix === fix) : [];
+            if (!places.length || editor.view.state.readOnly) return;
+            const { doc } = editor.view.state;
+            const first = doc.lineAt(Math.min(...places.map(({ from }) => from))).number;
+            const last = doc.lineAt(Math.max(...places.map(({ from, to }) => to ?? from))).number;
+            editor.accepting = accepted ? { from: doc.line(Math.max(1, first - 1)).from, to: doc.line(Math.min(doc.lines, last + 1)).to } : null;
+            editor.decided = Math.min(...places.map(({ from }) => from));
+            if (!popouts.decideFix(fix, accepted)) Object.assign(editor, { accepting: null, decided: null });
         },
         toggleFullscreen(id) {
             discover();
@@ -490,6 +617,7 @@ function installEditors() {
         openInNewTab(id, state) {
             if (find(id)) popouts.open(id, state);
         },
+        shareFixes() { popouts.shareFixes(); },
         syncPopoutInput(id, value) { popouts.sendInput(id, value); },
         fold(id) { const editor = find(id); if (editor) { foldDocument(editor.view); editor.view.focus(); } },
         expand(id) { const editor = find(id); if (editor) { unfoldAll(editor.view); editor.view.focus(); } },
@@ -535,11 +663,11 @@ function installEditors() {
             return;
         }
         if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
-            const controls = event.target.closest?.(".editor-issue-nav:not([hidden])");
+            const controls = event.target.closest?.(".editor-annotation-nav:not([hidden])");
             const id = controls?.closest(".code-editor")?.querySelector("textarea")?.id;
             if (id) {
                 event.preventDefault();
-                window.acornEditors.navigateIssue(id, event.key === "ArrowLeft" ? -1 : 1);
+                window.acornEditors.navigateAnnotation(id, controls.dataset.kind, event.key === "ArrowLeft" ? -1 : 1);
             }
             return;
         }

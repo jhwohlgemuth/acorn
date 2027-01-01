@@ -77,6 +77,29 @@ export function createEditorPopouts(environment = window) {
         }
         return active;
     }
+    // The window that opened an editor has the conversation with Oakley, so it does what was decided. Returns whether it could be told.
+    function decideFix(fix, accepted) {
+        if (!popoutId) document.dispatchEvent(new CustomEvent("acorn-editor-fix", { detail: { accepted, fix } }));
+        else if (sync()?.hasOwner()) sync().postToOpener({ type: "acorn-editor-fix", id: popoutId, route: route(), fix, accepted });
+        else {
+            showFixes([]);
+            environment.acornChrome?.notifications.notify("The workspace that opened this editor is closed, so Oakley's fixes are no longer available here.", "warning");
+            return false;
+        }
+        return true;
+    }
+    function postFixes(popup, fixes) {
+        sync().post(popup, { type: "acorn-editor-fixes", fixes });
+    }
+    // Gives Oakley's fixes to the editors that this window opened, whatever page it shows.
+    function shareFixes(fixes = environment.acornEditorFixes ?? []) {
+        for (const { popup } of popouts.values()) postFixes(popup, fixes);
+    }
+    // Keeps the fixes for when this page starts to listen.
+    function showFixes(fixes) {
+        environment.acornEditorFixes = fixes;
+        document.dispatchEvent(new CustomEvent("acorn-editor-fixes", { detail: fixes }));
+    }
     function sendInput(id, value) {
         const record = popouts.get(key(id));
         if (record) sync().post(record.popup, { type: "acorn-editor-input", id, route: route(), value });
@@ -97,11 +120,19 @@ export function createEditorPopouts(environment = window) {
             // The page can finish loading before window-sync.js does.
             if (document.readyState === "complete") opened();
             environment.addEventListener("pagehide", () => sync().postToOpener({ type: "acorn-editor-closed", id: popoutId, route: route() }));
+        } else {
+            // Nobody can decide about the fixes once the conversation is gone.
+            environment.addEventListener("pagehide", () => shareFixes([]));
+            environment.addEventListener("pageshow", ({ persisted }) => { if (persisted) shareFixes(); });
         }
         sync().onDirect(event => {
             if (event.data?.type === "acorn-editor-opened" && event.source?.opener === environment) {
                 keep(key(event.data.id, event.data.route), { popup: event.source, route: event.data.route, url: event.data.url });
                 refreshAll();
+                postFixes(event.source, environment.acornEditorFixes ?? []);
+            } else if (event.data?.type === "acorn-editor-fixes") {
+                // Other workspaces have conversations of their own.
+                if (popoutId && event.source === environment.opener && Array.isArray(event.data.fixes)) showFixes(event.data.fixes);
             } else if (event.data?.type === "acorn-editor-closed") {
                 forget(key(event.data.id, event.data.route), event.source);
             } else if (event.data?.type === "acorn-editor-input-request" && popoutId === event.data.id && event.data.route === route() && event.source === environment.opener) {
@@ -110,6 +141,10 @@ export function createEditorPopouts(environment = window) {
             } else if (event.data?.type === "acorn-editor-reveal" && popoutId === event.data.id && event.data.route === route() && event.source === environment.opener) {
                 const { id, line, character, endLine, endCharacter } = event.data;
                 environment.acornEditors?.reveal(id, line, character, endLine, endCharacter, true);
+            } else if (event.data?.type === "acorn-editor-fix") {
+                const { id, fix, accepted } = event.data;
+                const isPaired = popouts.get(key(id, event.data.route))?.popup === event.source;
+                if (isPaired && typeof fix === "string" && typeof accepted === "boolean") decideFix(fix, accepted);
             } else if (event.data?.type === "acorn-editor-input") {
                 const { id, value } = event.data;
                 const record = popouts.get(key(id, event.data.route));
@@ -128,5 +163,5 @@ export function createEditorPopouts(environment = window) {
     }
     if (environment.acornWindowSync) connect();
     else environment.addEventListener("acorn-window-sync-ready", connect, { once: true });
-    return { isPopout: id => popoutId === id, open, refresh, reveal, sendInput };
+    return { decideFix, isPopout: id => popoutId === id, open, refresh, reveal, sendInput, shareFixes };
 }

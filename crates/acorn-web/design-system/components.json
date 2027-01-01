@@ -1933,10 +1933,11 @@
       "id": "editor",
       "name": "Editor diagnostics",
       "category": "workspace",
-      "summary": "Code editor chrome: toolbar, issue navigation and diagnostics.",
+      "summary": "Code editor chrome: toolbar, issue and fix navigation, and diagnostics.",
       "selectors": [
         ".editor-toolbar",
-        ".editor-issue-nav",
+        ".editor-annotation-nav",
+        ".editor-fix-decision",
         ".diagnostic"
       ],
       "semantics": {
@@ -1969,6 +1970,16 @@
           "communication": "Severity word."
         },
         {
+          "id": "proposed",
+          "name": "Suggested fix",
+          "communication": "The words Suggested fix, a blue mark on the text it would replace, and Accept and Decline buttons."
+        },
+        {
+          "id": "changed",
+          "name": "Unsaved fix",
+          "communication": "The words Unsaved fix and a purple mark on the new text."
+        },
+        {
           "id": "empty",
           "name": "Empty",
           "communication": "No issues text."
@@ -1995,7 +2006,7 @@
               "ArrowLeft",
               "ArrowRight"
             ],
-            "action": "Previous and next issue in ACORN."
+            "action": "Previous and next issue or fix in ACORN, from the buttons of that bar."
           }
         ]
       },
@@ -2021,7 +2032,7 @@
       ],
       "assets": [],
       "accessibility": [
-        "Severity is written, not only colored."
+        "Severity is written, not only colored: Error, Warning, Suggested fix or Unsaved fix."
       ],
       "behavior": {
         "native": [
@@ -2041,7 +2052,7 @@
         {
           "kind": "css",
           "path": "crates/acorn-web/assets/app.css",
-          "selector": ".editor-issue-nav"
+          "selector": ".editor-annotation-nav"
         }
       ],
       "recipe": {

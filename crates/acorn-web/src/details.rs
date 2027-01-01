@@ -9,7 +9,7 @@ use crate::script;
 use crate::slideshow::{FullScreenButton, Slideshow};
 use crate::syntax::{CodeBlock, CodeEditor};
 use crate::tabs::{TabItem, TabPanels, Tabs};
-use crate::ui::{Icon, Route, ScrollTopButton, SegmentedChoice};
+use crate::ui::{Icon, Route, ScrollTopButton, SegmentedChoice, ToolSessions};
 use acorn_core::util::MimeType;
 use acorn_schema::planning::Plan;
 use acorn_schema::standard::rads::aspect::{AspectAttribute, AspectFramework, Data};
@@ -77,6 +77,12 @@ impl From<&Detail> for DetailKey {
     }
 }
 impl Detail {
+    /// What the source preview marks: findings of the last check, then Oakley's fixes.
+    fn annotations(&self, sessions: ToolSessions) -> Vec<Value> {
+        let findings = self.checks.as_ref().and_then(|checks| checks["diagnostics"].as_array().cloned());
+        let fixes = sessions.fix_marks(self.path(), &self.source);
+        findings.into_iter().flatten().chain(fixes).collect()
+    }
     pub(crate) fn file(file: &SuppliedFile, workspace: &Workspace) -> Self {
         let image = workspace.image_file(&file.path).is_some();
         let value = (!image).then(|| session::document(&file.path, &file.content)).flatten();
@@ -398,6 +404,7 @@ pub(crate) fn DetailsDrawer() -> Element {
     // The tab the reader picked, with the detail it was picked for; any other detail opens on its default tab, so a new
     // detail draws once instead of again after a tab change.
     let mut picked = use_signal(|| None::<(DetailKey, DetailTab)>);
+    let sessions = use_context::<ToolSessions>();
     let workspace = use_context::<Signal<Workspace>>();
     // Rendering reads these instead of the workspace, so a new selection alone does not redraw the drawer.
     let content = use_context::<crate::WorkspaceContent>().0;
@@ -542,7 +549,7 @@ pub(crate) fn DetailsDrawer() -> Element {
                     else { match tab {
                         | DetailTab::Source => rsx! {
                             p { class: "small muted", "Read-only preview · {detail.source.len()} UTF-8 bytes" }
-                            CodeEditor { id: "drawer-source", label: "Source preview", hide_popout: true, value: detail.source.clone(), language: detail.language.clone(), rows: 24, readonly: true, diagnostics: detail.checks.as_ref().and_then(|checks| checks["diagnostics"].as_array().cloned()).unwrap_or_default(), oninput: |_| {} }
+                            CodeEditor { id: "drawer-source", label: "Source preview", hide_popout: true, value: detail.source.clone(), language: detail.language.clone(), rows: 24, readonly: true, annotations: detail.annotations(sessions), oninput: |_| {} }
                             button { class: "copy-code details-download", onclick: { let content = detail.source.clone(); let filename = detail.filename.clone(); move |_| {
                                 script::download_result(&content, &filename, "text/plain;charset=utf-8");
                             } }, Icon { name: "download" } "Download source" }

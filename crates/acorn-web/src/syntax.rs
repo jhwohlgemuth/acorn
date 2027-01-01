@@ -5,7 +5,41 @@ use crate::window_sync::popout_noun;
 use acorn_web::presentation::diff_text;
 use acorn_web::util::constants::ui::{EDITOR_ASSETS, HIGHLIGHT_LIMIT};
 use dioxus::prelude::*;
+use strum::{AsRefStr, EnumIter, IntoEnumIterator};
 
+/// What an editor marks in its text and steps through, in the order of the navigation bars.
+#[derive(AsRefStr, Clone, Copy, Debug, EnumIter, Eq, PartialEq)]
+#[strum(serialize_all = "lowercase")]
+enum AnnotationKind {
+    /// Errors and warnings of a check.
+    Issue,
+    /// Fixes that Oakley proposed or made.
+    Fix,
+}
+/// Steps through one kind of annotation. The editor script fills it in and shows it when there are any.
+#[component]
+fn AnnotationNav(id: &'static str, kind: AnnotationKind, readonly: bool) -> Element {
+    let name = kind.as_ref().to_owned();
+    let (heading, group) = match kind {
+        | AnnotationKind::Fix => ("Fixes", "Fix navigation"),
+        | AnnotationKind::Issue => ("Issues", "Issue navigation"),
+    };
+    rsx! {
+        div { class: "editor-annotation-nav editor-{name}-nav", "data-kind": "{name}", role: "group", "aria-label": group, hidden: true,
+            span { class: "editor-annotation-label", "{heading}" }
+            button { r#type: "button", class: "copy-code", title: "Previous {name} (←)", "aria-label": "Previous {name}", "aria-keyshortcuts": "ArrowLeft", onclick: move |_| { script::navigate_editor_annotation(id, kind.as_ref(), -1); }, span { "←" } span { "Prev" } }
+            span { class: "editor-annotation-position", "aria-live": "polite", "0 of 0" }
+            button { r#type: "button", class: "copy-code", title: "Next {name} (→)", "aria-label": "Next {name}", "aria-keyshortcuts": "ArrowRight", onclick: move |_| { script::navigate_editor_annotation(id, kind.as_ref(), 1); }, span { "Next" } span { "→" } }
+            span { class: "editor-annotation-message", role: "status", "aria-live": "polite" }
+            if kind == AnnotationKind::Fix && !readonly {
+                span { class: "editor-fix-decision", role: "group", "aria-label": "Decision about this fix", hidden: true,
+                    button { r#type: "button", class: "copy-code editor-fix-accept", title: "Apply this fix as an unsaved change", "aria-label": "Accept fix", onclick: move |_| { script::decide_editor_fix(id, true); }, "Accept" }
+                    button { r#type: "button", class: "copy-code editor-fix-decline", title: "Keep the text as it is", "aria-label": "Decline fix", onclick: move |_| { script::decide_editor_fix(id, false); }, "Decline" }
+                }
+            }
+        }
+    }
+}
 #[component]
 pub(crate) fn Code(text: String, language: String, #[props(default)] copyable: bool) -> Element {
     let rendered = use_resource(use_reactive((&text, &language), |(text, language)| async move {
@@ -68,7 +102,7 @@ pub(crate) fn CodeEditor(
     language: String,
     rows: u32,
     #[props(default)] readonly: bool,
-    #[props(default)] diagnostics: Vec<serde_json::Value>,
+    #[props(default)] annotations: Vec<serde_json::Value>,
     #[props(default)] fullscreen: bool,
     #[props(default)] run_action: bool,
     #[props(default)] run_disabled: bool,
@@ -82,16 +116,20 @@ pub(crate) fn CodeEditor(
 ) -> Element {
     let mut edited = use_signal(|| None::<String>);
     use_effect(use_reactive(
-        (&value, &language, &label, &diagnostics),
-        move |(value, language, label, diagnostics)| {
+        (&value, &language, &label, &annotations),
+        move |(value, language, label, annotations)| {
             // Echoed keystrokes must not replace newer edits or reset the editor's selection.
-            let replacement = if edited.peek().as_ref() == Some(&value) {
+            let is_echo = edited
+                .peek()
+                .as_ref()
+                .is_some_and(|typed| *typed == value || *typed == value.replace("\r\n", "\n"));
+            let replacement = if is_echo {
                 None
             } else {
                 edited.set(None);
                 Some(value.clone())
             };
-            script::sync_editor(id, replacement, language, label, diagnostics, value);
+            script::sync_editor(id, replacement, language, label, annotations, value);
         },
     ));
     let native = oakley::available();
@@ -124,13 +162,7 @@ pub(crate) fn CodeEditor(
                 }
                 span { class: "editor-toolbar-spacer", "aria-hidden": "true" }
                 if let Some(message) = run_error { span { class: "editor-run-error", title: "{message}", "{message}" } }
-                div { class: "editor-issue-nav", role: "group", "aria-label": "Issue navigation", hidden: true,
-                    span { class: "editor-issue-label", "Issues" }
-                    button { r#type: "button", class: "copy-code", title: "Previous issue (←)", "aria-label": "Previous issue", "aria-keyshortcuts": "ArrowLeft", onclick: move |_| { script::navigate_editor_issue(id, -1); }, span { "←" } span { class: "editor-issue-word", "Prev" } }
-                    span { class: "editor-issue-position", "aria-live": "polite", "0 of 0" }
-                    button { r#type: "button", class: "copy-code", title: "Next issue (→)", "aria-label": "Next issue", "aria-keyshortcuts": "ArrowRight", onclick: move |_| { script::navigate_editor_issue(id, 1); }, span { class: "editor-issue-word", "Next" } span { "→" } }
-                    span { class: "editor-issue-message", role: "status", "aria-live": "polite" }
-                }
+                for kind in AnnotationKind::iter() { AnnotationNav { id, kind, readonly } }
                 if run_action && run_disabled { span { class: "editor-run-status", role: "status", "aria-live": "polite", "Running…" } }
                 if run_action { span { class: "editor-run-group",
                     button { r#type: "button", class: "primary editor-run-action", disabled: run_disabled, "aria-keyshortcuts": "Control+R", title: "Run (Ctrl+R)", onclick: move |_| { script::run_editor_tool(); }, Icon { name: "play" } "Run" }

@@ -4,6 +4,7 @@
 //! It sends the chat's window a copy of what the chat shows, and gets back what the person does there.
 //! The tokens of the assistant service are not part of that copy.
 use super::exchange::{Entry, Question};
+use super::fixes::FixDecision;
 use super::panel::ChatPanel;
 use super::OakleyState;
 use crate::assistant::capability::Workbench;
@@ -29,6 +30,8 @@ pub(super) enum Order {
     Answer { is_allowed: bool, question: String },
     /// The chat's window closed, with `message` in the composer unless it crashed.
     Closed { message: Option<String> },
+    /// Accept or decline a fix in the unsaved text of its file.
+    Decide(FixDecision),
     /// Show a loaded file.
     OpenFile { path: String },
     /// Show Oakley's settings.
@@ -212,6 +215,7 @@ impl OakleyState {
             busy,
             mut decisions,
             mut draft,
+            mut error,
             mut message,
             mut news,
             mut place,
@@ -227,6 +231,9 @@ impl OakleyState {
                         message.set(text);
                     }
                 }
+            }
+            | Order::Decide(decision) => {
+                error.set(self.decide(&bench, decision).err().unwrap_or_default());
             }
             | Order::OpenFile { path } => {
                 let files = bench.workspace.peek();

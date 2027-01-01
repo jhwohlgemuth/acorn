@@ -20,6 +20,8 @@ pub const CONNECTIONS: [(&str, &str, &str); 5] = [
 ];
 /// Why a review draft could not be kept.
 pub const DRAFT_NOT_KEPT: &str = "The file changed after the draft was made, so the draft was not kept.";
+/// Why a review draft waits while its file has other unsaved changes.
+pub const DRAFT_WAITS: &str = "The Review editor has unsaved changes to this file. Save or discard them there first, then save this draft.";
 /// Where the ACORN assistant service listens by default.
 pub const LOCAL_SERVICE: &str = "http://127.0.0.1:8787";
 /// Most of the reason why an action failed that a later question carries, in bytes.

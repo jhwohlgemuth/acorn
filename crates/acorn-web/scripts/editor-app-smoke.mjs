@@ -189,8 +189,8 @@ try {
     });
     await page.waitForFunction(() => Number(getComputedStyle(document.querySelector(".code-editor.is-fullscreen .editor-issue-nav")).opacity) > .99);
     assert.equal(await editor.locator(".editor-run-group").evaluate(node => getComputedStyle(node).borderLeftWidth), "0px", "issue navigation uses its own row below Run");
-    assert.match(await issueNav.locator(".editor-issue-position").innerText(), /^1 of /, "the first source issue is selected in full screen");
-    const issueMessage = editor.locator(".editor-issue-message");
+    assert.match(await issueNav.locator(".editor-annotation-position").innerText(), /^1 of /, "the first source issue is selected in full screen");
+    const issueMessage = issueNav.locator(".editor-annotation-message");
     assert.match(await issueMessage.innerText(), /^Error, line /, "the first issue appears below the full-screen controls");
     const errorColor = await page.evaluate(() => document.querySelector("[data-theme=light]") ? "rgb(155, 51, 45)" : "rgb(235, 133, 140)");
     assert.equal(await issueMessage.evaluate(node => getComputedStyle(node).color), errorColor, "selected error uses red text");
@@ -204,7 +204,7 @@ try {
     const previousBox = await previousIssue.boundingBox();
     const nextBox = await nextIssue.boundingBox();
     assert.ok(previousBox.x > issueBox.x && nextBox.x - previousBox.x - previousBox.width <= 12, "Prev and Next sit together beside the issue text");
-    assert.equal(await issueNav.evaluate(node => getComputedStyle(node.querySelector(".editor-issue-message")).borderLeftWidth), "3px", "issue text has a severity marker");
+    assert.equal(await issueNav.evaluate(node => getComputedStyle(node.querySelector(".editor-annotation-message")).borderLeftWidth), "3px", "issue text has a severity marker");
     assert.ok(await issueNav.evaluate(node => node.scrollWidth <= node.clientWidth), "issue row fits the full-screen width");
     assert.match(await issueNav.evaluate(node => getComputedStyle(node).transitionProperty), /max-height/, "issue row animates open");
     await nextIssue.click();
@@ -214,10 +214,25 @@ try {
     assert.equal(await page.locator("#content").inputValue(), reviewExample, "Run keeps the latest editor content");
     await page.waitForFunction(() => document.activeElement?.closest(".code-editor.is-fullscreen"));
     assert.ok(await editor.evaluate(node => node.contains(document.activeElement)), "Run keeps focus in the full-screen editor");
+    const navigationLook = async () => {
+        // The pointer and the hover fades it starts change colors, so compare the bar at rest.
+        await page.mouse.move(0, 0);
+        return issueNav.evaluate(async node => {
+            await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+            await Promise.allSettled(node.getAnimations({ subtree: true }).map(animation => animation.finished));
+            return [node, ...node.children].map(element => {
+                const style = getComputedStyle(element);
+                return ["backgroundColor", "borderRadius", "borderTopColor", "borderTopWidth", "color", "font", "height", "order", "padding"].map(name => style[name]);
+            });
+        });
+    };
+    const fullscreenLook = await navigationLook();
     await editor.getByRole("button", { name: "Exit full screen" }).click();
     await editor.locator(".editor-issue-nav:not([hidden])").waitFor();
-    assert.equal(await editor.locator(".editor-issue-label").innerText(), "Issues", "issue navigation has a compact label");
-    assert.equal(await editor.locator(".editor-issue-word").first().isVisible(), false, "compact issue controls keep arrow labels");
+    assert.equal((await issueNav.locator(".editor-annotation-label").innerText()).toUpperCase(), "ISSUES", "issue navigation has a label");
+    assert.deepEqual(await navigationLook(), fullscreenLook, "issue navigation looks the same in the page as in full screen");
+    assert.match(await previousIssue.innerText(), /Prev/, "issue navigation in the page shows Prev");
+    assert.equal(await issueMessage.isVisible(), true, "issue navigation in the page shows the issue");
     assert.ok(!await editor.locator(".editor-issue-nav").evaluate(node => node.textContent.includes("issues in source")), "issue navigation omits the generic issue message");
     assert.ok(await toolbar.evaluate(node => node.scrollWidth <= node.clientWidth), "issue navigation fits within the normal toolbar");
     await editor.getByRole("button", { name: "Full screen", exact: true }).click();

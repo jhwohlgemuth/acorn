@@ -13,6 +13,7 @@
 //! browser APIs or prove that they are available at runtime.
 // This module is the sole owner of browser evaluation; all callers use named scripts.
 #![allow(clippy::disallowed_methods)]
+use crate::assistant::fixes::FileFixes;
 use crate::identifier_lookup::{Lookup, Replies};
 use crate::local_source::{LocalSource, RefreshedFolder};
 use crate::workspace::BucketHistory;
@@ -222,6 +223,10 @@ pub(crate) fn debug_note(message: &str) {
         "if (!window.acornDebugLog) await new Promise(resolve => window.addEventListener('acorn-debug-log-ready', resolve, {once:true}));
     window.acornDebugLog.record('app', {message});"
     ));
+}
+/// Accept or decline the suggested fix that the editor's navigation bar shows.
+pub(crate) fn decide_editor_fix(id: &'static str, accepted: bool) {
+    EventName::from(["decide", "editor", "fix"]).fire(js!("window.acornEditors?.decideFix({id}, {accepted})"));
 }
 pub(crate) async fn delete_desktop_credential(scope: &serde_json::Value) -> Result<serde_json::Value, String> {
     let eval = bound_channel("delete_desktop_credential", js_file!("desktop-credential-delete.js", ()));
@@ -446,6 +451,14 @@ pub(crate) fn edit_dashboard_tiles() -> document::Eval {
 /// Saved workspace paths of repository buckets that differ from their upstream body or have none (edits and local additions).
 pub(crate) async fn edited_workspace_paths() -> Result<BTreeSet<String>, String> {
     query("edited_workspace_paths", js!("if (!window.acornWorkspaceStorage) await new Promise(resolve => window.addEventListener('acorn-workspace-storage-ready', resolve, {once:true})); return await window.acornWorkspaceStorage.edited()")).await
+}
+/// What people decide about fixes in the editors, for as long as it listens.
+pub(crate) fn editor_fix_channel() -> document::Eval {
+    bound_channel("editor_fix_channel", js_file!("editor-fix-channel.js", ()))
+}
+/// Oakley's fixes from the window that opened this editor, for as long as it listens.
+pub(crate) fn editor_fixes_channel() -> document::Eval {
+    bound_channel("editor_fixes_channel", js_file!("editor-fixes-channel.js", ()))
 }
 pub(crate) fn expand_editor(id: &'static str) {
     EventName::from(["expand", "editor"]).fire(js!("window.acornEditors?.expand({id})"));
@@ -726,8 +739,9 @@ async fn native_reply(eval: document::Eval, payload: &serde_json::Value) -> Resu
         | Err(_) => Err("Cannot send native request".into()),
     }
 }
-pub(crate) fn navigate_editor_issue(id: &'static str, direction: i8) {
-    EventName::from(["navigate", "editor", "issue"]).fire(js!("window.acornEditors?.navigateIssue({id}, {direction})"));
+/// Go to the previous (-1) or next (1) annotation of one `kind`, `issue` or `fix`.
+pub(crate) fn navigate_editor_annotation(id: &'static str, kind: &str, direction: i8) {
+    EventName::from(["navigate", "editor", "annotation"]).fire(js!("window.acornEditors?.navigateAnnotation({id}, {kind}, {direction})"));
 }
 /// Resolve after the next animation frame and the task that follows it, so DOM changes made before it are painted.
 pub(crate) async fn next_frame() {
@@ -1156,6 +1170,10 @@ pub(crate) async fn set_workspace_credential(url: &str) -> Result<serde_json::Va
 /// Tell the asset registry which references the open workspace holds, so it releases Blobs no view or save still needs.
 pub(crate) fn settle_assets(references: &[&str]) {
     EventName::from(["settle", "assets"]).fire(js!("window.acornAssets?.settle(new Set({references}))"));
+}
+/// Give Oakley's fixes to the editors that this window opened, now and when one opens later.
+pub(crate) fn share_editor_fixes(fixes: &[FileFixes]) {
+    EventName::from(["share", "editor", "fixes"]).fire(js!("window.acornEditorFixes = {fixes}; window.acornEditors?.shareFixes()"));
 }
 pub(crate) fn share_template_link(id: &str) {
     EventName::from(["share", "template", "link"]).fire(js!(

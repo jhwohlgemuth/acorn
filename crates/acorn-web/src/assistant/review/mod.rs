@@ -1,8 +1,8 @@
 //! Browser review draft. Accept and Decline are app-owned actions; accepted edits change only an unsaved draft that the user
 //! may download. ACORN Desktop can also save it, and only then takes it into the workspace.
 use super::context::validate_activity;
-use super::display::{apply_edits, ProposalView};
-use super::{reviewed_file, SharedSource};
+use super::display::{apply_edits, EditView, ProposalView};
+use super::{fingerprint, reviewed_file, SharedSource};
 use crate::ui::saved_editor_workspace;
 use acorn_core::util::MimeType;
 use acorn_web::session::{SuppliedFile, Workspace};
@@ -16,6 +16,8 @@ pub(crate) struct Draft {
     pub accepted: Vec<String>,
     /// Draft text.
     pub content: String,
+    /// Edits of the accepted proposals, in order.
+    pub edits: Vec<EditView>,
     /// Workspace path of the original file.
     pub label: String,
     /// Fingerprint of the original file the proposals were made against.
@@ -40,10 +42,12 @@ impl Draft {
             .into_iter()
             .chain([key.to_owned()])
             .collect::<Vec<_>>();
+        let earlier = base.map(|draft| draft.edits.clone()).unwrap_or_default();
         let draft = |content: String| Self {
             accepted,
-            validation: MimeType::from(&source.label).is_json().then(|| validate_activity(&content)).flatten(),
+            validation: validated(&source.label, &content),
             content,
+            edits: earlier.into_iter().chain(proposal.edits.iter().cloned()).collect(),
             label: source.label.clone(),
             original: source.fingerprint.clone(),
         };
@@ -71,6 +75,16 @@ impl Draft {
     pub(crate) fn original_in<'a>(&self, workspace: &'a Workspace) -> Option<&'a SuppliedFile> {
         reviewed_file(workspace, &self.label, &self.original)
     }
+    /// The draft with its changes made to what `file` holds now, or nothing when they do not all fit there.
+    pub(crate) fn rebased(&self, file: &SuppliedFile) -> Option<Self> {
+        let applied = apply_edits(&file.content, &self.edits).filter(|content| **content != *file.content);
+        applied.map(|content| Self {
+            original: fingerprint(&file.content),
+            validation: validated(&self.label, &content),
+            content,
+            ..self.clone()
+        })
+    }
     /// The workspace with the draft in place of the original file, or nothing when that file changed or was removed.
     pub(crate) fn replaced_in(&self, workspace: &Workspace) -> Option<(Workspace, SuppliedFile)> {
         saved_editor_workspace(workspace, self.original_in(workspace), &self.content, usize::MAX)
@@ -89,6 +103,10 @@ impl Draft {
             | None => "Draft not revalidated in this format".into(),
         }
     }
+}
+/// ACORN's validation of `content`, when the format of the file at `path` supports it.
+fn validated(path: &str, content: &str) -> Option<Value> {
+    MimeType::from(path).is_json().then(|| validate_activity(content)).flatten()
 }
 
 #[cfg(test)]

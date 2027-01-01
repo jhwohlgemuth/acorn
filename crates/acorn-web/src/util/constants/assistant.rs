@@ -25,6 +25,8 @@ pub const EDIT_LIMIT: usize = 8;
 pub const EDIT_TEXT: usize = 4096;
 /// Most findings shared for one file.
 pub const FINDING_LIMIT: usize = 50;
+/// Characters of changed text that the description of a fix in an editor quotes.
+pub const FIX_TEXT: usize = 120;
 /// Longest file path sent as the label of a source, in characters.
 pub const LABEL_LIMIT: usize = 256;
 /// Most files that one list returns.
@@ -69,3 +71,5 @@ pub const TOOL_PREFIX: &str = "acorn_";
 pub const TURN_COUNT: usize = 18;
 /// Largest serialized earlier turns sent with a message, in bytes.
 pub const TURNS_LIMIT: usize = 24 * 1024;
+/// Most texts that Oakley wrote for one file that are remembered, so that undoing its changes leaves the earlier ones known.
+pub const WRITTEN_LIMIT: usize = 16;
