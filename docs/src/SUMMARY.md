@@ -73,7 +73,7 @@
 - [🧰 Local inference and tools](./inference/README.md)
   - [Needle sidecar](./inference/needle.md)
   - [Native routing evaluation](./inference/routing-evaluation.md)
-- [📚 Libraries and integrations](./packages/README.md)
+- [📚 Ecosystem](./packages/README.md)
   - [Rust Crates](./packages/rust-crates.md)
     - [Portable diffs](./packages/acorn-diff.md)
     - [Rust schemas](./packages/acorn-schema.md)

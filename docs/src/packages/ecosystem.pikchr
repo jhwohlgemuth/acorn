@@ -1,0 +1,66 @@
+// Main relationships between the ACORN packages shown on the Ecosystem page.
+// ORNL brand header, copied from .agents/skills/diagrams/assets/brands/ornl/style.pikchr.
+scale = 1
+fontscale = 1.15
+color = 0x183C43
+$ink = 0x183C43
+$badgeink = 0xFFFFFF
+$userfill = 0xE8F1FB
+$userbadge = 0x205795
+$automatedfill = 0xE7F3E9
+$automatedbadge = 0x00662C
+$developerfill = 0xF3F0FF
+$developerbadge = 0x62408A
+$reviewerfill = 0xFFF4D6
+$reviewerbadge = 0x805A0B
+$forward = 0x00662C
+$secondary = 0x506A70
+$newfill = 0xFFE466
+$newink = 0x754300
+// Blocks sit on a grid: columns are 1.75in apart and rows 0.95in apart,
+// with more room above rows that bent arrows enter from the top.
+Canvas: box wid 7.55in ht 7.3in rad 0.08in fill white thickness 0
+Core: box "acorn-core" bold "Portable values" small wid 1.4in ht 0.58in rad 0.08in fill $userfill thickness 0 at Canvas.nw+(2.7in,-0.5in)
+Cmd: box "acorn-cmd" bold "Native commands" small same at Core+(1.75in,0)
+Schema: box "acorn-schema" bold "Data models" small same at Core+(-1.75in,-0.95in)
+Host: box "acorn-host" bold "Native adapters" small same at Core+(1.75in,-0.95in)
+Analysis: box "acorn-analysis" bold "Findings, metrics" small same at Schema+(0,-0.95in)
+Sdk: box "acorn-sdk" bold "Images, app parts" small same at Host+(1.75in,-0.95in)
+Service: box "acorn-service" bold "App operations" small same at Analysis+(0,-0.95in)
+Server: box "acorn-server" bold "JSON-RPC, gRPC" small same at Service+(1.75in,0)
+Export: box "acorn-export" bold "Presentations" small same at Sdk+(0,-0.95in)
+Wasm: box "acorn-wasm" bold "JavaScript API" small same at Service+(0,-1.05in)
+Diff: box "acorn-diff" bold "Portable diffs" small same at Wasm+(1.75in,0)
+Lib: box "acorn-lib" bold "Native services" small same at Diff+(1.75in,0)
+Cli: box "acorn-cli" bold "Command line" small same at Lib+(0,-1.15in)
+Py: box "acorn-py" bold "Python bindings" small same fill $developerfill at Diff+(0,-1.15in)
+Web: box "acorn-web" bold "Browser workspace" small same fill $reviewerfill at Cli+(0,-1.2in)
+Desktop: box "acorn-desktop" bold "Desktop app" small same fill $reviewerfill at Web+(1.75in,0)
+// Foundations
+arrow from Core.s down until even with Schema then to Schema.e thick color $forward
+arrow from (Core.x,Host.y) to Host.w thick color $forward
+arrow from Cmd.s to Host.n thick color $forward
+arrow from Schema.s to Analysis.n thick color $forward
+arrow from Analysis.s to Service.n thick color $forward
+// Services
+arrow from Service.e to Server.w thick color $forward
+arrow from Service.s to Wasm.n thick color $forward
+arrow from Service.s+(0,-0.16in) to (Lib.x-0.35in,Service.s.y-0.16in) then to (Lib.x-0.35in,Lib.n.y) thick color $forward
+arrow from Diff.w to Wasm.e thick color $forward
+arrow from Diff.e to Lib.w thick color $forward
+arrow from Host.s to Lib.n thick color $forward
+// Host branch: the same trunk feeds the SDK and, along the right margin, the desktop app
+arrow from Host.e to (Sdk.x,Host.y) then to Sdk.n thick color $forward
+arrow from (Sdk.x,Host.y) to (Sdk.e.x+0.35in,Host.y) then to (Sdk.e.x+0.35in,Desktop.y) then to Desktop.e thick color $forward
+arrow from Sdk.s to Export.n thick color $forward
+// Programs
+arrow from Lib.s to Cli.n thick color $forward
+arrow from Export.s to (Export.x,Cli.y) then to Cli.e thick color $forward
+arrow from (Export.x,Cli.y) to (Export.x,Cli.s.y-0.18in) then to (Web.x,Cli.s.y-0.18in) then to Web.n+(0,0.1in) thick color $forward
+arrow from Wasm.s to (Wasm.x,Web.y) then to Web.w thick color $forward
+arrow from Web.e to Desktop.w thick color $forward
+arrow from Lib.s+(-0.35in,0) down 0.16in then to (Py.x,Lib.s.y-0.16in) then to Py.n+(0,0.1in) dashed color $secondary
+// Labels
+box "SEPARATE" bold small wid 0.95in ht 0.2in rad 0.05in fill $developerbadge color $badgeink thickness 0 at Py.n
+box "APP ONLY" bold small wid 0.9in ht 0.2in rad 0.05in fill $reviewerbadge color $badgeink thickness 0 at Web.n
+box "APP ONLY" bold small same at Desktop.n

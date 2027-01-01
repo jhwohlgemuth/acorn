@@ -21,7 +21,7 @@ A browser workspace and a desktop app share the same tools, and they can also br
 
 ## Documentation
 
-[The ACORN book](https://acorn.ornl.gov/docs/) is the main reference. Start with [Getting started](https://acorn.ornl.gov/docs/getting-started.html), or [choose a path](https://acorn.ornl.gov/docs/learn/) for your role. The book also covers concepts, every CLI command, configuration, the browser workspace, local inference, and libraries and integrations.
+[The ACORN book](https://acorn.ornl.gov/docs/) is the main reference. Start with [Getting started](https://acorn.ornl.gov/docs/getting-started.html), or [choose a path](https://acorn.ornl.gov/docs/learn/) for your role. The book also covers concepts, every CLI command, configuration, the browser workspace, local inference, and the ecosystem of Rust crates, bindings and integrations.
 
 These guides live in the repository:
 
