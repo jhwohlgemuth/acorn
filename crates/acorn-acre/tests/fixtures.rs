@@ -33,3 +33,10 @@ fn test_fixture_models_and_runners_parse() {
     assert!(models.models.is_some());
     assert!(runners.runners.is_some());
 }
+#[test]
+fn test_fixture_simple_parses_and_validates() {
+    let document = parse(include_str!("../../../tests/fixtures/config/simple.json"), MimeType::Json);
+    assert_eq!(document.buckets().count(), 1);
+    assert_eq!(document.wikis().count(), 1);
+    assert!(document.validate().is_ok());
+}

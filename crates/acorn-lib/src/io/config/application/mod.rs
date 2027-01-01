@@ -29,7 +29,7 @@ use crate::{
 use acorn_acre::ScriptManifestSource;
 use acorn_acre::{
     AcreSchemaVersion, AssistantConfiguration, Bucket, BucketReference, DaemonAssistantConfiguration, Folder, FolderOptions, JobId, JobSchedule,
-    VariableReferences, WhitelistLookup, WorkflowAction,
+    VariableReferences, WhitelistLookup, Wiki, WorkflowAction,
 };
 #[cfg(not(feature = "agentic"))]
 use acorn_acre::{DeploymentConfig, PowerAutomateConfig};
@@ -237,6 +237,10 @@ pub struct ApplicationConfiguration {
     #[eserde(compat)]
     #[serde(default)]
     pub whitelist: Option<WhitelistLookup>,
+    /// Planning wikis designated by this document
+    #[eserde(compat)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wikis: Option<OneOrMany<Wiki>>,
     /// Deployment-owned repository workflow policy.
     #[eserde(compat)]
     #[schemars(with = "Option<acorn_acre::DeploymentConfig>")]

@@ -55,8 +55,8 @@ impl JobId {
     /// - use only lowercase letters, digits, or interior hyphens
     /// - start and end with an ASCII lowercase letter or digit
     pub fn new(value: impl Into<String>) -> Result<Self, AcreError> {
-        let value = value.into();
-        let bytes = value.as_bytes();
+        let identifier = value.into();
+        let bytes = identifier.as_bytes();
         let valid_edge = |byte: &u8| byte.is_ascii_lowercase() || byte.is_ascii_digit();
         let valid = (1..=MAX_JOB_ID_BYTES).contains(&bytes.len())
             && bytes.first().is_some_and(valid_edge)
@@ -65,8 +65,8 @@ impl JobId {
                 .iter()
                 .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'-');
         match valid {
-            | true => Ok(Self(value)),
-            | false => Err(AcreError::new(format!("Invalid daemon job identifier '{value}'"))),
+            | true => Ok(Self(identifier)),
+            | false => Err(AcreError::new(format!("Invalid daemon job identifier '{identifier}'"))),
         }
     }
 }

@@ -1,9 +1,9 @@
-//! Classify the buckets an ACRE configuration declares for the workspace repository loader.
+//! Classify the buckets and planning wikis an ACRE configuration declares for the workspace repository loader.
 //!
 //! The configuration is parsed and validated by [`acorn_acre`], the same code the CLI uses, so a file is valid in the browser exactly when it is valid for `acorn download`.
-//! Every configured bucket is then either a loadable GitHub or GitLab request or an unsupported entry with a reason. Nothing here touches the network.
+//! Every configured bucket or wiki is then either a loadable GitHub or GitLab request or an unsupported entry with a reason. Nothing here touches the network.
 use crate::util::constants::acre_buckets::{CONFIGURATION_LIMIT, DIAGNOSTIC_LIMIT, GITHUB_HOSTS, REPOSITORY_ROUTES, SUPPORTED_FORMATS};
-use acorn_acre::{AcreConfiguration, Bucket};
+use acorn_acre::{AcreConfiguration, BucketSource};
 use acorn_core::util::{MimeType, StringConversion};
 use acorn_core::{Location, Repository, Scheme};
 use acorn_schema::validation::Validate;
@@ -15,13 +15,21 @@ use alloc::{
 use core::fmt;
 use fluent_uri::Uri;
 
-/// One configured bucket, in configuration order.
+/// One configured bucket or wiki, in configuration order.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ConfiguredBucket {
-    /// A GitHub or GitLab bucket the workspace loader can request.
+    /// A GitHub or GitLab entry the workspace loader can request.
     Loadable(BucketRequest),
-    /// A bucket the workspace cannot load, with the reason.
+    /// An entry the workspace does not load, with the reason.
     Unsupported(UnsupportedBucket),
+}
+/// Configuration list an entry comes from, which decides how much of its repository loads.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EntryKind {
+    /// An entry of `buckets`: projects and any planning wikis at the target.
+    Bucket,
+    /// An entry of `wikis`: only the `.wiki` folder at the target.
+    Wiki,
 }
 /// Hosted repository provider the workspace loader supports.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -31,11 +39,13 @@ pub enum Provider {
     /// A project on any other public HTTPS host.
     GitLab,
 }
-/// A configured bucket the workspace loader can request.
+/// A configured bucket or wiki the workspace loader can request.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct BucketRequest {
-    /// Position of the bucket in the configuration's `buckets` list.
+    /// Position of the entry in its configuration list.
     pub index: usize,
+    /// List the entry comes from.
+    pub kind: EntryKind,
     /// Configured bucket name.
     pub name: Option<String>,
     /// GitLab project ID from the configuration; shown, but the loader works from `url`.
@@ -47,24 +57,62 @@ pub struct BucketRequest {
     /// HTTPS repository, folder or file URL passed to the loader.
     pub url: String,
 }
-/// A configured bucket the workspace cannot load.
+/// A configured bucket or wiki the workspace does not load.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct UnsupportedBucket {
-    /// Position of the bucket in the configuration's `buckets` list.
+    /// Position of the entry in its configuration list.
     pub index: usize,
+    /// List the entry comes from.
+    pub kind: EntryKind,
     /// Configured location, shown so the user can recognize the entry.
     pub location: String,
     /// Configured bucket name.
     pub name: Option<String>,
-    /// Why the workspace cannot load it.
+    /// Why the workspace does not load it.
     pub reason: String,
 }
+impl BucketRequest {
+    /// Count the requested buckets and wikis in words, such as `2 buckets and 1 wiki`.
+    #[must_use]
+    pub fn summary(requests: &[Self]) -> String {
+        let count = |kind: EntryKind| requests.iter().filter(|request| request.kind == kind).count();
+        let phrase = |count: usize, noun: &str| format!("{count} {noun}{}", if count == 1 { "" } else { "s" });
+        let (buckets, wikis) = (count(EntryKind::Bucket), count(EntryKind::Wiki));
+        match (buckets, wikis) {
+            | (_, 0) => phrase(buckets, "bucket"),
+            | (0, _) => phrase(wikis, "wiki"),
+            | _ => format!("{} and {}", phrase(buckets, "bucket"), phrase(wikis, "wiki")),
+        }
+    }
+    /// Return the configured name, or the entry's kind and one-based position.
+    #[must_use]
+    pub fn title(&self) -> String {
+        self.kind.title(self.name.as_deref(), self.index)
+    }
+    fn included_in(self, bucket: &str) -> UnsupportedBucket {
+        UnsupportedBucket {
+            index: self.index,
+            kind: self.kind,
+            location: self.url,
+            name: self.name,
+            reason: format!("Already included in {bucket}."),
+        }
+    }
+    /// Return whether loading this bucket also loads the folder `wiki` names.
+    ///
+    /// Only entries that ask for the same revision the same way are compared; nothing is fetched to resolve a default branch.
+    fn includes(&self, wiki: &Self) -> bool {
+        let folder = format!("{}/", self.url);
+        let nested = self.url.contains("/tree/") && wiki.url.starts_with(&folder);
+        self.reference == wiki.reference && (self.url == wiki.url || nested)
+    }
+}
 impl ConfiguredBucket {
-    /// Read the ACRE configuration `content` from a file called `file_name` and classify its buckets.
+    /// Read the ACRE configuration `content` from a file called `file_name` and classify its buckets and wikis.
     ///
     /// The format is [`MimeType::from`] the file name, which must be one of [`SUPPORTED_FORMATS`].
     /// Content over [`CONFIGURATION_LIMIT`] bytes, content that does not parse, and a configuration that does not validate are refused
-    /// with at most [`DIAGNOSTIC_LIMIT`] diagnostics. Otherwise every configured bucket is returned in order.
+    /// with at most [`DIAGNOSTIC_LIMIT`] diagnostics. Otherwise every configured bucket is returned in order, followed by every wiki.
     pub fn read(file_name: &str, content: &str) -> Result<Vec<Self>, Vec<String>> {
         let format = MimeType::from(file_name);
         let supported = SUPPORTED_FORMATS.contains(&format);
@@ -83,15 +131,15 @@ impl ConfiguredBucket {
         };
         read.map_err(|diagnostics: Vec<String>| diagnostics.into_iter().take(DIAGNOSTIC_LIMIT).collect())
     }
-    /// Recognize a file the user opened as an ACRE configuration whose buckets the workspace can offer.
+    /// Recognize a file the user opened as an ACRE configuration whose buckets and wikis the workspace can offer.
     ///
-    /// Returns the classified buckets only when [`ConfiguredBucket::read`] accepts the file and it declares at least one
-    /// bucket; any other file, including a research activity or an empty configuration, returns `None` and loads as usual.
+    /// Returns the classified entries only when [`ConfiguredBucket::read`] accepts the file and it declares at least one
+    /// bucket or wiki; any other file, including a research activity or an empty configuration, returns `None` and loads as usual.
     #[must_use]
     pub fn recognize(file_name: &str, content: &str) -> Option<Vec<Self>> {
         Self::read(file_name, content).ok().filter(|buckets| !buckets.is_empty())
     }
-    /// Return the loadable request, if this bucket has one.
+    /// Return the loadable request, if this entry has one.
     #[must_use]
     pub const fn request(&self) -> Option<&BucketRequest> {
         match self {
@@ -99,9 +147,9 @@ impl ConfiguredBucket {
             | Self::Unsupported(_) => None,
         }
     }
-    fn classify(index: usize, bucket: &Bucket) -> Self {
-        let repository = bucket.source.repository();
-        let name = bucket.name.clone();
+    fn classify(kind: EntryKind, index: usize, name: Option<String>, source: &BucketSource) -> Self {
+        let repository = source.repository();
+        let noun = kind.scope();
         let (location, reference, declared_https) = match repository.location() {
             | Location::Simple(value) => (value.clone(), String::new(), true),
             | Location::Detailed { scheme, uri, revision } => (uri.clone(), revision.clone().unwrap_or_default(), matches!(scheme, Scheme::HTTPS)),
@@ -115,12 +163,13 @@ impl ConfiguredBucket {
             | Repository::GitLab { id, .. } => Ok((Provider::GitLab, *id)),
             | Repository::Git { .. } if local => Err("Local paths and file: sources cannot be loaded in the browser.".to_string()),
             | Repository::Git { .. } => Err("Generic Git repositories are not supported; use a GitHub or GitLab repository.".to_string()),
-            | Repository::HuggingFace { .. } => Err("Hugging Face buckets are not supported in the workspace.".to_string()),
-            | Repository::OCI { .. } => Err("OCI buckets are not supported in the workspace.".to_string()),
+            | Repository::HuggingFace { .. } => Err(format!("Hugging Face {noun}s are not supported in the workspace.")),
+            | Repository::OCI { .. } => Err(format!("OCI {noun}s are not supported in the workspace.")),
         };
         let request = hosted.and_then(|(provider, project_id)| {
-            provider.request_url(&location).map(|url| BucketRequest {
+            provider.request_url(kind, &location).map(|url| BucketRequest {
                 index,
+                kind,
                 name: name.clone(),
                 project_id,
                 provider,
@@ -131,6 +180,7 @@ impl ConfiguredBucket {
         let unsupported = |reason| {
             Self::Unsupported(UnsupportedBucket {
                 index,
+                kind,
                 location,
                 name,
                 reason,
@@ -138,22 +188,61 @@ impl ConfiguredBucket {
         };
         request.map_or_else(unsupported, Self::Loadable)
     }
+    /// Refuse a wiki that one of the loadable `buckets` already includes, so its plans are not listed twice.
+    fn outside(self, buckets: &[Self]) -> Self {
+        let including = self
+            .request()
+            .and_then(|wiki| buckets.iter().filter_map(Self::request).find(|bucket| bucket.includes(wiki)))
+            .map(BucketRequest::title);
+        match (self, including) {
+            | (Self::Loadable(wiki), Some(bucket)) => Self::Unsupported(wiki.included_in(&bucket)),
+            | (entry, _) => entry,
+        }
+    }
     fn parse(format: MimeType, content: &str) -> Result<Vec<Self>, Vec<String>> {
         AcreConfiguration::parse(content, format)
             .map_err(|failure| failure.message().lines().map(ToString::to_string).collect())
             .and_then(|configuration| {
                 let classified = || {
-                    configuration
+                    let buckets = configuration
                         .buckets()
                         .enumerate()
-                        .map(|(index, bucket)| Self::classify(index, bucket))
-                        .collect()
+                        .map(|(index, bucket)| Self::classify(EntryKind::Bucket, index, bucket.name.clone(), &bucket.source))
+                        .collect::<Vec<_>>();
+                    let wikis = configuration
+                        .wikis()
+                        .enumerate()
+                        .map(|(index, wiki)| Self::classify(EntryKind::Wiki, index, wiki.name.clone(), &wiki.source).outside(&buckets))
+                        .collect::<Vec<_>>();
+                    buckets.into_iter().chain(wikis).collect()
                 };
                 configuration
                     .validate()
                     .map(|()| classified())
                     .map_err(|report| report.iter().map(ToString::to_string).collect())
             })
+    }
+}
+impl EntryKind {
+    /// Return the repository loader scope that reads this kind of entry.
+    #[must_use]
+    pub const fn scope(self) -> &'static str {
+        match self {
+            | Self::Bucket => "bucket",
+            | Self::Wiki => "wiki",
+        }
+    }
+    fn title(self, name: Option<&str>, index: usize) -> String {
+        name.map_or_else(|| format!("{self} {}", index.saturating_add(1)), ToString::to_string)
+    }
+}
+impl fmt::Display for EntryKind {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let label = match self {
+            | Self::Bucket => "Bucket",
+            | Self::Wiki => "Wiki",
+        };
+        formatter.write_str(label)
     }
 }
 impl fmt::Display for Provider {
@@ -172,8 +261,8 @@ impl Provider {
     /// the provider's side of the GitHub split, a path naming an owner (or GitLab group) and project, and at most a
     /// `tree`, `blob` or `raw` route with a revision after it. Its path is formatted rather than refused: segments are
     /// percent-decoded, control characters removed, `\`, `.` and `..` resolved by [`Location::normalize`], and each
-    /// segment encoded again, so the preview shows exactly the URL that loads.
-    fn request_url(self, location: &str) -> Result<String, String> {
+    /// segment encoded again, so the preview shows exactly the URL that loads. A wiki must name a repository or folder.
+    fn request_url(self, kind: EntryKind, location: &str) -> Result<String, String> {
         let unsupported = |reason: &str| Err(format!("{self} location '{location}' {reason}"));
         match Uri::parse(location.trim()) {
             | Ok(uri) => {
@@ -224,13 +313,13 @@ impl Provider {
                     | (_, _, false, _, _) => unsupported("is not on a public host."),
                     | (_, _, _, false, _) => unsupported("is on the wrong host for this provider."),
                     | (_, _, _, _, false) => unsupported("has a path that is not UTF-8 text."),
-                    | (true, false, true, true, true) => self.check_route(&segments).map(|()| url).or_else(unsupported),
+                    | (true, false, true, true, true) => self.check_route(kind, &segments).map(|()| url).or_else(unsupported),
                 }
             }
             | Err(_) => unsupported("is not an HTTPS URL."),
         }
     }
-    fn check_route(self, segments: &[String]) -> Result<(), &'static str> {
+    fn check_route(self, kind: EntryKind, segments: &[String]) -> Result<(), &'static str> {
         let marker = match self {
             | Self::GitHub => Some(2.min(segments.len())),
             | Self::GitLab => segments.iter().position(|segment| segment == "-"),
@@ -241,11 +330,20 @@ impl Provider {
             | _ => route,
         };
         let named = route.first().is_none_or(|first| REPOSITORY_ROUTES.contains(&first.as_str()));
-        match (project.len() >= 2, named, route.len() != 1) {
-            | (false, _, _) => Err("does not name an owner or group and a project."),
-            | (_, false, _) => Err("is not a repository, folder (tree) or file (blob) URL."),
-            | (_, _, false) => Err("is missing its branch or revision."),
-            | (true, true, true) => Ok(()),
+        let file = route.first().is_some_and(|first| first != "tree");
+        match (project.len() >= 2, named, route.len() != 1, kind) {
+            | (false, _, _, _) => Err("does not name an owner or group and a project."),
+            | (_, false, _, _) => Err("is not a repository, folder (tree) or file (blob) URL."),
+            | (_, _, false, _) => Err("is missing its branch or revision."),
+            | (_, _, _, EntryKind::Wiki) if file => Err("is a file URL; a wiki needs a repository or folder URL."),
+            | (true, true, true, _) => Ok(()),
         }
+    }
+}
+impl UnsupportedBucket {
+    /// Return the configured name, or the entry's kind and one-based position.
+    #[must_use]
+    pub fn title(&self) -> String {
+        self.kind.title(self.name.as_deref(), self.index)
     }
 }

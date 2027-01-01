@@ -794,7 +794,7 @@ async function readWorkspaceEntries(entries) {
     }
     return readWorkspaceFiles(candidates, skipped);
 }
-// One top-level file that could be an ACRE configuration also crosses as `configuration`, so Home can offer its buckets
+// One top-level file that could be an ACRE configuration also crosses as `configuration`, so Home can offer its buckets and wikis
 // instead of loading it; the workspace path rules would otherwise drop RON before Rust sees it.
 async function workspaceConfiguration(candidates, skipped) {
     const [single] = candidates;

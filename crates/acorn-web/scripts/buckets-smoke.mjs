@@ -17,6 +17,8 @@ const contentSha = gitBlob(content);
 const acreSha = gitBlob(acre);
 const notes = "# Notes\n\nKept beside the activity.\n";
 const notesSha = gitBlob(notes);
+const plan = "---\ntype: Plan\ntitle: Configured plan\n---\n\n# Configured plan\n";
+const planSha = gitBlob(plan);
 const server = createServer(async (request, response) => {
     const { pathname } = new URL(request.url, "http://localhost");
     const path = resolve(root, `.${pathname.startsWith(`${prefix}/`) ? pathname.slice(prefix.length) : pathname}`);
@@ -62,6 +64,18 @@ try {
             if (offline) await route.abort("internetdisconnected");
             else if (fixed !== undefined) await route.fulfill({ status: 200, contentType: "text/plain", headers: { "Access-Control-Allow-Origin": "*" }, body: fixed });
             else await route.fulfill({ status: 200, contentType: "text/plain", headers: { "Access-Control-Allow-Origin": "*" }, body: url.endsWith("/.acorn.yaml") ? acre : url.endsWith("/notes.md") ? notes : content });
+        }
+        else if (url.startsWith("https://raw.githubusercontent.com/acorn-test/planning/")) {
+            requests.push(url);
+            await route.fulfill({ status: 200, contentType: "text/plain", headers: { "Access-Control-Allow-Origin": "*" }, body: plan });
+        }
+        else if (url.startsWith("https://api.github.com/repos/acorn-test/planning")) {
+            // The configured wiki's repository also holds a project, which wiki scope must leave out.
+            requests.push(url);
+            const body = url.endsWith("/planning") ? { default_branch: "main" }
+                : url.includes("/commits/") ? { sha: revision }
+                : { tree: [{ type: "blob", path: ".wiki/index.md", sha: planSha, size: Buffer.byteLength(plan) }, { type: "blob", path: "project/index.json", sha: contentSha, size: Buffer.byteLength(content) }] };
+            await route.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": origin }, body: JSON.stringify(body) });
         }
         else if (url.startsWith("https://api.github.com/repos/acorn-test/bucket") || url.startsWith("https://gitlab.com/api/v4/projects/acorn-test%2Fbucket") || url === "https://gitlab.com/api/graphql") {
             requests.push(url);
@@ -222,14 +236,14 @@ try {
     await page.locator(".sidebar-session").getByText("0 activities · 0 files", { exact: true }).waitFor();
     assert.equal(await rows.count(), 0, "Removing the final bucket persists the empty workspace");
     await page.locator(".remote-entry > summary").click();
-    const preview = page.getByRole("region", { name: "Configured buckets" });
-    const loadConfigured = page.getByRole("button", { name: "Load 2 buckets", exact: true });
+    const preview = page.getByRole("region", { name: "Configured buckets and wikis" });
+    const loadConfigured = page.getByRole("button", { name: "Load 2 buckets and 1 wiki", exact: true });
     await page.getByRole("group", { name: "Load" }).getByRole("button", { name: "ACRE", exact: true }).click();
     serveAcre = true;
     await repository.fill("https://github.com/acorn-test/bucket/blob/main/.acorn.yaml");
-    await page.getByRole("button", { name: "Preview ACRE buckets", exact: true }).click();
+    await page.getByRole("button", { name: "Preview ACRE configuration", exact: true }).click();
     await preview.getByText(".acorn.yaml", { exact: true }).waitFor();
-    await preview.getByText("· 2 loadable · 1 unsupported").waitFor();
+    await preview.getByText("· 3 loadable · 2 not loaded").waitFor();
     serveAcre = false;
     assert.equal(await rows.count(), 0, "Previewing a configuration URL adds no bucket");
     await page.getByRole("button", { name: "Clear", exact: true }).click();
@@ -240,13 +254,15 @@ try {
     await preview.getByText("acre-buckets.acorn.yaml", { exact: true }).waitFor();
     await page.locator('[role="status"]').filter({ hasText: "acre-buckets.acorn.yaml is an ACRE configuration, so it was not loaded as a file." }).waitFor({ state: "attached" });
     assert.equal(await rows.count(), 0, "Opening a configuration file does not load it into the workspace");
-    await preview.getByText("· 2 loadable · 1 unsupported").waitFor();
-    assert.equal(await preview.locator('li[data-loadable="true"]').count(), 2);
-    assert.match(await preview.locator('li[data-loadable="false"]').textContent(), /file:\.\/local-bucket.*Local paths and file: sources cannot be loaded in the browser\./);
+    await preview.getByText("· 3 loadable · 2 not loaded").waitFor();
+    assert.equal(await preview.locator('li[data-loadable="true"]').count(), 3);
+    assert.match(await preview.locator('li[data-loadable="true"]').last().textContent(), /planning.*GitHub wiki.*https:\/\/github\.com\/acorn-test\/planning/);
+    assert.match(await preview.locator('li[data-loadable="false"]').last().textContent(), /Wiki 2.*Wiki not loaded.*Already included in github-bucket\./);
+    assert.match(await preview.locator('li[data-loadable="false"]').first().textContent(), /file:\.\/local-bucket.*Local paths and file: sources cannot be loaded in the browser\./);
     failGitLab = true;
     const failedStart = requests.length;
     await loadConfigured.click();
-    await page.locator('.remote-loader [role="alert"]').getByText(/^Loading stopped at Bucket 2 of 2: gitlab-bucket\. No bucket from this configuration was added\./).waitFor();
+    await page.locator('.remote-loader [role="alert"]').getByText(/^Loading stopped at Bucket 2 of 3: gitlab-bucket\. Nothing from this configuration was added\./).waitFor();
     assert.ok(requests.slice(failedStart).some(url => url.startsWith("https://api.github.com/repos/acorn-test/bucket")), "The first configured bucket was requested before the failure");
     await page.locator(".sidebar-session").getByText("0 activities · 0 files", { exact: true }).waitFor();
     assert.equal(await rows.count(), 0, "A failed batch leaves the workspace unchanged");
@@ -254,16 +270,18 @@ try {
     failGitLab = false;
     const batchStart = requests.length;
     await loadConfigured.click();
-    await page.locator(".notifications .notification-text").getByText("Loaded 2 configured entries · 2 buckets · 2 files · 0 entries skipped · 1 unsupported entries not loaded.", { exact: true }).waitFor();
-    await page.locator(".sidebar-session").getByText("2 activities · 2 files", { exact: true }).waitFor();
-    assert.equal(await rows.count(), 2);
+    await page.locator(".notifications .notification-text").getByText("Loaded 3 configured entries · 3 buckets · 3 files · 0 entries skipped · 2 entries not loaded.", { exact: true }).waitFor();
+    await page.locator(".sidebar-session").getByText("2 activities · 3 files", { exact: true }).waitFor();
+    assert.equal(await rows.count(), 3);
     assert.equal(await preview.count(), 0, "A committed batch clears the preview");
-    await persisted(2);
+    await persisted(3);
     assert.ok(requests.slice(batchStart).some(url => url.startsWith("https://gitlab.com/") && url.includes("/repository/commits/main")), "The configured GitLab revision is requested");
     assert.ok(requests.slice(batchStart).some(url => url.startsWith("https://api.github.com/repos/acorn-test/bucket")), "The configured GitHub bucket is requested in the batch");
+    assert.ok(requests.slice(batchStart).some(url => url.endsWith("/.wiki/index.md")), "The configured wiki's plan is requested");
+    assert.ok(requests.every(url => !url.includes("/project/index.json")), "Projects beside the configured wiki are never requested");
     assert.ok(requests.every(url => !url.includes("local-bucket")), "The local entry is never requested");
     assert.ok(requests.some(url => url.includes("/raw?ref=" + "b".repeat(40))));
-    assert.deepEqual([await sourceName(rows.first()), await sourceName(rows.nth(1))], ["github-bucket", "gitlab-bucket"], "Configured buckets use their configured names");
+    assert.deepEqual([await sourceName(rows.first()), await sourceName(rows.nth(1)), await sourceName(rows.nth(2))], ["github-bucket", "gitlab-bucket", "planning"], "Configured buckets use their configured names");
     // Storage modes: load as "Fetch each visit", edit, reload online, promote to a local copy, reload offline, demote again.
     // The edit is kept locally in every mode; only a kept mode stores repository bodies.
     for (let remaining = await rows.count(); remaining > 0; remaining -= 1) {

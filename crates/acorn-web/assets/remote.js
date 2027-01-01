@@ -669,7 +669,7 @@ function parseRemoteBucket(input, branch = "") {
     if (route.length && !tail.length) throw new Error("The URL is missing its branch or revision.");
     return { kind: github ? "github" : "gitlab", credentialHost: github ? "github.com" : url.host.toLowerCase(), origin: github ? "https://api.github.com" : url.origin, project, ref, path, file: ["blob", "raw"].includes(route[0]) };
 }
-// ACRE scope reads one configuration file, whose buckets the workspace previews before loading any of them.
+// ACRE scope reads one configuration file, whose buckets and wikis the workspace previews before loading any of them.
 function acreBucketSource(source) {
     if (!source.file) throw new Error("ACRE needs a file URL (…/blob/… or …/-/blob/…), not a repository or folder URL.");
     if (!/\.(json|jsonc|ya?ml|toml|ron)$/i.test(source.path)) throw new Error("Choose an ACRE configuration file ending in .json, .jsonc, .yaml, .yml, .toml or .ron.");

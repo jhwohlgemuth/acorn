@@ -43,6 +43,8 @@ mod sync;
 #[cfg(feature = "alloc")]
 pub mod util;
 #[cfg(feature = "alloc")]
+mod wiki;
+#[cfg(feature = "alloc")]
 mod workflow;
 
 #[cfg(feature = "alloc")]
@@ -100,6 +102,8 @@ use serde::{Deserialize, Serialize};
 pub use sync::{
     EnvironmentEntry, GooseTarget, LlamaSwapModel, LlamaSwapTarget, ModelAlias, OpenCodeTarget, ServerArgument, SyncConfiguration, VsCodeTarget,
 };
+#[cfg(feature = "alloc")]
+pub use wiki::Wiki;
 #[cfg(feature = "alloc")]
 pub use workflow::{DeploymentConfig, WorkflowAction, WorkflowEffect, WorkflowOutputMode, WorkflowOutputs, WorkflowPolicy};
 

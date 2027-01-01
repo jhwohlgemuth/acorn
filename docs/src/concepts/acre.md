@@ -31,21 +31,21 @@ RON uses string-keyed maps and the same ACRE names and string enum values. For e
 
 TOML uses the same names, with tables for nested settings. `acorn format` validates `.acorn.toml` and leaves its text unchanged. TOML has no null, so a configuration whose nulls carry meaning, such as a null `daemon.bind.grpc` that disables a listener, cannot be written as TOML. See [TOML support](toml.md).
 
-## Load configured buckets in the workspace
+## Load configured buckets and wikis in the workspace
 
-The browser and Desktop workspace can load every GitHub and GitLab bucket an ACRE file lists, as one batch. Start in either of two ways:
+The browser and Desktop workspace can load every GitHub and GitLab bucket and planning wiki an ACRE file lists, as one batch. Start in either of two ways:
 
-- **From this device:** open the file with **Open file or folder** (Files) or drop it on Home. When you open exactly one file, ending in `.json`, `.jsonc`, `.yaml`, `.yml`, `.toml` or `.ron` and at most 1 MiB, that parses as ACRE and lists at least one bucket, Home shows its buckets instead of loading the file. Any other file, including a research activity or an ACRE file without buckets, loads as before.
-- **From a repository:** open **Open a GitHub or GitLab bucket**, set **Load** to **ACRE**, enter the configuration's file URL (a `/blob/` or `/-/blob/` link) and choose **Preview ACRE buckets**. The file is read through the same loader as buckets, so a private repository uses its saved token. With **Bucket** selected, an ACRE file URL is treated like any other file URL and its buckets are not read.
+- **From this device:** open the file with **Open file or folder** (Files) or drop it on Home. When you open exactly one file, ending in `.json`, `.jsonc`, `.yaml`, `.yml`, `.toml` or `.ron` and at most 1 MiB, that parses as ACRE and lists at least one bucket or wiki, Home shows them instead of loading the file. Any other file, including a research activity or an ACRE file that lists neither, loads as before.
+- **From a repository:** open **Open a GitHub or GitLab bucket**, set **Load** to **ACRE**, enter the configuration's file URL (a `/blob/` or `/-/blob/` link) and choose **Preview ACRE configuration**. The file is read through the same loader as buckets, so a private repository uses its saved token. With **Bucket** selected, an ACRE file URL is treated like any other file URL and its buckets are not read.
 
 Unlike Review and Format, this loader reads RON.
 
-The file is parsed and validated with `acorn-acre`, the same code `acorn download` uses. An invalid configuration fetched by URL shows its diagnostics and loads nothing; an invalid file opened from this device loads as an ordinary file. A valid file shows a preview before any network request: each bucket is either loadable, with its provider, URL and requested revision, or not loaded, with a reason.
+The file is parsed and validated with `acorn-acre`, the same code `acorn download` uses. An invalid configuration fetched by URL shows its diagnostics and loads nothing; an invalid file opened from this device loads as an ordinary file. A valid file shows a preview before any network request: each bucket or wiki is either loadable, with its provider, URL and requested revision, or not loaded, with a reason.
 
-- **Loaded:** HTTPS GitHub and GitLab repositories, folders and files, written as a source string or a detailed `source`, `codeRepository` or `repository` object. A detailed location's `revision` becomes the requested branch, tag or commit. A GitLab `id` is shown but not used; the URL is loaded.
-- **Not loaded:** local paths and `file:` sources (a scheme-less value such as `owner/repo` is a local path, as in the CLI), generic Git, Hugging Face and OCI sources, and hosted URLs the workspace loader refuses, such as a port, query, credentials or a private or loopback host.
+- **Loaded:** HTTPS GitHub and GitLab repositories, folders and files, written as a source string or a detailed `source`, `codeRepository` or `repository` object. A detailed location's `revision` becomes the requested branch, tag or commit. A GitLab `id` is shown but not used; the URL is loaded. A wiki loads only the `.wiki` folder at its repository or folder, like **Wiki only**.
+- **Not loaded:** local paths and `file:` sources (a scheme-less value such as `owner/repo` is a local path, as in the CLI), generic Git, Hugging Face and OCI sources, and hosted URLs the workspace loader refuses, such as a port, query, credentials or a private or loopback host. A wiki given as a file URL is not loaded, nor is one whose URL and revision show that a listed bucket already includes it.
 
-**Load N buckets** downloads the loadable buckets one after another. The workspace changes once, after every bucket loaded completely and within the workspace limits. If any bucket fails, nothing from the configuration is added and the failing bucket is named. Like **Add / refresh bucket**, the batch adds to the workspace and refreshes a bucket already loaded from the same repository folder. Bucket whitelists are not applied, matching `acorn download`. Private repositories use the token saved for their host under **Private repository access**; ACRE files carry no secrets, and the configuration itself is not stored.
+The **Load** button, such as **Load 2 buckets and 1 wiki**, downloads the loadable entries one after another, buckets first. The workspace changes once, after every entry loaded completely and within the workspace limits. If any entry fails, nothing from the configuration is added and the failing entry is named. Like **Add / refresh bucket**, the batch adds to the workspace and refreshes a bucket already loaded from the same repository folder. Bucket whitelists are not applied, matching `acorn download`. Private repositories use the token saved for their host under **Private repository access**; ACRE files carry no secrets, and the configuration itself is not stored.
 
 ## Portable crate
 
@@ -66,6 +66,7 @@ The crate provides:
 - The daemon job vocabulary: `JobId`, `JobSchedule` and `WorkflowAction`.
 - `Bucket` and `BucketSource`, including the rules that classify a bucket source string as a local, GitHub or GitLab repository.
 - `Folder`, `FolderOptions`, `BucketReference`, `VariableReferences` and `WhitelistLookup`.
+- `Wiki`, a designated planning wiki whose source follows the same rules as a bucket.
 - Authorization profiles and SharePoint sources: `AuthConfiguration`, `AuthProfile`, `AuthResource` and `SharePointSource`, including their validation. Host sign-in stays outside this crate.
 
 `AcreConfiguration` parses and validates JSON, JSONC, YAML and TOML on `alloc`. With the `ron` feature it also parses RON. Use `acorn check` for file discovery and host checks.
@@ -89,6 +90,7 @@ Every top-level attribute is optional. Unknown attributes and unsupported explic
 | `registries` | Named OCI or Harbor profiles used by model sources; credentials remain in environment variables. |
 | `runners` | CI/CD runner definitions, including repository scope, executor, tags, and local or remote container host. |
 | `whitelist` | Optional bucket and model allowlists. An empty whitelist allows all items. |
+| `wikis` | Planning wikis designated by this document, as source strings or objects with `source` and optional `name` and `description`. The browser workspace loads them; CLI commands only validate the list. |
 | `workflow` | Deployment allowlist for repository workflow paths, formats, actions, outputs, and external effects. |
 | `scriptManifest` | Deployment manifest filename or inline authorization policy for executable hooks. |
 | `scripts` | Ordered Rhai script paths and their `check`, `format`, `link`, `enrich`, or `validate` hooks. |

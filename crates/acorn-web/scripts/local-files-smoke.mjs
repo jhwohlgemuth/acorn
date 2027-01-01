@@ -238,13 +238,13 @@ try {
         await Promise.all([slow.getByRole("button", { name: "Files", exact: true }).click(), chosen]);
         await slow.waitForFunction(() => window.heldReads() > 0);
     };
-    // An ACRE configuration waits for Home, which then shows its buckets.
+    // An ACRE configuration waits for Home, which then shows its buckets and wikis.
     await openSlowly("buckets.acorn.yaml", "application/yaml", await readFile(new URL("fixtures/acre-buckets.acorn.yaml", import.meta.url), "utf8"));
     await visit("Settings");
     await slow.evaluate(() => window.releaseReads());
-    await slow.getByText("Review its buckets on Home").first().waitFor();
+    await slow.getByText("Review its buckets and wikis on Home").first().waitFor();
     await visit("Home");
-    await slow.getByRole("region", { name: "Configured buckets" }).waitFor();
+    await slow.getByRole("region", { name: "Configured buckets and wikis" }).waitFor();
     // Only looking at other pages is no reason to leave the files out.
     await openSlowly("first.md", "text/markdown", "# First\n");
     const pages = await slow.locator('nav[aria-label="Primary"] a[title]').evaluateAll((links) => links.map((link) => link.title).filter((title) => title !== "Settings"));

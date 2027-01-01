@@ -97,25 +97,31 @@ impl Folder {
         self.id == selector || self.aliases.as_ref().is_some_and(|aliases| aliases.iter().any(|alias| alias == selector))
     }
 }
+impl From<FolderDetailsInput> for Folder {
+    fn from(value: FolderDetailsInput) -> Self {
+        let FolderDetailsInput {
+            id,
+            aliases,
+            bucket,
+            members,
+            path,
+            variables,
+        } = value;
+        Self {
+            id,
+            aliases,
+            bucket,
+            members,
+            path,
+            variables,
+        }
+    }
+}
 impl From<SimpleOrDetailed<String, FolderDetailsInput>> for Folder {
     fn from(value: SimpleOrDetailed<String, FolderDetailsInput>) -> Self {
         match value {
             | SimpleOrDetailed::Simple(id) => Self { id, ..Self::default() },
-            | SimpleOrDetailed::Detailed(FolderDetailsInput {
-                id,
-                aliases,
-                bucket,
-                members,
-                path,
-                variables,
-            }) => Self {
-                id,
-                aliases,
-                bucket,
-                members,
-                path,
-                variables,
-            },
+            | SimpleOrDetailed::Detailed(details) => Self::from(details),
         }
     }
 }

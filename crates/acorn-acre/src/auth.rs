@@ -221,27 +221,27 @@ impl AuthConfiguration {
 }
 impl Validate for AuthConfiguration {
     fn validate(&self) -> Result<(), ValidationReport> {
-        let report = violation("profiles", self.profiles.is_empty(), "required", "At least one auth profile is required");
-        let report = self.profiles.iter().fold(report, |report, (name, profile)| {
+        let required = violation("profiles", self.profiles.is_empty(), "required", "At least one auth profile is required");
+        let with_profiles = self.profiles.iter().fold(required, |report, (name, profile)| {
             let path = format!("profiles.{name}");
             let identifier = violation(&path, !is_identifier(name), "identifier", "Profile name must be a safe identifier");
             report.merge("", identifier).merge(&path, report_of(profile.validate()))
         });
-        let report = self.sources.iter().enumerate().fold(report, |report, (index, source)| {
+        let with_sources = self.sources.iter().enumerate().fold(with_profiles, |report, (index, source)| {
             let path = format!("sources[{index}]");
             report
                 .merge(&path, report_of(source.validate()))
                 .merge("", self.source_reference(source, &path))
         });
-        let report = self.sources.iter().enumerate().fold(report, |report, (index, source)| {
+        let with_duplicates = self.sources.iter().enumerate().fold(with_sources, |report, (index, source)| {
             let duplicate = self.sources.iter().take(index).any(|earlier| earlier.id == source.id);
             report.merge("", violation("sources", duplicate, "duplicate", "Duplicate source identifier"))
         });
-        let report = self.sources.iter().enumerate().fold(report, |report, (index, source)| {
+        let with_ambiguities = self.sources.iter().enumerate().fold(with_duplicates, |report, (index, source)| {
             let ambiguous = self.sources.iter().take(index).any(|earlier| earlier.same_document(source));
             report.merge("", violation("sources", ambiguous, "ambiguous", "Two sources select the same document"))
         });
-        report.finish()
+        with_ambiguities.finish()
     }
 }
 impl AuthProfile {
@@ -259,7 +259,7 @@ impl AuthProfile {
 }
 impl Validate for AuthProfile {
     fn validate(&self) -> Result<(), ValidationReport> {
-        let report =
+        let identifiers =
             [("tenantId", &self.tenant_id), ("clientId", &self.client_id)]
                 .into_iter()
                 .fold(ValidationReport::new(), |report, (field, value)| {
@@ -267,7 +267,7 @@ impl Validate for AuthProfile {
                     report.merge("", report_of(parsed))
                 });
         let missing_default = !self.resources.contains_key(&self.default_resource);
-        let report = report.merge(
+        let with_default = identifiers.merge(
             "",
             violation(
                 "defaultResource",
@@ -276,11 +276,10 @@ impl Validate for AuthProfile {
                 "Default resource must name a configured resource",
             ),
         );
-        let report = self
-            .resources
-            .iter()
-            .fold(report, |report, (name, resource)| report.merge("", self.resource_report(name, resource)));
-        report.finish()
+        let with_resources = self.resources.iter().fold(with_default, |report, (name, resource)| {
+            report.merge("", self.resource_report(name, resource))
+        });
+        with_resources.finish()
     }
 }
 impl AuthResource {
@@ -350,17 +349,17 @@ impl SharePointSource {
 }
 impl Validate for SharePointSource {
     fn validate(&self) -> Result<(), ValidationReport> {
-        let report = violation("id", !is_identifier(&self.id), "identifier", "Source id must be a safe identifier").merge(
+        let identity = violation("id", !is_identifier(&self.id), "identifier", "Source id must be a safe identifier").merge(
             "",
             violation("host", !valid_host(&self.host), "host", "Source host must be a canonical HTTPS hostname"),
         );
-        let report = [
+        let with_paths = [
             ("sitePath", &self.site_path, true),
             ("libraryPath", &self.library_path, true),
             ("itemPath", &self.item_path, false),
         ]
         .into_iter()
-        .fold(report, |report, (field, path, absolute)| {
+        .fold(identity, |report, (field, path, absolute)| {
             report.merge(
                 "",
                 violation(
@@ -371,7 +370,7 @@ impl Validate for SharePointSource {
                 ),
             )
         });
-        let report = report.merge(
+        let with_pins = with_paths.merge(
             "",
             violation(
                 "siteId",
@@ -380,7 +379,7 @@ impl Validate for SharePointSource {
                 "Pinned site, drive and item IDs must be supplied together",
             ),
         );
-        report
+        with_pins
             .merge("", violation("scopes", self.invalid_scopes(), "scope", "Source scopes must be nonempty"))
             .merge(
                 "",
@@ -476,10 +475,10 @@ fn valid_host(host: &str) -> bool {
         let letters = host
             .bytes()
             .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'.' | b'-'));
-        let authority = uri
+        let plain_authority = uri
             .authority()
             .is_some_and(|authority| authority.host() == host && authority.port().is_none() && authority.userinfo().is_none());
-        !host.is_empty() && letters && authority && uri.path().as_str() == "/" && uri.query().is_none() && uri.fragment().is_none()
+        !host.is_empty() && letters && plain_authority && uri.path().as_str() == "/" && uri.query().is_none() && uri.fragment().is_none()
     })
 }
 fn violation(path: impl Into<String>, invalid: bool, code: &'static str, message: &'static str) -> ValidationReport {

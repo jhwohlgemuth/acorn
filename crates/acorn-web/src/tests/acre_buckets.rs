@@ -1,4 +1,4 @@
-use acorn_web::acre_buckets::{BucketRequest, ConfiguredBucket, Provider, UnsupportedBucket};
+use acorn_web::acre_buckets::{BucketRequest, ConfiguredBucket, EntryKind, Provider, UnsupportedBucket};
 use acorn_web::util::constants::acre_buckets::{CONFIGURATION_LIMIT, DIAGNOSTIC_LIMIT};
 use serde_json::{json, Value};
 use std::fs::read_to_string;
@@ -22,12 +22,16 @@ fn reason(bucket: &ConfiguredBucket) -> Option<&str> {
 fn refused(file_name: &str, content: &str) -> Vec<String> {
     ConfiguredBucket::read(file_name, content).unwrap_err()
 }
+fn sources(buckets: Value, wikis: Value) -> Vec<ConfiguredBucket> {
+    ConfiguredBucket::read("config.json", &json!({ "buckets": buckets, "wikis": wikis }).to_string()).unwrap()
+}
 
 #[test]
 fn test_bundled_example_loads_its_gitlab_bucket() {
     let classified = ConfiguredBucket::read(".acorn.json", &fixture("assets/examples/.acorn.json")).unwrap();
     let expected = BucketRequest {
         index: 0,
+        kind: EntryKind::Bucket,
         name: Some("watershed".into()),
         project_id: Some(42),
         provider: Provider::GitLab,
@@ -159,8 +163,8 @@ fn test_fixtures_classify_like_the_cli() {
         ("with_buckets.jsonc", 0, 1),
         ("with_buckets_ornl.json", 8, 0),
         ("with_local_buckets.json", 0, 1),
-        ("with_folders.json", 0, 0),
-        ("with_folders.toml", 0, 0),
+        ("with_folders.json", 1, 1),
+        ("with_folders.toml", 1, 1),
     ];
     for (name, loadable, unsupported) in cases {
         let classified = ConfiguredBucket::read(name, &fixture(&format!("../../tests/fixtures/config/{name}"))).unwrap();
@@ -209,10 +213,12 @@ fn test_invalid_configurations_are_refused_before_classification() {
     assert!(ConfiguredBucket::read("CONFIG.YML", "buckets: []").unwrap().is_empty());
 }
 #[test]
-fn test_opened_files_are_recognized_only_as_configurations_with_buckets() {
+fn test_opened_files_are_recognized_only_as_configurations_with_buckets_or_wikis() {
     let configuration = fixture("scripts/fixtures/acre-buckets.acorn.yaml");
     let recognized = ConfiguredBucket::recognize("acre-buckets.acorn.yaml", &configuration).map(|buckets| buckets.len());
-    assert_eq!(recognized, Some(3));
+    assert_eq!(recognized, Some(5));
+    let wikis = r#"{"wikis": "https://github.com/owner/planning"}"#;
+    assert_eq!(ConfiguredBucket::recognize(".acorn.json", wikis).map(|entries| entries.len()), Some(1));
     assert_eq!(ConfiguredBucket::recognize(".acorn.json", r#"{"schemaVersion": "2.0.0"}"#), None);
     assert_eq!(ConfiguredBucket::recognize("activity.json", r#"{"title": "A research activity"}"#), None);
     assert_eq!(ConfiguredBucket::recognize("notes.md", &configuration), None);
@@ -242,6 +248,25 @@ fn test_paths_are_formatted_into_the_loaded_url() {
         let bucket = detailed(provider, location);
         assert_eq!(bucket.request().map(|request| request.url.as_str()), Some(expected), "{location}");
     }
+}
+#[test]
+fn test_request_summary_counts_buckets_and_wikis() {
+    let summary = |buckets: Value, wikis: Value| {
+        let requests = sources(buckets, wikis)
+            .iter()
+            .filter_map(ConfiguredBucket::request)
+            .cloned()
+            .collect::<Vec<_>>();
+        BucketRequest::summary(&requests)
+    };
+    let (first, second) = ("https://github.com/owner/first", "https://github.com/owner/second");
+    assert_eq!(summary(json!([]), json!([])), "0 buckets");
+    assert_eq!(summary(json!([first]), json!([])), "1 bucket");
+    assert_eq!(summary(json!([]), json!([first, second])), "2 wikis");
+    assert_eq!(
+        summary(json!([first, "https://github.com/owner/third"]), json!([second])),
+        "2 buckets and 1 wiki"
+    );
 }
 #[test]
 fn test_ron_configuration_classifies_like_its_json_twin() {
@@ -304,10 +329,87 @@ fn test_unsupported_providers_keep_their_location_and_name() {
     for (index, (bucket, (name, location, reason))) in classified.iter().zip(expected).enumerate() {
         let entry = UnsupportedBucket {
             index,
+            kind: EntryKind::Bucket,
             location: location.into(),
             name: Some(name.into()),
             reason: reason.into(),
         };
         assert_eq!(bucket, &ConfiguredBucket::Unsupported(entry));
     }
+}
+#[test]
+fn test_wikis_follow_buckets_with_their_own_scope_and_positions() {
+    let classified = sources(
+        json!(["https://github.com/owner/repo"]),
+        json!([
+            "https://github.com/owner/planning",
+            { "name": "roadmap", "source": "https://gitlab.example/group/project/-/tree/main/.wiki" },
+            "./.wiki",
+        ]),
+    );
+    let requests = classified.iter().filter_map(ConfiguredBucket::request).collect::<Vec<_>>();
+    let found = requests
+        .iter()
+        .map(|request| (request.kind.scope(), request.index, request.title()))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        found,
+        vec![
+            ("bucket", 0, "Bucket 1".to_string()),
+            ("wiki", 0, "Wiki 1".to_string()),
+            ("wiki", 1, "roadmap".to_string())
+        ]
+    );
+    assert_eq!(
+        classified.last().and_then(reason),
+        Some("Local paths and file: sources cannot be loaded in the browser.")
+    );
+}
+#[test]
+fn test_wikis_included_in_a_listed_bucket_are_not_loaded_twice() {
+    let pinned = |revision: &str| json!({ "source": { "provider": "github", "location": { "scheme": "https", "uri": "https://github.com/owner/repo", "revision": revision } } });
+    let cases = [
+        (json!("https://github.com/owner/repo"), json!("https://github.com/owner/repo"), true),
+        (
+            json!("https://github.com/owner/repo/tree/main/data"),
+            json!("https://github.com/owner/repo/tree/main/data/.wiki"),
+            true,
+        ),
+        (
+            json!("https://github.com/owner/repo/tree/main/data"),
+            json!("https://github.com/owner/repo/tree/main/database"),
+            false,
+        ),
+        (
+            json!("https://github.com/owner/repo"),
+            json!("https://github.com/owner/repository"),
+            false,
+        ),
+        (json!("./repo"), json!("https://github.com/owner/repo"), false),
+        (pinned("v1"), pinned("v1"), true),
+        (pinned("v1"), pinned("v2"), false),
+    ];
+    for (bucket, wiki, included) in cases {
+        let classified = sources(json!([bucket]), json!([wiki]));
+        let expected = included.then_some("Already included in Bucket 1.");
+        assert_eq!(classified.last().and_then(reason), expected, "{bucket} and {wiki}");
+    }
+}
+#[test]
+fn test_wikis_refuse_files_and_name_themselves() {
+    let classified = sources(
+        json!([]),
+        json!([
+            "https://github.com/owner/repo/blob/main/.wiki/index.md",
+            { "source": { "provider": "oci", "location": "oci://registry.example/org/image" } },
+        ]),
+    );
+    let reasons = classified.iter().filter_map(reason).collect::<Vec<_>>();
+    assert_eq!(
+        reasons,
+        vec![
+            "GitHub location 'https://github.com/owner/repo/blob/main/.wiki/index.md' is a file URL; a wiki needs a repository or folder URL.",
+            "OCI wikis are not supported in the workspace.",
+        ]
+    );
 }

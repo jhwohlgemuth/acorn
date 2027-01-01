@@ -49,7 +49,7 @@ impl FromStr for EnvironmentReference {
         let name = value
             .strip_prefix("${")
             .and_then(|rest| rest.strip_suffix('}'))
-            .filter(|name| is_environment_name(name));
+            .filter(|candidate| is_environment_name(candidate));
         name.map(|name| Self { name: name.to_string() })
             .ok_or_else(|| AcreError::new("Expected an environment-variable reference such as ${API_KEY}; literal values are not accepted"))
     }

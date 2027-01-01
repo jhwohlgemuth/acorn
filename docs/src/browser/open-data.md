@@ -28,7 +28,7 @@ Open **Open a GitHub or GitLab bucket** on Home. A [bucket](../concepts/#buckets
 1. Under **Load**, choose what to read:
    - **Bucket** loads the research projects and any `.wiki` planning folders.
    - **Wiki only** loads just the `.wiki` folder.
-   - **ACRE** loads the buckets that an [ACRE configuration](../concepts/acre.md) declares.
+   - **ACRE** loads the buckets and planning wikis that an [ACRE configuration](../concepts/acre.md) declares.
 2. Under **Keep**, choose what stays in this browser:
    - **Keep a local copy** keeps every file, so the bucket works offline.
    - **Keep fetched files** keeps the files fetched so far and fetches the rest when the bucket loads.

@@ -6,7 +6,7 @@ use crate::AcreSchemaVersion;
 use crate::{ApplicationOptions, Entry, McpServerConfiguration};
 use crate::{
     AssistantConfiguration, AuthConfiguration, Bucket, DaemonConfiguration, DeploymentConfig, Endpoint, ExecutorBindingConfiguration, Folder,
-    ModelEntry, RegistryProfile, RunnerDetails, ScriptManifestSource, SyncConfiguration, VariableReferences, WhitelistLookup,
+    ModelEntry, RegistryProfile, RunnerDetails, ScriptManifestSource, SyncConfiguration, VariableReferences, WhitelistLookup, Wiki,
 };
 use acorn_core::OneOrMany;
 use acorn_schema::validation::{is_identifier, Validate, ValidationReport};
@@ -104,6 +104,10 @@ pub struct AcreConfiguration {
     #[eserde(compat)]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub whitelist: Option<WhitelistLookup>,
+    /// Planning wikis designated by this document
+    #[eserde(compat)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wikis: Option<OneOrMany<Wiki>>,
     /// Deployment-owned repository workflow policy.
     #[eserde(compat)]
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -121,6 +125,10 @@ impl AcreConfiguration {
     /// Borrow the configured buckets.
     pub fn buckets(&self) -> impl Iterator<Item = &Bucket> {
         self.buckets.iter().flat_map(OneOrMany::iter)
+    }
+    /// Borrow the designated planning wikis.
+    pub fn wikis(&self) -> impl Iterator<Item = &Wiki> {
+        self.wikis.iter().flat_map(OneOrMany::iter)
     }
 }
 impl Validate for AcreConfiguration {

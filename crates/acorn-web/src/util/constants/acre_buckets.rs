@@ -1,4 +1,4 @@
-//! ACRE bucket configuration limits and remote-loader results.
+//! ACRE bucket and wiki configuration limits and remote-loader results.
 use acorn_core::util::MimeType;
 
 /// Keys of a remote-loader result that describe the download rather than its [`Selection`](crate::session::Selection).

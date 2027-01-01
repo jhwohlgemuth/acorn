@@ -125,6 +125,18 @@
     "buckets": ["science", "reviewed"],
     "models": "acme/research-model",
   },
+  "wikis": [
+    "./science/.wiki",
+    {
+      "name": "planning",
+      "description": "Reviewed plans",
+      "source": {
+        "provider": "gitlab",
+        "id": 43,
+        "location": "https://gitlab.example/research/planning",
+      },
+    },
+  ],
   "workflow": {
     "allow-forks": false,
     "workflows": {

@@ -223,7 +223,7 @@ fn test_picked_configuration_is_offered_instead_of_loaded() {
     let (recognized, selection) = picked.split();
     assert_eq!(
         recognized.map(|(name, buckets)| (name, buckets.len())),
-        Some(("acre-buckets.acorn.yaml".to_owned(), 3))
+        Some(("acre-buckets.acorn.yaml".to_owned(), 5))
     );
     assert_eq!(selection.files.len(), 1);
     let activity = json!({"path": "activity.json", "content": "{\"title\": \"Activity\"}"});
@@ -428,7 +428,7 @@ fn test_staged_batch_stops_at_the_first_failure() {
     );
     assert_eq!(
         missing,
-        Err("Loading stopped at Bucket 2 of 2: gitlab. No bucket from this configuration was added. Repository not found.".into())
+        Err("Loading stopped at Bucket 2 of 2: gitlab. Nothing from this configuration was added. Repository not found.".into())
     );
     let transport = first.fold("Bucket 2 of 2: gitlab", Err("closed".into()), BucketStorage::Saved);
     assert!(transport.is_err_and(|message| message.ends_with("Could not load this repository.")));

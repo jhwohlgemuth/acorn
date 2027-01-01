@@ -28,7 +28,7 @@ impl DataValue {
     pub fn canonicalize(self, path: &str) -> Self {
         match self {
             | Self::Map(entries) => {
-                let mut entries = entries
+                let mut canonical = entries
                     .into_iter()
                     .map(|(key, value)| {
                         let child_path = if path.is_empty() { key.clone() } else { format!("{path}.{key}") };
@@ -36,9 +36,9 @@ impl DataValue {
                     })
                     .collect::<Vec<_>>();
                 if path != "auth.profiles" {
-                    entries.sort_by(|(left, _), (right, _)| left.cmp(right));
+                    canonical.sort_by(|(left, _), (right, _)| left.cmp(right));
                 }
-                Self::Map(entries)
+                Self::Map(canonical)
             }
             | Self::Scalar(_) => self,
             | Self::Sequence(values) => Self::Sequence(values.into_iter().map(|value| value.canonicalize(path)).collect()),

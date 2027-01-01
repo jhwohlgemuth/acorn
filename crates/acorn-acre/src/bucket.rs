@@ -13,7 +13,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 type BucketInput = SimpleOrDetailed<String, BucketDetailsInput>;
-type BucketSourceInput = SimpleOrDetailed<String, BucketSource>;
+pub(crate) type BucketSourceInput = SimpleOrDetailed<String, BucketSource>;
 
 /// Configured collection of research activity files
 #[derive(Builder, Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
@@ -83,6 +83,55 @@ impl TryFrom<String> for Bucket {
     }
 }
 impl BucketSource {
+    /// Classify one source string, naming the kind of entry that `owner` declares in any rejection.
+    pub(crate) fn classify(value: &str, owner: &str) -> Result<Self, AcreError> {
+        let diagnostic = match value.contains("://") {
+            | true => redact_locator(value),
+            | false => value.to_string(),
+        };
+        let invalid = |reason: &str| AcreError::new(format!("Invalid {owner} source '{diagnostic}' — {reason}"));
+        let scheme = value.split_once(':').and_then(|(prefix, _)| {
+            let valid = prefix.as_bytes().split_first().is_some_and(|(first, remaining)| {
+                first.is_ascii_alphabetic()
+                    && remaining
+                        .iter()
+                        .all(|character| character.is_ascii_alphanumeric() || matches!(*character, b'+' | b'-' | b'.'))
+            });
+            valid.then_some(prefix)
+        });
+        let windows_drive = matches!(value.as_bytes(), [drive, b':', ..] if drive.is_ascii_alphabetic());
+        let github = || Repository::GitHub {
+            location: Box::new(Location::Simple(value.to_string())),
+        };
+        let gitlab = || Repository::GitLab {
+            id: None,
+            location: Box::new(Location::Simple(value.to_string())),
+        };
+        let local = || Repository::Git {
+            location: Box::new(Location::Simple(value.to_string())),
+        };
+        let repository = match (value.is_empty(), value.trim() == value, scheme, windows_drive) {
+            | (true, _, _, _) => Err(invalid("source cannot be empty")),
+            | (_, false, _, _) => Err(invalid("remove surrounding whitespace")),
+            | (_, true, None, _) | (_, true, _, true) => Ok(local()),
+            | (_, true, Some(_), false) => match Uri::parse(value) {
+                | Ok(uri) => {
+                    let authority = uri.authority();
+                    let has_userinfo = authority.is_some_and(|value| value.userinfo().is_some());
+                    let host = authority.map(|value| value.host().to_ascii_lowercase());
+                    match (Scheme::from(uri.scheme().as_str()), has_userinfo, host) {
+                        | (_, true, _) => Err(invalid("embedded URL credentials are unsupported")),
+                        | (Scheme::File, false, _) => Ok(local()),
+                        | (Scheme::HTTPS, false, Some(host)) if matches!(host.as_str(), "github.com" | "www.github.com") => Ok(github()),
+                        | (Scheme::HTTPS, false, Some(host)) if !host.is_empty() => Ok(gitlab()),
+                        | (scheme, false, _) => Err(invalid(&format!("unsupported or hostless URI scheme '{scheme}'"))),
+                    }
+                }
+                | Err(_) => Err(invalid("malformed URI")),
+            },
+        };
+        repository.map(Self::Repository)
+    }
     /// Return the credential-free identity that names this source in reports and routing.
     #[must_use]
     pub fn identity(&self) -> BucketSourceIdentity {
@@ -128,50 +177,7 @@ impl TryFrom<&str> for BucketSource {
     type Error = AcreError;
 
     fn try_from(value: &str) -> Result<Self, Self::Error> {
-        let diagnostic = match value.contains("://") {
-            | true => redact_locator(value),
-            | false => value.to_string(),
-        };
-        let invalid = |reason: &str| AcreError::new(format!("Invalid bucket source '{diagnostic}' — {reason}"));
-        let scheme = value.split_once(':').and_then(|(scheme, _)| {
-            let valid = scheme.as_bytes().split_first().is_some_and(|(first, remaining)| {
-                first.is_ascii_alphabetic()
-                    && remaining
-                        .iter()
-                        .all(|character| character.is_ascii_alphanumeric() || matches!(*character, b'+' | b'-' | b'.'))
-            });
-            valid.then_some(scheme)
-        });
-        let windows_drive = matches!(value.as_bytes(), [drive, b':', ..] if drive.is_ascii_alphabetic());
-        let local = || Repository::Git {
-            location: Box::new(Location::Simple(value.to_string())),
-        };
-        let repository = match (value.is_empty(), value.trim() == value, scheme, windows_drive) {
-            | (true, _, _, _) => Err(invalid("source cannot be empty")),
-            | (_, false, _, _) => Err(invalid("remove surrounding whitespace")),
-            | (_, true, None, _) | (_, true, _, true) => Ok(local()),
-            | (_, true, Some(_), false) => match Uri::parse(value) {
-                | Ok(uri) => {
-                    let authority = uri.authority();
-                    let has_userinfo = authority.is_some_and(|value| value.userinfo().is_some());
-                    let host = authority.map(|value| value.host().to_ascii_lowercase());
-                    match (Scheme::from(uri.scheme().as_str()), has_userinfo, host) {
-                        | (_, true, _) => Err(invalid("embedded URL credentials are unsupported")),
-                        | (Scheme::File, false, _) => Ok(local()),
-                        | (Scheme::HTTPS, false, Some(host)) if matches!(host.as_str(), "github.com" | "www.github.com") => Ok(Repository::GitHub {
-                            location: Box::new(Location::Simple(value.to_string())),
-                        }),
-                        | (Scheme::HTTPS, false, Some(host)) if !host.is_empty() => Ok(Repository::GitLab {
-                            id: None,
-                            location: Box::new(Location::Simple(value.to_string())),
-                        }),
-                        | (scheme, false, _) => Err(invalid(&format!("unsupported or hostless URI scheme '{scheme}'"))),
-                    }
-                }
-                | Err(_) => Err(invalid("malformed URI")),
-            },
-        };
-        repository.map(Self::Repository)
+        Self::classify(value, "bucket")
     }
 }
 impl TryFrom<BucketSourceInput> for BucketSource {

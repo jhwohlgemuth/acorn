@@ -20,5 +20,7 @@
       "gitlab_project": "22464",
       "package": "acorn-automated-artifacts"
     }
-  }
+  },
+  // One wiki may be designated without an array.
+  "wikis": "file:///srv/research/pilot/.wiki"
 }

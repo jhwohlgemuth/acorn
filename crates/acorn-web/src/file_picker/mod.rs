@@ -122,7 +122,7 @@ impl FilePicker {
         let (recognized, batch) = picked.split();
         if let Some((name, buckets)) = recognized {
             let text = format!(
-                "{name} is an ACRE configuration, so it was not loaded as a file. Review its buckets on Home, under Open a GitHub or GitLab bucket."
+                "{name} is an ACRE configuration, so it was not loaded as a file. Review its buckets and wikis on Home, under Open a GitHub or GitLab bucket."
             );
             self.configuration.set(Some((name, buckets)));
             self.report(&text, LoadTone::Success);

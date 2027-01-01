@@ -22,3 +22,7 @@ options:
     callback_destination: pilot-flow
     gitlab_project: '22464'
     package: acorn-automated-artifacts
+wikis:
+  - file:///srv/research/pilot/.wiki
+  - name: planning
+    source: https://gitlab.example/research/planning

@@ -15,7 +15,7 @@ use crate::view_memory;
 use acorn_core::util::MimeType;
 use acorn_schema::planning::{wiki_root, Source, SourceMode};
 use acorn_schema::util::constants::app::PLANNING_ROOT;
-use acorn_web::acre_buckets::ConfiguredBucket;
+use acorn_web::acre_buckets::{BucketRequest, ConfiguredBucket, EntryKind};
 use acorn_web::date_folder::is_date_folder;
 use acorn_web::deck::DeckSelection;
 use acorn_web::search::ui::SearchField;
@@ -126,8 +126,8 @@ impl core::fmt::Display for ModeLabel {
 impl PickedSelection {
     /// Separate a recognized ACRE configuration from the files to load.
     ///
-    /// The opened file is a configuration when [`ConfiguredBucket::recognize`] finds buckets in it;
-    /// the result then names the file and its buckets, and the selection should not replace the workspace.
+    /// The opened file is a configuration when [`ConfiguredBucket::recognize`] finds buckets or wikis in it;
+    /// the result then names the file and its entries, and the selection should not replace the workspace.
     /// Otherwise only the selection remains.
     pub(crate) fn split(self) -> (Option<(String, Vec<ConfiguredBucket>)>, Selection) {
         let recognized = self
@@ -141,7 +141,7 @@ impl PickedSelection {
     }
 }
 impl StagedBucket {
-    /// Add the next bucket of a configured batch to this staged workspace.
+    /// Add the next bucket or wiki of a configured batch to this staged workspace.
     ///
     /// `response` is the bucket loader's reply: an object with an `error` message, an object whose `ok` result and `manifest` are merged with
     /// [`StagedBucket::stage`] in `storage` mode, or a transport failure.
@@ -164,7 +164,7 @@ impl StagedBucket {
                 downloaded: self.downloaded.saturating_add(next.downloaded),
                 workspace: next.workspace,
             })
-            .map_err(|reason| format!("Loading stopped at {label}. No bucket from this configuration was added. {reason}"))
+            .map_err(|reason| format!("Loading stopped at {label}. Nothing from this configuration was added. {reason}"))
     }
     /// Give the buckets that are not in `known` the name their configuration declares, keeping the project name when it has none.
     pub(crate) fn named(self, known: &BTreeSet<String>, name: Option<&str>) -> Self {
@@ -762,6 +762,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
     let acre_entries = acre_preview().and_then(Result::ok).unwrap_or_default();
     let acre_requests = acre_entries.iter().filter_map(ConfiguredBucket::request).cloned().collect::<Vec<_>>();
     let acre_loadable = acre_requests.len();
+    let acre_summary = BucketRequest::summary(&acre_requests);
     let acre_unsupported = acre_entries.len().saturating_sub(acre_loadable);
     use_future(move || async move {
         if let Ok(saved) = script::read_remote_history().await {
@@ -916,8 +917,8 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
             }
         },
             div { class: "remote-scope",
-                ChoiceField { label: "Load", value: remote_scope().to_owned(), disabled: remote_loading(), choices: vec![("bucket".to_owned(), "Bucket".to_owned(), "Projects and any planning wiki"), ("wiki".to_owned(), "Wiki only".to_owned(), "Only the .wiki folder at the target"), ("acre".to_owned(), "ACRE".to_owned(), "The buckets an ACRE configuration file lists")], width: 96, widths: Vec::new(), onchange: move |value: String| remote_scope.set(match value.as_str() { "wiki" => "wiki", "acre" => "acre", _ => "bucket" }) }
-                p { class: "small muted", if remote_scope() == "wiki" { "Loads only the .wiki folder at the repository or folder URL; projects stay out." } else if remote_scope() == "acre" { "Lists the buckets an ACRE configuration file declares, then loads its GitHub and GitLab buckets together once you confirm." } else { "Loads research projects and any .wiki planning folders at the target." } }
+                ChoiceField { label: "Load", value: remote_scope().to_owned(), disabled: remote_loading(), choices: vec![("bucket".to_owned(), "Bucket".to_owned(), "Projects and any planning wiki"), ("wiki".to_owned(), "Wiki only".to_owned(), "Only the .wiki folder at the target"), ("acre".to_owned(), "ACRE".to_owned(), "The buckets and wikis an ACRE configuration file lists")], width: 96, widths: Vec::new(), onchange: move |value: String| remote_scope.set(match value.as_str() { "wiki" => "wiki", "acre" => "acre", _ => "bucket" }) }
+                p { class: "small muted", if remote_scope() == "wiki" { "Loads only the .wiki folder at the repository or folder URL; projects stay out." } else if remote_scope() == "acre" { "Lists the buckets and planning wikis an ACRE configuration file declares, then loads the GitHub and GitLab ones together once you confirm." } else { "Loads research projects and any .wiki planning folders at the target." } }
             }
             div { class: "remote-storage",
                 ChoiceField { label: "Keep", value: remote_storage().name().to_owned(), disabled: remote_loading(), choices: BucketStorage::ALL.iter().map(|mode| (mode.name().to_owned(), mode.label().to_owned(), mode.description())).collect(), width: 140, widths: Vec::new(), onchange: move |value: String| {
@@ -962,7 +963,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                 if !credential_error().is_empty() { p { role: "alert", class: "error", "{credential_error}" } }
             }
             div { class: "remote-submit-actions",
-                button { r#type: "submit", class: "primary remote-submit", disabled: remote_loading() || remote_url().trim().is_empty(), "aria-busy": remote_loading(), Icon { name: "download" } if remote_loading() { "Loading…" } else if remote_scope() == "acre" { "Preview ACRE buckets" } else { "Add / refresh bucket" } }
+                button { r#type: "submit", class: "primary remote-submit", disabled: remote_loading() || remote_url().trim().is_empty(), "aria-busy": remote_loading(), Icon { name: "download" } if remote_loading() { "Loading…" } else if remote_scope() == "acre" { "Preview ACRE configuration" } else { "Add / refresh bucket" } }
                 if remote_loading() { button { r#type: "button", onclick: move |_| { script::cancel_remote_load(); }, "Cancel" } }
             }
             if remote_scope() == "acre" {
@@ -978,22 +979,22 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                         button { r#type: "button", class: "small", onclick: move |_| acre_preview.set(None), "Clear" }
                     }
                 } else if acre_preview().is_some() {
-                    div { class: "acre-preview", role: "region", "aria-label": "Configured buckets",
-                        p { strong { "{acre_file}" } " · {acre_loadable} loadable · {acre_unsupported} unsupported" }
-                        if acre_entries.is_empty() { p { class: "small muted", "This configuration declares no buckets." } }
+                    div { class: "acre-preview", role: "region", "aria-label": "Configured buckets and wikis",
+                        p { strong { "{acre_file}" } " · {acre_loadable} loadable · {acre_unsupported} not loaded" }
+                        if acre_entries.is_empty() { p { class: "small muted", "This configuration declares no buckets or wikis." } }
                         ul { class: "acre-buckets",
                             for entry in acre_entries.clone() {
                                 match entry {
-                                    ConfiguredBucket::Loadable(request) => { let title = request.name.clone().unwrap_or_else(|| format!("Bucket {}", request.index.saturating_add(1))); rsx! { li { "data-loadable": "true",
+                                    ConfiguredBucket::Loadable(request) => { let title = request.title(); rsx! { li { "data-loadable": "true",
                                         strong { "{title}" }
-                                        span { class: "acre-provider", "{request.provider}" }
+                                        span { class: "acre-provider", "{request.provider}" if request.kind == EntryKind::Wiki { " wiki" } }
                                         code { "{request.url}" }
                                         if !request.reference.is_empty() { small { "Reference {request.reference}" } }
                                         if let Some(id) = request.project_id { small { "Project ID {id} (not used; the URL is loaded)" } }
                                     } } },
-                                    ConfiguredBucket::Unsupported(entry) => { let title = entry.name.clone().unwrap_or_else(|| format!("Bucket {}", entry.index.saturating_add(1))); rsx! { li { "data-loadable": "false",
+                                    ConfiguredBucket::Unsupported(entry) => { let title = entry.title(); rsx! { li { "data-loadable": "false",
                                         strong { "{title}" }
-                                        span { class: "acre-provider", "Not loaded" }
+                                        span { class: "acre-provider", if entry.kind == EntryKind::Wiki { "Wiki not loaded" } else { "Not loaded" } }
                                         code { "{entry.location}" }
                                         small { "{entry.reason}" }
                                     } } },
@@ -1013,11 +1014,11 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                                             staged = match staged {
                                                 Ok(current) => {
                                                     let shown = request.name.clone().unwrap_or_else(|| request.url.clone());
-                                                    let label = format!("Bucket {} of {total}: {shown}", index.saturating_add(1));
+                                                    let label = format!("{} {} of {total}: {shown}", request.kind, index.saturating_add(1));
                                                     remote_progress.set(json!({"stage": format!("{label}…")}));
                                                     let prefix = label.clone();
                                                     let known = current.workspace.buckets.keys().cloned().collect::<BTreeSet<_>>();
-                                                    let response = script::load_remote_bucket(&request.url, &request.reference, "bucket", &Value::Null, move |mut value: Value| {
+                                                    let response = script::load_remote_bucket(&request.url, &request.reference, request.kind.scope(), &Value::Null, move |mut value: Value| {
                                                         let stage = value.get("stage").and_then(Value::as_str).unwrap_or("Loading repository…").to_owned();
                                                         if let Some(object) = value.as_object_mut() { object.insert("stage".into(), json!(format!("{prefix} · {stage}"))); }
                                                         remote_progress.set(value);
@@ -1039,7 +1040,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                                                     next.names.extend(workspace.read().names.clone());
                                                     next.selected = workspace.read().selected.clone().filter(|path| next.files.iter().any(|file| &file.path == path)).or(next.selected);
                                                     let unsupported = acre_unsupported;
-                                                    let loaded = format!("Loaded {total} configured entries · {} buckets · {} files · {} entries skipped · {unsupported} unsupported entries not loaded.", next.buckets.len(), next.files.len(), next.skipped);
+                                                    let loaded = format!("Loaded {total} configured entries · {} buckets · {} files · {} entries skipped · {unsupported} entries not loaded.", next.buckets.len(), next.files.len(), next.skipped);
                                                     let kind = if next.skipped == 0 && unsupported == 0 { "success" } else { "warning" };
                                                     script::notify_dashboard(&loaded, kind);
                                                     input.set(next.content()); workspace.set(next); acre_preview.set(None);
@@ -1050,7 +1051,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                                         remote_loading.set(false);
                                     }
                                 }
-                            }, Icon { name: "download" } if acre_loadable == 1 { "Load 1 bucket" } else { "Load {acre_loadable} buckets" } }
+                            }, Icon { name: "download" } "Load {acre_summary}" }
                             button { r#type: "button", disabled: remote_loading(), onclick: move |_| acre_preview.set(None), "Clear" }
                         }
                     }

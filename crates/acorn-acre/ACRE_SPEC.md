@@ -191,6 +191,7 @@ Attribute names are `snake_case` in every format: JSON, JSONC, and YAML serializ
 | `registries` | object | Map of profile names to credential-free OCI or Harbor registry settings referenced by model sources. |
 | `runners` | array | CI/CD runners that ACORN can create and start locally or on a remote container host. |
 | `whitelist` | object | Optional allowlists that restrict selectable bucket and model identifiers. An empty whitelist imposes no restriction. |
+| `wikis` | array | Planning wikis designated by this document. Entries may be concise source strings or detailed wiki objects. |
 | `workflow` | object | Deployment-owned allowlist of repository workflows, inputs, actions, outputs, and external effects. |
 | `scriptManifest` | string or object | Safe deployment-manifest filename or inline authorization manifest for executable hooks. |
 | `scripts` | array | Ordered Rhai script registrations and the workflow hooks to which they subscribe. |
@@ -402,6 +403,28 @@ Each entry describes a CI/CD runner and where its container should run.
 | `models` | No | One model ID/URL, an array of model IDs/URLs, or one URL to a JSON whitelist document. |
 
 An absent or empty whitelist allows all items.
+
+### `wikis`
+
+Each entry designates a planning wiki: a `.wiki` folder of Markdown plans. Its source is the `.wiki` folder, or a repository or folder that holds one. A concise entry is a local path, `file:` URI, or credential-free HTTPS repository URL, classified by the same rules as a [bucket](#buckets) source. One wiki may be written without an array.
+
+```yaml
+wikis:
+  - ./.wiki
+  - name: planning
+    description: Reviewed plans
+    source: https://gitlab.example/research/planning
+```
+
+A detailed wiki has these attributes:
+
+| Attribute | Required | Description |
+| --- | --- | --- |
+| `name` | No | Human-readable wiki name. |
+| `description` | No | Human-readable explanation of the wiki. |
+| `source` | Yes | Source string or repository object that holds the wiki. |
+
+A detailed wiki with any other attribute is rejected. The browser workspace loads GitHub and GitLab wikis with the configured buckets; see the [ACRE guide](https://acorn.ornl.gov/docs/concepts/acre.html#load-configured-buckets-and-wikis-in-the-workspace). CLI commands validate the list and otherwise ignore it. Designating a wiki does not register a bucket or folder, or grant access. Versions up to 0.9.0 reject a document that has it.
 
 ### `workflow`
 
