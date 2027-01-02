@@ -152,7 +152,7 @@ How it is read and written:
 - **Delete all data** removes the values named `query` and `filters` from every section, because searches can come from the reader's files. Other choices stay.
 - **When storage fails,** the page still works, but choices are not kept.
 
-The code is in `src/page_settings/mod.rs`, and `scripts/page-settings-smoke.mjs` checks each section in a browser.
+The code is in `src/page_settings/mod.rs`, and the [browser spec](README.md#browser-specs) `page-settings` checks each section in a browser.
 
 ## Settings file
 
@@ -260,4 +260,4 @@ Before the names above, each key had its version at the end or no version. A scr
 4. Add it to `assets/scripts/clear-appearance.js` if it is a choice, or to `assets/scripts/clear-app-data.js` if it comes from the reader's files.
 5. When older data can no longer be read as it is, use the next version in the key, or raise a version inside the value.
 6. Add its key to `crates/acorn-schema/src/util/constants/workspace/keys.rs`, called after its namespace and name, such as `VIEW_GRAPH`. Rust code uses that constant; scripts write the key out. If it is in local storage, also add it to `STORED_VALUES` in `crates/acorn-schema/src/browser_storage/mod.rs` with the values that it may hold. A settings file then carries it if it is a choice. A test compares that list with the tables here, in the same order.
-7. List it here. `scripts/storage-keys.test.mjs` fails when a key in the code is missing from this file, and `scripts/page-settings-smoke.mjs` checks the **Removed by** column in a browser.
+7. List it here. `scripts/storage-keys.test.mjs` fails when a key in the code is missing from this file, and the browser spec `page-settings` checks the **Removed by** column in a browser.

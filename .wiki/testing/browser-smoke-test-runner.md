@@ -22,8 +22,8 @@ Maintainers run the browser checks as named tests: one command runs one test, ea
 
 Measured on 2027-01-01 at `1afa7fa73`, on Windows 11 with Playwright 1.65.0. The owner accepted the runner and its first five specs that day.
 
-- Eighteen of 37 scripts are specs, marked in the [inventory](#inventory). `crates/acorn-web/scripts/` still holds 23 `*-smoke.mjs` programs: 19 to port and the four that stay.
-- The first five specs took as long as their scripts, 28 s. Of the next seven, the four that pass took 36 s and their scripts 44 s. `editor`, `editor-app` and `template` took as long as their scripts, 55 s. `graph` takes 20 s and its script took 18 s. `czml` takes 49 s, as its script did.
+- Twenty-two of 37 scripts are specs, marked in the [inventory](#inventory). `crates/acorn-web/scripts/` still holds 19 `*-smoke.mjs` programs: 15 to port and the four that stay.
+- The first five specs took as long as their scripts, 28 s. Of the next seven, the four that pass took 36 s and their scripts 44 s. `editor`, `editor-app` and `template` took as long as their scripts, 55 s. `graph` takes 20 s and its script took 18 s. `czml` takes 49 s, as its script did. `page-settings`, `repository-feedback`, `local-files` and `project-map` took 4 min 24 s in all their browsers, added up, and their scripts 4 min 43 s.
 - Four specs fail, as their scripts did: `indexeddb`, `planning-closeout`, `results-filter` and `workspace-storage`. See [Baseline](#baseline).
 - `crates/acorn-web/package.json` pins `playwright` 1.65.0, whose `playwright/test` export and `playwright test` command are installed. `acorn-web` has `publish = false`, so no published crate is affected.
 - Before the first port, Make ran 23 of these scripts, an npm script ran `model-viewer`, and the others ran only by hand.
@@ -56,7 +56,7 @@ These findings change the work. Each is assigned to a phase below.
 - **A `node --test` file requires `parity-smoke.mjs` to exist.** `design-system-catalog.test.mjs` checks the path, and `design-system/index.html` links to it. Design-system tests are otherwise out of scope, but this path must change with the script.
 - **Seven scripts use `assistant-service.mjs`, not five.** `oakley-fixes` starts the service, and `desktop-chat` calls `renderDesktopAsk`, so it needs the `acorn` binary too.
 - **There is a third executable override.** `PROJECT_MAP_WEBKIT` works like `ACORN_WEBKIT_PATH`, for `project-map` only.
-- **`project-map` skips a browser that does not start.** It passes if any one browser ran. Under the runner a missing browser fails its project. This is stricter than today and intended.
+- **`project-map` skipped a browser that did not start.** It passed if any one browser ran. Its spec fails for a missing browser, which is intended.
 - **Two scripts serve Desktop's content security policy.** `desktop-chat` and `desktop-assistant` send the policy from `tauri.conf.json` with every response. A shared server without that header would stop testing it.
 - **Some servers hide base-path mistakes.** At least ten scripts, including `buckets`, `graph-sources`, `page-settings` and `local-files`, also serve a file requested without the base path. Others answer 404. Both behaviors are kept during the port.
 - **Some scripts take inputs besides the folder and base path.** See [Inputs](#inputs).
@@ -116,7 +116,7 @@ The [browser README](../../crates/acorn-web/README.md#browser-specs) has the com
 - `--project` replaces `ACORN_BROWSER_ENGINE` and `ACORN_WEB_ENGINE` for ported specs. `workspace-storage-browser.test.mjs` and `design-system-oakley.test.mjs` are not ported and keep them.
 - `ACORN_CHROMIUM_PATH` and `ACORN_WEBKIT_PATH` apply to their whole project. `PROJECT_MAP_WEBKIT` keeps working for `project-map`.
 - Other optional variables keep their names: the `ACORN_ASSISTANT_*` live settings, `ACORN_UI_SCREENSHOT_DIR`, `LOCAL_FILES_SHOTS`, `DIAGRAM_SHOTS`, `DIAGRAM_OUTPUT`, `PORTFOLIO_SHOTS`, `ACORN_PARITY_SCOPE`, `ACORN_REVIEW_CSS`, `ACORN_DASHBOARD_GEOMETRY`, `PROJECT_MAP_GPU` and `ACORN_ACCEPT_DEFERRED_NEEDLE`.
-- Output folders keep their default locations. `parity` also gets an output variable, because `component-parity.mjs` sets that folder. `GRAPH_PICTURE` and `MODEL_PICTURE` name the pictures of `graph` and `models`. `ACORN_WEB_ORIGIN` names a running server to test in place of a build.
+- Output folders keep their default locations. `parity` also gets an output variable, because `component-parity.mjs` sets that folder. `GRAPH_PICTURE` and `MODEL_PICTURE` name the pictures of `graph` and `models`. `local-files` saves its pictures in a folder for each browser, and `project-map` writes one file of measurements for each, because the runner starts each browser as a project of its own. `ACORN_WEB_ORIGIN` names a running server to test in place of a build.
 
 ## Shared server
 
@@ -170,10 +170,10 @@ Baseline is the time of one run with one to three scripts at once. A star marks 
 | ported | `graph` | 737 | 240 | C | B | `web-test-pages` | 17 s |
 | ported | `czml` | 281 | 32 | C | F | by hand | 230 s* |
 | ported | `workspace-storage` | 378 | 58 | C | B | by hand | fails |
-| PWT-06 | `page-settings` | 440 | 62 | C F W | A | `web-test-pages` (C), `web-test-engines` (F W) | C 19 s, F 24 s, W 38 s |
-| PWT-06 | `repository-feedback` | 106 | 8 | C W | A | `web-test-pages` (C), `web-test-engines` (W) | C 5 s, W 8 s |
-| PWT-06 | `local-files` | 349 | 29 | C W | A | `web-test-pages` (C), `web-test-engines` (W) | C 26 s, W 38 s |
-| PWT-06 | `project-map` | 220 | 18 | C F W | B | by hand | 45 s |
+| ported | `page-settings` | 440 | 62 | C F W | A | `web-test-pages` (C), `web-test-engines` (F W) | C 19 s, F 24 s, W 38 s |
+| ported | `repository-feedback` | 106 | 8 | C W | A | `web-test-pages` (C), `web-test-engines` (W) | C 5 s, W 8 s |
+| ported | `local-files` | 349 | 29 | C W | A | `web-test-pages` (C), `web-test-engines` (W) | C 26 s, W 38 s |
+| ported | `project-map` | 220 | 18 | C F W | B | by hand | 45 s |
 | PWT-07 | `bot` | 118 | 19 | C W | A F | `desktop-bot-test` | C 6 s, W 8 s |
 | PWT-07 | `assistant` | 395 | 37 | C W | A | by hand | 37 s |
 | PWT-07 | `desktop-assistant` | 252 | 32 | C W | D | `desktop-ui-test` | C 8 s, W 13 s |
@@ -237,22 +237,11 @@ While fixing a failure, rerun only that spec. Name any check that could not run.
 
 # Execution phases
 
-## PWT-06 — Port the one-window checks for several browsers
+## PWT-07 — Port the bot and assistant service checks
 
 - Status: ready
 - Budget: 5 active hours maximum
 - Prerequisites: none
-- Exact write set: `crates/acorn-web/tests/browser/{page-settings,repository-feedback,local-files,project-map}.spec.mjs` (new), `crates/acorn-web/scripts/{page-settings-smoke,repository-feedback-smoke,local-files-smoke,project-map-smoke}.mjs` (deleted), `crates/acorn-web/tests/browser/support/`, `crates/acorn-web/playwright.config.mjs`, `Makefile`, `crates/acorn-web/README.md`, `crates/acorn-web/STORAGE.md`
-- Primary integration lock: browser smoke suite
-- Outcome: Settings, feedback, local file and project map checks are specs with the same browsers per Make target as today.
-- Focused validation: `MSYS2_ARG_CONV_EXCL="WEB_BASE_PATH=" make web-test-engines WEB_BASE_PATH=/acorn`. Confirm that `project-map` fails when a browser is missing, and that `PROJECT_MAP_WEBKIT` still works.
-- Handoff: Record results per browser. PWT-07 becomes ready.
-
-## PWT-07 — Port the bot and assistant service checks
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: PWT-06
 - Exact write set: `crates/acorn-web/tests/browser/{bot,assistant,desktop-assistant,oakley-browser}.spec.mjs` (new), `crates/acorn-web/scripts/{bot-smoke,assistant-smoke,desktop-assistant-smoke,oakley-browser-smoke}.mjs` (deleted), `crates/acorn-web/tests/browser/support/`, `crates/acorn-web/playwright.config.mjs`, `Makefile`, `crates/acorn-web/README.md`, `crates/acorn-web/assistant/README.md`
 - Primary integration lock: browser smoke suite
 - Outcome: The checks that start the bot fixture or the real assistant service are specs in Chromium and WebKit.

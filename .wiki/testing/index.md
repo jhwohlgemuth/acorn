@@ -6,7 +6,7 @@ Currency reviewed 2026-12-01; scope, checks and blockers are in the [portfolio r
 
 - [Close high-value CLI coverage gaps](cli-coverage.md) — Named link/serve/SWHID/binary behavior matrix and shared test support remain; rebaseline coverage inventory.
 - [Frontend static analysis and release minification](frontend-build-quality.md) — Compiler coverage and consistent release-asset minification/ownership remain after accepted lint gates.
-- [Move the browser smoke scripts to the Playwright test runner](browser-smoke-test-runner.md) — 37 standalone scripts become named tests. Eighteen are ported.
+- [Move the browser smoke scripts to the Playwright test runner](browser-smoke-test-runner.md) — 37 standalone scripts become named tests. Twenty-two are ported.
 - [Formal verification](formal-verification.md) — Epic coordinating the Lean (INV) and Verus/Miri (PID) proof plans below.
 - [Invariant tests and Lean proofs for portable algorithms](invariant-verification.md) — Additional codec/Big-O fuzzing and Lean proofs remain.
 - [Consolidate and verify portable PID algorithms](pid-verification.md) — PID characterization, Verus checksum/toolchain proofs and public Miri acceptance remain.

@@ -51,7 +51,7 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 
 ## Ready phase inventory
 
-SDK has first priority; its last phase, SDK-09, waits for the owner's release tag and holds no code lock. VAL is second; VAL-01, VAL-08 and VAL-10 hold different locks and can run together. PWT is third; PWT-06 holds the browser smoke suite and edits the Makefile, which it serializes with CI/build. DCK is fourth; DCK-18 holds the OCI artifact contract and can run beside all of them. RDO is fifth. The CLI contract and enrichment capability locks are free. The [offline experiment](features/rads-ontology-reasoning.md#offline-discovery-evaluation) adds no runtime or CI dependency. Its reference suite runs in GitLab CI. ORN-02 has landed the shared types that RDO-03 and RDO-06 consume. Coordinate secondary shared files and check each plan's prerequisites, exact files and focused validation. Eligibility grants no assignment or permission for external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
+SDK has first priority; its last phase, SDK-09, waits for the owner's release tag and holds no code lock. VAL is second; VAL-01, VAL-08 and VAL-10 hold different locks and can run together. PWT is third; PWT-07 holds the browser smoke suite and edits the Makefile, which it serializes with CI/build. DCK is fourth; DCK-18 holds the OCI artifact contract and can run beside all of them. RDO is fifth. The CLI contract and enrichment capability locks are free. The [offline experiment](features/rads-ontology-reasoning.md#offline-discovery-evaluation) adds no runtime or CI dependency. Its reference suite runs in GitLab CI. ORN-02 has landed the shared types that RDO-03 and RDO-06 consume. Coordinate secondary shared files and check each plan's prerequisites, exact files and focused validation. Eligibility grants no assignment or permission for external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
 
 The December 14 inventory had 45 ready phases and no active implementation locks. MUD-01 must serialize dependency/lockfile writes with PR 5 (AUD).
 
@@ -60,7 +60,7 @@ The December 14 inventory had 45 ready phases and no active implementation locks
 | VAL-01 | [Make validation messages readable and forgiving](features/validation-message-clarity.md) | research-activity schema |
 | VAL-10 | [Make validation messages readable and forgiving](features/validation-message-clarity.md) | CLI format command |
 | VAL-08 | [Make validation messages readable and forgiving](features/validation-message-clarity.md) | browser Review and Format controls |
-| PWT-06 | [Move the browser smoke scripts to the Playwright test runner](testing/browser-smoke-test-runner.md) | browser smoke suite |
+| PWT-07 | [Move the browser smoke scripts to the Playwright test runner](testing/browser-smoke-test-runner.md) | browser smoke suite |
 | DCK-18 | [Create RevealJS presentations from projects, plans and Epics](features/revealjs-presentations.md) | OCI artifact contract |
 | BWP-05 | [Browser workspace runtime performance](refactors/browser-performance.md) | CI/build |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |

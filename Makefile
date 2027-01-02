@@ -925,10 +925,8 @@ web-test: web-prepare ## Test browser bounds, ten real WASM operations and WebMC
 web-test-engines: ## Smoke-test browser effects and page settings in Firefox and WebKit, Oakley's drawings in Firefox, and repository feedback and image storage in WebKit (install their Playwright browsers first).
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/cross-engine-smoke.mjs firefox "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/cross-engine-smoke.mjs webkit "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
-	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" ACORN_BROWSER_ENGINE=firefox node crates/acorn-web/scripts/page-settings-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
-	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" ACORN_BROWSER_ENGINE=webkit node crates/acorn-web/scripts/page-settings-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
-	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" ACORN_BROWSER_ENGINE=webkit node crates/acorn-web/scripts/repository-feedback-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
-	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/local-files-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)" webkit
+	@$(call WEB_SPECS,--project=firefox --project=webkit,browser/page-settings.spec)
+	@$(call WEB_SPECS,--project=webkit,browser/local-files.spec browser/repository-feedback.spec)
 	@ACORN_WEB_ENGINE=firefox node --test crates/acorn-web/scripts/design-system-oakley.test.mjs
 	@ACORN_BROWSER_ENGINE=webkit node --test --test-name-pattern 'IndexedDB rejects Blobs' crates/acorn-web/scripts/workspace-storage-browser.test.mjs
 
@@ -937,12 +935,9 @@ web-test-pages: ## Smoke-test the built Pages site with Chromium (npm ci and pla
 	@npm --prefix crates/acorn-web run test:design-system
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/tab-sync-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/pages-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
-	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/page-settings-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
-	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/local-files-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
-	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" ACORN_BROWSER_ENGINE=chromium node crates/acorn-web/scripts/repository-feedback-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@$(MAKE) test-webmcp-workspace
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/presentation-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
-	@$(call WEB_SPECS,--project=chromium,$(addprefix browser/,$(addsuffix .spec,buckets editor editor-app graph graph-sources mermaid syntax template)))
+	@$(call WEB_SPECS,--project=chromium,$(addprefix browser/,$(addsuffix .spec,buckets editor editor-app graph graph-sources local-files mermaid page-settings repository-feedback syntax template)))
 	@node --test crates/acorn-web/scripts/workspace-storage-browser.test.mjs
 
 web-test-wasm: web-prepare ## Run all ten browser operations in the real WASM runtime.
