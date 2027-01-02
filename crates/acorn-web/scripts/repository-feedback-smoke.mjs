@@ -71,7 +71,7 @@ try {
             releaseFile();
             await page.locator(".notifications .notification-text").getByText(/32 files/).waitFor({ timeout: 60000 });
             await page.locator('nav a[title="Graph"]').click();
-            // This graph fits the 1,500-entity and 3,000-relationship diagram budget, so all of it is drawn. graph-smoke.mjs exceeds the budget.
+            // This graph fits the 1,500-entity and 3,000-relationship diagram budget, so all of it is drawn. graph.spec.mjs exceeds the budget.
             await page.locator(".graph-node").first().waitFor();
             const [entities, relationships] = (await page.locator(".graph-count").innerText()).match(/from (\d+) entities and (\d+) relationships/).slice(1).map(Number);
             assert.ok(entities > files.length * 2 && relationships > entities, `the fixture is a mid-size graph (${entities} entities, ${relationships} relationships)`);

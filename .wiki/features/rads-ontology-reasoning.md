@@ -432,10 +432,10 @@ The projection hashes length-delimited source, path, class and field coordinates
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: RDO-23
-- Exact write set: `crates/acorn-web/src/research_graph.rs`, `crates/acorn-web/src/tests/research_graph.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/scripts/graph-smoke.mjs`, `crates/acorn-web/tests/browser/graph-sources.spec.mjs`
+- Exact write set: `crates/acorn-web/src/research_graph.rs`, `crates/acorn-web/src/tests/research_graph.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/tests/browser/{graph,graph-sources}.spec.mjs`
 - Primary integration lock: mixed knowledge graph projection
 - Outcome: Build the Graph page from `GraphView` in place of `ResearchGraph`. Give each RADS node kind a label, an icon or shape and a legend entry, and label each edge with its RADS property. Classes with no facts get no legend entry. Compute metrics over the asserted metric edge set. Keep source navigation, selection, bounds and the accessible table. Record the metric deltas from the legacy graph on the checked-in fixtures in `crates/acorn-web/README.md` under RDO-25.
-- Focused validation: Run `cargo test -p acorn-web research_graph`, `crates/acorn-web/scripts/graph-smoke.mjs` and the [browser spec](../../crates/acorn-web/README.md#browser-specs) `graph-sources`, both at `/` and `/acorn/`. The spec expects one project node per source today, so replace that count with the RADS nodes. Cover every view kind's legend and table text, source navigation from an edge to its RAD field, a shared `meta.identifier` across two files, multi-source snapshots and large bounded fixtures. Compare metrics with the legacy graph and assert the recorded deltas.
+- Focused validation: Run `cargo test -p acorn-web research_graph`, and the [browser specs](../../crates/acorn-web/README.md#browser-specs) `graph` and `graph-sources`, both at `/` and `/acorn/`. `graph-sources` expects one project node per source today, so replace that count with the RADS nodes. Cover every view kind's legend and table text, source navigation from an edge to its RAD field, a shared `meta.identifier` across two files, multi-source snapshots and large bounded fixtures. Compare metrics with the legacy graph and assert the recorded deltas.
 - Handoff: The Graph page no longer reads `ResearchGraph`; make RDO-18 and RDO-25 eligible.
 
 ## RDO-25 — Switch the Graph Turtle download to RADS
@@ -457,7 +457,7 @@ The projection hashes length-delimited source, path, class and field coordinates
 - Exact write set: `crates/acorn-schema/src/standard/rads/graph.rs`, `crates/acorn-schema/src/standard/rads/graph_rdf.rs`, `crates/acorn-schema/src/standard/rads/tests/graph.rs`, `crates/acorn-schema/src/standard/rads/tests/graph_rdf.rs`, `crates/acorn-schema/src/standard/rads/mod.rs`, `crates/acorn-web/src/research_graph.rs`, `crates/acorn-web/tests/browser/graph-sources.spec.mjs`, `crates/acorn-web/README.md`, `CHANGELOG.md`
 - Primary integration lock: mixed knowledge graph projection
 - Outcome: Remove `ResearchGraph`, `GraphNodeKind`, `GraphEdgeKind`, the `urn:acorn:graph:` Turtle and the legacy download. Keep `GraphRecord` as the projection input. Move any remaining test value to `GraphView` tests.
-- Focused validation: Run `cargo test -p acorn-schema`, `cargo test -p acorn-web research_graph`, `make check-wasm`, `graph-smoke.mjs` and the browser spec `graph-sources`; search the workspace for remaining `urn:acorn:graph:` uses.
+- Focused validation: Run `cargo test -p acorn-schema`, `cargo test -p acorn-web research_graph`, `make check-wasm`, and the browser specs `graph` and `graph-sources`; search the workspace for remaining `urn:acorn:graph:` uses.
 - Handoff: One graph model remains; update `ARCHITECTURE.md` in RDO-21.
 
 ## RDO-19 — Expose evidence, filters and questions in Graph
@@ -476,10 +476,10 @@ The projection hashes length-delimited source, path, class and field coordinates
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: RDO-19 and RDO-25
-- Exact write set: `crates/acorn-web/src/research_graph.rs`, `crates/acorn-web/src/tests/research_graph.rs`, `crates/acorn-web/scripts/graph-smoke.mjs`
+- Exact write set: `crates/acorn-web/src/research_graph.rs`, `crates/acorn-web/src/tests/research_graph.rs`, `crates/acorn-web/tests/browser/graph.spec.mjs`
 - Primary integration lock: browser acceptance and documentation
 - Outcome: Beside the RDO-25 asserted download, add a clearly labeled combined RADS download plus trace JSON. Explain whether exports cover the whole snapshot or the view. Use the full snapshot and guard partial results. Test keyboard, reduced motion, source attribution and download privacy. Keep review capabilities and private approval data out of downloads.
-- Focused validation: Run graph tests and `node crates/acorn-web/scripts/graph-smoke.mjs` with the built public directory at root and with its matching /acorn/ build and prefix. Parse all downloads, compare against CLI goldens and check no upload or ontology fetch occurs.
+- Focused validation: Run graph tests and the [browser spec](../../crates/acorn-web/README.md#browser-specs) `graph` with the build for the root and with the one for /acorn/. Parse all downloads, compare against CLI goldens and check no upload or ontology fetch occurs.
 - Handoff: Record browser fixture evidence independently of live multi-bucket acceptance.
 
 ## RDO-21 — Publish the command and workspace contracts

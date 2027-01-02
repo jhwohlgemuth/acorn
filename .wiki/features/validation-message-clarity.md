@@ -172,7 +172,7 @@ Use one pull request per phase. VAL-01, VAL-08 and VAL-10 do not depend on each 
 - Status: blocked
 - Budget: 5 active hours maximum
 - Prerequisites: the owner approves keeping one earlier version of each edited file in browser storage
-- Exact write set: `crates/acorn-web/assets/workspace-storage.js`, `crates/acorn-web/assets/workspace-storage.test.mjs`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/src/ui.rs`, `crates/acorn-web/scripts/workspace-storage-smoke.mjs`, `crates/acorn-web/STORAGE.md`, `crates/acorn-web/README.md`
+- Exact write set: `crates/acorn-web/assets/workspace-storage.js`, `crates/acorn-web/assets/workspace-storage.test.mjs`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/src/ui.rs`, `crates/acorn-web/tests/browser/workspace-storage.spec.mjs`, `crates/acorn-web/STORAGE.md`, `crates/acorn-web/README.md`
 - Primary integration lock: browser workspace storage
 - Outcome: After a bad save and a reload, a user can restore the version from before that save.
 - Focused validation: `node --test crates/acorn-web/assets/workspace-storage.test.mjs` and the storage smoke test, covering reload, a second window, a full disk quota, `remote` buckets and **Delete all data**

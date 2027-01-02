@@ -22,9 +22,9 @@ Maintainers run the browser checks as named tests: one command runs one test, ea
 
 Measured on 2027-01-01 at `1afa7fa73`, on Windows 11 with Playwright 1.65.0. The owner accepted the runner and its first five specs that day.
 
-- Fifteen of 37 scripts are specs, marked in the [inventory](#inventory). `crates/acorn-web/scripts/` still holds 26 `*-smoke.mjs` programs: 22 to port and the four that stay.
-- The first five specs took as long as their scripts, 28 s. Of the next seven, the four that pass took 36 s and their scripts 44 s. `editor`, `editor-app` and `template` took as long as their scripts, 55 s.
-- Three specs fail, as their scripts did: `indexeddb`, `planning-closeout` and `results-filter`. See [Baseline](#baseline).
+- Eighteen of 37 scripts are specs, marked in the [inventory](#inventory). `crates/acorn-web/scripts/` still holds 23 `*-smoke.mjs` programs: 19 to port and the four that stay.
+- The first five specs took as long as their scripts, 28 s. Of the next seven, the four that pass took 36 s and their scripts 44 s. `editor`, `editor-app` and `template` took as long as their scripts, 55 s. `graph` takes 20 s and its script took 18 s. `czml` takes 49 s, as its script did.
+- Four specs fail, as their scripts did: `indexeddb`, `planning-closeout`, `results-filter` and `workspace-storage`. See [Baseline](#baseline).
 - `crates/acorn-web/package.json` pins `playwright` 1.65.0, whose `playwright/test` export and `playwright test` command are installed. `acorn-web` has `publish = false`, so no published crate is affected.
 - Before the first port, Make ran 23 of these scripts, an npm script ran `model-viewer`, and the others ran only by hand.
 - `.github/workflows/acorn-web-pages.yml` runs `make web-pages-check` with only the Chromium headless shell installed. `.gitlab-ci.yml` runs `make site-test` with the same shell. Neither has run with the specs yet.
@@ -42,9 +42,9 @@ Table: Scripts that fail on unchanged code. Each failed at the same step twice. 
 | `planning-closeout` | line 50 | the first `.planning-plans li` is an Epic, in a section that now starts closed. Each plan also has a second button, its bookmark. |
 | `results-filter` | line 73 | **Validate** now starts with only errors and warnings shown, so the result count is visible and **All** is not chosen |
 | `retro` | line 73 | the second choice of the first `.choice-bar` is not visible, so it can't be clicked |
-| `workspace-storage` | line 32 | the sidebar never shows `4 activities · 20 files` |
+| `workspace-storage` | line 32 | the sample now has 11 activities and 70 files, not 4 and 20 |
 
-All six run only by hand. `indexeddb`, `planning-closeout` and `results-filter` have fallen behind the app: with just those steps corrected, in a trial that was not kept, their specs passed to the end at `/` and `/acorn`. The causes of the other three were not looked into. `parity` may show a defect in the drawer.
+All six run only by hand. `indexeddb`, `planning-closeout` and `results-filter` have fallen behind the app: with just those steps corrected, in a trial that was not kept, their specs passed to the end at `/` and `/acorn`. `workspace-storage` needs a rewrite: with the count corrected it stops at `.catalog-project-grid`, which the app no longer has. Later steps read the workspace from `localStorage` and make a save fail there, but the app now saves it in IndexedDB. The causes of the other two were not looked into. `parity` may show a defect in the drawer.
 
 `parity` and `editor` also failed when a compiler and a local model had used up the memory, and passed those steps alone. Run few things beside these checks.
 
@@ -116,7 +116,7 @@ The [browser README](../../crates/acorn-web/README.md#browser-specs) has the com
 - `--project` replaces `ACORN_BROWSER_ENGINE` and `ACORN_WEB_ENGINE` for ported specs. `workspace-storage-browser.test.mjs` and `design-system-oakley.test.mjs` are not ported and keep them.
 - `ACORN_CHROMIUM_PATH` and `ACORN_WEBKIT_PATH` apply to their whole project. `PROJECT_MAP_WEBKIT` keeps working for `project-map`.
 - Other optional variables keep their names: the `ACORN_ASSISTANT_*` live settings, `ACORN_UI_SCREENSHOT_DIR`, `LOCAL_FILES_SHOTS`, `DIAGRAM_SHOTS`, `DIAGRAM_OUTPUT`, `PORTFOLIO_SHOTS`, `ACORN_PARITY_SCOPE`, `ACORN_REVIEW_CSS`, `ACORN_DASHBOARD_GEOMETRY`, `PROJECT_MAP_GPU` and `ACORN_ACCEPT_DEFERRED_NEEDLE`.
-- Output folders keep their default locations. `parity` also gets an output variable, because `component-parity.mjs` sets that folder. `graph` takes an optional picture path, which gets a variable in its port, as `MODEL_PICTURE` is for `models`. `ACORN_WEB_ORIGIN` names a running server to test in place of a build.
+- Output folders keep their default locations. `parity` also gets an output variable, because `component-parity.mjs` sets that folder. `GRAPH_PICTURE` and `MODEL_PICTURE` name the pictures of `graph` and `models`. `ACORN_WEB_ORIGIN` names a running server to test in place of a build.
 
 ## Shared server
 
@@ -167,9 +167,9 @@ Baseline is the time of one run with one to three scripts at once. A star marks 
 | ported | `editor` | 580 | 168 | C | F | `web-test-pages` | 9 s |
 | ported | `editor-app` | 344 | 99 | C | A | `web-test-pages` | 23 s |
 | ported | `template` | 297 | 40 | C | A | `web-test-pages` | 20 s |
-| PWT-05 | `graph` | 737 | 240 | C | B | `web-test-pages` | 17 s |
-| PWT-05 | `czml` | 281 | 32 | C | F | by hand | 230 s* |
-| PWT-05 | `workspace-storage` | 378 | 58 | C | B | by hand | fails |
+| ported | `graph` | 737 | 240 | C | B | `web-test-pages` | 17 s |
+| ported | `czml` | 281 | 32 | C | F | by hand | 230 s* |
+| ported | `workspace-storage` | 378 | 58 | C | B | by hand | fails |
 | PWT-06 | `page-settings` | 440 | 62 | C F W | A | `web-test-pages` (C), `web-test-engines` (F W) | C 19 s, F 24 s, W 38 s |
 | PWT-06 | `repository-feedback` | 106 | 8 | C W | A | `web-test-pages` (C), `web-test-engines` (W) | C 5 s, W 8 s |
 | PWT-06 | `local-files` | 349 | 29 | C W | A | `web-test-pages` (C), `web-test-engines` (W) | C 26 s, W 38 s |
@@ -237,22 +237,11 @@ While fixing a failure, rerun only that spec. Name any check that could not run.
 
 # Execution phases
 
-## PWT-05 — Port the graph, CZML and workspace storage checks
+## PWT-06 — Port the one-window checks for several browsers
 
 - Status: ready
 - Budget: 5 active hours maximum
 - Prerequisites: none
-- Exact write set: `crates/acorn-web/tests/browser/{graph,czml,workspace-storage}.spec.mjs` (new), `crates/acorn-web/scripts/{graph-smoke,czml-smoke,workspace-storage-smoke}.mjs` (deleted), `crates/acorn-web/tests/browser/support/`, `crates/acorn-web/playwright.config.mjs`, `Makefile`, `crates/acorn-web/README.md`, `.wiki/features/rads-ontology-reasoning.md`, `.wiki/features/validation-message-clarity.md`, `.wiki/features/acorn-browser-workspace/research-index/index.md`
-- Primary integration lock: browser smoke suite
-- Outcome: The graph checks run as a spec in `web-test-pages`, and the CZML and storage checks run as specs by hand.
-- Focused validation: Confirm that memory measurements still run, that `czml` covers both base paths, and that `workspace-storage` reaches the same point as its baseline.
-- Handoff: Record each result against the baseline. PWT-06 becomes ready.
-
-## PWT-06 — Port the one-window checks for several browsers
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: PWT-05
 - Exact write set: `crates/acorn-web/tests/browser/{page-settings,repository-feedback,local-files,project-map}.spec.mjs` (new), `crates/acorn-web/scripts/{page-settings-smoke,repository-feedback-smoke,local-files-smoke,project-map-smoke}.mjs` (deleted), `crates/acorn-web/tests/browser/support/`, `crates/acorn-web/playwright.config.mjs`, `Makefile`, `crates/acorn-web/README.md`, `crates/acorn-web/STORAGE.md`
 - Primary integration lock: browser smoke suite
 - Outcome: Settings, feedback, local file and project map checks are specs with the same browsers per Make target as today.

@@ -7,9 +7,11 @@ import { repository } from "./tests/browser/support/inputs.mjs";
 const specs = {
   chromium: [
     "buckets",
+    "czml",
     "drone-image",
     "editor",
     "editor-app",
+    "graph",
     "graph-sources",
     "indexeddb",
     "landmark",
@@ -21,6 +23,7 @@ const specs = {
     "site",
     "syntax",
     "template",
+    "workspace-storage",
   ],
   firefox: ["mermaid"],
   webkit: ["mermaid"],
