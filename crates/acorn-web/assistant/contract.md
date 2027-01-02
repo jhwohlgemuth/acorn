@@ -39,7 +39,7 @@ Header `Authorization: Bearer <session>`. The whole body is at most 1 MiB (1,048
 | `source` | optional object, [described below](#source) | 120 KiB serialized |
 | `context` | optional string | 1–262,144 bytes. ZON that describes what the person is looking at and the loaded data. |
 | `capabilities` | array of `{name, description, input}`, may be empty | Different names, and 49,152 bytes serialized. `name` is one of the [action names](bridge.schema.json) (`CapabilityName`), `description` has 1–512 characters, and `input` is a JSON Schema object for the action's input. The service leaves out a capability whose name it does not know, so a page can be newer than its service. |
-| `steps` | array of `{name, input, ok, output}`, may be empty | At most 40 entries and 262,144 bytes serialized. The actions that already ran or were refused for this message, oldest first. `name` has 1–64 characters, and `output` is at most 65,536 bytes: the result, or why it failed. |
+| `steps` | array of `{name, input, ok, output}`, may be empty | At most 40 entries and 262,144 bytes serialized. The actions that already ran or were refused for this message, oldest first. A [check](#checking-an-answer) sends those of the answer before it instead. `name` has 1–64 characters, and `output` is at most 65,536 bytes: the result, or why it failed. |
 
 Without sharing, the browser leaves out `source` and `context`, and offers only capabilities whose results hold no loaded content.
 
@@ -107,6 +107,14 @@ The service refuses an action whose name was not offered, whose input is not an 
 2. It sends the same `message` again with all `steps` so far and the current `context`. Each entry of `refused` becomes a step that failed, with an empty input and the reason as its output, so the model can try another way. The next reply can ask for more actions.
 3. A reply without `actions` and `refused` ends the exchange. Only that text joins the conversation as an assistant turn.
 4. The browser limits the number of rounds, and the person can cancel at any time. Every request counts toward the session's rate limit.
+
+### Checking an answer
+
+After an answer, the person can have the model check it. This needs no route or field of its own. The browser sends a fixed question as the `message`, the `steps` that the answer was based on, the current `context` and no `capabilities`. The last entry of `turns` is the answer. Nothing in the request marks it as a check, and the service treats it like any other.
+
+The browser keeps those steps in memory only, for the last answer, and sends them once more at most, unless that request fails, is cancelled or brings a reply that checks nothing. It drops them when the person asks something else, starts a new conversation, changes the connection, stops sharing or removes a loaded file. Without sharing it keeps none.
+
+A small model may reply with no more than "Checking my last answer...". The browser therefore keeps a reply as a check only when it says "I found no mistakes." or repeats a part of the answer: three words in a row, or a quote of at least two. Otherwise it discards the reply, says that Oakley did not check its answer and lets the person start the check again. This tells whether the model checked, not whether the check is right.
 
 ## Errors
 

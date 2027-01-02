@@ -10,6 +10,10 @@ pub const AGENT_STEPS_LIMIT: usize = 64 * 1024;
 pub const AWAKE_MS: u32 = 45_000;
 /// Shown after the person cancelled a message, which is not a failure.
 pub const CANCELLED: &str = "Cancelled";
+/// What Oakley is asked when the person has it check its last answer. It ends with [`NO_MISTAKES`], by which a reply is recognized.
+pub const CHECK_QUESTION: &str = "Check your last answer. Compare each statement in it with what you read for it, in the steps and the context. \
+List every statement that they contradict or do not support: quote its exact words, then the passage that shows it. \
+Leave out what is right, and change nothing. If there is nothing to list, reply only with: I found no mistakes.";
 /// How Oakley can be connected, in the order shown: value, label, then title. A browser offers the first, and the rest name what Desktop adds.
 pub const CONNECTIONS: [(&str, &str, &str); 5] = [
     ("browser", "Local", "Browser local tools"),
@@ -24,12 +28,18 @@ pub const DRAFT_NOT_KEPT: &str = "The file changed after the draft was made, so 
 pub const DRAFT_WAITS: &str = "The Review editor has unsaved changes to this file. Save or discard them there first, then save this draft.";
 /// Where the ACORN assistant service listens by default.
 pub const LOCAL_SERVICE: &str = "http://127.0.0.1:8787";
+/// What Oakley replies to [`CHECK_QUESTION`] when it finds nothing wrong.
+pub const NO_MISTAKES: &str = "I found no mistakes.";
+/// Shown when the reply to [`CHECK_QUESTION`] checked nothing.
+pub const NOT_CHECKED: &str = "Oakley did not check its answer. Try again, or use a larger model.";
 /// Most of the reason why an action failed that a later question carries, in bytes.
 pub const REASON_LIMIT: usize = 200;
 /// How often Oakley can ask for actions before it has to answer.
 pub const ROUND_LIMIT: usize = 8;
 /// How often to look whether an earlier request has ended, in milliseconds.
 pub const SLOT_MS: u32 = 50;
+/// How many words in a row a check has to share with the answer, so that it is about a statement in it.
+pub const SHARED_WORDS: usize = 3;
 /// How long the avatar shows that Oakley answered, in milliseconds.
 pub const SPEAKING_MS: u32 = 3_000;
 /// Questions an empty chat offers to put in the message box.

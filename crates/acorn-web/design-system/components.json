@@ -2229,6 +2229,11 @@
           "communication": "One line below the chat's message box: an icon and a few words for whether Oakley can answer or the first thing that is missing, then what answers, where it runs and what it can get, and a link to the connection settings. Set data-readiness to ready, disconnected, unconfirmed, model-missing or offline. The words name the state, so color is never the only sign."
         },
         {
+          "id": "check",
+          "name": "Check an answer",
+          "communication": "One button below the last answer, in an .oakley-chat-actions row outside the log, so that a screen reader reads the answer without it. It shows only while that answer can be checked. Pressing it removes it and disables the message box until the reply is there, so focus moves to the log, which has tabindex -1. The check is another turn of the conversation, and neither the button nor the reply says that an answer is verified."
+        },
+        {
           "id": "focus",
           "name": "Focus",
           "communication": "2px outline in --focus offset by 2px; never removed.",

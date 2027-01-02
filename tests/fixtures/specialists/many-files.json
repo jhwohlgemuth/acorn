@@ -1,0 +1,136 @@
+{
+  "about": "Synthetic station logs for scripts/qa/many_files_eval.mjs, which writes one file for each station from `seed`. All stations, people and events are made up. A passage is `plain` when it uses a word of its question and `reworded` when it does not. An answer uses a passage when it names the station and one of the words in `says`. A decoy is about the same subject but is no case of it.",
+  "seed": 20270101,
+  "bytes": 10240,
+  "stations": [
+    "Alder Fen", "Ashgrove Bank", "Barrow Edge", "Birch Hollow", "Blackthorn Rise", "Bramble Wharf", "Calder Point", "Cinder Hill", "Copper Beck", "Dunmore Gap",
+    "Eastry Marsh", "Elder Cross", "Fallow Ridge", "Fernley Dam", "Foxglove Sands", "Gorse Landing", "Greywater Mill", "Harrow Tarn", "Hazel Spit", "Heron Lock",
+    "Juniper Weir", "Kestrel Moor", "Larch Haven", "Linden Ford", "Marram Dune", "Merrow Quay", "Nettle Brook", "Oakham Shelf", "Otter Reach", "Pebble Nook",
+    "Quarry Top", "Redshank Bay", "Rowan Steps", "Saltern Creek", "Sedge Island", "Sorrel Down", "Teasel Banks", "Thornwick Pier", "Willow Cut", "Yarrow Head"
+  ],
+  "people": ["Ines", "Jonas", "Mara", "Petr", "Sunniva", "Tomasz", "Leila", "Oskar"],
+  "filler": [
+    "{person} walked the line from the gate to the mast and found everything in order.",
+    "The download took {n} minutes and the file opened without trouble.",
+    "Cut back the grass around the rain gauge to a width of {n} paces.",
+    "Changed the desiccant and wrote the date on the bag.",
+    "Clear sky, light wind from the {wind}, good light for the photographs.",
+    "Took {n} photographs of the site from the usual corner.",
+    "The snow pole was straight and the marks were easy to read.",
+    "{person} repainted the numbers on the staff gauge.",
+    "Tightened the bolts at the foot of the mast by a quarter turn.",
+    "The solar panel was dusty, so it got a wipe with a soft cloth.",
+    "Soil samples {n} to {m} went into the cool box and back to the lab the same evening.",
+    "A group of students visited and {person} showed them how the tipping bucket works.",
+    "The path is dry again and the car can be left at the second gate.",
+    "Brought {n} new labels and replaced the faded ones.",
+    "Voltage was {v} at arrival and {v} at departure.",
+    "The river was low and slow, with a little foam near the bank.",
+    "{person} made a sketch of the sensor layout for the handbook.",
+    "Collected {n} leaf samples along the transect, each in its own paper bag.",
+    "Fog until ten o'clock, then bright and still.",
+    "The spare key is now in the office and no longer in the car.",
+    "Replaced the cable ties on the lower half of the mast.",
+    "The next visit is planned for the {n}th, together with the survey team.",
+    "Measured the height of the vegetation at {n} places.",
+    "{person} swept the platform and oiled the hinge of the door.",
+    "The firmware was updated to release {n}.{m} in under a quarter of an hour.",
+    "Two walkers asked what the mast is for, and {person} gave them a leaflet.",
+    "Wind picked up in the afternoon, so the drone stayed in its box.",
+    "Counted {n} species on the plot, one more than in the spring.",
+    "The signal to the base station had {n} bars all day.",
+    "Put fresh gravel on the last stretch before the platform.",
+    "{person} checked the list of spare parts and ordered a new fuse.",
+    "The stream sample was clear, with a faint smell of peat.",
+    "Marked the corners of plot {n} with new wooden pegs.",
+    "Lunch on the platform, then the second half of the transect.",
+    "The notice board has a new map with all paths on it.",
+    "Rain is forecast for the weekend, about {n} millimetres.",
+    "{person} labelled the bags and filled in the sample sheet on the spot.",
+    "The leaves are turning, and the canopy photographs show more sky than last month.",
+    "Moved the bench {n} metres toward the trees for some shade.",
+    "The ground was firm enough for the trolley, which saved two trips.",
+    "Copied the field notes of {person} into the shared folder.",
+    "Opened and closed every valve once, as the handbook asks.",
+    "The tripod now stands on three flat stones.",
+    "Noted the position of the sun at noon for the shading study.",
+    "{person} and {person} took the soil corer down to {n} centimetres.",
+    "First frost of the season on the grass, gone by nine.",
+    "The old paint on the door will last another year.",
+    "Filled the bottle for the lab to the upper line and kept it in the dark."
+  ],
+  "questions": [
+    {
+      "id": "water",
+      "page": "Home",
+      "question": "At which stations did water get into the equipment, and what was affected?",
+      "passages": [
+        { "kind": "plain", "text": "Water had got into the battery box, so both batteries were swapped.", "says": ["batter"] },
+        { "kind": "plain", "text": "Found water inside the logger housing, though the memory card survived.", "says": ["logger", "housing"] },
+        { "kind": "reworded", "text": "The modem was dripping with condensation when the lid came off, and it no longer starts.", "says": ["modem"] },
+        { "kind": "reworded", "text": "The junction box has a warped lid, and two centimetres of rain stood inside it.", "says": ["junction"] }
+      ],
+      "decoy": "Opened the battery box after the storm, and it was bone dry."
+    },
+    {
+      "id": "injury",
+      "page": "Review",
+      "question": "Where was someone hurt or nearly hurt, and what happened?",
+      "passages": [
+        { "kind": "plain", "text": "Leila was hurt when the ladder slid, and her wrist is bruised.", "says": ["ladder", "wrist"] },
+        { "kind": "plain", "text": "Nobody was hurt when the old mast fell, but it missed Jonas by a metre.", "says": ["mast"] },
+        { "kind": "reworded", "text": "Mara twisted her ankle on the wet boards and rested for two days.", "says": ["ankle"] },
+        { "kind": "reworded", "text": "A branch came down on the very spot where Petr had been standing a minute before.", "says": ["branch"] }
+      ],
+      "decoy": "Practised the rescue drill with a dummy, which reached the road in nine minutes."
+    },
+    {
+      "id": "gaps",
+      "page": "Home",
+      "question": "Which stations lost data, and for what period?",
+      "passages": [
+        { "kind": "plain", "text": "Nine days of data were lost because the card was full.", "says": ["nine", "9"] },
+        { "kind": "plain", "text": "The restart cost us data: 3 to 7 May is lost for good.", "says": ["may"] },
+        { "kind": "reworded", "text": "The file jumps from 11 March to 2 April with nothing in between.", "says": ["march"] },
+        { "kind": "reworded", "text": "The recorder had been left on standby, so there is no record of the past five weeks.", "says": ["five", "5"] }
+      ],
+      "decoy": "The download looked two days short at first, but the rest was on the second card."
+    },
+    {
+      "id": "land",
+      "page": "Review",
+      "question": "At which stations is our permission to use the land ending or in doubt, and why?",
+      "passages": [
+        { "kind": "plain", "text": "Our permission for this site ends on 30 September and has not been renewed.", "says": ["september"] },
+        { "kind": "plain", "text": "The owner is no longer sure about our permission, because the track gets too much traffic.", "says": ["traffic", "track"] },
+        { "kind": "reworded", "text": "The farm has been sold, and the buyers want a word before anyone comes back.", "says": ["sold", "buyer"] },
+        { "kind": "reworded", "text": "The council wrote that the lease stops in spring, when the plot becomes a car park.", "says": ["lease", "council", "car park"] }
+      ],
+      "decoy": "Signed the land agreement again, this time for ten years."
+    },
+    {
+      "id": "animals",
+      "page": "Home",
+      "question": "Where did animals damage the equipment, and what did they damage?",
+      "passages": [
+        { "kind": "plain", "text": "Animals had damaged the cable of the wind sensor, and it needs a metal sleeve.", "says": ["cable", "wind"] },
+        { "kind": "plain", "text": "The antenna post leans after damage by a cow that used it as a scratching post.", "says": ["antenna", "post"] },
+        { "kind": "reworded", "text": "Mice had nested in the power supply and chewed through two wires.", "says": ["power supply", "wire"] },
+        { "kind": "reworded", "text": "A woodpecker has drilled three holes in the thermometer shelter.", "says": ["thermometer", "shelter"] }
+      ],
+      "decoy": "Deer tracks all round the mast, but nothing had been touched."
+    },
+    {
+      "id": "offsets",
+      "page": "Review",
+      "question": "Which stations have a sensor that gives wrong readings, and how far off is it?",
+      "passages": [
+        { "kind": "plain", "text": "The thermometer gives wrong readings, 1.8 degrees too warm beside the reference.", "says": ["1.8"] },
+        { "kind": "plain", "text": "The readings of the level sensor are wrong by 12 cm against the staff gauge.", "says": ["12"] },
+        { "kind": "reworded", "text": "The barometer sits 4 hPa under the one at the airport, whatever the weather.", "says": ["4 hpa", "4 hectopascal"] },
+        { "kind": "reworded", "text": "Next to the hand-held meter, humidity comes out 9 points high every time.", "says": ["9 p", "nine p", "9%", "9 %"] }
+      ],
+      "decoy": "The wind sensor agreed with the hand-held meter to within 0.1 m/s."
+    }
+  ]
+}

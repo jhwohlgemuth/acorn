@@ -8,6 +8,19 @@
 - Not verified: the GitHub and GitLab workflows with the specs.
 - Next action: PWT-08, when the owner asks for it. It needs `cargo build --bin acorn` and a build for `/`. The owner has not decided on the four outdated specs: correcting the first three is a small change, and `workspace-storage` is more work.
 
+## Implementation — Oakley checks its own answers (OSA)
+- Plan: retired 2027-01-01. OSA-01 and OSA-15 to OSA-18 are complete; OSA-02 to OSA-12 (parallel readers) were dropped by the result of OSA-17. All files are uncommitted on `9f92d0026`; nothing may be committed or pushed without a request.
+- Records: the [results](../tests/fixtures/specialists/results.md) of OSA-01 (165 calls for each model) and OSA-16 (60 for each). The replies and the verdicts on the real answers are in `target/specialists/`, which Git ignores; `specialist_eval.py report` scores them without a model. The [contract](../crates/acorn-web/assistant/contract.md#checking-an-answer) and the [guide](../docs/src/browser/oakley.md#check-an-answer) describe the button.
+- Decision (owner): use a self-check in place of separate checkers. No second pass.
+- Where things are: `Evidence` and `OakleyState::check` in `oakley/exchange.rs`, the effect that drops results in `oakley/mod.rs`, the button in `oakley/panel.rs`, `CHECK_QUESTION` in `util/constants/oakley.rs`.
+- Learned: the message box is disabled while Oakley works, so a button that disappears has to hand the focus to the conversation. A removed file also counts as no longer shared.
+- Verified state (2027-01-01, after OSA-18): all 572 `acorn-web` tests, clippy for the host and WASM, `make rubric-check` and `make design-check`. On the release build for `/acorn`: every part of `make web-test-pages`, and the new spec in Chromium and WebKit. The other chat checks of `make desktop-ui-test` last ran before OSA-18.
+- Measured (OSA-16, 2027-01-01) with `specialist_eval.py oakley`, which starts `acorn serve assistant` and sends the shipped question: Claude passes with 20 of 20 and 0 of 20, and cleared nine of ten real answers. `llama3.1:8b` fails: it replies "Checking my last answer..." and checks nothing.
+- Not verified: larger mistakes that a model made itself, long evidence, a real model in the page, and a native Desktop window.
+- Measured (OSA-17, 2027-01-01) with `scripts/qa/many_files_eval.mjs`, which drives the built page: 22 of 24 passages in 40 files, and 24 of 24 in a second pass with the pages swapped, in 48 calls. The [record](../tests/fixtures/specialists/many-files-results.md) lists what this does not show.
+- Fixed (OSA-18, 2027-01-01): `Entry::is_checked_by` keeps a reply as a check only when it says "I found no mistakes." or repeats a part of the answer. It kept all 50 of Claude's replies and none of the 87 replies of `llama3.1:8b` that checked nothing.
+- Next action: none. A commit waits for the owner's request.
+
 ## Implementation — Assistants for other apps (AOA)
 - Plan: retired 2027-01-01 (AOA-01 to AOA-11 complete). All of the work is uncommitted on `6620857a`; nothing may be committed or pushed without a request.
 - Records: the [contract](../crates/acorn-assistant/contract/profiles.md), the [guide](../docs/src/packages/acorn-assistant.md) and the [acceptance record](../crates/acorn-assistant/contract/acceptance.md).

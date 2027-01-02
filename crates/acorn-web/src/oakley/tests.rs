@@ -1,6 +1,6 @@
 use super::connection::{sharing, Readiness, Route};
 use super::dock::{Alertness, DockEdge, Mood, Reaction, Signs};
-use super::exchange::Entry;
+use super::exchange::{Entry, Evidence, Exchange};
 use super::fixes::AcceptedFix;
 use super::notice::{Occasion, Outcome};
 use super::window::{Mirror, Order, Update};
@@ -8,6 +8,8 @@ use super::{connections, initially_hidden, uses_service, AvatarStyle, OakleyView
 use crate::assistant::display::ReplyView;
 use crate::assistant::{Consent, Service};
 use acorn_core::Untrusted;
+use acorn_web::session::SuppliedFile;
+use acorn_web::util::constants::oakley::{CHECK_QUESTION, NO_MISTAKES};
 use alloc::collections::BTreeSet;
 use serde_json::{json, Value};
 use strum::IntoEnumIterator;
@@ -20,6 +22,71 @@ fn test_avatar_follows_the_theme_unless_a_known_style_is_saved() {
         .map(|style| AvatarStyle::saved(Some(style.as_ref())))
         .collect::<Vec<_>>();
     assert_eq!(restored, AvatarStyle::iter().collect::<Vec<_>>());
+}
+#[test]
+fn test_check_is_asked_as_a_question_of_the_person() {
+    let answer = Entry::Oakley {
+        is_cut: false,
+        provenance: None,
+        view: ReplyView::from_agent(Untrusted::new("Two.")),
+    };
+    let entries = [Entry::User("How many?".into()), answer, Entry::Check];
+    let asked = Entry::turns(&entries).last().cloned();
+    assert_eq!(asked, Some(json!({"role": "user", "text": CHECK_QUESTION})));
+    assert!(CHECK_QUESTION.ends_with(&format!("reply only with: {NO_MISTAKES}")));
+}
+#[test]
+fn test_check_needs_a_statement_of_the_answer_or_the_fixed_sentence() {
+    let is_checked = |answer: &str, reply: &str| {
+        let said = Entry::Oakley {
+            is_cut: false,
+            provenance: None,
+            view: ReplyView::from_agent(Untrusted::new(answer)),
+        };
+        Entry::is_checked_by(&[said, Entry::Check], &Untrusted::new(reply))
+    };
+    let answer = "The pump runs at **60 degrees**, so it doesn\u{2019}t need the larger fan.";
+    let checks = [
+        "I found no mistakes.",
+        "**I found no mistakes**",
+        "\"The pump runs at 60 degrees\" is wrong: the notes say 40.",
+        "- \u{201C}60 degrees\u{201D}: the notes say 40.",
+        "| Statement | Shown by |\n| --- | --- |\n| 60 degrees | 40 degrees |",
+        "The notes do not say that it doesn't need the larger fan.",
+    ];
+    checks.into_iter().for_each(|reply| assert!(is_checked(answer, reply), "{reply}"));
+    let others = [
+        "Checking my last answer...",
+        "Comparing the answer with the steps and the context",
+        "I found the following mistakes:",
+        "Reviewing \"the last answer\"",
+        "...",
+    ];
+    others.into_iter().for_each(|reply| assert!(!is_checked(answer, reply), "{reply}"));
+    assert!(is_checked("Two.", "\"Two\" is wrong. The record lists three."));
+    assert!(!is_checked("Two.", "Checking my last answer..."));
+}
+#[test]
+fn test_check_results_are_dropped_when_they_are_no_longer_shared() {
+    let file = |path: &str| SuppliedFile {
+        path: path.into(),
+        content: "{}".into(),
+    };
+    let files = [file("a.json"), file("b.json")];
+    let kept = Evidence::of(Exchange::default(), Some("local".into()), &files).unwrap();
+    assert!(kept.is_current("local", &files));
+    assert!(kept.is_current("local", &[file("a.json"), file("b.json"), file("c.json")]));
+    assert!(!kept.is_current("local", &files[..1]), "A removed file is not sent again");
+    assert!(!kept.is_current("other", &files), "Another connection or choice gets nothing");
+}
+#[test]
+fn test_check_results_are_kept_only_for_a_shared_answer() {
+    let allowed = || Some("local".to_owned());
+    let mut exchange = Exchange::default();
+    assert!(Evidence::of(exchange.clone(), allowed(), &[]).is_some());
+    assert!(Evidence::of(exchange.clone(), None, &[]).is_none());
+    exchange.is_check = true;
+    assert!(Evidence::of(exchange, allowed(), &[]).is_none());
 }
 #[test]
 fn test_connection_overview_names_the_first_thing_that_is_missing() {
@@ -303,6 +370,7 @@ fn test_web_chat_window_gets_everything_it_shows_and_no_token() {
         view: ReplyView::from_agent(Untrusted::new("Done")),
     };
     let shown = Mirror {
+        can_check: true,
         decisions: vec![("1:title".to_owned(), true)],
         question: Some(("3:1".to_owned(), "Delete a.json?".to_owned())),
         service: Some(service.clone()),
@@ -323,6 +391,7 @@ fn test_web_chat_window_gets_everything_it_shows_and_no_token() {
 #[test]
 fn test_web_chat_window_messages_match_what_the_script_sends() {
     let order = |value: Value| serde_json::from_value::<Order>(value).unwrap();
+    assert_eq!(order(json!({"type": "check"})), Order::Check);
     assert_eq!(order(json!({"type": "opened"})), Order::Opened);
     assert_eq!(order(json!({"type": "seen"})), Order::Seen);
     assert_eq!(order(json!({"type": "closed", "message": null})), Order::Closed { message: None });

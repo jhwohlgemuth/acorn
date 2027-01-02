@@ -136,6 +136,7 @@ pub(super) fn ChatPanel() -> Element {
         busy,
         draft,
         error,
+        evidence,
         files,
         mut message,
         offline,
@@ -163,6 +164,7 @@ pub(super) fn ChatPanel() -> Element {
     let route = oakley.route(is_service);
     let readiness = route.readiness(confirmed, offline());
     let can_send = readiness == Readiness::Ready && !working && !is_too_long && !message().trim().is_empty();
+    let can_check = readiness == Readiness::Ready && !working && evidence.read().is_some();
     // ACORN's window shares its own files, whatever this one could restore.
     let files = if is_window { files() } else { bench.workspace.read().files.len() };
     let shared = match files {
@@ -227,9 +229,15 @@ pub(super) fn ChatPanel() -> Element {
                         }
                     }
                 }
-                div { class: "oakley-chat-transcript", role: "log", "aria-live": "polite", "aria-relevant": "additions",
+                div { id: "oakley-transcript", class: "oakley-chat-transcript", role: "log", tabindex: "-1", "aria-live": "polite", "aria-relevant": "additions",
                     for (index, entry) in turns().into_iter().enumerate() {
                         EntryView { key: "{index}", entry, index }
+                    }
+                }
+                // Outside the log, so that a screen reader reads the answer and not its button.
+                if can_check {
+                    div { class: "oakley-chat-actions",
+                        button { r#type: "button", title: "Have Oakley compare its last answer with what it read for it", onclick: move |_| { order(Order::Check); script::focus_oakley_transcript(); }, Icon { name: "search" } "Check this answer" }
                     }
                 }
                 if let Some(question) = pending() {

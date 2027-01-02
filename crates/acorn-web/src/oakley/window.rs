@@ -3,7 +3,7 @@
 //! ACORN's window keeps the connection, the conversation and the work, so what Oakley does still happens where the person sees the workspace.
 //! It sends the chat's window a copy of what the chat shows, and gets back what the person does there.
 //! The tokens of the assistant service are not part of that copy.
-use super::exchange::{Entry, Question};
+use super::exchange::{Entry, Evidence, Question};
 use super::fixes::FixDecision;
 use super::panel::ChatPanel;
 use super::OakleyState;
@@ -28,6 +28,8 @@ pub(super) enum Order {
     Allow { asked: String },
     /// Allow or decline the action that `question` is about.
     Answer { is_allowed: bool, question: String },
+    /// Have Oakley check its last answer.
+    Check,
     /// The chat's window closed, with `message` in the composer unless it crashed.
     Closed { message: Option<String> },
     /// Accept or decline a fix in the unsaved text of its file.
@@ -77,6 +79,8 @@ pub(super) struct Mirror {
     pub(super) agent: String,
     pub(super) browser_consent: Option<Consent>,
     pub(super) busy: bool,
+    /// Whether ACORN's window has what Oakley read for its last answer. The results themselves stay there.
+    pub(super) can_check: bool,
     pub(super) consent: String,
     pub(super) decisions: Vec<(String, bool)>,
     pub(super) draft: Option<Draft>,
@@ -107,6 +111,7 @@ impl Mirror {
             agent: (state.agent)(),
             browser_consent: (state.browser_consent)(),
             busy: (state.busy)(),
+            can_check: state.evidence.read().is_some(),
             consent: (state.consent)(),
             decisions: (state.decisions)(),
             draft: (state.draft)(),
@@ -142,6 +147,7 @@ impl Mirror {
             mut endpoint_origin,
             mut endpoint_profile,
             mut error,
+            mut evidence,
             mut files,
             mut message,
             mut offline,
@@ -166,6 +172,7 @@ impl Mirror {
         endpoint_origin.set(self.endpoint_origin);
         endpoint_profile.set(self.endpoint_profile);
         error.set(self.error);
+        evidence.set(self.can_check.then(Evidence::default));
         files.set(self.files);
         offline.set(self.offline);
         pending.set(self.question.map(|(id, text)| Question::shown(id, text)));
@@ -224,6 +231,11 @@ impl OakleyState {
         match order {
             | Order::Allow { asked } => self.allow(&asked),
             | Order::Answer { is_allowed, question } => self.answer(bench, &question, is_allowed),
+            | Order::Check => {
+                if !*busy.peek() {
+                    self.check(bench);
+                }
+            }
             | Order::Closed { message: text } => {
                 if *place.peek() == Place::Away {
                     place.set(Place::Dock);

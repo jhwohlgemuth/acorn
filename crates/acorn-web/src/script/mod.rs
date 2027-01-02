@@ -525,6 +525,10 @@ pub(crate) fn focus_oakley(open: bool) {
         "requestAnimationFrame(() => document.getElementById({open} ? 'oakley-message' : 'oakley-launcher')?.focus())"
     ));
 }
+/// Focus the conversation in Oakley's chat and leave its scroll position alone, because following new replies depends on it.
+pub(crate) fn focus_oakley_transcript() {
+    EventName::from(["focus", "oakley", "transcript"]).fire(js!("document.getElementById('oakley-transcript')?.focus({preventScroll: true})"));
+}
 /// Bring the other window to the front: the one with Oakley's chat from ACORN's window, and ACORN's from the chat's. A browser can refuse.
 pub(crate) fn focus_oakley_window() {
     EventName::from(["focus", "oakley", "window"]).fire(js!("window.acornOakleyWindow?.focus()"));

@@ -13,7 +13,7 @@ use core::future::Future;
 use core::str::FromStr;
 use dioxus::core::Runtime;
 use dioxus::prelude::*;
-use exchange::{Entry, Question};
+use exchange::{Entry, Evidence, Question};
 use serde_json::{json, Value};
 use strum::{AsRefStr, EnumIter, EnumString, IntoEnumIterator};
 
@@ -84,6 +84,8 @@ pub(crate) struct OakleyState {
     endpoint_origin: Signal<String>,
     endpoint_profile: Signal<String>,
     error: Signal<String>,
+    /// What Oakley read for its last answer, while it can check the answer.
+    evidence: Signal<Option<Evidence>>,
     /// How many files ACORN's window has loaded, when this one holds only the chat.
     files: Signal<usize>,
     /// Whether the dock and chat are hidden.
@@ -181,6 +183,7 @@ impl OakleyState {
             endpoint_origin: use_signal(|| "http://localhost:11434".to_string()),
             endpoint_profile: use_signal(|| "default".to_string()),
             error: use_signal(String::new),
+            evidence: use_signal(|| None),
             files: use_signal(|| 0),
             hidden: use_context::<OakleyHidden>().0,
             message: use_signal(String::new),
@@ -207,14 +210,27 @@ impl OakleyState {
             mut accepted,
             mut decisions,
             mut draft,
+            mut evidence,
             turns,
             ..
         } = state;
+        use_effect(move || {
+            let allowed = state.view(native).asked();
+            let is_stale = evidence
+                .read()
+                .as_ref()
+                .is_some_and(|kept| !kept.is_current(&allowed, &workspace.read().files));
+            // The chat's own window gets no results, only whether ACORN's window has them.
+            if is_stale && !is_window {
+                evidence.set(None);
+            }
+        });
         use_effect(move || {
             // Decisions name a proposal by its message number, and a new conversation counts from one again.
             if turns.read().is_empty() {
                 accepted.set(Vec::new());
                 decisions.set(Vec::new());
+                evidence.set(None);
                 let kept = draft.peek().clone().map(Draft::detached);
                 draft.set(kept);
             }

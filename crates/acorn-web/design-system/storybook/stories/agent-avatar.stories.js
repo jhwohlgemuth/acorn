@@ -10,6 +10,7 @@ export const Pixel = { args: { specimen: "agent-avatar-pixel" } };
 export const LookChoice = { args: { specimen: "agent-avatar-look" } };
 export const LookDirections = { args: { specimen: "agent-avatar-directions" } };
 export const ConnectionOverview = { args: { specimen: "agent-avatar-connection" } };
+export const AnswerCheck = { args: { specimen: "agent-avatar-check" } };
 export const Favicon = { args: { specimen: "agent-avatar-favicon" } };
 export const Dock = { args: { specimen: "agent-avatar-dock" } };
 export const DisabledControls = { args: { disableControls: true } };

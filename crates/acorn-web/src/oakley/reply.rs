@@ -15,6 +15,7 @@ use crate::syntax::DiffReview;
 use crate::ui::Icon;
 use acorn_core::{util::MimeType, Untrusted};
 use acorn_web::session::{SuppliedFile, Workspace};
+use acorn_web::util::constants::oakley::CHECK_QUESTION;
 use dioxus::prelude::*;
 use serde_json::Value;
 
@@ -154,6 +155,7 @@ pub(super) fn EntryView(entry: Entry, index: usize) -> Element {
     let bench = Workbench::use_current();
     match entry {
         | Entry::Aside(text) => rsx! { p { class: "oakley-aside", "{text.terminal()}" } },
+        | Entry::Check => rsx! { Turn { is_user: true, span { class: "oakley-turn-text", "{CHECK_QUESTION}" } } },
         | Entry::Oakley { provenance, view, .. } => {
             let origin = provenance.filter(|value| !value.is_null());
             rsx! {

@@ -7,9 +7,11 @@ use crate::assistant::{chat_body, recent_turns, transport_error, ChatOutcome, Se
 use crate::script;
 use acorn_core::Untrusted;
 use acorn_schema::agent::CapabilityName;
+use acorn_web::session::SuppliedFile;
 use acorn_web::util::constants::assistant::CONTEXT_LIMIT;
 use acorn_web::util::constants::oakley::{
-    AGENT_LIMIT, AGENT_REQUEST_LIMIT, AGENT_STEPS_LIMIT, CANCELLED, REASON_LIMIT, ROUND_LIMIT, SLOT_MS, SPEAKING_MS, STEPS_LIMIT, STEP_LIMIT,
+    AGENT_LIMIT, AGENT_REQUEST_LIMIT, AGENT_STEPS_LIMIT, CANCELLED, CHECK_QUESTION, NOT_CHECKED, NO_MISTAKES, REASON_LIMIT, ROUND_LIMIT,
+    SHARED_WORDS, SLOT_MS, SPEAKING_MS, STEPS_LIMIT, STEP_LIMIT,
 };
 use alloc::collections::{BTreeSet, VecDeque};
 use dioxus::prelude::*;
@@ -22,6 +24,8 @@ use serde_json::{json, Value};
 pub(super) enum Entry {
     /// What Oakley said before it ran actions.
     Aside(Untrusted),
+    /// The request to check the last answer.
+    Check,
     /// An answer, with what a directly asked agent says about its origin.
     Oakley {
         /// Whether Oakley had to answer because it could ask for no more actions.
@@ -52,6 +56,17 @@ enum Failure {
     /// The message did not arrive.
     Unsent(String),
 }
+/// What Oakley read for its last answer, so that it can check the answer against it.
+///
+/// The results can hold loaded content, so they stay in memory and in this window.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Evidence {
+    /// What the person had allowed. The results go to nobody else.
+    allowed: String,
+    /// Paths that were loaded. A result can hold content of any of them.
+    files: BTreeSet<String>,
+    steps: Vec<Step>,
+}
 /// A question on its way to an answer.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Exchange {
@@ -60,6 +75,8 @@ pub(super) struct Exchange {
     conversation: u64,
     /// Earlier messages and answers.
     history: Vec<Value>,
+    /// Whether Oakley checks its last answer, for which it may not ask for actions.
+    pub(super) is_check: bool,
     message: String,
     /// Names of the actions that the model could choose from.
     offered: BTreeSet<CapabilityName>,
@@ -79,12 +96,26 @@ pub(super) struct Question {
     pub(super) text: String,
 }
 impl Entry {
+    /// Whether `reply` checks the last answer in `entries`: it says that it found no mistakes, or it repeats a part of the answer.
+    ///
+    /// A small model may only say that it is checking. That must not stand as a check.
+    pub(super) fn is_checked_by(entries: &[Self], reply: &Untrusted) -> bool {
+        let answer = entries.iter().rev().find_map(|entry| match entry {
+            | Self::Oakley { view, .. } => Some(&view.text),
+            | _ => None,
+        });
+        let checks = |reply: &String| {
+            let is_about = |answer: &String| shares_statement(reply, answer);
+            shares_run(&words(reply), &words(NO_MISTAKES), usize::MAX) || answer.is_some_and(|answer| answer.satisfies(is_about))
+        };
+        reply.satisfies(checks)
+    }
     /// What the action did, for a question that goes on where this one stopped.
     fn done(&self) -> Option<String> {
         match self {
             | Self::Step { ok: true, summary, .. } => Some(format!("- {summary}: done")),
             | Self::Step { output, summary, .. } => Some(format!("- {summary}: failed. {}", clipped(output, REASON_LIMIT))),
-            | Self::Aside(_) | Self::Oakley { .. } | Self::User(_) => None,
+            | Self::Aside(_) | Self::Check | Self::Oakley { .. } | Self::User(_) => None,
         }
     }
     /// The conversation as earlier turns for the model.
@@ -97,9 +128,11 @@ impl Entry {
             (!done.is_empty()).then(|| format!("{note}\n{}", done.join("\n")))
         };
         let oakley = |text: String| json!({"role": "Oakley", "text": text});
+        let user = |text: &str| json!({"role": "user", "text": text});
         let (turns, done) = entries.iter().fold((Vec::new(), Vec::new()), |(mut turns, mut done), entry| {
             match entry {
                 | Self::Aside(_) | Self::Step { .. } => done.extend(entry.done()),
+                | Self::Check => turns.push(user(CHECK_QUESTION)),
                 | Self::Oakley { is_cut, view, .. } => {
                     let said = json!(view.text).as_str().unwrap_or_default().to_owned();
                     let before = record(&done).filter(|_| *is_cut);
@@ -108,13 +141,29 @@ impl Entry {
                 }
                 | Self::User(text) => {
                     turns.extend(record(&done).map(oakley));
-                    turns.push(json!({"role": "user", "text": text}));
+                    turns.push(user(text));
                     done.clear();
                 }
             }
             (turns, done)
         });
         turns.into_iter().chain(record(&done).map(oakley)).collect()
+    }
+}
+impl Evidence {
+    /// Whether the results may still be sent: the person allows the same as before, and removed none of the files.
+    pub(super) fn is_current(&self, allowed: &str, files: &[SuppliedFile]) -> bool {
+        let loaded = files.iter().map(|file| file.path.as_str()).collect::<BTreeSet<_>>();
+        self.allowed == allowed && self.files.iter().all(|path| loaded.contains(path.as_str()))
+    }
+    /// What `exchange` read while the person had `allowed` sharing, or nothing after a check, which is not checked again.
+    pub(super) fn of(exchange: Exchange, allowed: Option<String>, files: &[SuppliedFile]) -> Option<Self> {
+        let Exchange { is_check, steps, .. } = exchange;
+        allowed.filter(|_| !is_check).map(|allowed| Self {
+            allowed,
+            files: files.iter().map(|file| file.path.clone()).collect(),
+            steps,
+        })
     }
 }
 impl OakleyState {
@@ -210,6 +259,7 @@ impl OakleyState {
             asking,
             mut browser_consent,
             mut error,
+            mut evidence,
             mut message,
             mut running,
             mut service,
@@ -219,13 +269,15 @@ impl OakleyState {
         } = self;
         let shares = self.view(available()).shares;
         let is_needle = *transport.peek() == "needle";
-        let is_last = exchange.rounds >= ROUND_LIMIT || exchange.steps.len() >= STEP_LIMIT;
+        let is_cut = !exchange.is_check && (exchange.rounds >= ROUND_LIMIT || exchange.steps.len() >= STEP_LIMIT);
+        let is_last = is_cut || exchange.is_check;
         let offers = if is_last || is_needle { Vec::new() } else { offers(shares).await };
         // A cancelled request keeps its place until it has ended, and there is only one.
         while *asking.peek() && self.is_current(&exchange) {
             script::wait(SLOT_MS).await.unwrap_or_default();
         }
         let view = self.view(available());
+        let allowed = view.shares.then(|| view.asked());
         let connected = service.peek().clone().filter(|_| view.is_service);
         let reply = match connected {
             | _ if !self.is_current(&exchange) => Err(Failure::Told(CANCELLED.into())),
@@ -255,17 +307,23 @@ impl OakleyState {
                 })
             }
             | Ok((view, _)) if is_blank(&view.text) => {
+                self.withdraw_check();
                 self.settle();
-                error.set("Oakley stopped before it finished. Ask it to go on.".into());
+                let advice = if exchange.is_check { "Try again." } else { "Ask it to go on." };
+                error.set(format!("Oakley stopped before it finished. {advice}"));
+                self.notify(Occasion::Problem);
+                None
+            }
+            | Ok((view, _)) if exchange.is_check && !Entry::is_checked_by(&turns.peek(), &view.text) => {
+                self.withdraw_check();
+                self.settle();
+                error.set(NOT_CHECKED.into());
                 self.notify(Occasion::Problem);
                 None
             }
             | Ok((view, provenance)) => {
-                turns.write().push(Entry::Oakley {
-                    is_cut: is_last,
-                    provenance,
-                    view,
-                });
+                turns.write().push(Entry::Oakley { is_cut, provenance, view });
+                evidence.set(Evidence::of(exchange, allowed, &bench.workspace.peek().files));
                 self.settle();
                 self.announce();
                 self.notify(Occasion::Answer);
@@ -283,6 +341,7 @@ impl OakleyState {
                 Some(exchange)
             }
             | Err(failure) => {
+                self.withdraw_check();
                 self.settle();
                 match failure {
                     | Failure::Expired => {
@@ -293,12 +352,13 @@ impl OakleyState {
                     | Failure::Limited(seconds) => error.set(format!("Too many messages. Try again in {seconds} seconds.")),
                     | Failure::ServiceChanged => {
                         browser_consent.set(None);
+                        evidence.set(None);
                         error.set("The service changed its provider or model, so the reply was discarded. Review and allow again.".into());
                     }
                     | Failure::Told(why) => error.set(why),
                     | Failure::Unsent(why) => {
                         // Nothing was answered or done yet, so the message can go back to where it was written.
-                        if exchange.rounds == 0 {
+                        if exchange.rounds == 0 && !exchange.is_check {
                             turns.write().pop();
                             message.set(exchange.message);
                         }
@@ -419,6 +479,33 @@ impl OakleyState {
             }
         });
     }
+    /// Show `entry` and answer it.
+    fn begin(self, bench: Workbench, entry: Entry, asked: Exchange) {
+        let Self {
+            mut busy,
+            conversation,
+            mut error,
+            mut run,
+            mut speaking,
+            mut turns,
+            ..
+        } = self;
+        let history = Entry::turns(&turns.peek());
+        run.with_mut(|run| *run = run.wrapping_add(1));
+        let exchange = Exchange {
+            conversation: *conversation.peek(),
+            history,
+            run: *run.peek(),
+            ..asked
+        };
+        turns.write().push(entry);
+        error.set(String::new());
+        busy.set(true);
+        speaking.set(false);
+        script::follow_chat(true);
+        self.react(Reaction::Nod);
+        keep_running(self.carry_on(bench, exchange));
+    }
     /// Alternate between the model and its actions until there is an answer, a question or a failure.
     async fn carry_on(self, bench: Workbench, exchange: Exchange) {
         let mut next = Some(exchange);
@@ -428,6 +515,20 @@ impl OakleyState {
             } else {
                 self.act(bench.clone(), current).await
             };
+        }
+    }
+    /// Have Oakley compare its last answer with what it read for it, in one more request.
+    pub(super) fn check(self, bench: Workbench) {
+        let Self { evidence, .. } = self;
+        let kept = evidence.peek().clone();
+        if let Some(Evidence { steps, .. }) = kept {
+            let exchange = Exchange {
+                is_check: true,
+                message: CHECK_QUESTION.to_owned(),
+                steps,
+                ..Exchange::default()
+            };
+            self.begin(bench, Entry::Check, exchange);
         }
     }
     /// Start a new conversation and drop the review draft, once everything in this browser was deleted.
@@ -461,37 +562,16 @@ impl OakleyState {
     /// Send the message in the composer.
     pub(super) fn send(self, bench: Workbench) {
         let Self {
-            mut busy,
-            conversation,
-            mut error,
-            mut message,
-            mut run,
-            mut speaking,
-            mut turns,
-            ..
+            mut evidence, mut message, ..
         } = self;
         let text = message.peek().clone();
-        let history = Entry::turns(&turns.peek());
-        run.with_mut(|run| *run = run.wrapping_add(1));
         let exchange = Exchange {
-            approved: false,
-            conversation: *conversation.peek(),
-            history,
             message: text.clone(),
-            offered: BTreeSet::new(),
-            queue: VecDeque::new(),
-            rounds: 0,
-            run: *run.peek(),
-            steps: Vec::new(),
+            ..Exchange::default()
         };
-        turns.write().push(Entry::User(text));
+        evidence.set(None);
         message.set(String::new());
-        error.set(String::new());
-        busy.set(true);
-        speaking.set(false);
-        script::follow_chat(true);
-        self.react(Reaction::Nod);
-        keep_running(self.carry_on(bench, exchange));
+        self.begin(bench, Entry::User(text), exchange);
     }
     fn settle(self) {
         let Self { mut busy, mut running, .. } = self;
@@ -539,6 +619,7 @@ impl OakleyState {
         speaking.set(false);
         self.settle();
         if was_busy {
+            self.withdraw_check();
             let unanswered = match turns.peek().last() {
                 // An action that is running still does its work, so its question stays above it.
                 | Some(Entry::User(text)) if !is_acting => Some(text.clone()),
@@ -556,6 +637,14 @@ impl OakleyState {
             }
         }
     }
+    /// Take a check that got no reply out of the chat. What Oakley read stays, so that the person can try again.
+    fn withdraw_check(self) {
+        let Self { mut turns, .. } = self;
+        let is_open = matches!(turns.peek().last(), Some(Entry::Check));
+        if is_open {
+            turns.write().pop();
+        }
+    }
 }
 impl Question {
     /// The question as the chat's own window shows it. The exchange it belongs to stays in ACORN's window.
@@ -570,4 +659,21 @@ impl Question {
 /// Whether `text` says nothing.
 fn is_blank(text: &Untrusted) -> bool {
     text.satisfies(|text| text.trim().is_empty())
+}
+/// Whether `part` has `length` words in a row that are also in `whole`, or all words of `whole` when it has fewer.
+fn shares_run(part: &[String], whole: &[String], length: usize) -> bool {
+    let size = length.min(whole.len());
+    size > 0 && whole.windows(size).any(|run| part.windows(size).any(|other| other == run))
+}
+/// Whether `reply` repeats a part of `answer`: [`SHARED_WORDS`] words in a row, or a quote of at least two.
+fn shares_statement(reply: &str, answer: &str) -> bool {
+    let said = words(answer);
+    let mut quotes = reply.split(['"', '\u{201C}', '\u{201D}', '`', '*', '|', '\n']).map(words);
+    shares_run(&words(reply), &said, SHARED_WORDS) || quotes.any(|quote| quote.len() > 1 && shares_run(&said, &quote, usize::MAX))
+}
+/// The words of `text` in lower case, without the punctuation and Markdown marks around them.
+fn words(text: &str) -> Vec<String> {
+    let plain = text.replace('\u{2019}', "'").to_lowercase();
+    let bare = |word: &str| word.trim_matches(|mark: char| !mark.is_alphanumeric()).to_owned();
+    plain.split_whitespace().map(bare).filter(|word| !word.is_empty()).collect()
 }

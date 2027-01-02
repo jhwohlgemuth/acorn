@@ -509,6 +509,7 @@ desktop-ui-test: ## Check Desktop/Bot tabs and export workflows in Chromium and 
 	@node crates/acorn-web/scripts/oakley-actions-smoke.mjs "$(WEB_PUBLIC)"
 	@node crates/acorn-web/scripts/oakley-fixes-smoke.mjs "$(WEB_PUBLIC)"
 	@node crates/acorn-web/scripts/oakley-window-smoke.mjs "$(WEB_PUBLIC)"
+	@$(call WEB_SPECS,--project=chromium --project=webkit,browser/oakley-check.spec)
 
 doc: ## Build the Rust documentation for the workspace.
 	@cargo clean --doc

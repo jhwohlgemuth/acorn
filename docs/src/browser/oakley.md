@@ -132,6 +132,15 @@ Ask Oakley to remember something, and it saves a short note in this browser for 
 
 After you reload the page, connect and allow messages again. The bearer stays the same.
 
+## Check an answer
+
+After an answer, select **Check this answer** below it. Oakley compares the answer with what it read for it and with what you have open. It quotes each statement that those contradict or do not support, along with the passage that shows it. If it finds none, it says "I found no mistakes."
+
+- **The check is one more message** to the same model. It sends what Oakley read for the answer once more, and changes nothing in your workspace.
+- **Only the last answer can be checked,** and only once. The button goes away when you ask something else, start a new conversation, change the connection, stop sharing or remove a loaded file. If the check fails, if Oakley did not check or if you cancel it, you can start it again.
+- **A check can be wrong too.** It can miss a mistake or question something that is right. In our tests, Claude (`claude-opus-5-6`) found all 20 mistakes that we had put into answers and questioned none of 20 right ones.
+- **Small local models may not check at all.** `llama3.1:8b` failed our test: it replied with a line such as "Checking my last answer..." and found nothing. When Oakley's reply neither repeats a part of the answer nor says "I found no mistakes.", the chat drops it and says that Oakley did not check its answer. Try again, or choose a larger model.
+
 ## Review a suggested change
 
 For the selected file, Oakley can also propose a change without making it. You can decide in two places, and your file stays as it is until you save.
