@@ -93,7 +93,7 @@ def probe(configuration):
     for name in ['macos-probe.py', 'macos-capture.py', 'macos-window-list.swift', 'native-responses.js', 'compare-macos-probes.mjs']:
         (output / name).write_bytes((SCRIPTS / name).read_bytes())
     (output / 'configuration.json').write_text(json.dumps(configuration, indent=2) + '\n')
-    for name in ['Cargo.toml', 'src/main.rs', 'src/visual_fixtures.rs']:
+    for name in ['Cargo.toml', 'src/main.rs', 'src/visual_fixtures/mod.rs']:
         destination = output / 'native-fixture-source' / name
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes((SCRIPTS.parents[1] / name).read_bytes())

@@ -1,9 +1,11 @@
 use super::*;
+use alloc::collections::BTreeSet;
 use core::cell::Cell;
 use jsonschema::Validator;
 use schemars::schema_for;
 
 const DOCUMENTED: &str = include_str!("../../../acorn-web/STORAGE.md");
+const THEME_REGISTRY: &str = include_str!("../../../acorn-web/assets/generated/themes/registry.json");
 
 /// Check `raw` as the text stored under `key`.
 fn check(key: &str, raw: &str) -> Result<(), StorageProblem> {
@@ -28,6 +30,21 @@ fn found(file: &SettingsFile) -> Vec<(String, String, String)> {
 /// Validator for the exported schema of local storage.
 fn local_storage() -> Validator {
     jsonschema::validator_for(&schema_for!(LocalStorage).to_value()).expect("local storage schema compiles")
+}
+/// Sorted choices that the browser takes from its theme packages, for the keys that save one of them.
+fn packaged_choices(key: &str) -> Option<Vec<String>> {
+    let themes = serde_json::from_str::<Vec<Value>>(THEME_REGISTRY).expect("theme registry is a list");
+    let id = |value: &Value| value["id"].as_str().map(str::to_owned);
+    let choices: Option<BTreeSet<String>> = match key {
+        | keys::APPEARANCE_GRID_ACCENT => {
+            let accents = themes.iter().filter_map(|theme| theme["accents"].as_array());
+            Some(accents.flatten().filter_map(id).collect())
+        }
+        // `system` is a preference that follows the computer, not a package.
+        | keys::APPEARANCE_THEME => Some(themes.iter().filter_map(id).chain(["system".to_owned()]).collect()),
+        | _ => None,
+    };
+    choices.map(|names| names.into_iter().collect())
 }
 
 #[test]
@@ -307,7 +324,10 @@ fn test_stored_values_match_the_browser_scripts() {
     });
     choices
         .filter(|(key, _)| !key.contains(".oakley"))
-        .for_each(|(key, choices)| assert!(effects.contains(&format!("{choices:?}")), "{key}"));
+        .for_each(|(key, choices)| match packaged_choices(key) {
+            | Some(packaged) => assert_eq!(choices.to_vec(), packaged, "{key}"),
+            | None => assert!(effects.contains(&format!("{choices:?}")), "{key}"),
+        });
     assert!(effects.contains(&format!("raw.length <= {TEXT_LIMIT}")));
     let dashboard = include_str!("../../../acorn-web/assets/dashboard-layout.js");
     assert!(dashboard.contains(&format!("const limit = {DASHBOARD_LIMIT};")));

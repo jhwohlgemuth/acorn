@@ -10,6 +10,7 @@ pub(crate) struct Theme {
     pub(crate) branding: &'static str,
     pub(crate) accents: &'static [(&'static str, &'static str)],
 }
+#[rustfmt::skip]
 pub(crate) const THEMES: &[Theme] = &[
     Theme {
         id: "dark",

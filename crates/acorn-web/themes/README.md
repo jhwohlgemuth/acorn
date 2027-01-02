@@ -19,6 +19,8 @@ The published LEAF package still needs three manual edits, because it states fac
 2. Add an option to the theme menu in `design-system/examples/html/index.html`.
 3. Add a color preview to `docs/src/concepts/leaf.md`; `design-system/scripts/check-drift.test.mjs` compares it with the published values.
 
+Two lists in Rust also name themes. `acorn-schema` is published without these packages, so add a new theme or accent ID to `STORED_VALUES` in `crates/acorn-schema/src/browser_storage/mod.rs`; `test_stored_values_match_the_browser_scripts` fails until it matches. Add the theme to `Theme` in `src/assistant/capability/settings.rs` if Oakley should be able to choose it.
+
 ## Cascade preservation
 
 `assets/app.template.css`, `geospatial/src/map.template.css` and `index.template.html` retain shared structure. Existing package rules have numbered `slot` comments; matching `theme-slot` comments preserve their original cascade positions. These markers relocate existing rules without changing their priority. New packages need no slots: their scoped CSS is appended automatically. Unknown or duplicate slots fail generation. Dark and Light remain required because system preference depends on them; deleting another package removes its metadata and slotted styles.

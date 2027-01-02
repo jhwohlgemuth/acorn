@@ -99,6 +99,14 @@ class ThemeBuildTests(unittest.TestCase):
             BUILD.generate(self.root)
         self.assertEqual(old, {p: p.read_bytes() for p in old})
 
+    def test_generation_needs_no_rust_toolchain(self):
+        target = self.root / 'src/themes_generated.rs'
+        expected = target.read_text(encoding='utf-8')
+        target.unlink()
+        command = [sys.executable, str(BUILD.ROOT / 'scripts/build-themes.py'), '--root', str(self.root)]
+        subprocess.run(command, env={**os.environ, 'PATH': ''}, check=True)
+        self.assertEqual(target.read_text(encoding='utf-8'), expected)
+
     def test_manifest_rejects_ids_capabilities_and_duplicate_slots(self):
         path = self.root / 'themes/retro/theme.json'
         original = json.loads(path.read_text(encoding='utf-8'))
