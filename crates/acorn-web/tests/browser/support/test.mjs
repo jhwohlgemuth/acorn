@@ -13,6 +13,8 @@ export const test = base.extend({
       use({ ...launchOptions, args: [...(launchOptions.args ?? []), ...browserFlags] }),
     { scope: "worker" },
   ],
+  /** Whether `app` refuses an address outside the base path, so that a wrong one in the page fails. */
+  basePathOnly: [false, { option: true, scope: "worker" }],
   /** Status that `app` sends with the workspace's page when an address has no file, as `test.use({ missingStatus: 404 })`. */
   missingStatus: [200, { option: true, scope: "worker" }],
   /**
@@ -21,13 +23,15 @@ export const test = base.extend({
    * With ACORN_WEB_ORIGIN, a server that is already running.
    */
   app: [
-    async ({ missingStatus }, use) => {
+    async ({ basePathOnly, missingStatus }, use) => {
       const { root, running } = workspace;
       const prefix = workspace.prefix();
       if (running) await use({ origin: running, prefix });
       else {
         await checkBuild(root, prefix);
-        const { origin, close } = await serve(workspaceResponder(root, prefix, missingStatus));
+        const { origin, close } = await serve(
+          workspaceResponder(root, prefix, { basePathOnly, missing: missingStatus }),
+        );
         await use({ origin, prefix });
         await close();
       }

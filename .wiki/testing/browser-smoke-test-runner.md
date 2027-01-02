@@ -22,8 +22,8 @@ Maintainers run the browser checks as named tests: one command runs one test, ea
 
 Measured on 2027-01-01 at `1afa7fa73`, on Windows 11 with Playwright 1.65.0. The owner accepted the runner and its first five specs that day.
 
-- Twelve of 37 scripts are specs, marked in the [inventory](#inventory). `crates/acorn-web/scripts/` still holds 29 `*-smoke.mjs` programs: 25 to port and the four that stay.
-- The first five specs took as long as their scripts, 28 s. Of the next seven, the four that pass took 36 s and their scripts 44 s.
+- Fifteen of 37 scripts are specs, marked in the [inventory](#inventory). `crates/acorn-web/scripts/` still holds 26 `*-smoke.mjs` programs: 22 to port and the four that stay.
+- The first five specs took as long as their scripts, 28 s. Of the next seven, the four that pass took 36 s and their scripts 44 s. `editor`, `editor-app` and `template` took as long as their scripts, 55 s.
 - Three specs fail, as their scripts did: `indexeddb`, `planning-closeout` and `results-filter`. See [Baseline](#baseline).
 - `crates/acorn-web/package.json` pins `playwright` 1.65.0, whose `playwright/test` export and `playwright test` command are installed. `acorn-web` has `publish = false`, so no published crate is affected.
 - Before the first port, Make ran 23 of these scripts, an npm script ran `model-viewer`, and the others ran only by hand.
@@ -120,7 +120,7 @@ The [browser README](../../crates/acorn-web/README.md#browser-specs) has the com
 
 ## Shared server
 
-One worker-scoped fixture serves on `127.0.0.1` at a random port and closes its open connections on teardown. Every variant keeps the protection against paths outside the served folder. Each behavior is a responder in `tests/browser/support/server.mjs`. A, B and E exist, and `pageResponder` with `startServer` covers F. A phase adds another only when a spec needs it. A spec chooses B with `test.use({ missingStatus: 404 })`.
+One worker-scoped fixture serves on `127.0.0.1` at a random port and closes its open connections on teardown. Every variant keeps the protection against paths outside the served folder. Each behavior is a responder in `tests/browser/support/server.mjs`. A, B and E exist, and `pageResponder` with `startServer` covers F. A phase adds another only when a spec needs it. A spec chooses B with `test.use({ missingStatus: 404 })`, and a 404 outside the base path with `test.use({ basePathOnly: true })`.
 
 Table: What each server does today. The inventory refers to these letters.
 
@@ -164,9 +164,9 @@ Baseline is the time of one run with one to three scripts at once. A star marks 
 | ported | `models` | 86 | 5 | C | F | by hand | 6 s |
 | ported | `planning-closeout` | 72 | 8 | C | A | by hand | fails |
 | ported | `results-filter` | 134 | 36 | C | B | by hand | fails |
-| PWT-04 | `editor` | 580 | 168 | C | F | `web-test-pages` | 9 s |
-| PWT-04 | `editor-app` | 344 | 99 | C | A | `web-test-pages` | 23 s |
-| PWT-04 | `template` | 297 | 40 | C | A | `web-test-pages` | 20 s |
+| ported | `editor` | 580 | 168 | C | F | `web-test-pages` | 9 s |
+| ported | `editor-app` | 344 | 99 | C | A | `web-test-pages` | 23 s |
+| ported | `template` | 297 | 40 | C | A | `web-test-pages` | 20 s |
 | PWT-05 | `graph` | 737 | 240 | C | B | `web-test-pages` | 17 s |
 | PWT-05 | `czml` | 281 | 32 | C | F | by hand | 230 s* |
 | PWT-05 | `workspace-storage` | 378 | 58 | C | B | by hand | fails |
@@ -237,22 +237,11 @@ While fixing a failure, rerun only that spec. Name any check that could not run.
 
 # Execution phases
 
-## PWT-04 — Port the editor and template checks
+## PWT-05 — Port the graph, CZML and workspace storage checks
 
 - Status: ready
 - Budget: 5 active hours maximum
 - Prerequisites: none
-- Exact write set: `crates/acorn-web/tests/browser/{editor,editor-app,template}.spec.mjs` (new), `crates/acorn-web/scripts/{editor-smoke,editor-app-smoke,template-smoke}.mjs` (deleted), `crates/acorn-web/tests/browser/support/`, `crates/acorn-web/playwright.config.mjs`, `Makefile`, `crates/acorn-web/README.md`, `.wiki/features/browser-rads-templates.md`
-- Primary integration lock: browser smoke suite
-- Outcome: The editor and template checks are specs in `web-test-pages`.
-- Focused validation: Confirm that `editor` still sends raw touch events and that `template` still runs with SwiftShader.
-- Handoff: Record each result against the baseline. PWT-05 becomes ready.
-
-## PWT-05 — Port the graph, CZML and workspace storage checks
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: PWT-04
 - Exact write set: `crates/acorn-web/tests/browser/{graph,czml,workspace-storage}.spec.mjs` (new), `crates/acorn-web/scripts/{graph-smoke,czml-smoke,workspace-storage-smoke}.mjs` (deleted), `crates/acorn-web/tests/browser/support/`, `crates/acorn-web/playwright.config.mjs`, `Makefile`, `crates/acorn-web/README.md`, `.wiki/features/rads-ontology-reasoning.md`, `.wiki/features/validation-message-clarity.md`, `.wiki/features/acorn-browser-workspace/research-index/index.md`
 - Primary integration lock: browser smoke suite
 - Outcome: The graph checks run as a spec in `web-test-pages`, and the CZML and storage checks run as specs by hand.

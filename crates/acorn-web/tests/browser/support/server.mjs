@@ -23,11 +23,13 @@ const isFolder = async (path) => Boolean((await stat(path).catch(() => null))?.i
 /**
  * Serves a built workspace at `prefix` and answers any other address with its `index.html` and the status `missing`.
  *
- * It also serves a file requested without the prefix, as the scripts did that it replaces. That hides a wrong base path in the page.
+ * It also serves a file requested without the prefix, as most scripts did that it replaces. That hides a wrong base path in the page.
+ * With `basePathOnly`, such an address is an empty 404.
  */
 export const workspaceResponder =
-  (root, prefix, missing = 200) =>
+  (root, prefix, { basePathOnly = false, missing = 200 } = {}) =>
   async ({ pathname }) => {
+    if (basePathOnly && !pathname.startsWith(`${prefix}/`)) return { status: 404 };
     const file = resolve(
       root,
       `.${pathname.startsWith(`${prefix}/`) ? pathname.slice(prefix.length) : pathname}`,

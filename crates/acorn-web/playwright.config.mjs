@@ -8,6 +8,8 @@ const specs = {
   chromium: [
     "buckets",
     "drone-image",
+    "editor",
+    "editor-app",
     "graph-sources",
     "indexeddb",
     "landmark",
@@ -18,6 +20,7 @@ const specs = {
     "results-filter",
     "site",
     "syntax",
+    "template",
   ],
   firefox: ["mermaid"],
   webkit: ["mermaid"],
