@@ -6,32 +6,38 @@ import { extname, join, resolve, sep } from "node:path";
 
 const types = {
   ".css": "text/css",
+  ".glb": "model/gltf-binary",
   ".html": "text/html",
+  ".jpg": "image/jpeg",
   ".js": "text/javascript",
   ".json": "application/json",
+  ".png": "image/png",
   ".svg": "image/svg+xml",
   ".wasm": "application/wasm",
+  ".zip": "application/zip",
 };
 const typeOf = (file) => types[extname(file)] ?? "application/octet-stream";
 const contains = (root, file) => file === root || file.startsWith(root + sep);
+const isFolder = async (path) => Boolean((await stat(path).catch(() => null))?.isDirectory());
 
 /**
- * Serves a built workspace at `prefix` and answers any other address with its `index.html` and status 200.
+ * Serves a built workspace at `prefix` and answers any other address with its `index.html` and the status `missing`.
  *
  * It also serves a file requested without the prefix, as the scripts did that it replaces. That hides a wrong base path in the page.
  */
 export const workspaceResponder =
-  (root, prefix) =>
+  (root, prefix, missing = 200) =>
   async ({ pathname }) => {
     const file = resolve(
       root,
       `.${pathname.startsWith(`${prefix}/`) ? pathname.slice(prefix.length) : pathname}`,
     );
-    const bytes = contains(root, file) ? await readFile(file).catch(() => null) : null;
     if (!contains(root, file)) return { status: 403 };
-    if (bytes) return { status: 200, headers: { "Content-Type": typeOf(file) }, body: bytes };
+    const path = (await isFolder(file)) ? join(file, "index.html") : file;
+    const bytes = await readFile(path).catch(() => null);
+    if (bytes) return { status: 200, headers: { "Content-Type": typeOf(path) }, body: bytes };
     return {
-      status: 200,
+      status: missing,
       headers: { "Content-Type": "text/html" },
       body: await readFile(join(root, "index.html")),
     };
@@ -41,7 +47,7 @@ export const siteResponder =
   (root) =>
   async ({ pathname, search }) => {
     const file = resolve(root, `.${decodeURIComponent(pathname)}`);
-    const folder = contains(root, file) && (await stat(file).catch(() => null))?.isDirectory();
+    const folder = contains(root, file) && (await isFolder(file));
     if (folder && !pathname.endsWith("/"))
       return { status: 301, headers: { Location: `${pathname}/${search}` } };
     const path = folder ? join(file, "index.html") : file;
@@ -51,6 +57,23 @@ export const siteResponder =
       headers: { "Content-Type": typeOf(path) },
       body: bytes ?? "Not found",
     };
+  };
+/**
+ * Serves a page that a spec writes itself, as `html` at each address in `pages`, and the files it loads from `folders`, which
+ * maps the start of an address to a folder. The first start that fits is used, and a missing file is an empty 404.
+ */
+export const pageResponder =
+  (html, folders, pages = ["/"]) =>
+  async ({ pathname }) => {
+    if (pages.includes(pathname))
+      return { status: 200, headers: { "Content-Type": "text/html" }, body: html };
+    const [start, root] =
+      Object.entries(folders).find(([address]) => pathname.startsWith(address)) ?? [];
+    const file = root && resolve(root, decodeURIComponent(pathname.slice(start.length)));
+    const bytes = file && contains(root, file) ? await readFile(file).catch(() => null) : null;
+    return bytes
+      ? { status: 200, headers: { "Content-Type": typeOf(file) }, body: bytes }
+      : { status: 404 };
   };
 /** Starts a server on a free loopback port. `close` also ends connections that a page left open. */
 export async function serve(respond) {

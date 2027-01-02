@@ -5,7 +5,20 @@ import { repository } from "./tests/browser/support/inputs.mjs";
 
 // The specs that each browser supports. What a Make target runs is listed in the Makefile.
 const specs = {
-  chromium: ["buckets", "graph-sources", "mermaid", "site", "syntax"],
+  chromium: [
+    "buckets",
+    "drone-image",
+    "graph-sources",
+    "indexeddb",
+    "landmark",
+    "mermaid",
+    "model-viewer",
+    "models",
+    "planning-closeout",
+    "results-filter",
+    "site",
+    "syntax",
+  ],
   firefox: ["mermaid"],
   webkit: ["mermaid"],
 };

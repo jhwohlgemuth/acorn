@@ -2,47 +2,49 @@
 okf_version: "0.1"
 type: Plan
 title: Move the browser smoke scripts to the Playwright test runner
-description: Replace 38 standalone browser smoke programs with specs that run under Playwright's test runner, without losing a check.
+description: Replace 37 standalone browser smoke programs with specs that run under Playwright's test runner, without losing a check.
 created: "2027-01-01"
 updated: "2027-01-01"
 difficulty: high
 impact: medium
 package: [acorn-web]
 tags: [testing, browser, playwright, smoke, ci]
-status: waiting-on-validation
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---
 
 # Outcome
 
-Maintainers run the browser checks as named tests: one command runs one test, each browser is a project, and a failure leaves a screenshot, with a trace on request. Every check that the 38 scripts made at the start is still made, in the same browsers and at the same base paths, through the same Make targets.
+Maintainers run the browser checks as named tests: one command runs one test, each browser is a project, and a failure leaves a screenshot, with a trace on request. Every check that the 37 scripts made at the start is still made, in the same browsers and at the same base paths, through the same Make targets.
 
 # Current evidence
 
-Measured on 2027-01-01 at `1afa7fa73`, on Windows 11 with Playwright 1.65.0. That commit added a script, `oakley-fixes`, so 38 are in scope.
+Measured on 2027-01-01 at `1afa7fa73`, on Windows 11 with Playwright 1.65.0. The owner accepted the runner and its first five specs that day.
 
-- Five scripts are specs: `buckets`, `graph-sources`, `mermaid`, `site` and `syntax`. `crates/acorn-web/scripts/` still holds 36 `*-smoke.mjs` programs: 33 to port and the three that stay.
+- Twelve of 37 scripts are specs, marked in the [inventory](#inventory). `crates/acorn-web/scripts/` still holds 29 `*-smoke.mjs` programs: 25 to port and the four that stay.
+- The first five specs took as long as their scripts, 28 s. Of the next seven, the four that pass took 36 s and their scripts 44 s.
+- Three specs fail, as their scripts did: `indexeddb`, `planning-closeout` and `results-filter`. See [Baseline](#baseline).
 - `crates/acorn-web/package.json` pins `playwright` 1.65.0, whose `playwright/test` export and `playwright test` command are installed. `acorn-web` has `publish = false`, so no published crate is affected.
-- Before the first port, Make ran 23 of the 38 scripts, an npm script ran `model-viewer`, and 14 ran only by hand.
+- Before the first port, Make ran 23 of these scripts, an npm script ran `model-viewer`, and the others ran only by hand.
 - `.github/workflows/acorn-web-pages.yml` runs `make web-pages-check` with only the Chromium headless shell installed. `.gitlab-ci.yml` runs `make site-test` with the same shell. Neither has run with the specs yet.
 
 ## Baseline
 
-PWT-01 ran every script on unchanged code, against builds for `/acorn` and `/`. 32 of 38 passed. Every script that Make runs is among them. The [inventory](#inventory) has each duration.
+These scripts and `model-collection` ran on unchanged code, against builds for `/acorn` and `/`. 32 of 38 passed. Every script that Make runs is among them. The [inventory](#inventory) has each duration.
 
 Table: Scripts that fail on unchanged code. Each failed at the same step twice. A port must reach that step, and must not hide the failure.
 
 | Script | Stops at | What happens |
 | --- | --- | --- |
-| `indexeddb` | line 44 | Settings has no button named **Delete all data** |
+| `indexeddb` | line 44 | the button **Delete all data** is in the section **Browser storage** of Settings, which now starts closed |
 | `parity` | line 1273 | the details drawer, opened from an organization on the map page, stays open after Escape. The scopes `index` and `components` pass. |
-| `planning-closeout` | line 50 | no `.planning-plans li` appears |
-| `results-filter` | line 73 | the result count is visible before filtering, and the script expects it hidden |
+| `planning-closeout` | line 50 | the first `.planning-plans li` is an Epic, in a section that now starts closed. Each plan also has a second button, its bookmark. |
+| `results-filter` | line 73 | **Validate** now starts with only errors and warnings shown, so the result count is visible and **All** is not chosen |
 | `retro` | line 73 | the second choice of the first `.choice-bar` is not visible, so it can't be clicked |
 | `workspace-storage` | line 32 | the sidebar never shows `4 activities · 20 files` |
 
-The causes were not looked into. All six run only by hand, so the scripts may have fallen behind the app. `parity` may instead show a defect in the drawer.
+All six run only by hand. `indexeddb`, `planning-closeout` and `results-filter` have fallen behind the app: with just those steps corrected, in a trial that was not kept, their specs passed to the end at `/` and `/acorn`. The causes of the other three were not looked into. `parity` may show a defect in the drawer.
 
 `parity` and `editor` also failed when a compiler and a local model had used up the memory, and passed those steps alone. Run few things beside these checks.
 
@@ -58,7 +60,7 @@ These findings change the work. Each is assigned to a phase below.
 - **Two scripts serve Desktop's content security policy.** `desktop-chat` and `desktop-assistant` send the policy from `tauri.conf.json` with every response. A shared server without that header would stop testing it.
 - **Some servers hide base-path mistakes.** At least ten scripts, including `buckets`, `graph-sources`, `page-settings` and `local-files`, also serve a file requested without the base path. Others answer 404. Both behaviors are kept during the port.
 - **Some scripts take inputs besides the folder and base path.** See [Inputs](#inputs).
-- **`model-collection` is mainly a picture generator.** It rewrites the renders and contact sheets in `assets/models/previews/`, where 344 files are tracked in Git, and its `--contacts-only` mode loads no model. See [Open decision](#open-decision).
+- **`model-collection` is mainly a picture generator.** It rewrites the renders and contact sheets in `assets/models/previews/`, where 344 files are tracked in Git, and its `--contacts-only` mode loads no model. So it stays a program, see [Scope](#scope).
 
 ## How the runner behaves
 
@@ -73,9 +75,9 @@ Seen with the pinned version on Windows, in Git Bash.
 
 # Scope
 
-In scope: the 38 scripts in the [inventory](#inventory), the Make targets that call them, and current instructions that name them.
+In scope: the 37 scripts in the [inventory](#inventory), the Make targets that call them, and current instructions that name them.
 
-These stay standalone programs: `workspace-scale` (a benchmark with its own options), `map-budget` (a performance budget with a GPU mode) and `dev-smoke` (needs a running development server and edits source files).
+These stay standalone programs: `workspace-scale` (a benchmark with its own options), `map-budget` (a performance budget with a GPU mode), `dev-smoke` (needs a running development server and edits source files) and `model-collection` (writes pictures into the source tree; `model-viewer` and `models` check loading).
 
 Out of scope: other `node --test` files, Storybook tests, `tests/webmcp-workspace.mjs`, application code, and dated evidence in READMEs, acceptance records and the wiki. An application bug that a check exposes is reported, not fixed here, and the check is not weakened.
 
@@ -91,7 +93,7 @@ Out of scope: other `node --test` files, Storybook tests, `tests/webmcp-workspac
 6. Search the repository for a script's name, then delete it in the commit that adds its passing replacement. Update current instructions and active plans that name it in the same commit.
 7. Add no dependency. `@playwright/test` and Cypress are not needed.
 8. Commit each phase separately. Do not push or open a pull request unless the owner asks.
-9. Once PWT-02 is accepted, write new browser checks as specs, not as new `*-smoke.mjs` scripts.
+9. Write new browser checks as specs, not as new `*-smoke.mjs` scripts.
 
 ## Layout and configuration
 
@@ -114,11 +116,11 @@ The [browser README](../../crates/acorn-web/README.md#browser-specs) has the com
 - `--project` replaces `ACORN_BROWSER_ENGINE` and `ACORN_WEB_ENGINE` for ported specs. `workspace-storage-browser.test.mjs` and `design-system-oakley.test.mjs` are not ported and keep them.
 - `ACORN_CHROMIUM_PATH` and `ACORN_WEBKIT_PATH` apply to their whole project. `PROJECT_MAP_WEBKIT` keeps working for `project-map`.
 - Other optional variables keep their names: the `ACORN_ASSISTANT_*` live settings, `ACORN_UI_SCREENSHOT_DIR`, `LOCAL_FILES_SHOTS`, `DIAGRAM_SHOTS`, `DIAGRAM_OUTPUT`, `PORTFOLIO_SHOTS`, `ACORN_PARITY_SCOPE`, `ACORN_REVIEW_CSS`, `ACORN_DASHBOARD_GEOMETRY`, `PROJECT_MAP_GPU` and `ACORN_ACCEPT_DEFERRED_NEEDLE`.
-- Output folders keep their default locations. `parity` also gets an output variable, because `component-parity.mjs` sets that folder. `graph` and `models` take an optional picture path and `drone-image` can test a running server; each gets a variable in its port.
+- Output folders keep their default locations. `parity` also gets an output variable, because `component-parity.mjs` sets that folder. `graph` takes an optional picture path, which gets a variable in its port, as `MODEL_PICTURE` is for `models`. `ACORN_WEB_ORIGIN` names a running server to test in place of a build.
 
 ## Shared server
 
-One worker-scoped fixture serves on `127.0.0.1` at a random port and closes its open connections on teardown. Every variant keeps the protection against paths outside the served folder. Each behavior is a responder in `tests/browser/support/server.mjs`. A and E exist, and a phase adds another only when a spec needs it.
+One worker-scoped fixture serves on `127.0.0.1` at a random port and closes its open connections on teardown. Every variant keeps the protection against paths outside the served folder. Each behavior is a responder in `tests/browser/support/server.mjs`. A, B and E exist, and `pageResponder` with `startServer` covers F. A phase adds another only when a spec needs it. A spec chooses B with `test.use({ missingStatus: 404 })`.
 
 Table: What each server does today. The inventory refers to these letters.
 
@@ -130,7 +132,7 @@ Table: What each server does today. The inventory refers to these letters.
 | D | As A, with Desktop's content security policy on every response | `desktop-chat` and `desktop-assistant`. |
 | E | A plain 404, and a redirect from a folder to its `/` address | `site` only. |
 | F | The script's own page or files | `editor`, `czml`, `landmark` and `models`. `bot` adds an event stream with its own origin, beside an A server. |
-| – | No server of its own | `deck`, `mermaid` and `syntax` load files directly. `model-viewer` and `model-collection` use `model-viewer.mjs`. |
+| – | No server of its own | `deck`, `mermaid` and `syntax` load files directly. `model-viewer` uses `model-viewer.mjs`. |
 
 ## Behavior to preserve
 
@@ -141,10 +143,6 @@ Table: What each server does today. The inventory refers to these letters.
 - `editor`, `graph`, `czml`, `workspace-storage`, `presentation` and `project-map` use Chromium's DevTools protocol.
 - `assistant`'s live mode stays opt-in and never runs by default or in CI.
 - Paths resolve from `import.meta.url` or one repository-root constant, not from the current folder.
-
-## Open decision
-
-`model-collection` is in scope, so PWT-03 ports it with variables for its folder, category and contact-sheet mode. Recommendation: keep it as a fourth standalone program instead. It is an authoring tool that writes into the source tree, and `model-viewer` and `models` already check loading. The owner can decide at the review after PWT-02.
 
 # Inventory
 
@@ -159,14 +157,13 @@ Baseline is the time of one run with one to three scripts at once. A star marks 
 | ported | `mermaid` | 79 | 9 | C (F W) | – | `web-test-pages` | 1 s |
 | ported | `site` | 79 | 4 | C | E | `site-test` | 8 s |
 | ported | `syntax` | 97 | 12 | C | – | `web-test-pages` | 3 s |
-| PWT-03 | `drone-image` | 256 | 31 | C | A | by hand | 9 s |
-| PWT-03 | `indexeddb` | 50 | 3 | C | B | by hand | fails |
-| PWT-03 | `landmark` | 80 | 7 | C | F | by hand | 68 s* |
-| PWT-03 | `model-collection` | 66 | 3 | C | – | by hand | 41 s (`drone`) |
-| PWT-03 | `model-viewer` | 186 | 60 | C | – | npm `test:models-viewer` | 117 s* |
-| PWT-03 | `models` | 86 | 5 | C | F | by hand | 24 s* |
-| PWT-03 | `planning-closeout` | 72 | 8 | C | A | by hand | fails |
-| PWT-03 | `results-filter` | 134 | 36 | C | B | by hand | fails |
+| ported | `drone-image` | 256 | 31 | C | A | by hand | 11 s |
+| ported | `indexeddb` | 50 | 3 | C | B | by hand | fails |
+| ported | `landmark` | 80 | 7 | C | F | by hand | 12 s |
+| ported | `model-viewer` | 186 | 60 | C | – | npm `test:models-viewer` | 15 s |
+| ported | `models` | 86 | 5 | C | F | by hand | 6 s |
+| ported | `planning-closeout` | 72 | 8 | C | A | by hand | fails |
+| ported | `results-filter` | 134 | 36 | C | B | by hand | fails |
 | PWT-04 | `editor` | 580 | 168 | C | F | `web-test-pages` | 9 s |
 | PWT-04 | `editor-app` | 344 | 99 | C | A | `web-test-pages` | 23 s |
 | PWT-04 | `template` | 297 | 40 | C | A | `web-test-pages` | 20 s |
@@ -193,7 +190,7 @@ Baseline is the time of one run with one to three scripts at once. A star marks 
 | PWT-11 | `pages` | 1,934 | 441 | C (F W) | B | `web-test-pages` | 175 s |
 | PWT-13 | `parity` | 2,194 | 468 | C | B | by hand, and `component-parity.mjs` | fails; `index` 18 s, `components` 38 s |
 
-`bot`, `indexeddb`, `planning-closeout`, `results-filter`, `retro` and `workspace-storage` take no base path, so they need a build made for `/`. `desktop-ui-test` passes none either.
+`bot`, `retro` and `workspace-storage` take no base path, so they need a build made for `/`. `desktop-ui-test` passes none either.
 
 # Checks for every port
 
@@ -210,7 +207,7 @@ While fixing a failure, rerun only that spec. Name any check that could not run.
 
 # Acceptance criteria
 
-- All 38 scripts are replaced and deleted, and the three exceptions still run. If the owner takes the recommendation on `model-collection`, these numbers are 37 and four.
+- All 37 scripts are replaced and deleted, and the four exceptions still run.
 - Every original assertion is present, or its removal is explained in a phase report.
 - The existing Make targets pass with the same engines and base paths as the baseline, apart from the failures in the [baseline](#baseline).
 - No dependency was added, and no current instruction or active plan names a deleted script.
@@ -240,33 +237,11 @@ While fixing a failure, rerun only that spec. Name any check that could not run.
 
 # Execution phases
 
-## PWT-02 — Set up the runner and port five pilot scripts
-
-- Status: waiting-on-validation
-- Budget: 5 active hours maximum
-- Prerequisites: none
-- Exact write set: `crates/acorn-web/playwright.config.mjs`, `crates/acorn-web/tests/browser/`, `Makefile`, `crates/acorn-web/README.md`
-- Primary integration lock: browser smoke suite
-- Outcome: The owner accepts the runner, or names what to change, before more scripts are ported.
-- Focused validation: The owner reviews the five specs, the configuration, the shared server and a failure's output. Run one after another on the same builds, the five scripts took 28 s, the specs 28 s, and the specs with traces 35 s. Every assertion is unchanged.
-- Handoff: Record the answer to the [open decision](#open-decision) and any design change. One proposal: picture only the pages that are open when a test fails. PWT-03 then becomes ready.
-
-## PWT-03 — Port the simple Chromium checks
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: PWT-02; the owner's review of the pilot
-- Exact write set: `crates/acorn-web/tests/browser/{drone-image,indexeddb,landmark,model-collection,model-viewer,models,planning-closeout,results-filter}.spec.mjs` (new), `crates/acorn-web/scripts/{drone-image-smoke,indexeddb-smoke,landmark-smoke,model-collection-smoke,model-viewer-smoke,models-smoke,planning-closeout-smoke,results-filter-smoke}.mjs` (deleted), `crates/acorn-web/tests/browser/support/`, `crates/acorn-web/playwright.config.mjs`, `crates/acorn-web/package.json`, the `models-smoke.mjs` entry in `Cargo.toml`, `crates/acorn-web/README.md`, `crates/acorn-web/assets/models/README.md`, `.wiki/features/validation-message-clarity.md`
-- Primary integration lock: browser smoke suite
-- Outcome: Eight small scripts that Make does not run are specs, and `npm run test:models-viewer` still works.
-- Focused validation: `npm --prefix crates/acorn-web run test:models-viewer`. Run `indexeddb`, `planning-closeout` and `results-filter` on the build for `/`. Confirm that `indexeddb` reaches the same point as its baseline.
-- Handoff: Record each result against the baseline. PWT-04 becomes ready.
-
 ## PWT-04 — Port the editor and template checks
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: PWT-03
+- Prerequisites: none
 - Exact write set: `crates/acorn-web/tests/browser/{editor,editor-app,template}.spec.mjs` (new), `crates/acorn-web/scripts/{editor-smoke,editor-app-smoke,template-smoke}.mjs` (deleted), `crates/acorn-web/tests/browser/support/`, `crates/acorn-web/playwright.config.mjs`, `Makefile`, `crates/acorn-web/README.md`, `.wiki/features/browser-rads-templates.md`
 - Primary integration lock: browser smoke suite
 - Outcome: The editor and template checks are specs in `web-test-pages`.

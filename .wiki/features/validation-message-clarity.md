@@ -161,7 +161,7 @@ Use one pull request per phase. VAL-01, VAL-08 and VAL-10 do not depend on each 
 - Status: ready
 - Budget: 5 active hours maximum
 - Prerequisites: none
-- Exact write set: `crates/acorn-web/src/results/mod.rs`, `crates/acorn-web/src/results/tests.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/scripts/results-filter-smoke.mjs`, `crates/acorn-web/design-system/`, `crates/acorn-web/README.md`
+- Exact write set: `crates/acorn-web/src/results/mod.rs`, `crates/acorn-web/src/results/tests.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/tests/browser/results-filter.spec.mjs`, `crates/acorn-web/design-system/`, `crates/acorn-web/README.md`
 - Primary integration lock: browser Review and Format controls
 - Outcome: In Review, buttons move to the next or previous visible problem that has a location, and reveal it in the editor.
 - Focused validation: `cargo nextest run -p acorn-web results`; `make design-check`; the build and browser-test steps in `AGENTS.md`, covering keyboard use, filters, sorting and no located problems

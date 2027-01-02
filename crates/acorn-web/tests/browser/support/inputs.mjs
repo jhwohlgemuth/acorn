@@ -18,8 +18,9 @@ export function basePath(value = "") {
   const name = value.replace(/^\/+|\/+$/g, "");
   return name && `/${name}`;
 }
-/** Folder of the built workspace, and the base path it is opened at. */
+/** Folder of the built workspace, and the base path it is opened at. A server that already runs at `running` takes its place. */
 export const workspace = {
+  running: process.env.ACORN_WEB_ORIGIN?.replace(/\/+$/, ""),
   root: resolve(
     repository,
     process.env.ACORN_WEB_PUBLIC || "target/dx/acorn-web/release/web/public",

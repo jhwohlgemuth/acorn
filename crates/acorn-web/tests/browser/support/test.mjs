@@ -13,14 +13,24 @@ export const test = base.extend({
       use({ ...launchOptions, args: [...(launchOptions.args ?? []), ...browserFlags] }),
     { scope: "worker" },
   ],
-  /** The built workspace on a local server: its `origin`, and the base path `prefix` as `""` or `/name`. */
+  /** Status that `app` sends with the workspace's page when an address has no file, as `test.use({ missingStatus: 404 })`. */
+  missingStatus: [200, { option: true, scope: "worker" }],
+  /**
+   * The built workspace on a local server: its `origin`, and the base path `prefix` as `""` or `/name`.
+   *
+   * With ACORN_WEB_ORIGIN, a server that is already running.
+   */
   app: [
-    async ({}, use) => {
+    async ({ missingStatus }, use) => {
+      const { root, running } = workspace;
       const prefix = workspace.prefix();
-      await checkBuild(workspace.root, prefix);
-      const { origin, close } = await serve(workspaceResponder(workspace.root, prefix));
-      await use({ origin, prefix });
-      await close();
+      if (running) await use({ origin: running, prefix });
+      else {
+        await checkBuild(root, prefix);
+        const { origin, close } = await serve(workspaceResponder(root, prefix, missingStatus));
+        await use({ origin, prefix });
+        await close();
+      }
     },
     { scope: "worker" },
   ],
@@ -33,4 +43,14 @@ export const test = base.extend({
     },
     { scope: "worker" },
   ],
+  /** Starts a server for a responder of server.mjs and returns its origin. It stops after the test. */
+  startServer: async ({}, use) => {
+    const servers = [];
+    await use(async (respond) => {
+      const server = await serve(respond);
+      servers.push(server);
+      return server.origin;
+    });
+    await Promise.all(servers.map(({ close }) => close()));
+  },
 });

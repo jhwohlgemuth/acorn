@@ -23,7 +23,6 @@ exclude = [
   "/scripts/model-*.mjs",
   "/scripts/model-*.py",
   "/scripts/model-viewer/**",
-  "/scripts/models-smoke.mjs",
   "/scripts/validate-models.mjs",
   "/src/**/tests.rs",
   "/src/**/tests/**",
