@@ -63,16 +63,18 @@ The script and the browser checks below use `target/debug/acorn`; set `ACORN_BIN
 
 ### Browser acceptance
 
-`crates/acorn-web/scripts/assistant-smoke.mjs` drives Oakley against this service in a release build. It takes the public folder and the build's base path, starts the fixture service on loopback with that page as the only allowed origin, and runs Chromium and WebKit (`ACORN_BROWSER_ENGINE=chromium|webkit` picks one; `ACORN_CHROMIUM_PATH` and `ACORN_WEBKIT_PATH` point at other browser builds):
+The [browser spec](../README.md#browser-specs) `assistant` drives Oakley against this service in a release build. It starts the fixture service on loopback with that page as the only allowed origin, in Chromium and WebKit (`--project` picks one; `ACORN_CHROMIUM_PATH` and `ACORN_WEBKIT_PATH` point at other browser builds):
 
 ```sh
-node crates/acorn-web/scripts/assistant-smoke.mjs target/dx/acorn-web/release/web/public          # build made with WEB_BASE_PATH=/
-node crates/acorn-web/scripts/assistant-smoke.mjs target/dx/acorn-web/release/web/public /acorn   # build made with WEB_BASE_PATH=/acorn
+# build made with WEB_BASE_PATH=/
+npm --prefix crates/acorn-web exec -- playwright test -c crates/acorn-web/playwright.config.mjs --project=chromium --project=webkit browser/assistant.spec
+# build made with WEB_BASE_PATH=/acorn
+ACORN_WEB_BASE_PATH=acorn npm --prefix crates/acorn-web exec -- playwright test -c crates/acorn-web/playwright.config.mjs --project=chromium --project=webkit browser/assistant.spec
 ```
 
 It checks: no request before Connect; the refused bearer; consent over the exact projection; grounded fixture replies; decline with no draft; accept, revalidate and download while the source fingerprint and projection stay byte-identical; tampered replies refused (stale edit, foreign fingerprint, an extra key, nine edits, an unknown diagnostic, an oversized replacement); cancellation; provider error, timeout and outage; that the manual graph still works afterwards; and that the WebMCP registrations and a readability call are unchanged after chat. It also checks the network trace (only `/v1/sessions` and `/v1/chat`, session bearer, no cookie or referrer, no native call, every page request under the base path) and that service logs carry no message or bearer. Evidence goes to `target/assistant-acceptance/<base>/`: `evidence.json`, an accessibility-tree snapshot of the panel, the downloaded draft and a screenshot for each engine.
 
-`crates/acorn-web/scripts/oakley-actions-smoke.mjs` takes the same arguments and checks Oakley at work in both engines. The fixture asks for exactly the actions in the message, such as `fixture:actions [{"name":"open_page","input":{"page":"graph"}}]`. It checks what a request carries for the portfolio, for an open project and with sharing off; that every WebMCP tool and workspace action is offered; drawn code and diagrams; that the chat follows replies; edits that are saved or discarded; questions before deleting; the ASPECT card; skills; notes after a reload; the dock at each edge and on a phone; and that Oakley wakes and sleeps. Screenshots go to `target/oakley-actions/`. `make desktop-ui-test` runs it too.
+`crates/acorn-web/scripts/oakley-actions-smoke.mjs` takes the public folder and the build's base path and checks Oakley at work in both engines. The fixture asks for exactly the actions in the message, such as `fixture:actions [{"name":"open_page","input":{"page":"graph"}}]`. It checks what a request carries for the portfolio, for an open project and with sharing off; that every WebMCP tool and workspace action is offered; drawn code and diagrams; that the chat follows replies; edits that are saved or discarded; questions before deleting; the ASPECT card; skills; notes after a reload; the dock at each edge and on a phone; and that Oakley wakes and sleeps. Screenshots go to `target/oakley-actions/`. `make desktop-ui-test` runs it too.
 
 A live model is opt in and never runs in CI. Set `ACORN_ASSISTANT_LIVE=1` with `ACORN_ASSISTANT_BASE_URL`, `ACORN_ASSISTANT_MODEL` and `ACORN_ASSISTANT_PROVIDER_KEY` (omit the key for a loopback model). To answer through an installed agent instead, set `ACORN_ASSISTANT_AGENT` to `claude`, `codex`, `copilot` or `opencode`; `ACORN_ASSISTANT_MODEL` is then optional. `ACORN_ASSISTANT_PRIVACY_NOTICE` and `ACORN_ASSISTANT_DEADLINE_MS` are optional. The run asks about a finding, a fix and an off-topic question, and writes the replies and their grounding to `live-evidence.json` for review instead of asserting fixture text.
 

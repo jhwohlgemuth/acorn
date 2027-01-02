@@ -429,8 +429,7 @@ design-preview: ## Serve and open the browser component catalog.
 
 desktop-bot-test: ## Check Bot observation with loopback SSE and fixture credentials in Chromium and WebKit.
 	@node --test crates/acorn-web/assets/remote.bot.test.mjs
-	@node crates/acorn-web/scripts/bot-smoke.mjs "$(WEB_PUBLIC)" chromium
-	@node crates/acorn-web/scripts/bot-smoke.mjs "$(WEB_PUBLIC)" webkit
+	@$(call WEB_SPECS,--project=chromium --project=webkit,browser/bot.spec)
 
 desktop-build: ## Build the native application with the shared release frontend.
 	@cd crates/acorn-desktop && cargo tauri build --config tauri.bundle.conf.json --no-bundle
@@ -506,8 +505,7 @@ desktop-ui-test: ## Check Desktop/Bot tabs and export workflows in Chromium and 
 	@cargo build --bin acorn
 	@node crates/acorn-web/scripts/desktop-chat-smoke.mjs "$(WEB_PUBLIC)" chromium
 	@node crates/acorn-web/scripts/desktop-chat-smoke.mjs "$(WEB_PUBLIC)" webkit
-	@node crates/acorn-web/scripts/desktop-assistant-smoke.mjs "$(WEB_PUBLIC)" chromium
-	@node crates/acorn-web/scripts/desktop-assistant-smoke.mjs "$(WEB_PUBLIC)" webkit
+	@$(call WEB_SPECS,--project=chromium --project=webkit,browser/desktop-assistant.spec)
 	@node crates/acorn-web/scripts/oakley-actions-smoke.mjs "$(WEB_PUBLIC)"
 	@node crates/acorn-web/scripts/oakley-fixes-smoke.mjs "$(WEB_PUBLIC)"
 	@node crates/acorn-web/scripts/oakley-window-smoke.mjs "$(WEB_PUBLIC)"

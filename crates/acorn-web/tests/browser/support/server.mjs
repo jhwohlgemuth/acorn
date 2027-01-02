@@ -1,5 +1,6 @@
 // The local server that the browser specs share. Each kind of response is a responder: it gets the request's URL and returns
 // `{ status, headers, body }`. A phase that ports a script with another behavior adds a responder for it.
+import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, join, resolve, sep } from "node:path";
@@ -44,6 +45,26 @@ export const workspaceResponder =
       body: await readFile(join(root, "index.html")),
     };
   };
+/** Serves a built workspace as `workspaceResponder` does, with the content security policy that Desktop sends with every response. */
+export async function desktopResponder(root, prefix) {
+  const index = await readFile(join(root, "index.html"), "utf8");
+  const { app } = JSON.parse(
+    await readFile(new URL("../../../../acorn-desktop/tauri.conf.json", import.meta.url), "utf8"),
+  );
+  // Desktop allows the scripts written in the page by their hashes.
+  const hashes = [...index.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
+    .filter(([, script]) => script.trim())
+    .map(([, script]) =>
+      createHash("sha256").update(script.replace(/\r\n?/g, "\n")).digest("base64"),
+    )
+    .map((hash) => `'sha256-${hash}'`);
+  const policy = app.security.csp.replace("script-src ", `script-src ${hashes.join(" ")} `);
+  const respond = workspaceResponder(root, prefix);
+  return async (url) => {
+    const response = await respond(url);
+    return { ...response, headers: { ...response.headers, "Content-Security-Policy": policy } };
+  };
+}
 /** Serves a site as acorn.ornl.gov does: a folder redirects to its `/` address, and a missing file is a plain 404. */
 export const siteResponder =
   (root) =>

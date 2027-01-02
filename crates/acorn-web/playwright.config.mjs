@@ -6,8 +6,11 @@ import { repository } from "./tests/browser/support/inputs.mjs";
 // The specs that each browser supports. What a Make target runs is listed in the Makefile.
 const specs = {
   chromium: [
+    "assistant",
+    "bot",
     "buckets",
     "czml",
+    "desktop-assistant",
     "drone-image",
     "editor",
     "editor-app",
@@ -19,6 +22,7 @@ const specs = {
     "mermaid",
     "model-viewer",
     "models",
+    "oakley-browser",
     "page-settings",
     "planning-closeout",
     "project-map",
@@ -30,7 +34,17 @@ const specs = {
     "workspace-storage",
   ],
   firefox: ["mermaid", "page-settings", "project-map"],
-  webkit: ["local-files", "mermaid", "page-settings", "project-map", "repository-feedback"],
+  webkit: [
+    "assistant",
+    "bot",
+    "desktop-assistant",
+    "local-files",
+    "mermaid",
+    "oakley-browser",
+    "page-settings",
+    "project-map",
+    "repository-feedback",
+  ],
 };
 // Another build of a browser than the one that Playwright installs.
 const executables = {

@@ -881,8 +881,9 @@ try {
   const desktopFormat = page.getByRole("region", { name: "Desktop formatting" });
   const configurationCard = desktopFormat.locator("details").filter({ has: page.getByRole("heading", { name: "Format configuration", exact: true }) });
   const enrichmentCard = desktopFormat.locator("details").filter({ has: page.getByRole("heading", { name: "Enrich metadata", exact: true }) });
-  // The editor finishes loading first, so that the key reaches the section.
+  // The editor finishes loading and the new page's heading takes the focus first, so that the key reaches the section.
   await page.locator(".code-editor.cm-ready").first().waitFor();
+  await page.waitForFunction(() => document.activeElement?.matches("h1.page-title"));
   await configurationCard.locator(":scope > summary").press("Enter");
   await configurationCard.getByRole("button", { name: "Use selected content" }).waitFor();
   await enrichmentCard.locator(":scope > summary").click();

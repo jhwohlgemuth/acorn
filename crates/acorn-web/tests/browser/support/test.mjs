@@ -1,5 +1,6 @@
 // The `test` that browser specs import: Playwright's own, with the servers and launch flags that specs share.
 import { test as base } from "playwright/test";
+import { startAssistant } from "../../../scripts/assistant-service.mjs";
 import { checkBuild, site, workspace } from "./inputs.mjs";
 import { serve, siteResponder, workspaceResponder } from "./server.mjs";
 
@@ -47,6 +48,19 @@ export const test = base.extend({
     },
     { scope: "worker" },
   ],
+  /**
+   * Starts `acorn serve assistant` with settings for scripts/assistant-service.mjs, and returns its `origin` and its `logs`.
+   * It stops after the test, also when the test fails or runs out of time.
+   */
+  startAssistantService: async ({}, use) => {
+    const services = [];
+    await use(async (settings) => {
+      const service = await startAssistant(settings);
+      services.push(service);
+      return service;
+    });
+    await Promise.all(services.map(({ stop }) => stop()));
+  },
   /** Starts a server for a responder of server.mjs and returns its origin. It stops after the test. */
   startServer: async ({}, use) => {
     const servers = [];

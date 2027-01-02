@@ -22,8 +22,8 @@ Maintainers run the browser checks as named tests: one command runs one test, ea
 
 Measured on 2027-01-01 at `1afa7fa73`, on Windows 11 with Playwright 1.65.0. The owner accepted the runner and its first five specs that day.
 
-- Twenty-two of 37 scripts are specs, marked in the [inventory](#inventory). `crates/acorn-web/scripts/` still holds 19 `*-smoke.mjs` programs: 15 to port and the four that stay.
-- The first five specs took as long as their scripts, 28 s. Of the next seven, the four that pass took 36 s and their scripts 44 s. `editor`, `editor-app` and `template` took as long as their scripts, 55 s. `graph` takes 20 s and its script took 18 s. `czml` takes 49 s, as its script did. `page-settings`, `repository-feedback`, `local-files` and `project-map` took 4 min 24 s in all their browsers, added up, and their scripts 4 min 43 s.
+- Twenty-six of 37 scripts are specs, marked in the [inventory](#inventory). `crates/acorn-web/scripts/` still holds 15 `*-smoke.mjs` programs: 11 to port and the four that stay.
+- The first five specs took as long as their scripts, 28 s. Of the next seven, the four that pass took 36 s and their scripts 44 s. `editor`, `editor-app` and `template` took as long as their scripts, 55 s. `graph` takes 20 s and its script took 18 s. `czml` takes 49 s, as its script did. `page-settings`, `repository-feedback`, `local-files` and `project-map` took 4 min 24 s in all their browsers, added up, and their scripts 4 min 43 s. `bot`, `assistant`, `desktop-assistant` and `oakley-browser` took 3 min 21 s in both browsers, and their scripts 3 min 19 s.
 - Four specs fail, as their scripts did: `indexeddb`, `planning-closeout`, `results-filter` and `workspace-storage`. See [Baseline](#baseline).
 - `crates/acorn-web/package.json` pins `playwright` 1.65.0, whose `playwright/test` export and `playwright test` command are installed. `acorn-web` has `publish = false`, so no published crate is affected.
 - Before the first port, Make ran 23 of these scripts, an npm script ran `model-viewer`, and the others ran only by hand.
@@ -54,7 +54,7 @@ These findings change the work. Each is assigned to a phase below.
 
 - **Another program starts a smoke script.** `scripts/component-parity.mjs` runs `parity-smoke.mjs` with an output folder, a base path and `ACORN_PARITY_SCOPE=components`, then reads eight pictures and `checks.json` from that folder. PWT-13 changes it to start the runner.
 - **A `node --test` file requires `parity-smoke.mjs` to exist.** `design-system-catalog.test.mjs` checks the path, and `design-system/index.html` links to it. Design-system tests are otherwise out of scope, but this path must change with the script.
-- **Seven scripts use `assistant-service.mjs`, not five.** `oakley-fixes` starts the service, and `desktop-chat` calls `renderDesktopAsk`, so it needs the `acorn` binary too.
+- **Seven scripts use `assistant-service.mjs`, not five.** `oakley-fixes` starts the service, and `desktop-chat` calls `renderDesktopAsk`, so it needs the `acorn` binary too. Specs start the service with the fixture `startAssistantService`, which stops it also when a test fails or runs out of time.
 - **There is a third executable override.** `PROJECT_MAP_WEBKIT` works like `ACORN_WEBKIT_PATH`, for `project-map` only.
 - **`project-map` skipped a browser that did not start.** It passed if any one browser ran. Its spec fails for a missing browser, which is intended.
 - **Two scripts serve Desktop's content security policy.** `desktop-chat` and `desktop-assistant` send the policy from `tauri.conf.json` with every response. A shared server without that header would stop testing it.
@@ -120,7 +120,7 @@ The [browser README](../../crates/acorn-web/README.md#browser-specs) has the com
 
 ## Shared server
 
-One worker-scoped fixture serves on `127.0.0.1` at a random port and closes its open connections on teardown. Every variant keeps the protection against paths outside the served folder. Each behavior is a responder in `tests/browser/support/server.mjs`. A, B and E exist, and `pageResponder` with `startServer` covers F. A phase adds another only when a spec needs it. A spec chooses B with `test.use({ missingStatus: 404 })`, and a 404 outside the base path with `test.use({ basePathOnly: true })`.
+One worker-scoped fixture serves on `127.0.0.1` at a random port and closes its open connections on teardown. Every variant keeps the protection against paths outside the served folder. Each behavior is a responder in `tests/browser/support/server.mjs`. A, B, D (`desktopResponder`) and E exist, and `pageResponder` with `startServer` covers F. A phase adds another only when a spec needs it. A spec chooses B with `test.use({ missingStatus: 404 })`, and a 404 outside the base path with `test.use({ basePathOnly: true })`.
 
 Table: What each server does today. The inventory refers to these letters.
 
@@ -174,10 +174,10 @@ Baseline is the time of one run with one to three scripts at once. A star marks 
 | ported | `repository-feedback` | 106 | 8 | C W | A | `web-test-pages` (C), `web-test-engines` (W) | C 5 s, W 8 s |
 | ported | `local-files` | 349 | 29 | C W | A | `web-test-pages` (C), `web-test-engines` (W) | C 26 s, W 38 s |
 | ported | `project-map` | 220 | 18 | C F W | B | by hand | 45 s |
-| PWT-07 | `bot` | 118 | 19 | C W | A F | `desktop-bot-test` | C 6 s, W 8 s |
-| PWT-07 | `assistant` | 395 | 37 | C W | A | by hand | 37 s |
-| PWT-07 | `desktop-assistant` | 252 | 32 | C W | D | `desktop-ui-test` | C 8 s, W 13 s |
-| PWT-07 | `oakley-browser` | 362 | 75 | C W | A | by hand | 120 s |
+| ported | `bot` | 118 | 19 | C W | A F | `desktop-bot-test` | C 6 s, W 8 s |
+| ported | `assistant` | 395 | 37 | C W | A | by hand | 37 s |
+| ported | `desktop-assistant` | 252 | 32 | C W | D | `desktop-ui-test` | C 8 s, W 13 s |
+| ported | `oakley-browser` | 362 | 75 | C W | A | by hand | 120 s |
 | PWT-08 | `tab-sync` | 509 | 87 | C (F W) | A | `web-test-pages` | 24 s |
 | PWT-08 | `oakley-fixes` | 367 | 29 | C W | A | `desktop-ui-test` | 45 s |
 | PWT-08 | `oakley-window` | 261 | 24 | C W | A | `desktop-ui-test` | 36 s |
@@ -190,7 +190,7 @@ Baseline is the time of one run with one to three scripts at once. A star marks 
 | PWT-11 | `pages` | 1,934 | 441 | C (F W) | B | `web-test-pages` | 175 s |
 | PWT-13 | `parity` | 2,194 | 468 | C | B | by hand, and `component-parity.mjs` | fails; `index` 18 s, `components` 38 s |
 
-`bot`, `retro` and `workspace-storage` take no base path, so they need a build made for `/`. `desktop-ui-test` passes none either.
+`retro` takes no base path, so it needs a build made for `/`. So does `desktop-ui-test`, which passes its scripts none. `desktop-bot-test` also runs on a development build.
 
 # Checks for every port
 
@@ -237,22 +237,11 @@ While fixing a failure, rerun only that spec. Name any check that could not run.
 
 # Execution phases
 
-## PWT-07 — Port the bot and assistant service checks
+## PWT-08 — Port the window sync and Oakley checks
 
 - Status: ready
 - Budget: 5 active hours maximum
 - Prerequisites: none
-- Exact write set: `crates/acorn-web/tests/browser/{bot,assistant,desktop-assistant,oakley-browser}.spec.mjs` (new), `crates/acorn-web/scripts/{bot-smoke,assistant-smoke,desktop-assistant-smoke,oakley-browser-smoke}.mjs` (deleted), `crates/acorn-web/tests/browser/support/`, `crates/acorn-web/playwright.config.mjs`, `Makefile`, `crates/acorn-web/README.md`, `crates/acorn-web/assistant/README.md`
-- Primary integration lock: browser smoke suite
-- Outcome: The checks that start the bot fixture or the real assistant service are specs in Chromium and WebKit.
-- Focused validation: `cargo build --bin acorn`, `make desktop-bot-test` and `make desktop-ui-test`, with a build for `/`. Confirm that Desktop's content security policy is sent, that the live mode is off by default, and that a failed test stops the service.
-- Handoff: Record results per browser. PWT-08 becomes ready.
-
-## PWT-08 — Port the window sync and Oakley checks
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: PWT-07
 - Exact write set: `crates/acorn-web/tests/browser/{tab-sync,oakley-fixes,oakley-window,oakley-actions}.spec.mjs` (new), `crates/acorn-web/scripts/{tab-sync-smoke,oakley-fixes-smoke,oakley-window-smoke,oakley-actions-smoke}.mjs` (deleted), `crates/acorn-web/tests/browser/support/`, `crates/acorn-web/playwright.config.mjs`, `Makefile`, `crates/acorn-web/README.md`, `crates/acorn-web/assistant/README.md`
 - Primary integration lock: browser smoke suite
 - Outcome: Checks that use several windows at once are specs whose windows share one context, and Oakley's fixes in the editors are checked by a spec.

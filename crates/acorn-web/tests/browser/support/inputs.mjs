@@ -36,7 +36,10 @@ export async function checkBuild(root, prefix) {
       `${root} has no index.html. Build the workspace first, or set ACORN_WEB_PUBLIC to its public folder.`,
     );
   });
-  const built = index.match(/(?:href|src)="([^"]*?)\/(?:\.\/)?assets\/acorn-web-/)?.[1];
+  // A release build names its script with a hash, in assets. A development build has it in wasm.
+  const built = index.match(
+    /(?:href|src)="([^"]*?)\/(?:\.\/)?(?:assets\/acorn-web-|wasm\/acorn-web\.js)/,
+  )?.[1];
   if (built === undefined)
     throw new Error(
       `${join(root, "index.html")} does not load the workspace's script, so its base path is unknown.`,
