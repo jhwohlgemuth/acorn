@@ -1,4 +1,4 @@
-# ACRE configuration for the mocked bucket smoke test (buckets-smoke.mjs).
+# ACRE configuration for the browser spec with mocked buckets (tests/browser/buckets.spec.mjs).
 # Two hosted buckets and one wiki load in one batch; the local bucket and the wiki that github-bucket includes are listed but not loaded.
 schemaVersion: "2.0.0"
 buckets:

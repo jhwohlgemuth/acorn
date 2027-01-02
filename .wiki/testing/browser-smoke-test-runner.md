@@ -2,30 +2,49 @@
 okf_version: "0.1"
 type: Plan
 title: Move the browser smoke scripts to the Playwright test runner
-description: Replace 37 standalone browser smoke programs with specs that run under Playwright's test runner, without losing a check.
+description: Replace 38 standalone browser smoke programs with specs that run under Playwright's test runner, without losing a check.
 created: "2027-01-01"
 updated: "2027-01-01"
 difficulty: high
 impact: medium
 package: [acorn-web]
 tags: [testing, browser, playwright, smoke, ci]
-status: ready
+status: waiting-on-validation
 execution: phased
 phase_budget_hours: 5
 ---
 
 # Outcome
 
-Maintainers run the browser checks as named tests: one command runs one test, each browser is a project, and a failure leaves a screenshot and a trace. Every check that the 37 scripts make today is still made, in the same browsers and at the same base paths, through the same Make targets.
+Maintainers run the browser checks as named tests: one command runs one test, each browser is a project, and a failure leaves a screenshot, with a trace on request. Every check that the 38 scripts made at the start is still made, in the same browsers and at the same base paths, through the same Make targets.
 
 # Current evidence
 
-Checked on 2027-01-01 at `0ad99dd8a`, which differs from the brief's `b377c05d` only in documentation. The source was read and the runner was tried on throwaway files. No smoke script was run, so nothing here says which scripts pass.
+Measured on 2027-01-01 at `1afa7fa73`, on Windows 11 with Playwright 1.65.0. That commit added a script, `oakley-fixes`, so 38 are in scope.
 
-- `crates/acorn-web/scripts/` holds 40 `*-smoke.mjs` programs, 15,547 lines. 34 create their own HTTP server.
+- Five scripts are specs: `buckets`, `graph-sources`, `mermaid`, `site` and `syntax`. `crates/acorn-web/scripts/` still holds 36 `*-smoke.mjs` programs: 33 to port and the three that stay.
 - `crates/acorn-web/package.json` pins `playwright` 1.65.0, whose `playwright/test` export and `playwright test` command are installed. `acorn-web` has `publish = false`, so no published crate is affected.
-- Make runs 22 of the 37 scripts in scope, and an npm script runs `model-viewer`. The other 14 run only by hand, and the [browser README](../../crates/acorn-web/README.md) records past timeouts in `indexeddb`, `workspace-storage` and `parity`.
-- `.github/workflows/acorn-web-pages.yml` runs `make web-pages-check` with only the Chromium headless shell installed. `.gitlab-ci.yml` runs `make site-test` with the same shell.
+- Before the first port, Make ran 23 of the 38 scripts, an npm script ran `model-viewer`, and 14 ran only by hand.
+- `.github/workflows/acorn-web-pages.yml` runs `make web-pages-check` with only the Chromium headless shell installed. `.gitlab-ci.yml` runs `make site-test` with the same shell. Neither has run with the specs yet.
+
+## Baseline
+
+PWT-01 ran every script on unchanged code, against builds for `/acorn` and `/`. 32 of 38 passed. Every script that Make runs is among them. The [inventory](#inventory) has each duration.
+
+Table: Scripts that fail on unchanged code. Each failed at the same step twice. A port must reach that step, and must not hide the failure.
+
+| Script | Stops at | What happens |
+| --- | --- | --- |
+| `indexeddb` | line 44 | Settings has no button named **Delete all data** |
+| `parity` | line 1273 | the details drawer, opened from an organization on the map page, stays open after Escape. The scopes `index` and `components` pass. |
+| `planning-closeout` | line 50 | no `.planning-plans li` appears |
+| `results-filter` | line 73 | the result count is visible before filtering, and the script expects it hidden |
+| `retro` | line 73 | the second choice of the first `.choice-bar` is not visible, so it can't be clicked |
+| `workspace-storage` | line 32 | the sidebar never shows `4 activities · 20 files` |
+
+The causes were not looked into. All six run only by hand, so the scripts may have fallen behind the app. `parity` may instead show a defect in the drawer.
+
+`parity` and `editor` also failed when a compiler and a local model had used up the memory, and passed those steps alone. Run few things beside these checks.
 
 ## What the brief did not say
 
@@ -33,7 +52,7 @@ These findings change the work. Each is assigned to a phase below.
 
 - **Another program starts a smoke script.** `scripts/component-parity.mjs` runs `parity-smoke.mjs` with an output folder, a base path and `ACORN_PARITY_SCOPE=components`, then reads eight pictures and `checks.json` from that folder. PWT-13 changes it to start the runner.
 - **A `node --test` file requires `parity-smoke.mjs` to exist.** `design-system-catalog.test.mjs` checks the path, and `design-system/index.html` links to it. Design-system tests are otherwise out of scope, but this path must change with the script.
-- **Six scripts use `assistant-service.mjs`, not five.** `desktop-chat` calls `renderDesktopAsk`, so it needs the `acorn` binary too.
+- **Seven scripts use `assistant-service.mjs`, not five.** `oakley-fixes` starts the service, and `desktop-chat` calls `renderDesktopAsk`, so it needs the `acorn` binary too.
 - **There is a third executable override.** `PROJECT_MAP_WEBKIT` works like `ACORN_WEBKIT_PATH`, for `project-map` only.
 - **`project-map` skips a browser that does not start.** It passes if any one browser ran. Under the runner a missing browser fails its project. This is stricter than today and intended.
 - **Two scripts serve Desktop's content security policy.** `desktop-chat` and `desktop-assistant` send the policy from `tauri.conf.json` with every response. A shared server without that header would stop testing it.
@@ -43,17 +62,18 @@ These findings change the work. Each is assigned to a phase below.
 
 ## How the runner behaves
 
-Tried with the pinned version on Windows, in Git Bash.
+Seen with the pinned version on Windows, in Git Bash.
 
 - A file argument is a pattern matched against the whole path. `graph` also runs `graph-sources`, and `assistant.spec` also runs `desktop-assistant.spec`. `browser/assistant.spec` runs one file.
 - An argument that starts with `/` is rewritten by Git Bash and then matches nothing.
 - **A name that matches no file is ignored when another name matches.** The run passes, so a misspelled spec in the Makefile would silently remove a check.
 - A failed `node:assert` inside `test.step()` shows the step name, the assertion's message and the source line.
 - Failure screenshots and traces work for pages from `browser.newPage()`, even when the test closes them in `finally`. A browser that the test launches itself leaves a trace but no screenshot once it is closed in `finally`.
+- A failure saves a picture of every page that the test opened, also of those it closed. `site` leaves 29.
 
 # Scope
 
-In scope: the 37 scripts in the [inventory](#inventory), the Make targets that call them, and current instructions that name them.
+In scope: the 38 scripts in the [inventory](#inventory), the Make targets that call them, and current instructions that name them.
 
 These stay standalone programs: `workspace-scale` (a benchmark with its own options), `map-budget` (a performance budget with a GPU mode) and `dev-smoke` (needs a running development server and edits source files).
 
@@ -77,24 +97,20 @@ Out of scope: other `node --test` files, Storybook tests, `tests/webmcp-workspac
 
 - `crates/acorn-web/playwright.config.mjs`, specs in `crates/acorn-web/tests/browser/*.spec.mjs`, and fixtures and the shared server in `tests/browser/support/`. Specs stay inside `crates/acorn-web` so that `playwright` resolves.
 - Shared `*-checks.mjs` helpers, `assistant-service.mjs`, `source-name.mjs`, `deck-inspect.mjs` and `model-viewer.mjs` stay in `scripts/` and are imported.
-- `workers: 1`, `retries: 0`, `forbidOnly` in CI, artifacts under the repository's `target/`, and screenshots only on failure. Traces are kept on failure unless the pilot shows that they add more than 15% to the run time. In that case they are off and the README documents `--trace on`.
+- `workers: 1`, `retries: 0`, `forbidOnly` in CI, artifacts under the repository's `target/`, and screenshots only on failure. Traces are off, because they added 24% to the run time of the pilot, over the limit of 15%. The README documents `--trace on`.
 - Projects are `chromium`, `firefox` and `webkit`. Each lists the specs that support it, as in the inventory.
 - **A project lists what a spec supports; a Make target lists what it runs.** A target names both its projects and its specs, so scripts that Make does not run today are not added to a target by accident.
-- Specs are named `browser/<name>.spec` in the Makefile, with no leading `/`. Each target first checks that every name matches exactly one file and fails if one does not.
-- Keep the global `use` small, because it also applies to `browser.newContext()`. Launch flags go in the spec that needs them: SwiftShader for `parity` and `template`, and `--disable-features=OverlayScrollbar` for `syntax`.
+- Specs are named `browser/<name>.spec` in the Makefile, with no leading `/`, and run through its `WEB_SPECS` function. That first runs `tests/browser/support/check-names.mjs`, which fails unless every name matches exactly one file that the project lists.
+- Keep the global `use` small, because it also applies to `browser.newContext()`. Launch flags go in the spec that needs them, through `test.use({ browserFlags })`, which keeps the project's own launch options: SwiftShader for `parity` and `template`, and `--disable-features=OverlayScrollbar` for `syntax`.
 - The runner has no default action timeout and stops a whole test after 30 seconds. Carry over each script's `setDefaultTimeout`, use 30 seconds where a script relied on the library default, and set each whole-test timeout from the measured baseline.
 
-One spec runs from the repository root with:
-
-```sh
-npm --prefix crates/acorn-web exec -- playwright test -c crates/acorn-web/playwright.config.mjs --project=chromium browser/buckets.spec
-```
+The [browser README](../../crates/acorn-web/README.md#browser-specs) has the command for one spec, the inputs and where a failure leaves its files. Extend it when a port adds an input.
 
 ## Inputs
 
-- `ACORN_WEB_PUBLIC` (default `target/dx/acorn-web/release/web/public`) and `ACORN_WEB_BASE_PATH` (default empty) replace the positional arguments. One function treats empty and `/` alike, and `/acorn` and `/acorn/` alike. The Makefile sets both and adds `MSYS2_ENV_CONV_EXCL` for the base path, as `storybook-test` does.
+- `ACORN_WEB_PUBLIC` (default `target/dx/acorn-web/release/web/public`) and `ACORN_WEB_BASE_PATH` (default empty) replace the positional arguments. One function treats empty and `/` alike, and `/acorn` and `/acorn/` alike. The Makefile sets both and adds `MSYS2_ENV_CONV_EXCL` for the base path, as `storybook-test` does. A value that Git Bash rewrote is refused with the way to keep it.
 - A build works at one base path only. When the built `index.html` uses a different one, the server fixture stops with a message that names both.
-- `site` and `deck` have their own folder inputs, set from `SITE` and `target/decks`.
+- `site` reads `ACORN_SITE`, which Make sets from `SITE`. `deck` gets a folder input of its own for `target/decks`.
 - `--project` replaces `ACORN_BROWSER_ENGINE` and `ACORN_WEB_ENGINE` for ported specs. `workspace-storage-browser.test.mjs` and `design-system-oakley.test.mjs` are not ported and keep them.
 - `ACORN_CHROMIUM_PATH` and `ACORN_WEBKIT_PATH` apply to their whole project. `PROJECT_MAP_WEBKIT` keeps working for `project-map`.
 - Other optional variables keep their names: the `ACORN_ASSISTANT_*` live settings, `ACORN_UI_SCREENSHOT_DIR`, `LOCAL_FILES_SHOTS`, `DIAGRAM_SHOTS`, `DIAGRAM_OUTPUT`, `PORTFOLIO_SHOTS`, `ACORN_PARITY_SCOPE`, `ACORN_REVIEW_CSS`, `ACORN_DASHBOARD_GEOMETRY`, `PROJECT_MAP_GPU` and `ACORN_ACCEPT_DEFERRED_NEEDLE`.
@@ -102,7 +118,7 @@ npm --prefix crates/acorn-web exec -- playwright test -c crates/acorn-web/playwr
 
 ## Shared server
 
-One worker-scoped fixture serves on `127.0.0.1` at a random port and closes its open connections on teardown. Every variant keeps the protection against paths outside the served folder. The options cover the behaviors that exist today, and a phase adds an option only when a spec needs it.
+One worker-scoped fixture serves on `127.0.0.1` at a random port and closes its open connections on teardown. Every variant keeps the protection against paths outside the served folder. Each behavior is a responder in `tests/browser/support/server.mjs`. A and E exist, and a phase adds another only when a spec needs it.
 
 Table: What each server does today. The inventory refers to these letters.
 
@@ -134,45 +150,48 @@ Table: What each server does today. The inventory refers to these letters.
 
 Engines are C (Chromium), F (Firefox) and W (WebKit); parentheses mark engines that a script accepts but does not run by default. "Asserts" counts `assert` calls in the source, not checks made in a run, and leaves out shared helpers.
 
-| Phase | Script | Lines | Asserts | Engines | Server | Run by |
-| --- | --- | ---: | ---: | --- | --- | --- |
-| PWT-02 | `buckets` | 417 | 66 | C | A | `web-test-pages` |
-| PWT-02 | `graph-sources` | 180 | 24 | C | A | `web-test-pages` |
-| PWT-02 | `mermaid` | 79 | 9 | C (F W) | – | `web-test-pages` |
-| PWT-02 | `site` | 79 | 4 | C | E | `site-test` |
-| PWT-02 | `syntax` | 97 | 12 | C | – | `web-test-pages` |
-| PWT-03 | `drone-image` | 256 | 31 | C | A | by hand |
-| PWT-03 | `indexeddb` | 50 | 3 | C | B | by hand |
-| PWT-03 | `landmark` | 80 | 7 | C | F | by hand |
-| PWT-03 | `model-collection` | 66 | 3 | C | – | by hand |
-| PWT-03 | `model-viewer` | 186 | 60 | C | – | npm `test:models-viewer` |
-| PWT-03 | `models` | 86 | 5 | C | F | by hand |
-| PWT-03 | `planning-closeout` | 72 | 8 | C | A | by hand |
-| PWT-03 | `results-filter` | 134 | 36 | C | B | by hand |
-| PWT-04 | `editor` | 447 | 128 | C | F | `web-test-pages` |
-| PWT-04 | `editor-app` | 329 | 97 | C | A | `web-test-pages` |
-| PWT-04 | `template` | 297 | 40 | C | A | `web-test-pages` |
-| PWT-05 | `graph` | 737 | 240 | C | B | `web-test-pages` |
-| PWT-05 | `czml` | 281 | 32 | C | F | by hand |
-| PWT-05 | `workspace-storage` | 378 | 58 | C | B | by hand |
-| PWT-06 | `page-settings` | 440 | 62 | C F W | A | `web-test-pages` (C), `web-test-engines` (F W) |
-| PWT-06 | `repository-feedback` | 106 | 8 | C W | A | `web-test-pages` (C), `web-test-engines` (W) |
-| PWT-06 | `local-files` | 349 | 29 | C W | A | `web-test-pages` (C), `web-test-engines` (W) |
-| PWT-06 | `project-map` | 220 | 18 | C F W | B | by hand |
-| PWT-07 | `bot` | 118 | 19 | C W | A F | `desktop-bot-test` |
-| PWT-07 | `assistant` | 395 | 37 | C W | A | by hand |
-| PWT-07 | `desktop-assistant` | 252 | 32 | C W | D | `desktop-ui-test` |
-| PWT-07 | `oakley-browser` | 362 | 75 | C W | A | by hand |
-| PWT-08 | `tab-sync` | 509 | 87 | C (F W) | A | `web-test-pages` |
-| PWT-08 | `oakley-window` | 261 | 24 | C W | A | `desktop-ui-test` |
-| PWT-08 | `oakley-actions` | 778 | 79 | C W | A | `desktop-ui-test` |
-| PWT-09 | `desktop-chat` | 1,050 | 202 | C W | D | `desktop-ui-test` |
-| PWT-09 | `retro` | 122 | 21 | C F W | C | by hand |
-| PWT-10 | `presentation` | 699 | 97 | C (F W) | A | `web-test-pages` |
-| PWT-10 | `deck` | 500 | 72 | C F W | – | `deck-test` |
-| PWT-11 | `cross-engine` | 318 | 29 | F W | B | `web-test-engines` |
-| PWT-11 | `pages` | 1,934 | 441 | C (F W) | B | `web-test-pages` |
-| PWT-13 | `parity` | 2,194 | 468 | C | B | by hand, and `component-parity.mjs` |
+Baseline is the time of one run with one to three scripts at once. A star marks a run beside a compiler, which a quiet run should beat. Several browsers in one cell ran one after another, except in `deck`, which runs them together.
+
+| Phase | Script | Lines | Asserts | Engines | Server | Run by | Baseline |
+| --- | --- | ---: | ---: | --- | --- | --- | --- |
+| ported | `buckets` | 435 | 70 | C | A | `web-test-pages` | 15 s |
+| ported | `graph-sources` | 180 | 24 | C | A | `web-test-pages` | 5 s |
+| ported | `mermaid` | 79 | 9 | C (F W) | – | `web-test-pages` | 1 s |
+| ported | `site` | 79 | 4 | C | E | `site-test` | 8 s |
+| ported | `syntax` | 97 | 12 | C | – | `web-test-pages` | 3 s |
+| PWT-03 | `drone-image` | 256 | 31 | C | A | by hand | 9 s |
+| PWT-03 | `indexeddb` | 50 | 3 | C | B | by hand | fails |
+| PWT-03 | `landmark` | 80 | 7 | C | F | by hand | 68 s* |
+| PWT-03 | `model-collection` | 66 | 3 | C | – | by hand | 41 s (`drone`) |
+| PWT-03 | `model-viewer` | 186 | 60 | C | – | npm `test:models-viewer` | 117 s* |
+| PWT-03 | `models` | 86 | 5 | C | F | by hand | 24 s* |
+| PWT-03 | `planning-closeout` | 72 | 8 | C | A | by hand | fails |
+| PWT-03 | `results-filter` | 134 | 36 | C | B | by hand | fails |
+| PWT-04 | `editor` | 580 | 168 | C | F | `web-test-pages` | 9 s |
+| PWT-04 | `editor-app` | 344 | 99 | C | A | `web-test-pages` | 23 s |
+| PWT-04 | `template` | 297 | 40 | C | A | `web-test-pages` | 20 s |
+| PWT-05 | `graph` | 737 | 240 | C | B | `web-test-pages` | 17 s |
+| PWT-05 | `czml` | 281 | 32 | C | F | by hand | 230 s* |
+| PWT-05 | `workspace-storage` | 378 | 58 | C | B | by hand | fails |
+| PWT-06 | `page-settings` | 440 | 62 | C F W | A | `web-test-pages` (C), `web-test-engines` (F W) | C 19 s, F 24 s, W 38 s |
+| PWT-06 | `repository-feedback` | 106 | 8 | C W | A | `web-test-pages` (C), `web-test-engines` (W) | C 5 s, W 8 s |
+| PWT-06 | `local-files` | 349 | 29 | C W | A | `web-test-pages` (C), `web-test-engines` (W) | C 26 s, W 38 s |
+| PWT-06 | `project-map` | 220 | 18 | C F W | B | by hand | 45 s |
+| PWT-07 | `bot` | 118 | 19 | C W | A F | `desktop-bot-test` | C 6 s, W 8 s |
+| PWT-07 | `assistant` | 395 | 37 | C W | A | by hand | 37 s |
+| PWT-07 | `desktop-assistant` | 252 | 32 | C W | D | `desktop-ui-test` | C 8 s, W 13 s |
+| PWT-07 | `oakley-browser` | 362 | 75 | C W | A | by hand | 120 s |
+| PWT-08 | `tab-sync` | 509 | 87 | C (F W) | A | `web-test-pages` | 24 s |
+| PWT-08 | `oakley-fixes` | 367 | 29 | C W | A | `desktop-ui-test` | 45 s |
+| PWT-08 | `oakley-window` | 261 | 24 | C W | A | `desktop-ui-test` | 36 s |
+| PWT-08 | `oakley-actions` | 778 | 79 | C W | A | `desktop-ui-test` | 105 s |
+| PWT-09 | `desktop-chat` | 1,050 | 202 | C W | D | `desktop-ui-test` | C 39 s, W 79 s |
+| PWT-09 | `retro` | 122 | 21 | C F W | C | by hand | fails |
+| PWT-10 | `presentation` | 699 | 97 | C (F W) | A | `web-test-pages` | 30 s |
+| PWT-10 | `deck` | 500 | 72 | C F W | – | `deck-test` | 163 s |
+| PWT-11 | `cross-engine` | 318 | 29 | F W | B | `web-test-engines` | F 70 s, W 86 s |
+| PWT-11 | `pages` | 1,934 | 441 | C (F W) | B | `web-test-pages` | 175 s |
+| PWT-13 | `parity` | 2,194 | 468 | C | B | by hand, and `component-parity.mjs` | fails; `index` 18 s, `components` 38 s |
 
 `bot`, `indexeddb`, `planning-closeout`, `results-filter`, `retro` and `workspace-storage` take no base path, so they need a build made for `/`. `desktop-ui-test` passes none either.
 
@@ -191,9 +210,9 @@ While fixing a failure, rerun only that spec. Name any check that could not run.
 
 # Acceptance criteria
 
-- All 37 scripts are replaced and deleted, and the three exceptions still run. If the owner takes the recommendation on `model-collection`, these numbers are 36 and four.
+- All 38 scripts are replaced and deleted, and the three exceptions still run. If the owner takes the recommendation on `model-collection`, these numbers are 37 and four.
 - Every original assertion is present, or its removal is explained in a phase report.
-- The existing Make targets pass with the same engines and base paths as the baseline, apart from failures that PWT-01 recorded.
+- The existing Make targets pass with the same engines and base paths as the baseline, apart from the failures in the [baseline](#baseline).
 - No dependency was added, and no current instruction or active plan names a deleted script.
 
 # Risks
@@ -221,27 +240,16 @@ While fixing a failure, rerun only that spec. Name any check that could not run.
 
 # Execution phases
 
-## PWT-01 — Record a baseline of every script
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: none
-- Exact write set: none in the repository; results go to the ignored folder `target/browser-baseline/` and the phase report
-- Primary integration lock: browser smoke suite
-- Outcome: The result, duration, engines and inputs of all 37 scripts on unchanged code are known.
-- Focused validation: Run `npm ci` in `crates/acorn-web`, then `MSYS2_ARG_CONV_EXCL="WEB_BASE_PATH=" make web-pages WEB_BASE_PATH=/acorn`, and make a second build for `/`. Also prepare the sample decks, the map build and the `acorn` binary. Run each script with its documented arguments and engines. Run `model-collection` on a copy of `assets/models`, because it rewrites tracked pictures. Record each script's arguments, engines, result, duration, assertion count, server behavior and Make target.
-- Handoff: The table goes in the report. For each script that already fails, record the step and the reason. Its port must reach the same point and must not hide the failure. PWT-02 becomes ready.
-
 ## PWT-02 — Set up the runner and port five pilot scripts
 
-- Status: planned
+- Status: waiting-on-validation
 - Budget: 5 active hours maximum
-- Prerequisites: PWT-01
-- Exact write set: `crates/acorn-web/playwright.config.mjs` (new), `crates/acorn-web/tests/browser/support/` (new), `crates/acorn-web/tests/browser/{buckets,graph-sources,mermaid,site,syntax}.spec.mjs` (new), `crates/acorn-web/scripts/{buckets-smoke,graph-sources-smoke,mermaid-smoke,site-smoke,syntax-smoke}.mjs` (deleted), `Makefile`, `crates/acorn-web/README.md`, comments in `crates/acorn-export/examples/render_deck.rs` and `crates/acorn-web/scripts/fixtures/acre-buckets.acorn.yaml`, `.wiki/features/rads-ontology-reasoning.md`
+- Prerequisites: none
+- Exact write set: `crates/acorn-web/playwright.config.mjs`, `crates/acorn-web/tests/browser/`, `Makefile`, `crates/acorn-web/README.md`
 - Primary integration lock: browser smoke suite
-- Outcome: Five scripts run as specs through `web-test-pages` and `site-test`, on a configuration, inputs and shared server that the later phases reuse.
-- Focused validation: The [checks for every port](#checks-for-every-port) and `make site-test`. Show that a misspelled spec name fails its Make target, that `/`, `/acorn` and `/acorn/` are handled from Git Bash, and that a build for the wrong base path stops with a clear message. Measure the run time with and without traces.
-- Handoff: Report old and new run time, lines removed and added, how a failure looks, and recommended design changes. Ask for the [open decision](#open-decision). Then stop for the owner's review; PWT-03 becomes ready only after it.
+- Outcome: The owner accepts the runner, or names what to change, before more scripts are ported.
+- Focused validation: The owner reviews the five specs, the configuration, the shared server and a failure's output. Run one after another on the same builds, the five scripts took 28 s, the specs 28 s, and the specs with traces 35 s. Every assertion is unchanged.
+- Handoff: Record the answer to the [open decision](#open-decision) and any design change. One proposal: picture only the pages that are open when a test fails. PWT-03 then becomes ready.
 
 ## PWT-03 — Port the simple Chromium checks
 
@@ -303,9 +311,9 @@ While fixing a failure, rerun only that spec. Name any check that could not run.
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: PWT-07
-- Exact write set: `crates/acorn-web/tests/browser/{tab-sync,oakley-window,oakley-actions}.spec.mjs` (new), `crates/acorn-web/scripts/{tab-sync-smoke,oakley-window-smoke,oakley-actions-smoke}.mjs` (deleted), `crates/acorn-web/tests/browser/support/`, `crates/acorn-web/playwright.config.mjs`, `Makefile`, `crates/acorn-web/README.md`, `crates/acorn-web/assistant/README.md`
+- Exact write set: `crates/acorn-web/tests/browser/{tab-sync,oakley-fixes,oakley-window,oakley-actions}.spec.mjs` (new), `crates/acorn-web/scripts/{tab-sync-smoke,oakley-fixes-smoke,oakley-window-smoke,oakley-actions-smoke}.mjs` (deleted), `crates/acorn-web/tests/browser/support/`, `crates/acorn-web/playwright.config.mjs`, `Makefile`, `crates/acorn-web/README.md`, `crates/acorn-web/assistant/README.md`
 - Primary integration lock: browser smoke suite
-- Outcome: Checks that use several windows at once are specs whose windows share one context.
+- Outcome: Checks that use several windows at once are specs whose windows share one context, and Oakley's fixes in the editors are checked by a spec.
 - Focused validation: `make desktop-ui-test` with a build for `/`. Break one sync expectation and confirm that the failure shows each open window.
 - Handoff: Record results per browser. PWT-09 becomes ready.
 
@@ -384,4 +392,4 @@ While fixing a failure, rerun only that spec. Name any check that could not run.
 - Primary integration lock: CI/build
 - Outcome: Each Make target starts the runner as few times as practical, CI keeps failure artifacts, and current instructions describe only the specs.
 - Focused validation: List the tests that each Make target runs, compare them with the inventory, and confirm that none runs twice in one browser. Run every changed target. Try two workers, with the performance and memory checks alone; keep two only if that is faster and passes three runs in a row. Search for the name of each deleted script.
-- Handoff: The Pages workflow uploads screenshots and traces when browser tests fail; its first hosted run is observed after the owner pushes. Planned theme scripts become specs in their plans. Retire this plan once the acceptance criteria hold.
+- Handoff: The Pages workflow uploads the screenshots when browser tests fail; its first hosted run is observed after the owner pushes. Planned theme scripts become specs in their plans. Retire this plan once the acceptance criteria hold.

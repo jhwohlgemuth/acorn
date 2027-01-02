@@ -23,7 +23,7 @@ const EXTENSION: [(&str, &str); 4] = [
     ("copycode.js", include_str!("fixtures/copycode.js")),
 ];
 const HOSTILE: &str = "</script><script>window.hacked=1</script><img src=\"https://example.com/x.png\" onerror=\"window.hacked=2\">";
-/// Drawings that `acorn-web/scripts/mermaid-smoke.mjs` made from the diagrams skill's workflow map.
+/// Drawings that `acorn-web/tests/browser/mermaid.spec.mjs` made from the diagrams skill's workflow map.
 const MERMAID: &str = include_str!("fixtures/mermaid.svg");
 const PIKCHR: &str = include_str!("fixtures/pikchr.svg");
 const PLAN: &str = include_str!("fixtures/plan.md");

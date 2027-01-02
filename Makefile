@@ -737,7 +737,7 @@ site: ## Build acorn.ornl.gov: the workspace at the root, the book in docs and t
 	@node crates/acorn-web/scripts/site.mjs $(WEB_PUBLIC) $(SITE)
 
 site-test: ## Smoke-test the built site with Chromium behind a server without an application fallback (run site first).
-	@node crates/acorn-web/scripts/site-smoke.mjs $(SITE)
+	@$(call WEB_SPECS,--project=chromium,browser/site.spec)
 
 sqlcheck: ## Run SQL linting and formatting for migrations.
 	@if command -v sqruff >/dev/null 2>&1; then \
@@ -940,15 +940,12 @@ web-test-pages: ## Smoke-test the built Pages site with Chromium (npm ci and pla
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/tab-sync-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/pages-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/page-settings-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
-	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/buckets-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/graph-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
-	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/graph-sources-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/local-files-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" ACORN_BROWSER_ENGINE=chromium node crates/acorn-web/scripts/repository-feedback-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@$(MAKE) test-webmcp-workspace
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/presentation-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
-	@node crates/acorn-web/scripts/mermaid-smoke.mjs
-	@node crates/acorn-web/scripts/syntax-smoke.mjs
+	@$(call WEB_SPECS,--project=chromium,$(addprefix browser/,$(addsuffix .spec,buckets graph-sources mermaid syntax)))
 	@node crates/acorn-web/scripts/editor-smoke.mjs
 	@node --test crates/acorn-web/scripts/workspace-storage-browser.test.mjs
 
@@ -1092,6 +1089,8 @@ WEB_PORT ?= 8080
 WEB_DEV_HOST ?= $(if $(filter 1,$(WEB_DESKTOP)),127.0.0.1,0.0.0.0)
 WEB_PUBLIC = target/dx/acorn-web/release/web/public
 SITE = target/site
+# Runs browser specs: $(call WEB_SPECS,<--project options>,<names>). The names are checked first, because the runner ignores one that matches no file.
+WEB_SPECS = node crates/acorn-web/tests/browser/support/check-names.mjs $(1) $(2) && MSYS2_ENV_CONV_EXCL="ACORN_WEB_BASE_PATH" ACORN_SITE="$(SITE)" ACORN_WEB_BASE_PATH="$(WEB_BASE_PATH)" ACORN_WEB_PUBLIC="$(WEB_PUBLIC)" npm --prefix crates/acorn-web exec -- playwright test -c crates/acorn-web/playwright.config.mjs $(1) $(2)
 
 ifeq ($(OS),Windows_NT)
 CLEAN_BIN_CMD = pwsh -NoProfile -Command "if (Test-Path ./bin) { Remove-Item -Recurse -Force ./bin }"

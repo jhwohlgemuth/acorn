@@ -229,6 +229,28 @@ November 25 ABW-16 acceptance on the same frozen release: Firefox 159.0 and Play
 
 Cargo stages canonical artwork, the unchanged WebMCP adapter, the diagram and math libraries of `acorn-export` and the verified skill bundle before asset macros expand. Generated staging is ignored. Use `make web-map web-prepare` before a direct `dx` build; ordinary Cargo checks do not build the JavaScript map or editor. Both use directory assets, so native workspace lint, test and coverage jobs can compile from a clean checkout without Node or generated JavaScript bundles. Browser builds still require those bundles. Release builds use the `web-release` profile and `--debug-symbols false` to avoid the Binaryen DWARF failure. The package check rejects a second WASM payload, missing operation exports or retained DWARF sections. The crate has `publish = false`; its distribution is the website.
 
+### Browser specs
+
+The browser checks are moving from standalone programs, `scripts/*-smoke.mjs`, to specs in `tests/browser/` that run under Playwright's test runner. `buckets`, `graph-sources`, `mermaid`, `site` and `syntax` have moved. The Make targets run both kinds. To run one spec on an existing build, from the repository root:
+
+```sh
+npm --prefix crates/acorn-web exec -- playwright test -c crates/acorn-web/playwright.config.mjs --project=chromium browser/buckets.spec
+```
+
+`--project` is `chromium`, `firefox` or `webkit`. `playwright.config.mjs` lists the specs that each browser supports, and the Makefile lists what each target runs. Start a name with `browser/`, because the runner matches it anywhere in the path: `graph` would also run `graph-sources`. The runner ignores a name that matches nothing while another name matches, so the Make targets check their names first with `tests/browser/support/check-names.mjs`.
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `ACORN_WEB_PUBLIC` | Folder of the built workspace, relative to the repository | `target/dx/acorn-web/release/web/public` |
+| `ACORN_WEB_BASE_PATH` | Base path that the build was made for: `acorn`, `/acorn` and `/acorn/` are the same | `/` |
+| `ACORN_SITE` | Folder of the built site, for `site` | `target/site` |
+| `ACORN_CHROMIUM_PATH`, `ACORN_WEBKIT_PATH` | Another browser executable for that project | Playwright's own |
+| `DIAGRAM_OUTPUT` | Folder where `mermaid` also saves its drawings | none |
+
+A build opens at one base path only, so a spec stops and names both paths when they differ. Git Bash rewrites a value that starts with `/`. Leave the first `/` out there, or set `MSYS2_ENV_CONV_EXCL=ACORN_WEB_BASE_PATH` too, as the Makefile does.
+
+A failed test names its step and the source line, and leaves a picture of each page it opened in `target/browser-tests/`, which the next run empties. Add `--trace on` to also record a trace of every action, which makes a run about a quarter slower. The output then has the command that opens it. Import `test` from `tests/browser/support/test.mjs` in a new spec. It adds `app`, a local server for the built workspace, and `site`, one for the built site.
+
 ## Local workspace and tools
 
 Home can retain several GitHub/GitLab repository buckets. **Add / refresh bucket** appends a new source or refreshes the matching source in place; the result is a notification, not a status line on the page. **Refresh…** restores its file/folder selection and effective ref, and a notification asks you to review them before loading. Branch URLs follow that branch, and repository-root loads with no explicit ref follow the current default branch; source links remain pinned to the downloaded commit. GitLab `blob` and `raw` selections refresh as files. An older saved subpath without a recorded branch must be reloaded from its original URL; its Refresh control explains this instead of silently using the pinned commit. Run `make web-bucket-test` for persistence and remote-loader regression checks. Per-source controls show pinned revisions, file counts and bytes and can rename or remove one bucket. A bucket is named after its GitHub or GitLab project, or the name an ACRE configuration declares, with a number added when that name is taken. **Rename…** changes the name shown on Home, in the file tree and in Planning; workspace paths, plan identifiers and bookmarks keep the stable `bucket-N` folder. Files, validations, media and project identities are namespaced by source; Portfolio/details retain provenance and pinned source links. Incomplete, invalid or over-limit additions preserve the current workspace. The combined limits are 10,000 files, 16 MiB per file and 256 MiB total. Local files and folders still replace the workspace; template projects and the bundled sample are added beside whatever is loaded. Older single-bucket snapshots migrate when composed; removing the last bucket persists the empty workspace. This implementation has compile evidence; the multi-source acceptance matrix remains deferred.
@@ -261,7 +283,7 @@ When a loaded file is edited in a tool, the input is marked as an edited copy, a
 
 On touch devices, editors use 16 px text by default, a larger resize handle and toolbar targets, and a wrapped toolbar on narrow screens. Big text is 20 px. Full screen follows the visible viewport and respects device safe areas.
 
-Locally bundled Prism highlights read-only code blocks, converted output, JSON results, diffs, identifiers, expressions, Skill source and workflow prompts in both themes. Content longer than 16,384 UTF-16 code units or with a line longer than 512 uses escaped plain text to bound synchronous highlighting work. Read-only blocks show logical line numbers that follow wrapping and scrolling; only visible numbers are rendered. Inline snippets remain unnumbered. Gutters are hidden from assistive technology and text selection. Highlighted and plain-text output escape HTML; copy and download preserve the original text. `node crates/acorn-web/scripts/syntax-smoke.mjs` checks read-only line alignment with classic scrollbars. Both browser checks run in `make web-test-pages`.
+Locally bundled Prism highlights read-only code blocks, converted output, JSON results, diffs, identifiers, expressions, Skill source and workflow prompts in both themes. Content longer than 16,384 UTF-16 code units or with a line longer than 512 uses escaped plain text to bound synchronous highlighting work. Read-only blocks show logical line numbers that follow wrapping and scrolling; only visible numbers are rendered. Inline snippets remain unnumbered. Gutters are hidden from assistive technology and text selection. Highlighted and plain-text output escape HTML; copy and download preserve the original text. The [browser spec](#browser-specs) `syntax` checks read-only line alignment with classic scrollbars, and runs in `make web-test-pages`.
 
 The [bundled examples](assets/examples/README.md) include three substantial valid RAD activities, an intentionally flawed validation workshop, all 13 PID kinds (including generic and ACORN graph URNs), longer research prose, and paired JSON snapshots for semantic diff. The Compare example selects JSON Patch; key order and formatting alone do not count as semantic changes.
 
@@ -635,11 +657,11 @@ A name never joins two entities. Relationships are directed and keep the RAD fie
 
 The Turtle download states every entity's `rdf:type` (`urn:acorn:graph:class:<kind>`) and `rdfs:label`, and each distinct relationship once (`urn:acorn:graph:predicate:<kind>`). Entity names are `urn:acorn:graph:` plus a SHA-256 digest. The export ignores filters, has a stable order, and leaves out file paths, source keys, revisions, layout and authored relation types. It does not carry every RAD field, and ACORN cannot import it back. The predicates are ACORN's own because PROV-O or Dublin Core terms would claim authorship or derivation that a RAD listing does not establish.
 
-`graph-smoke.mjs` covers the page with sample, oversized (160 records) and deleted workspaces. `local-files-smoke.mjs` renames and deletes files with taps on a phone-sized touch screen and with a keyboard. `graph-sources-smoke.mjs` covers a GitHub bucket, a GitLab bucket and a local file that share one path and project identifier. All three take a public directory and a base path:
+`graph-smoke.mjs` covers the page with sample, oversized (160 records) and deleted workspaces. `local-files-smoke.mjs` renames and deletes files with taps on a phone-sized touch screen and with a keyboard. Both take a public directory and a base path. The [browser spec](#browser-specs) `graph-sources` covers a GitHub bucket, a GitLab bucket and a local file that share one path and project identifier:
 
 ```bash
 node crates/acorn-web/scripts/graph-smoke.mjs target/dx/acorn-web/release/web/public /acorn
-node crates/acorn-web/scripts/graph-sources-smoke.mjs target/dx/acorn-web/release/web/public /acorn
+ACORN_WEB_BASE_PATH=acorn npm --prefix crates/acorn-web exec -- playwright test -c crates/acorn-web/playwright.config.mjs --project=chromium browser/graph-sources.spec
 ```
 
 December 23 acceptance on Windows 11 with headless Chromium 158: both scripts passed on release builds at `/` and `/acorn`. The combined workspace kept three activities and three projects apart, joined only the shared ROR organization, named each source and pinned revision in the inspector, and opened the right file in Review. Refreshing or removing one bucket left no stale entity or selection, and browsing and export made no remote request. The 160-record graph (more than 3,000 relationships) opened in 657 ms at `/` and 593 ms at `/acorn`, one run each. The pass also fixed a fullscreen defect: leaving within 0.6 seconds of entering made the canvas fill the window again, on the graphs and the globe. Hosted providers, Firefox, WebKit and a screen reader were not part of this pass.

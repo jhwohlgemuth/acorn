@@ -1,3 +1,12 @@
+## Implementation — Browser smoke scripts to the Playwright runner (PWT)
+- Plan: [Move the browser smoke scripts to the Playwright test runner](testing/browser-smoke-test-runner.md). PWT-01 is complete and removed from it. PWT-02 waits for the owner's review. It shares this tree with OSA; keep to PWT's files.
+- Records: the plan holds the baseline, with six scripts that fail on unchanged code, and the [browser README](../crates/acorn-web/README.md#browser-specs) explains how to run the specs. `target/browser-baseline/` (ignored) holds the baseline runner, its results, builds of `1afa7fa73` for both base paths and `compare-asserts.mjs`, which compares a spec's assertions with its script's.
+- Where things are: `playwright.config.mjs` lists the specs of each browser, `tests/browser/support/` holds the servers and fixtures, and `WEB_SPECS` in the Makefile runs specs by name.
+- Learned: the runner ignores a name that matches no file when another name matches, so `check-names.mjs` checks every name first. Traces made the pilot 24% slower, so they are off. A release build works at one base path only. A local model and a compiler beside three browser lanes used up the memory and made `parity` and `editor` fail; both passed those steps alone.
+- Verified state: every assertion of the five scripts is in its spec. All five specs pass in Chromium, `mermaid` also in Firefox and WebKit, and `buckets` and `graph-sources` at both base paths. `make site-test` passes, and so does every step of `make web-test-pages` at `/acorn`. The last steps of that target ran outside Make, because OSA first rebuilt the folder under it and then added a spec that no browser listed yet.
+- Not verified: the GitHub and GitLab workflows with the specs, and why the six hand-run scripts fail.
+- Next action: the owner reviews the pilot and decides about `model-collection`. Then PWT-03 becomes ready.
+
 ## Implementation — Assistants for other apps (AOA)
 - Plan: retired 2027-01-01 (AOA-01 to AOA-11 complete). All of the work is uncommitted on `6620857a`; nothing may be committed or pushed without a request.
 - Records: the [contract](../crates/acorn-assistant/contract/profiles.md), the [guide](../docs/src/packages/acorn-assistant.md) and the [acceptance record](../crates/acorn-assistant/contract/acceptance.md).
